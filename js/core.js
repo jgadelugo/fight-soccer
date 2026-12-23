@@ -1,0 +1,196 @@
+'use strict';
+// Fight Soccer — core: shared namespace, math helpers, projection, input.
+(function () {
+  const FS = (window.FS = window.FS || {});
+
+  FS.W = 1280;
+  FS.H = 720;
+  // World units. x runs goal to goal, y is depth (0 = far wall), z is height.
+  FS.PITCH = { w: 1100, h: 500, goalY0: 180, goalY1: 320, goalH: 100, goalDepth: 50 };
+  FS.TAU = Math.PI * 2;
+
+  FS.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  FS.lerp = (a, b, t) => a + (b - a) * t;
+  FS.rand = (a, b) => (a === undefined ? Math.random() : b === undefined ? Math.random() * a : a + Math.random() * (b - a));
+  FS.pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  FS.easeOutBack = (t) => {
+    const c = 1.70158;
+    return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
+  };
+  FS.easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+
+  // Small seeded generator so the street backdrops look the same every time.
+  FS.rng = function (seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+
+  // Side-on arcade camera: the far touchline is narrower and higher on screen.
+  const FAR_Y = 318;
+  const NEAR_Y = 650;
+  const FAR_S = 0.76;
+  FS.VIEW = { farY: FAR_Y, nearY: NEAR_Y, farS: FAR_S };
+  FS.project = function (x, y, z) {
+    const t = y / FS.PITCH.h;
+    const s = FAR_S + (1 - FAR_S) * t;
+    return { x: 640 + (x - FS.PITCH.w / 2) * s, y: FAR_Y + (NEAR_Y - FAR_Y) * t - (z || 0) * s, s };
+  };
+
+  // ---------------------------------------------------------------- input
+  const down = new Set();
+  const edge = new Set();
+  const PREVENT = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash', 'Enter', 'Tab', 'Backspace']);
+
+  window.addEventListener('keydown', (e) => {
+    if (PREVENT.has(e.code)) e.preventDefault();
+    if (e.repeat) return;
+    down.add(e.code);
+    edge.add(e.code);
+    if (FS.Audio) FS.Audio.unlock();
+  });
+  window.addEventListener('keyup', (e) => down.delete(e.code));
+  window.addEventListener('blur', () => down.clear());
+  window.addEventListener('pointerdown', () => FS.Audio && FS.Audio.unlock());
+
+  const MAPS = [
+    { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], shoot: ['KeyJ'], pass: ['KeyK'], punch: ['KeyL'], jump: ['Space'], sprint: ['ShiftLeft'] },
+    {
+      up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'],
+      shoot: ['Comma', 'Numpad1'], pass: ['Period', 'Numpad2'], punch: ['Slash', 'Numpad3'],
+      jump: ['ShiftRight', 'Numpad0'], sprint: ['Enter', 'NumpadEnter'],
+    },
+  ];
+  const ARROWS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
+
+  function blank() {
+    return { mx: 0, my: 0, shoot: false, pass: false, punch: false, jump: false, sprint: false, shootP: false, passP: false, punchP: false, jumpP: false };
+  }
+  const any = (codes, set) => codes.some((c) => set.has(c));
+  const padPrev = [{}, {}];
+
+  function readPad(i) {
+    if (typeof navigator === 'undefined' || !navigator.getGamepads) return null;
+    const g = navigator.getGamepads()[i];
+    if (!g || !g.connected) return null;
+    const b = (n) => !!(g.buttons[n] && g.buttons[n].pressed);
+    let x = g.axes[0] || 0;
+    let y = g.axes[1] || 0;
+    if (Math.hypot(x, y) < 0.3) x = y = 0;
+    if (b(14)) x = -1;
+    if (b(15)) x = 1;
+    if (b(12)) y = -1;
+    if (b(13)) y = 1;
+    return { x, y, shoot: b(2), pass: b(3), punch: b(1), jump: b(0), sprint: b(5) || b(7), start: b(9) };
+  }
+
+  const Input = (FS.Input = {
+    p: [blank(), blank()],
+    solo: true, // one human: arrow keys also move player 1
+    menu: { up: false, down: false, left: false, right: false, ok: false, back: false, pause: false, mute: false, quit: false },
+    hasPad: [false, false],
+  });
+
+  // Called once per rendered frame. "P" flags are press edges and pile up
+  // until the simulation consumes them with clearEdges().
+  Input.poll = function () {
+    const M = Input.menu;
+    for (let i = 0; i < 2; i++) {
+      const m = MAPS[i];
+      const s = Input.p[i];
+      let mx = 0;
+      let my = 0;
+      const solo = i === 0 && Input.solo;
+      if (any(m.left, down) || (solo && down.has(ARROWS.left))) mx -= 1;
+      if (any(m.right, down) || (solo && down.has(ARROWS.right))) mx += 1;
+      if (any(m.up, down) || (solo && down.has(ARROWS.up))) my -= 1;
+      if (any(m.down, down) || (solo && down.has(ARROWS.down))) my += 1;
+      s.shoot = any(m.shoot, down);
+      s.pass = any(m.pass, down);
+      s.punch = any(m.punch, down);
+      s.jump = any(m.jump, down);
+      s.sprint = any(m.sprint, down);
+      s.shootP = s.shootP || any(m.shoot, edge);
+      s.passP = s.passP || any(m.pass, edge);
+      s.punchP = s.punchP || any(m.punch, edge);
+      s.jumpP = s.jumpP || any(m.jump, edge);
+
+      const pad = readPad(i);
+      Input.hasPad[i] = !!pad;
+      if (pad) {
+        const prev = padPrev[i];
+        if (pad.x || pad.y) {
+          mx = pad.x;
+          my = pad.y;
+        }
+        for (const k of ['shoot', 'pass', 'punch', 'jump']) {
+          if (pad[k]) {
+            s[k] = true;
+            if (!prev[k]) s[k + 'P'] = true;
+          }
+        }
+        if (pad.sprint) s.sprint = true;
+        if (i === 0) {
+          const dx = pad.x > 0.5 ? 1 : pad.x < -0.5 ? -1 : 0;
+          const dy = pad.y > 0.5 ? 1 : pad.y < -0.5 ? -1 : 0;
+          if (dx !== prev.dx) {
+            if (dx > 0) M.right = true;
+            if (dx < 0) M.left = true;
+          }
+          if (dy !== prev.dy) {
+            if (dy > 0) M.down = true;
+            if (dy < 0) M.up = true;
+          }
+          if (pad.jump && !prev.jump) M.ok = true;
+          if (pad.punch && !prev.punch) M.back = true;
+          if (pad.start && !prev.start) M.pause = true;
+          pad.dx = dx;
+          pad.dy = dy;
+        }
+        padPrev[i] = pad;
+      }
+      const T = FS.Touch;
+      if (i === 0 && T && T.on) {
+        if (T.mx || T.my) {
+          mx = T.mx;
+          my = T.my;
+        }
+        if (T.sprint) s.sprint = true;
+        for (const k of ['shoot', 'pass', 'punch', 'jump']) {
+          if (T.held[k]) s[k] = true;
+          if (T.edge[k]) {
+            s[k + 'P'] = true;
+            T.edge[k] = false;
+          }
+        }
+      }
+      const len = Math.hypot(mx, my);
+      if (len > 1) {
+        mx /= len;
+        my /= len;
+      }
+      s.mx = mx;
+      s.my = my;
+    }
+    M.up = M.up || edge.has('ArrowUp') || edge.has('KeyW');
+    M.down = M.down || edge.has('ArrowDown') || edge.has('KeyS');
+    M.left = M.left || edge.has('ArrowLeft') || edge.has('KeyA');
+    M.right = M.right || edge.has('ArrowRight') || edge.has('KeyD');
+    M.ok = M.ok || edge.has('Enter') || edge.has('Space') || edge.has('KeyJ');
+    M.back = M.back || edge.has('Escape') || edge.has('Backspace');
+    M.pause = M.pause || edge.has('KeyP') || edge.has('Escape');
+    M.mute = M.mute || edge.has('KeyM');
+    M.quit = M.quit || edge.has('KeyQ');
+    edge.clear();
+  };
+
+  Input.clearEdges = function () {
+    for (const s of Input.p) s.shootP = s.passP = s.punchP = s.jumpP = false;
+    const M = Input.menu;
+    for (const k in M) M[k] = false;
+  };
+})();

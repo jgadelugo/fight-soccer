@@ -1,0 +1,312 @@
+'use strict';
+// Fight Soccer — menus: title, match setup, pause, full-time.
+(function () {
+  const FS = window.FS;
+  const R = FS.Render;
+  const txt = R.txt;
+  const rr = R.rr;
+  const UI = (FS.UI = {});
+  const SANS = 'Arial, "Helvetica Neue", sans-serif';
+
+  UI.LENS = [90, 150, 240];
+  UI.DIFFS = ['easy', 'normal', 'hard'];
+  UI.ROWS = ['mode', 'venue', 't1', 't2', 'diff', 'len'];
+
+  // Tap / click targets, in the game's 1280x720 space.
+  UI.BTN = {
+    back: [60, 22, 160, 60],
+    kick: [990, 22, 230, 60],
+    resume: [300, 560, 210, 64],
+    quit: [535, 560, 210, 64],
+    mute: [770, 560, 210, 64],
+    rematch: [360, 622, 270, 66],
+    menu: [650, 622, 270, 66],
+  };
+  UI.ROW = { x: 60, y: 112, w: 560, h: 52, gap: 62 };
+  UI.hit = function (name, x, y) {
+    const b = UI.BTN[name];
+    return x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3];
+  };
+  function button(ctx, name, label, fill, fg) {
+    const b = UI.BTN[name];
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    rr(ctx, b[0] + 3, b[1] + 5, b[2], b[3], 14);
+    ctx.fill();
+    ctx.fillStyle = fill;
+    rr(ctx, b[0], b[1], b[2], b[3], 14);
+    ctx.fill();
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    txt(ctx, label, b[0] + b[2] / 2, b[1] + b[3] / 2 + 1, 30, fg, { italic: true, stroke: false });
+  }
+  const touch = () => !!(FS.Touch && FS.Touch.on);
+
+  function dim(ctx, a) {
+    ctx.fillStyle = 'rgba(8,6,16,' + a + ')';
+    ctx.fillRect(0, 0, FS.W, FS.H);
+  }
+
+  function logo(ctx, x, y, sc, t) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-0.045);
+    ctx.scale(sc, sc);
+    txt(ctx, 'FIGHT', -150, -6, 150, '#111111', { italic: true, stroke: '#111111', lw: 30 });
+    txt(ctx, 'SOCCER', 60, 108, 118, '#111111', { italic: true, stroke: '#111111', lw: 30 });
+    txt(ctx, 'FIGHT', -142, 2, 150, '#d4202a', { italic: true, stroke: false });
+    txt(ctx, 'FIGHT', -150, -6, 150, '#ffe600', { italic: true, stroke: '#111111', lw: 10 });
+    txt(ctx, 'SOCCER', 66, 114, 118, '#d4202a', { italic: true, stroke: false });
+    txt(ctx, 'SOCCER', 60, 108, 118, '#ffffff', { italic: true, stroke: '#111111', lw: 9 });
+    // a ball taking a punch
+    const bx = 196;
+    const by = -18 + Math.sin(t * 5) * 6;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      ctx.moveTo(bx + 70, by - 30 + i * 30);
+      ctx.lineTo(bx + 120 + (i === 1 ? 30 : 0), by - 30 + i * 30);
+    }
+    ctx.stroke();
+    ctx.lineCap = 'butt';
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.arc(bx, by, 52, 0, FS.TAU);
+    ctx.fill();
+    ctx.stroke();
+    ctx.save();
+    ctx.translate(bx, by);
+    ctx.rotate(t * 2);
+    ctx.fillStyle = '#111111';
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * FS.TAU;
+      ctx.lineTo(Math.cos(a) * 22, Math.sin(a) * 22);
+    }
+    ctx.fill();
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * FS.TAU;
+      ctx.moveTo(Math.cos(a) * 22, Math.sin(a) * 22);
+      ctx.lineTo(Math.cos(a) * 50, Math.sin(a) * 50);
+    }
+    ctx.stroke();
+    ctx.restore();
+    R.emoji(ctx, '🥊', bx - 78, by + 8, 84);
+    ctx.restore();
+  }
+
+  UI.title = function (ctx, app) {
+    dim(ctx, 0.5);
+    const pop = FS.easeOutBack(Math.min(1, app.t / 0.5));
+    logo(ctx, 640, 250, pop, app.t);
+    txt(ctx, 'JUMP.  PUNCH.  DIVE.  SCORE.', 640, 455, 34, '#ffffff', { italic: true });
+    txt(ctx, 'Street soccer where the loser of every fight goes to the sin bin', 640, 498, 18, 'rgba(255,255,255,0.85)', { stroke: false, font: SANS });
+    if (Math.floor(app.t * 2) % 2 === 0) txt(ctx, touch() ? 'TAP TO PLAY' : 'PRESS  ENTER', 640, 580, 46, '#ffe600', { italic: true });
+    txt(ctx, 'live CPU match playing behind this screen  ·  M to mute', 640, 690, 14, 'rgba(255,255,255,0.55)', { stroke: false, font: SANS });
+  };
+
+  function teamCard(ctx, def, x, y, w, label, color, dir, t) {
+    ctx.fillStyle = 'rgba(10,10,18,0.88)';
+    rr(ctx, x, y, w, 176, 12);
+    ctx.fill();
+    ctx.fillStyle = def.c1;
+    rr(ctx, x, y, w, 40, 12);
+    ctx.fill();
+    ctx.fillRect(x, y + 20, w, 20);
+    ctx.fillStyle = def.c2;
+    ctx.fillRect(x, y + 38, w, 4);
+    txt(ctx, def.name, x + w / 2, y + 21, 24, R.ink(def.c1), { stroke: false });
+    txt(ctx, label, x + 12, y + 160, 14, color, { stroke: false, align: 'left' });
+    txt(ctx, def.full, x + w - 12, y + 160, 12, 'rgba(255,255,255,0.65)', { stroke: false, align: 'right', font: SANS });
+    for (let i = 1; i < 4; i++) {
+      const p = def.players[i];
+      const px = x + w / 2 + (i - 2) * 62 * dir;
+      ctx.save();
+      ctx.translate(px, y + 136);
+      ctx.scale(1.0 * dir, 1.0);
+      R.figure(ctx, { look: p, kit: def, pose: i === 2 ? 'guard' : 'idle', t, seed: i, gk: false });
+      ctx.restore();
+    }
+  }
+
+  UI.setup = function (ctx, app) {
+    const c = app.cfg;
+    const vkey = FS.VENUE_ORDER[c.venue];
+    const v = FS.VENUES[vkey];
+    ctx.drawImage(FS.Venues.get(vkey), 0, 0, FS.W, FS.H);
+    dim(ctx, 0.62);
+    txt(ctx, 'SET UP THE MATCH', 640, 52, 54, '#ffe600', { italic: true });
+    button(ctx, 'back', '◀ BACK', '#2a2a3a', '#ffffff');
+    button(ctx, 'kick', 'KICK OFF ▶', '#ffe600', '#111111');
+
+    const two = c.mode === 1;
+    const rows = [
+      ['MODE', two ? '2 PLAYERS  ·  same keyboard' : '1 PLAYER  vs  CPU'],
+      ['STREET', v.name],
+      ['P1 CREW', FS.TEAMS[c.t1].full],
+      [two ? 'P2 CREW' : 'CPU CREW', FS.TEAMS[c.t2].full],
+      ['CPU LEVEL', two ? '—' : UI.DIFFS[c.diff].toUpperCase()],
+      ['LENGTH', Math.floor(UI.LENS[c.len] / 60) + ':' + String(UI.LENS[c.len] % 60).padStart(2, '0')],
+    ];
+    rows.forEach((r, i) => {
+      const y = 112 + i * 62;
+      const sel = app.row === i;
+      const off = i === 4 && two;
+      ctx.fillStyle = sel ? 'rgba(255,230,0,0.95)' : 'rgba(10,10,18,0.85)';
+      rr(ctx, 60, y, 560, 52, 10);
+      ctx.fill();
+      const fg = sel ? '#111111' : off ? 'rgba(255,255,255,0.3)' : '#ffffff';
+      txt(ctx, r[0], 82, y + 27, 20, sel ? '#7a1016' : 'rgba(255,255,255,0.55)', { stroke: false, align: 'left' });
+      txt(ctx, r[1], 390, y + 27, 24, fg, { stroke: false });
+      if (sel) {
+        const w = Math.sin(app.t * 8) * 3;
+        txt(ctx, '◀', 210 - w, y + 27, 22, '#111111', { stroke: false });
+        txt(ctx, '▶', 596 + w, y + 27, 22, '#111111', { stroke: false });
+      }
+    });
+    const hint = touch() ? 'Tap a row to change it (left side goes back), then KICK OFF' : 'W/S choose · A/D change · ENTER kick off · ESC back';
+    txt(ctx, hint, 340, 502, 15, 'rgba(255,255,255,0.8)', { stroke: false, font: SANS });
+
+    // Street preview.
+    ctx.fillStyle = '#ffffff';
+    rr(ctx, 664, 108, 556, 318, 12);
+    ctx.fill();
+    ctx.save();
+    rr(ctx, 670, 114, 544, 306, 8);
+    ctx.clip();
+    ctx.drawImage(FS.Venues.get(vkey), 670, 114, 544, 306);
+    ctx.fillStyle = 'rgba(8,6,16,0.72)';
+    ctx.fillRect(670, 352, 544, 68);
+    ctx.restore();
+    txt(ctx, v.name + '  ·  ' + v.sub, 684, 374, 24, '#ffffff', { stroke: false, align: 'left' });
+    txt(ctx, v.blurb + '.  ' + v.surface + '.', 684, 402, 14, 'rgba(255,255,255,0.8)', { stroke: false, align: 'left', font: SANS });
+
+    teamCard(ctx, FS.TEAMS[c.t1], 60, 524, 270, 'P1', R.PCOL[0], 1, app.t);
+    txt(ctx, 'VS', 340 + 5, 612, 44, '#ffffff', { italic: true });
+    teamCard(ctx, FS.TEAMS[c.t2], 360, 524, 260, two ? 'P2' : 'CPU', two ? R.PCOL[1] : '#ffffff', -1, app.t);
+
+    // Rules crib.
+    ctx.fillStyle = 'rgba(10,10,18,0.88)';
+    rr(ctx, 664, 444, 556, 256, 12);
+    ctx.fill();
+    txt(ctx, 'STREET RULES', 684, 470, 22, '#ffe600', { stroke: false, align: 'left' });
+    const rules = [
+      ['🥊', 'Land a punch and it becomes a FIGHT. Mash to win it.'],
+      ['⏱️', 'Loser sits in the SIN BIN for ' + FS.Match.BIN_TIME + 's. His team plays short.'],
+      ['🟨', 'Winner gets a YELLOW. Two yellows = red = ' + FS.Match.RED_TIME + 's out.'],
+      ['🧱', 'Cage football: walls are in play, there are no throw-ins.'],
+      ['🎁', 'Crates drop from the sky: fireball, freeze, chicken ball...'],
+      ['⚽', 'Hold shoot to charge. Up/down aims at a corner.'],
+    ];
+    rules.forEach((r, i) => {
+      R.emoji(ctx, r[0], 698, 506 + i * 32, 20);
+      txt(ctx, r[1], 724, 506 + i * 32, 16, '#ffffff', { stroke: false, align: 'left', font: SANS });
+    });
+  };
+
+  function controls(ctx, y, two) {
+    const rows = [
+      ['', 'PLAYER 1', two ? 'PLAYER 2' : 'GAMEPAD'],
+      ['Move', 'W A S D' + (two ? '' : ' / arrows'), two ? 'Arrow keys' : 'Stick / d-pad'],
+      ['Shoot (hold to charge)', 'J', two ? ', (comma)' : 'X'],
+      ['No ball: slide tackle · ball in air: volley', 'J', two ? ',' : 'X'],
+      ['Pass · no ball: switch player', 'K', two ? '. (period)' : 'Y'],
+      ['PUNCH (starts a fight)', 'L', two ? '/ (slash)' : 'B'],
+      ['Jump (dodge tackles, headers)', 'Space', two ? 'Right Shift' : 'A'],
+      ['Sprint', 'Left Shift', two ? 'Enter' : 'RB / RT'],
+    ];
+    rows.forEach((r, i) => {
+      const yy = y + i * 34;
+      const head = i === 0;
+      if (i % 2 === 1) {
+        ctx.fillStyle = 'rgba(255,255,255,0.06)';
+        ctx.fillRect(250, yy - 16, 780, 32);
+      }
+      txt(ctx, r[0], 270, yy, 17, '#ffffff', { stroke: false, align: 'left', font: SANS });
+      txt(ctx, r[1], 740, yy, head ? 18 : 20, head ? R.PCOL[0] : '#ffffff', { stroke: false });
+      txt(ctx, r[2], 920, yy, head ? 18 : 20, head ? R.PCOL[1] : '#ffffff', { stroke: false });
+    });
+  }
+
+  UI.pause = function (ctx, app) {
+    dim(ctx, 0.78);
+    txt(ctx, 'PAUSED', 640, 110, 90, '#ffe600', { italic: true });
+    if (touch()) {
+      const tips = [
+        ['Left thumb', 'Move. Push all the way to sprint.'],
+        ['SHOOT', 'Hold to charge, aim up or down. No ball: slide tackle. Ball in the air: volley.'],
+        ['PASS', 'Pass. Without the ball: switch player.'],
+        ['PUNCH', 'Starts a fight. Loser sits out, winner gets a yellow.'],
+        ['JUMP', 'Hop over tackles and win headers.'],
+        ['In a fight', 'Tap anywhere as fast as you can.'],
+      ];
+      tips.forEach((r, i) => {
+        const yy = 210 + i * 50;
+        if (i % 2 === 0) {
+          ctx.fillStyle = 'rgba(255,255,255,0.06)';
+          ctx.fillRect(170, yy - 22, 940, 44);
+        }
+        txt(ctx, r[0], 190, yy, 26, '#ffe600', { stroke: false, align: 'left' });
+        txt(ctx, r[1], 380, yy, 22, '#ffffff', { stroke: false, align: 'left', font: SANS });
+      });
+    } else {
+      controls(ctx, 210, app.match.teams[1].human !== null);
+      txt(ctx, 'In a fight: mash any of your action keys', 640, 500, 18, 'rgba(255,255,255,0.8)', { stroke: false, font: SANS });
+    }
+    const kb = !touch();
+    button(ctx, 'resume', kb ? 'RESUME · P' : 'RESUME', '#ffe600', '#111111');
+    button(ctx, 'quit', kb ? 'QUIT · Q' : 'QUIT', '#2a2a3a', '#ffffff');
+    button(ctx, 'mute', (FS.Audio.muted ? 'SOUND ON' : 'MUTE') + (kb ? ' · M' : ''), '#2a2a3a', '#ffffff');
+  };
+
+  UI.result = function (ctx, app) {
+    const m = app.match;
+    dim(ctx, 0.78);
+    const a = m.teams[0].def;
+    const b = m.teams[1].def;
+    const w = m.winner;
+    txt(ctx, 'FULL TIME', 640, 70, 64, '#ffffff', { italic: true });
+    const head = w < 0 ? 'DRAW' : m.teams[w].def.full.toUpperCase() + ' WIN';
+    txt(ctx, head, 640, 136, 40, w < 0 ? '#ffffff' : m.teams[w].def.c1, { italic: true });
+
+    const panel = (def, x, score, won) => {
+      ctx.fillStyle = def.c1;
+      rr(ctx, x, 180, 330, 150, 14);
+      ctx.fill();
+      ctx.fillStyle = def.c2;
+      ctx.fillRect(x, 316, 330, 6);
+      txt(ctx, def.name, x + 165, 214, 30, R.ink(def.c1), { stroke: false });
+      txt(ctx, String(score), x + 165, 276, 84, R.ink(def.c1), { stroke: false });
+      if (won) R.emoji(ctx, '🏆', x + 290, 276, 44);
+    };
+    panel(a, 250, m.score[0], w === 0);
+    panel(b, 700, m.score[1], w === 1);
+    txt(ctx, '–', 640, 262, 70, '#ffffff', { stroke: false });
+
+    const rows = [
+      ['Shots', 'shots'], ['Keeper saves', 'saves'], ['Steals', 'steals'], ['Fights won', 'fights'], ['Yellow cards', 'yellow'], ['Red cards', 'red'],
+    ];
+    ctx.fillStyle = 'rgba(10,10,18,0.85)';
+    rr(ctx, 250, 350, 780, 250, 14);
+    ctx.fill();
+    rows.forEach((r, i) => {
+      const y = 378 + i * 38;
+      if (i % 2 === 0) {
+        ctx.fillStyle = 'rgba(255,255,255,0.06)';
+        ctx.fillRect(262, y - 17, 756, 34);
+      }
+      txt(ctx, String(m.stats[0][r[1]]), 415, y, 26, '#ffffff', { stroke: false });
+      txt(ctx, r[0], 640, y, 18, 'rgba(255,255,255,0.75)', { stroke: false, font: SANS });
+      txt(ctx, String(m.stats[1][r[1]]), 865, y, 26, '#ffffff', { stroke: false });
+    });
+    const kb = !touch();
+    button(ctx, 'rematch', kb ? 'REMATCH · ENTER' : 'REMATCH', '#ffe600', '#111111');
+    button(ctx, 'menu', kb ? 'MENU · ESC' : 'MENU', '#2a2a3a', '#ffffff');
+  };
+})();

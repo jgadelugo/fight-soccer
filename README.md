@@ -1,0 +1,86 @@
+# Fight Soccer
+
+Arcade street soccer where you can also jump, punch and dive. Land a punch and the game cuts to a fight: the loser sits in the sin bin like a hockey penalty, the winner gets a yellow card.
+
+4-a-side cage football on three streets: a Rio favela court, a Buenos Aires dirt potrero and a Paris night cage.
+
+## Play
+
+**Online:** https://jgadelugo.github.io/fight-soccer/ (works on a phone; see "On a phone" below).
+
+**From this folder:** double-click `index.html`. That is the whole install: no build, no downloads, no internet needed. Use Chrome or Edge.
+
+| Action | Player 1 | Player 2 (2-player mode) | Gamepad |
+| --- | --- | --- | --- |
+| Move | W A S D (arrows too in 1-player) | Arrow keys | Stick / d-pad |
+| Shoot: hold to charge, up/down aims at a corner | J | , | X |
+| Without the ball: slide tackle. Ball in the air: volley or bicycle kick | J | , | X |
+| Pass. Without the ball: switch player | K | . | Y |
+| **Punch** (starts a fight) | L | / | B |
+| Jump (hop tackles, win headers) | Space | Right Shift | A |
+| Sprint | Left Shift | Enter | RB / RT |
+
+`P` pauses, `M` mutes, `Q` quits to the menu from the pause screen.
+
+## On a phone
+
+The game has touch controls: a thumb stick appears wherever your left thumb lands (push it all the way to sprint), and SHOOT, PASS, PUNCH and JUMP sit under your right thumb. Menus are tappable, and in a fight you tap anywhere to mash. Hold the phone sideways.
+
+Open the online link above in Safari or Chrome, then use **Share → Add to Home Screen**: it then opens full screen with its own icon, like an app. It needs an internet connection each time it starts. Touch play is one player; two players still needs a keyboard or gamepads.
+
+The online copy is this repository's `main` branch served by GitHub Pages, so pushing to `main` updates it a minute or two later.
+
+## Street rules
+
+- **Fights.** A punch that lands starts a fight. Mash your action keys to drag the bar your way. The puncher starts slightly ahead.
+- **Sin bin.** The loser sits out 15 seconds and his team plays a man down.
+- **Cards.** The winner gets a yellow. A second yellow is a red: 25 seconds in the bin for him too.
+- **Cage.** Walls are in play. No throw-ins, no corners, no offside.
+- **Keepers** cannot be punched or tackled.
+- **Tied at full time?** Golden goal.
+
+## Power-ups
+
+Crates parachute onto the pitch. Run over one to use it.
+
+| | | |
+| --- | --- | --- |
+| 🔥 | Fuego Shot | Your next shot is a fireball that flattens anyone in the way, keeper included |
+| ⚡ | Turbo | 8 seconds of extra speed |
+| 💪 | Gigante | 8 seconds huge: you bowl people over and cannot be punched or tackled |
+| 🧊 | Freeze | The other team is frozen for 3 seconds |
+| 🐔 | Chicken Ball | The ball turns into a chicken that will not sit still |
+| 🥅 | Big Goal | The goal you attack grows for 10 seconds |
+| 🥊 | Iron Fist | A big head start in your next fight |
+
+## Project layout
+
+```
+index.html        page shell, loads the scripts in order
+manifest.webmanifest, icons/   name, icon and full-screen setting for "Add to Home Screen"
+js/core.js        math helpers, camera projection, keyboard and gamepad input
+js/touch.js       phone controls: thumb stick and buttons
+js/data.js        crews, streets, power-ups (edit names and colours here)
+js/audio.js       synthesised sound effects and music
+js/game.js        the match: players, ball, CPU brains, fights, sin bin, cards
+js/venues.js      the three painted backdrops
+js/render.js      players, ball, HUD, fight cutscene
+js/ui.js          title, setup, pause, full-time screens
+js/main.js        screen flow and the game loop
+tools/smoke.js    plays CPU-vs-CPU matches with no browser, as a sanity check
+DESIGN.md         the brainstorm: ideas, what is in, what could come next
+```
+
+All art and sound are generated in code. There are no image or audio files.
+
+## Check it still works
+
+```
+node tools/smoke.js 6
+```
+
+Plays six full CPU matches headless and prints the scores, fights and cards. It fails if the simulation crashes or produces bad numbers. It does not test drawing or input; for those, open the game.
+
+## Tuning
+
+Most feel lives in a few numbers at the top of `js/game.js`: `BIN_TIME`, `RED_TIME` and the `DIFF` table (CPU reactions, tackling, how often it punches, how fast it mashes). Surface feel per street (`friction`, `bounce`, `grip`) is in `js/data.js`.

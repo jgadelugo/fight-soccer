@@ -1,0 +1,123 @@
+'use strict';
+// Fight Soccer — touch controls for phones: a floating thumb stick on the left,
+// four buttons on the right. core.js reads this state into player 1's input.
+(function () {
+  const FS = window.FS;
+  const T = (FS.Touch = {
+    on: false, // true once a touch screen is in use
+    mx: 0,
+    my: 0,
+    sprint: false,
+    held: { shoot: false, pass: false, punch: false, jump: false },
+    edge: { shoot: false, pass: false, punch: false, jump: false },
+  });
+  const root = document.getElementById('touch');
+  if (!root) return;
+  const zone = document.getElementById('stickZone');
+  const base = document.getElementById('stick');
+  const knob = document.getElementById('knob');
+
+  function wake() {
+    if (!T.on) {
+      T.on = true;
+      document.body.classList.add('touch');
+    }
+    if (FS.Audio) FS.Audio.unlock();
+  }
+  // In a fight every tap anywhere counts as a mash.
+  function mash() {
+    const a = FS.App;
+    if (a && a.match && a.match.fight) T.edge.jump = true;
+  }
+  if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) wake();
+  window.addEventListener('touchstart', () => { wake(); mash(); }, { passive: true, capture: true });
+  window.addEventListener('touchend', () => FS.Audio && FS.Audio.unlock(), { passive: true, capture: true });
+
+  // ---------------------------------------------------------------- stick
+  let id = null;
+  let ox = 0;
+  let oy = 0;
+  const radius = () => Math.min(window.innerWidth, window.innerHeight) * 0.11;
+
+  function setStick(x, y) {
+    const r = radius();
+    let dx = x - ox;
+    let dy = y - oy;
+    const d = Math.hypot(dx, dy);
+    if (d > r) {
+      // Drag the base along so reversing direction is instant.
+      ox += (dx / d) * (d - r);
+      oy += (dy / d) * (d - r);
+      dx = x - ox;
+      dy = y - oy;
+    }
+    const m = Math.min(1, d / r);
+    if (m < 0.18) {
+      T.mx = T.my = 0;
+      T.sprint = false;
+    } else {
+      T.mx = (dx / (d || 1)) * m;
+      T.my = (dy / (d || 1)) * m;
+      T.sprint = m > 0.92; // pushing all the way sprints
+    }
+    base.style.transform = 'translate(' + ox + 'px,' + oy + 'px)';
+    knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+  }
+  function release() {
+    id = null;
+    T.mx = T.my = 0;
+    T.sprint = false;
+    base.style.display = 'none';
+  }
+  zone.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    if (id !== null) return;
+    const t = e.changedTouches[0];
+    id = t.identifier;
+    ox = t.clientX;
+    oy = t.clientY;
+    base.style.display = 'block';
+    setStick(ox, oy);
+  }, { passive: false });
+  zone.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    for (const t of e.changedTouches) if (t.identifier === id) setStick(t.clientX, t.clientY);
+  }, { passive: false });
+  const end = (e) => {
+    for (const t of e.changedTouches) if (t.identifier === id) release();
+  };
+  zone.addEventListener('touchend', end);
+  zone.addEventListener('touchcancel', end);
+
+  // ---------------------------------------------------------------- buttons
+  root.querySelectorAll('[data-k]').forEach((el) => {
+    const k = el.dataset.k;
+    el.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      T.held[k] = true;
+      T.edge[k] = true;
+      el.classList.add('down');
+    }, { passive: false });
+    const up = (e) => {
+      e.preventDefault();
+      T.held[k] = false;
+      el.classList.remove('down');
+    };
+    el.addEventListener('touchend', up, { passive: false });
+    el.addEventListener('touchcancel', up, { passive: false });
+  });
+
+  const pause = document.getElementById('pauseBtn');
+  pause.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    if (FS.App) FS.App.togglePause();
+  }, { passive: false });
+
+  // Letting go of everything when the page is hidden avoids a stuck stick.
+  T.reset = function () {
+    release();
+    for (const k in T.held) T.held[k] = false;
+    root.querySelectorAll('.down').forEach((el) => el.classList.remove('down'));
+  };
+  document.addEventListener('visibilitychange', () => document.hidden && T.reset());
+})();
