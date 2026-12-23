@@ -44,11 +44,14 @@
     font: 3.4vmin/1 Impact, 'Arial Black', sans-serif; color: #111; letter-spacing: 0.03em; opacity: 0.62;
   }
   .tbtn span { font-size: 6vmin; line-height: 1.05; }
+  /* Labels follow the game: SHOOT/PASS with the ball, TACKLE/SWITCH without. */
+  .tbtn i { font-style: normal; }
+  body:not(.def) .tbtn .def, body.def .tbtn .att { display: none; }
   .tbtn.down { opacity: 1; transform: scale(0.92); }
   #bShoot { width: 23vmin; height: 23vmin; right: calc(env(safe-area-inset-right) + 3vmin); bottom: calc(env(safe-area-inset-bottom) + 4vmin); background: #ffe600; }
   #bPass { width: 19vmin; height: 19vmin; right: calc(env(safe-area-inset-right) + 28vmin); bottom: calc(env(safe-area-inset-bottom) + 3vmin); background: #5cc8ff; }
   #bPunch { width: 19vmin; height: 19vmin; right: calc(env(safe-area-inset-right) + 3vmin); bottom: calc(env(safe-area-inset-bottom) + 29vmin); background: #ff5a4a; }
-  #bJump { width: 17vmin; height: 17vmin; right: calc(env(safe-area-inset-right) + 4vmin); bottom: calc(env(safe-area-inset-bottom) + 50vmin); background: #6dfc9a; }
+  #bJump { width: 19vmin; height: 19vmin; right: calc(env(safe-area-inset-right) + 4vmin); bottom: calc(env(safe-area-inset-bottom) + 50vmin); background: #6dfc9a; }
   #pauseBtn {
     position: fixed; left: calc(env(safe-area-inset-left) + 1.5vmin); top: calc(env(safe-area-inset-top) + 1.5vmin);
     width: 11vmin; height: 11vmin; border-radius: 2.5vmin; align-items: center; justify-content: center;
@@ -71,9 +74,9 @@
   <div id="stickZone"></div>
   <div id="stick"><div id="knob"></div></div>
   <div class="tbtn" id="bPunch" data-k="punch"><span>🥊</span>PUNCH</div>
-  <div class="tbtn" id="bJump" data-k="jump">JUMP</div>
-  <div class="tbtn" id="bPass" data-k="pass">PASS</div>
-  <div class="tbtn" id="bShoot" data-k="shoot"><span>⚽</span>SHOOT</div>
+  <div class="tbtn" id="bJump" data-k="jump"><span>🌈</span>SKILL</div>
+  <div class="tbtn" id="bPass" data-k="pass"><i class="att">PASS</i><i class="def">SWITCH</i></div>
+  <div class="tbtn" id="bShoot" data-k="shoot"><span>⚽</span><i class="att">SHOOT</i><i class="def">TACKLE</i></div>
 </div>
 <div id="pauseBtn">II</div>
 <div id="err"></div>

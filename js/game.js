@@ -15,6 +15,11 @@
   const BIN_TIME = 15; // seconds the fight loser sits out
   const RED_TIME = 25; // seconds for a second yellow
   const PUNCH_TIME = 0.36;
+  // Skill moves (the SKILL button). 1-3 need the ball and beat slide tackles; 4 is a flip jump.
+  const TRICK = { RAINBOW: 1, ROULETTE: 2, ELASTICO: 3, FLIP: 4 };
+  const TRICK_TIME = [0, 0.6, 0.5, 0.42, 0.72];
+  const TRICK_NAME = ['', 'RAINBOW!', 'ROULETTE!', 'ELASTICO!', ''];
+  const TRICK_COLOR = ['', '#ff7ad9', '#7fe9ff', '#ffe94a', ''];
 
   // CPU tuning. react/dive are for the keeper, the rest for outfield players.
   const DIFF = {
@@ -36,7 +41,7 @@
       this.attract = !!o.attract;
       const ids = o.teams || [0, 1];
       const humans = o.humans || [null, null];
-      this.teams = [0, 1].map((i) => ({ idx: i, def: FS.TEAMS[ids[i]], human: humans[i], ctrl: null, ctrlAt: -1, chaser: null }));
+      this.teams = [0, 1].map((i) => ({ idx: i, def: FS.TEAMS[ids[i]], human: humans[i], ctrl: null, ctrlAt: -1, chaser: null, swapAt: -9, swapSeen: [] }));
       this.players = [];
       for (let t = 0; t < 2; t++) for (let s = 0; s < 4; s++) this.players.push(this.makePlayer(t, s));
       this.ball = {
@@ -47,7 +52,7 @@
       this.clock = this.duration;
       this.golden = false;
       this.score = [0, 0];
-      this.stats = [0, 1].map(() => ({ shots: 0, steals: 0, fights: 0, yellow: 0, red: 0, saves: 0 }));
+      this.stats = [0, 1].map(() => ({ shots: 0, steals: 0, fights: 0, yellow: 0, red: 0, saves: 0, skills: 0 }));
       this.items = [];
       this.itemT = 5;
       this.bigGoal = [0, 0]; // per goal side: 0 = left goal, 1 = right goal
@@ -76,6 +81,7 @@
         x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, dir, faceX: dir, faceY: 0, ix: 0, iy: 0, sprint: false,
         state: 'free', st: 0, anim: 0, moving: false, stamina: 1, tired: false, yellow: 0, binT: 0, binMax: 1,
         cdPunch: 0, cdSlide: 0, noBallT: 0, charging: false, charge: 0, hit: false, frozen: 0, holdT: 0, carryT: 0,
+        trick: 0, trT: 0, trX: 0, trY: 0, trS: 1, cdTrick: 0, dizzy: 0,
         eff: { turbo: 0, giant: 0, fuego: 0, fist: 0 },
         ai: { t: 0, react: 0, seen: 0, shotId: -1 },
       };
@@ -120,6 +126,8 @@
           p.vx *= 0.3; p.vy *= 0.3; p.vz = rand(30, 110); p.g = -60; p.life = rand(0.25, 0.5); p.s = rand(5, 10);
         } else if (kind === 'star') {
           p.vz = rand(120, 260); p.life = rand(0.5, 0.9); p.s = rand(5, 9);
+        } else if (kind === 'rainbow') {
+          p.vx = p.vy = p.vz = 0; p.g = 0; p.s = 7; p.life = 0.55;
         } else if (kind === 'spark') {
           p.vx *= 1.8; p.vy *= 1.8; p.s = rand(2, 4); p.life = rand(0.25, 0.5);
         }
@@ -137,6 +145,7 @@
         const h = this.homePos(p);
         p.x = h.x; p.y = h.y; p.z = 0; p.vx = p.vy = p.vz = 0;
         p.state = 'free'; p.charging = false; p.frozen = 0; p.noBallT = 0;
+        p.trick = 0; p.dizzy = 0;
         p.dir = p.faceX = p.team === 0 ? 1 : -1; p.faceY = 0;
       }
       const mine = this.players.filter((p) => p.team === team && p.state !== 'bin');
@@ -285,6 +294,32 @@
       else if (this.teams[t].ctrl && this.teams[t].ctrl.state === 'bin') this.teams[t].ctrl = null;
     }
 
+    // The switch button: nearest team-mate to the ball first; keep pressing to
+    // walk through the rest of the team.
+    swapCtrl(t) {
+      const team = this.teams[t];
+      const b = this.ball;
+      if (this.time - team.swapAt > 1.2 || !team.swapSeen.length) {
+        // A fresh press: line the team up nearest-first, the current player last.
+        const dist = (p) => hyp(p.x - b.x, p.y - b.y) + (p.state === 'down' ? 200 : 0);
+        team.swapSeen = this.players
+          .filter((p) => p.team === t && p.role !== 'gk' && p !== team.ctrl)
+          .sort((p, q) => dist(p) - dist(q));
+        if (team.ctrl) team.swapSeen.push(team.ctrl);
+      }
+      team.swapAt = this.time;
+      let best = null;
+      for (let i = 0; i < team.swapSeen.length && !best; i++) {
+        const p = team.swapSeen.shift();
+        team.swapSeen.push(p);
+        if (p.state !== 'bin' && p !== team.ctrl) best = p;
+      }
+      if (!best) return;
+      this.setCtrl(team, best);
+      this.puff('spark', best.x, best.y, 96, 6, '#ffffff');
+      FS.Audio.sfx('menu');
+    }
+
     assignChasers() {
       const b = this.ball;
       for (const team of this.teams) {
@@ -315,10 +350,8 @@
       p.ix = inp.mx;
       p.iy = inp.my;
       p.sprint = inp.sprint;
-      if (inp.jumpP && p.z <= 0) {
-        p.vz = 540;
-        FS.Audio.sfx('jump');
-      }
+      if (inp.jumpP) this.startTrick(p, inp.mx, inp.my);
+      if (p.trick && p.trick !== TRICK.FLIP) return; // busy showing off
       if (b.owner === p) {
         if (inp.shootP && !p.charging) {
           p.charging = true;
@@ -339,10 +372,105 @@
           if (this.canStrike(p)) this.shoot(p, 0.85, inp.my, 20, true);
           else if (p.cdSlide <= 0 && p.z <= 0) this.startSlide(p, inp.mx, inp.my);
         } else if (inp.passP) {
-          this.pickCtrl(p.team, p);
+          this.swapCtrl(p.team);
         } else if (inp.punchP && p.cdPunch <= 0) {
           this.startPunch(p);
         }
+      }
+    }
+
+    // ------------------------------------------------------------ skill moves
+    // With the ball: a rainbow flick (stick left or right), a roulette (stick up
+    // or down) or an elastico (stick released). Each is a short burst that
+    // slide tackles cannot stop and that leaves close defenders dizzy (slow, and
+    // unable to tackle, but they can still throw a punch).
+    // Without the ball: a flip jump.
+    startTrick(p, mx, my) {
+      if (p.trick || p.z > 0 || p.state !== 'free' || p.dizzy > 0) return false;
+      const b = this.ball;
+      if (b.owner !== p || p.role === 'gk') {
+        p.trick = TRICK.FLIP;
+        p.trT = 0;
+        p.vz = 540;
+        FS.Audio.sfx('jump');
+        return true;
+      }
+      if (p.cdTrick > 0) return false;
+      let dx = mx;
+      let dy = my;
+      const still = Math.abs(dx) + Math.abs(dy) < 0.25;
+      if (still) {
+        dx = p.dir;
+        dy = 0;
+      }
+      const l = hyp(dx, dy) || 1;
+      dx /= l;
+      dy /= l;
+      const k = still ? TRICK.ELASTICO : Math.abs(dy) > 0.6 ? TRICK.ROULETTE : TRICK.RAINBOW;
+      p.trick = k;
+      p.trT = 0;
+      p.trX = dx;
+      p.trY = dy;
+      p.trS = dy < 0 || (dy === 0 && p.y > H / 2) ? -1 : 1;
+      p.cdTrick = TRICK_TIME[k] + 0.9;
+      p.charging = false;
+      p.stamina = Math.max(0, p.stamina - 0.15);
+      this.say(TRICK_NAME[k], p.x, p.y, 104, TRICK_COLOR[k], 30);
+      this.puff('spark', p.x, p.y, 20, 10, TRICK_COLOR[k]);
+      FS.Audio.sfx('whoosh');
+      let beat = false;
+      for (const o of this.players) {
+        if (o.team === p.team || o.role === 'gk' || o.state !== 'free' || o.frozen > 0 || o.eff.giant > 0) continue;
+        if (hyp(o.x - p.x, o.y - p.y) > 64) continue;
+        o.dizzy = 0.6;
+        this.puff('star', o.x, o.y, 84, 3, '#ffe94a');
+        beat = true;
+      }
+      if (beat) this.ole(p);
+      return true;
+    }
+
+    ole(p) {
+      this.say('OLÉ!', p.x, p.y, 136, '#ffffff', 34);
+      this.excite = 1;
+      this.stats[p.team].skills++;
+    }
+
+    stepTrick(p, dt) {
+      p.trT += dt;
+      if (p.trick === TRICK.FLIP) {
+        if (p.state !== 'free' || (p.z <= 0 && p.trT > 0.1)) p.trick = 0;
+        return;
+      }
+      if (p.state !== 'free' || this.ball.owner !== p || p.trT >= TRICK_TIME[p.trick]) {
+        p.trick = 0;
+        return;
+      }
+      p.ix = p.trX;
+      p.iy = p.trY;
+      p.sprint = false;
+      const b = this.ball;
+      if (p.trick === TRICK.RAINBOW) this.puff('rainbow', b.x, b.y, b.z, 1);
+      else if (Math.random() < dt * 60) this.puff('spark', b.x, b.y, b.z + 6, 1, TRICK_COLOR[p.trick]);
+    }
+
+    // Where the ball is while its owner does a trick.
+    trickBall(o, b) {
+      const u = clamp(o.trT / TRICK_TIME[o.trick], 0, 1);
+      if (o.trick === TRICK.RAINBOW) {
+        // Heel it up behind, over the head, down in front.
+        b.x = o.x + o.trX * lerp(-16, 34, u);
+        b.y = o.y + o.trY * lerp(-8, 16, u) + 2;
+        b.z = o.z + Math.sin(Math.PI * u) * (o.eff.giant > 0 ? 122 : 86);
+      } else if (o.trick === TRICK.ROULETTE) {
+        const a = u * FS.TAU;
+        b.x = o.x + Math.cos(a) * 17 * o.dir;
+        b.y = o.y + Math.sin(a) * 9 * o.trS + 2;
+        b.z = o.z;
+      } else if (o.trick === TRICK.ELASTICO) {
+        b.x = o.x + o.trX * 16;
+        b.y = o.y + Math.sin(Math.PI * 2 * u) * 20 * o.trS + 2;
+        b.z = o.z;
       }
     }
 
@@ -464,6 +592,7 @@
     }
 
     startSlide(p, mx, my) {
+      if (p.dizzy > 0) return;
       let dx = mx;
       let dy = my;
       if (Math.abs(dx) + Math.abs(dy) < 0.2) {
@@ -487,6 +616,13 @@
       if (!o || o.team === p.team || o.role === 'gk' || o.z > 22) return;
       if (hyp(o.x - p.x, o.y - p.y) > 30) return;
       p.hit = true;
+      if (o.trick && o.trick !== TRICK.FLIP) {
+        // Skilled past: the tackler slides through thin air.
+        p.dizzy = 0.8;
+        this.puff('star', p.x, p.y, 60, 3, '#ffe94a');
+        this.ole(o);
+        return;
+      }
       if (o.eff.giant > 0) {
         this.knock(p, 0.8, -p.vx * 0.4, -p.vy * 0.4);
         this.say('BONK!', p.x, p.y, 70, '#7cff6b', 30);
@@ -510,6 +646,7 @@
         b.vx = rand(-90, 90); b.vy = rand(-90, 90); b.vz = 170;
       }
       p.state = 'down'; p.st = dur; p.vx = vx || 0; p.vy = vy || 0; p.vz = 200; p.z = Math.max(p.z, 1);
+      p.trick = 0;
       p.charging = false; p.noBallT = Math.max(p.noBallT, dur);
       this.puff('star', p.x, p.y, 70, 4, '#ffe94a');
     }
@@ -562,6 +699,8 @@
       }
       if (this.ball.owner === p) sp *= 0.9;
       if (p.charging) sp *= 0.5;
+      if (p.trick && p.trick !== TRICK.FLIP) sp *= 1.6;
+      if (p.dizzy > 0) sp *= 0.3;
       return sp;
     }
 
@@ -573,7 +712,8 @@
         }
         return;
       }
-      p.cdPunch -= dt; p.cdSlide -= dt; p.noBallT -= dt;
+      p.cdPunch -= dt; p.cdSlide -= dt; p.noBallT -= dt; p.cdTrick -= dt;
+      if (p.dizzy > 0) p.dizzy -= dt;
       const e = p.eff;
       if (e.turbo > 0) e.turbo -= dt;
       if (e.giant > 0) e.giant -= dt;
@@ -597,12 +737,14 @@
         else this.aiOutfield(p, dt);
       }
       if (this.ball.owner !== p) p.charging = false;
+      if (p.trick) this.stepTrick(p, dt);
 
       let sp = 0;
       let acc = this.venue.grip;
       switch (p.state) {
         case 'free':
           sp = this.speedOf(p, dt);
+          if (p.trick && p.trick !== TRICK.FLIP) acc = Math.max(acc, 14); // tricks bite even on wet ground
           break;
         case 'kick':
           p.st -= dt;
@@ -837,8 +979,16 @@
       p.ix = vx / l;
       p.iy = vy / l;
       p.sprint = nd > 110;
-      // Hop over a slide tackle.
-      if (near && near.state === 'slide' && nd < 64 && p.z <= 0 && Math.random() < 7 * dt) p.vz = 500;
+      if (p.trick) return;
+      // Skill past a slide tackle, or a defender who is right on top of you.
+      if (near && near.role !== 'gk' && p.z <= 0) {
+        const sliding = near.state === 'slide' && nd < 64;
+        if (sliding ? Math.random() < 7 * dt : nd < 56 && near.state === 'free' && Math.random() < 0.45 * dt) {
+          const feint = Math.random() < 0.3; // no stick: an elastico straight ahead
+          if (!this.startTrick(p, feint ? 0 : p.ix, feint ? 0 : p.iy) && sliding) p.vz = 500;
+          if (p.trick) return;
+        }
+      }
 
       if (p.ai.t > 0) return;
       p.ai.t = D.dec * rand(0.7, 1.3);
@@ -999,6 +1149,7 @@
         b.x = o.x + o.faceX * reach;
         b.y = o.y + o.faceY * 10 + 2;
         b.z = o.z + (o.role === 'gk' ? 36 : 0);
+        if (o.trick && o.trick !== TRICK.FLIP) this.trickBall(o, b);
         b.vx = o.vx; b.vy = o.vy; b.vz = 0;
         if (this.phase !== 'play') return;
         o.carryT += dt;
@@ -1355,6 +1506,8 @@
   Match.BIN_TIME = BIN_TIME;
   Match.RED_TIME = RED_TIME;
   Match.PUNCH_TIME = PUNCH_TIME;
+  Match.TRICK = TRICK;
+  Match.TRICK_TIME = TRICK_TIME;
   FS.Match = Match;
   FS.DIFF = DIFF;
 })();

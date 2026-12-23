@@ -142,7 +142,7 @@
     dim(ctx, 0.5);
     const pop = FS.easeOutBack(Math.min(1, app.t / 0.5));
     logo(ctx, 640, 250, pop, app.t);
-    txt(ctx, 'JUMP.  PUNCH.  DIVE.  SCORE.', 640, 455, 34, '#ffffff', { italic: true });
+    txt(ctx, 'SKILL.  PUNCH.  DIVE.  SCORE.', 640, 455, 34, '#ffffff', { italic: true });
     txt(ctx, 'Street soccer where the loser of every fight goes to the sin bin', 640, 498, 18, 'rgba(255,255,255,0.85)', { stroke: false, font: SANS });
     if (Math.floor(app.t * 2) % 2 === 0) txt(ctx, touch() ? 'TAP TO PLAY' : 'PRESS  ENTER', 640, 568, 46, '#ffe600', { italic: true });
     button(ctx, 'online', touch() ? 'PLAY A FRIEND ONLINE' : 'PLAY A FRIEND ONLINE  ·  O', '#5cc8ff', '#111111', 26);
@@ -246,10 +246,11 @@
       ['🧱', 'Cage football: walls are in play, there are no throw-ins.'],
       ['🎁', 'Crates drop from the sky: fireball, freeze, chicken ball...'],
       ['⚽', 'Hold shoot to charge. Up/down aims at a corner.'],
+      ['🌈', 'Skill moves beat slide tackles. A punch beats a skill move.'],
     ];
     rules.forEach((r, i) => {
-      R.emoji(ctx, r[0], 698, 506 + i * 32, 20);
-      txt(ctx, r[1], 724, 506 + i * 32, 16, '#ffffff', { stroke: false, align: 'left', font: SANS });
+      R.emoji(ctx, r[0], 698, 500 + i * 29, 19);
+      txt(ctx, r[1], 724, 500 + i * 29, 16, '#ffffff', { stroke: false, align: 'left', font: SANS });
     });
   };
 
@@ -345,9 +346,9 @@
       ['Move', 'W A S D' + (two ? '' : ' / arrows'), two ? 'Arrow keys' : 'Stick / d-pad'],
       ['Shoot (hold to charge)', 'J', two ? ', (comma)' : 'X'],
       ['No ball: slide tackle · ball in air: volley', 'J', two ? ',' : 'X'],
-      ['Pass · no ball: switch player', 'K', two ? '. (period)' : 'Y'],
+      ['Pass · defending: switch player', 'K', two ? '. (period)' : 'Y'],
       ['PUNCH (starts a fight)', 'L', two ? '/ (slash)' : 'B'],
-      ['Jump (dodge tackles, headers)', 'Space', two ? 'Right Shift' : 'A'],
+      ['Skill move · no ball: flip jump', 'Space', two ? 'Right Shift' : 'A'],
       ['Sprint', 'Left Shift', two ? 'Enter' : 'RB / RT'],
     ];
     rows.forEach((r, i) => {
@@ -370,9 +371,9 @@
       const tips = [
         ['Left thumb', 'Move. Push all the way to sprint.'],
         ['SHOOT', 'Hold to charge, aim up or down. No ball: slide tackle. Ball in the air: volley.'],
-        ['PASS', 'Pass. Without the ball: switch player.'],
+        ['PASS', 'Pass. Defending it becomes SWITCH: tap again to go round your team.'],
         ['PUNCH', 'Starts a fight. Loser sits out, winner gets a yellow.'],
-        ['JUMP', 'Hop over tackles and win headers.'],
+        ['SKILL', 'Rainbow flick. Stick up or down: roulette. Thumb off the stick: elastico. No ball: flip jump.'],
         ['In a fight', 'Tap anywhere as fast as you can.'],
       ];
       tips.forEach((r, i) => {
@@ -419,16 +420,16 @@
     txt(ctx, '–', 640, 262, 70, '#ffffff', { stroke: false });
 
     const rows = [
-      ['Shots', 'shots'], ['Keeper saves', 'saves'], ['Steals', 'steals'], ['Fights won', 'fights'], ['Yellow cards', 'yellow'], ['Red cards', 'red'],
+      ['Shots', 'shots'], ['Keeper saves', 'saves'], ['Steals', 'steals'], ['Defenders skilled', 'skills'], ['Fights won', 'fights'], ['Yellow cards', 'yellow'], ['Red cards', 'red'],
     ];
     ctx.fillStyle = 'rgba(10,10,18,0.85)';
     rr(ctx, 250, 350, 780, 250, 14);
     ctx.fill();
     rows.forEach((r, i) => {
-      const y = 378 + i * 38;
+      const y = 374 + i * 34;
       if (i % 2 === 0) {
         ctx.fillStyle = 'rgba(255,255,255,0.06)';
-        ctx.fillRect(262, y - 17, 756, 34);
+        ctx.fillRect(262, y - 16, 756, 32);
       }
       txt(ctx, String(m.stats[0][r[1]]), 415, y, 26, '#ffffff', { stroke: false });
       txt(ctx, r[0], 640, y, 18, 'rgba(255,255,255,0.75)', { stroke: false, font: SANS });

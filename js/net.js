@@ -8,7 +8,7 @@
 // run it headless.
 (function () {
   const FS = window.FS;
-  const VERSION = 1; // bump when the messages change
+  const VERSION = 2; // bump when the messages change
   const PREFIX = 'fight-soccer-v' + VERSION + '-';
   const SEND_EVERY = 1 / 30;
   const KEYS = ['shoot', 'pass', 'punch', 'jump'];
@@ -80,10 +80,11 @@
         (p.moving ? 1 : 0) | (p.tired ? 2 : 0) | (p.charging ? 4 : 0),
         r2(p.stamina), p.yellow, r1(p.binT), r1(p.binMax), r2(p.charge), r2(p.frozen),
         r1(p.eff.turbo), r1(p.eff.giant), r1(p.eff.fuego), r1(p.eff.fist),
+        p.trick, r2(p.trT), p.dizzy > 0 ? r1(p.dizzy) : 0,
       ]),
       b: [r1(b.x), r1(b.y), r1(b.z), Math.round(b.vx), b.fire ? 1 : 0, r2(b.chicken), r2(b.spin), idx(b.owner)],
       it: m.items.map((i) => [i.type, r1(i.x), r1(i.y), r1(i.z), r2(i.t)]),
-      st: m.stats.map((q) => [q.shots, q.steals, q.fights, q.yellow, q.red, q.saves]),
+      st: m.stats.map((q) => [q.shots, q.steals, q.fights, q.yellow, q.red, q.saves, q.skills]),
     };
     if (m.banner) s.bn = [m.banner.txt, m.banner.color, r2(m.banner.t), m.banner.dur, m.banner.team];
     if (m.goalInfo) s.gi = [m.goalInfo.team, m.goalInfo.name, m.goalInfo.own ? 1 : 0];
@@ -162,6 +163,9 @@
       p.eff.giant = a[15];
       p.eff.fuego = a[16];
       p.eff.fist = a[17];
+      p.trick = a[18];
+      p.trT = a[19];
+      p.dizzy = a[20];
     }
     const b = m.ball;
     aim(b, s.b[0], s.b[1], s.b[2], snap);
@@ -173,7 +177,7 @@
     m.items = s.it.map((i) => ({ type: i[0], x: i[1], y: i[2], z: i[3], t: i[4] }));
     for (let t = 0; t < 2; t++) {
       const q = s.st[t];
-      m.stats[t] = { shots: q[0], steals: q[1], fights: q[2], yellow: q[3], red: q[4], saves: q[5] };
+      m.stats[t] = { shots: q[0], steals: q[1], fights: q[2], yellow: q[3], red: q[4], saves: q[5], skills: q[6] };
     }
     m.banner = s.bn ? { txt: s.bn[0], color: s.bn[1], t: s.bn[2], dur: s.bn[3], team: s.bn[4] } : null;
     m.goalInfo = s.gi ? { team: s.gi[0], name: s.gi[1], own: !!s.gi[2] } : null;

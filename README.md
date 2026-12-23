@@ -17,14 +17,14 @@ Arcade street soccer where you can also jump, punch and dive. Land a punch and t
 | Without the ball: slide tackle. Ball in the air: volley or bicycle kick | J | , | X |
 | Pass. Without the ball: switch player | K | . | Y |
 | **Punch** (starts a fight) | L | / | B |
-| Jump (hop tackles, win headers) | Space | Right Shift | A |
+| **Skill move**. Without the ball: flip jump | Space | Right Shift | A |
 | Sprint | Left Shift | Enter | RB / RT |
 
 `P` pauses, `M` mutes, `Q` quits to the menu from the pause screen.
 
 ## On a phone
 
-The game has touch controls: a thumb stick appears wherever your left thumb lands (push it all the way to sprint), and SHOOT, PASS, PUNCH and JUMP sit under your right thumb. Menus are tappable, and in a fight you tap anywhere to mash. Hold the phone sideways.
+The game has touch controls: a thumb stick appears wherever your left thumb lands (push it all the way to sprint), and SHOOT, PASS, PUNCH and SKILL sit under your right thumb. When your team does not have the ball, SHOOT becomes TACKLE and PASS becomes SWITCH. Menus are tappable, and in a fight you tap anywhere to mash. Hold the phone sideways.
 
 Open the online link above in Safari or Chrome, then use **Share → Add to Home Screen**: it then opens full screen with its own icon, like an app. It needs an internet connection each time it starts. On one phone it is you against the CPU; to play a friend, see the next section.
 
@@ -45,6 +45,23 @@ How it works, and what to expect:
 - It works best with both players on Wi-Fi. Some mobile networks block direct links.
 - If either player's game goes to the background (a phone call, switching apps), the match waits. After 30 seconds of silence it ends.
 - Either player can pause; it pauses for both.
+- Both players need the same version of the game. After an update, both reload the page; otherwise the code is not found.
+
+## Skill moves
+
+Press the skill button while you have the ball. Which move you get depends on the stick:
+
+| Stick | Move | What it does |
+| --- | --- | --- |
+| Left or right | **Rainbow flick** | The ball goes over your head on a rainbow while you burst forward |
+| Up or down | **Roulette** | A spin away to that side |
+| Released | **Elastico** | A feint and a burst straight ahead |
+
+Every move is a short burst that a slide tackle cannot stop, and it leaves any defender right next to you dizzy for a moment (an OLÉ). A punch still lands on a player who is showing off. Moves cost a little stamina and need about a second between them. The CPU uses them too.
+
+Without the ball the same button is a flip jump: it hops slide tackles and sets up a bicycle kick.
+
+**Switching player:** when you are defending, the pass button switches you to the team-mate nearest the ball. Press it again straight away to go round the rest of your team.
 
 ## Street rules
 

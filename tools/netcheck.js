@@ -58,6 +58,7 @@ for (let i = 0; i < N; i++) {
       const q = guest.players[k];
       if (p.state !== q.state) fail('player ' + k + ' state: host ' + p.state + ', guest ' + q.state);
       near(p.yellow, q.yellow, 0, 'player ' + k + ' yellow');
+      near(p.trick, q.trick, 0, 'player ' + k + ' skill move');
       near(p.binT, q.binT, 0.06, 'player ' + k + ' bin timer');
       near(p.eff.giant, q.eff.giant, 0.06, 'player ' + k + ' giant');
       near(p.x, q._tx, 0.06, 'player ' + k + ' x');

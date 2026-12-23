@@ -434,6 +434,7 @@
   }
 
   let cls = '';
+  let defCls = false;
   function render() {
     // Tells the page's CSS when to show the touch buttons.
     const want = App.state === 'match' ? (App.paused || App.match.done ? 'match' : 'match play') : '';
@@ -442,6 +443,13 @@
       bl.toggle('match', want !== '');
       bl.toggle('play', want === 'match play');
       cls = want;
+    }
+    if (want) {
+      // Touch button labels: SHOOT/PASS with the ball, TACKLE/SWITCH without.
+      const m = App.match;
+      const mine = m.teams[m.net ? m.net.side : 0].ctrl;
+      const def = !mine || m.ball.owner !== mine;
+      if (def !== defCls) document.body.classList.toggle('def', (defCls = def));
     }
     ctx.setTransform(App.k, 0, 0, App.k, 0, 0);
     switch (App.state) {

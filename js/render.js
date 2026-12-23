@@ -135,6 +135,10 @@
       case 'dive': fa = [-5, 0]; fb = [5, 2]; ha = [-5, -86]; hb = [6, -84]; break;
       case 'cheer': ha = [-13, -80]; hb = [13, -80]; break;
       case 'jump': fa = [-7, -6]; fb = [8, -10]; ha = [-12, -62]; hb = [12, -62]; break;
+      case 'tuck': fa = [-3, -16]; fb = [7, -18]; ha = [-4, -34]; hb = [9, -34]; break;
+      case 'flick': fa = [5, 0]; fb = [-17, -20]; ha = [-15, -48]; hb = [15, -56]; lean = 0.3; break;
+      case 'spin': fa = [-8, 0]; fb = [9, -5]; ha = [-17, -46]; hb = [17, -46]; break;
+      case 'feint': fa = [-12, 0]; fb = [13, -3]; ha = [-15, -40]; hb = [13, -48]; lean = -0.12; break;
       case 'hold': ha = [9, -41]; hb = [13, -41]; break;
       case 'sit': fa = [8, -14]; fb = [12, -14]; ha = [-2, -30]; hb = [6, -30]; break;
     }
@@ -276,6 +280,7 @@
       case 'kick': return 'kick';
       case 'celebrate': return 'cheer';
     }
+    if (p.trick) return ['', 'flick', 'spin', 'feint', 'tuck'][p.trick];
     if (p.z > 4) return 'jump';
     if (p.charging) return 'charge';
     if (m.ball.owner === p && p.role === 'gk') return 'hold';
@@ -323,6 +328,15 @@
     } else if (pose === 'dive') {
       ctx.translate(-26, -16);
       ctx.rotate(1.2);
+    } else if (pose === 'tuck') {
+      // Flip jump: one full somersault while in the air.
+      ctx.translate(0, -40);
+      ctx.rotate(clamp(p.trT / FS.Match.TRICK_TIME[4], 0, 1) * TAU);
+      ctx.translate(0, 40);
+    } else if (pose === 'spin') {
+      // Roulette: squash the figure sideways so it reads as a full turn.
+      const c = Math.cos(clamp(p.trT / FS.Match.TRICK_TIME[2], 0, 1) * TAU);
+      ctx.scale(Math.abs(c) < 0.12 ? (c < 0 ? -0.12 : 0.12) : c, 1);
     }
     const el = FS.Match.PUNCH_TIME - p.st;
     figure(ctx, { look: p.look, kit: kitOf(p, def), pose, a: p.anim, t: m.time, seed: p.seed, gk: p.role === 'gk', ext: el > 0.08 && el < 0.27, angry: pose === 'punch' });
@@ -340,7 +354,7 @@
       ctx.lineTo(g.x - 2 * s, fy - 52 * s);
       ctx.stroke();
     }
-    if (p.state === 'down') {
+    if (p.state === 'down' || p.dizzy > 0) {
       for (let i = 0; i < 3; i++) {
         const a = m.time * 6 + (i * TAU) / 3;
         txt(ctx, '★', g.x + Math.cos(a) * 16 * s, fy - 30 * s + Math.sin(a) * 5 * s, 14 * s, '#ffe94a', { lw: 2 });
@@ -645,6 +659,19 @@
           ctx.globalAlpha = k;
           txt(ctx, '★', g.x, g.y, s * 2.4, p.c, { lw: 2 });
           break;
+        case 'rainbow': {
+          // Four stacked dots per puff; a run of them reads as a rainbow ribbon.
+          ctx.globalAlpha = Math.min(1, k * 1.8);
+          const bands = ['#ff3b3b', '#ffd23b', '#3bdc6a', '#3b9bff'];
+          for (let i = 0; i < 4; i++) {
+            const q = pr(p.x, clamp(p.y, 0, H), p.z + (1.5 - i) * 5);
+            ctx.fillStyle = bands[i];
+            ctx.beginPath();
+            ctx.arc(q.x, q.y, s * 0.5, 0, TAU);
+            ctx.fill();
+          }
+          break;
+        }
         default:
           ctx.globalAlpha = k;
           ctx.fillStyle = p.c;
@@ -733,10 +760,10 @@
     ctx.fill();
     const two = m.teams[1].human !== null && !m.net;
     if (two) {
-      txt(ctx, 'P1  WASD move · J shoot/slide · K pass · L punch · SPACE jump · L-SHIFT sprint', 640, 678, 12.5, PCOL[0], { stroke: false, font: 'Arial, sans-serif' });
-      txt(ctx, 'P2  ARROWS move · , shoot/slide · . pass · / punch · R-SHIFT jump · ENTER sprint', 640, 697, 12.5, PCOL[1], { stroke: false, font: 'Arial, sans-serif' });
+      txt(ctx, 'P1  WASD move · J shoot/slide · K pass/switch · L punch · SPACE skill · L-SHIFT sprint', 640, 678, 12.5, PCOL[0], { stroke: false, font: 'Arial, sans-serif' });
+      txt(ctx, 'P2  ARROWS move · , shoot/slide · . pass/switch · / punch · R-SHIFT skill · ENTER sprint', 640, 697, 12.5, PCOL[1], { stroke: false, font: 'Arial, sans-serif' });
     } else {
-      txt(ctx, 'WASD move · J shoot (hold) / slide tackle · K pass / switch · L PUNCH · SPACE jump · SHIFT sprint', 640, 678, 13, '#ffffff', { stroke: false, font: 'Arial, sans-serif' });
+      txt(ctx, 'WASD move · J shoot (hold) / slide tackle · K pass / switch player · L PUNCH · SPACE skill move · SHIFT sprint', 640, 678, 13, '#ffffff', { stroke: false, font: 'Arial, sans-serif' });
       txt(ctx, 'P pause · M mute', 640, 697, 12, 'rgba(255,255,255,0.6)', { stroke: false, font: 'Arial, sans-serif' });
     }
   }
