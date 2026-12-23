@@ -26,9 +26,25 @@ Arcade street soccer where you can also jump, punch and dive. Land a punch and t
 
 The game has touch controls: a thumb stick appears wherever your left thumb lands (push it all the way to sprint), and SHOOT, PASS, PUNCH and JUMP sit under your right thumb. Menus are tappable, and in a fight you tap anywhere to mash. Hold the phone sideways.
 
-Open the online link above in Safari or Chrome, then use **Share → Add to Home Screen**: it then opens full screen with its own icon, like an app. It needs an internet connection each time it starts. Touch play is one player; two players still needs a keyboard or gamepads.
+Open the online link above in Safari or Chrome, then use **Share → Add to Home Screen**: it then opens full screen with its own icon, like an app. It needs an internet connection each time it starts. On one phone it is you against the CPU; to play a friend, see the next section.
 
 The online copy is this repository's `main` branch served by GitHub Pages, so pushing to `main` updates it a minute or two later.
+
+## Play a friend online
+
+Each player uses their own phone or computer.
+
+1. One of you taps **PLAY A FRIEND ONLINE**, then **HOST**. A 4-digit code appears. Keep that screen open.
+2. The other taps **PLAY A FRIEND ONLINE**, then **JOIN**, and types the code. (The host can also send a link that joins straight away.)
+3. The host picks the street and match length, each of you picks a crew, and the host kicks off.
+
+How it works, and what to expect:
+
+- The host's device runs the match and sends it to the other one about 30 times a second. Whoever joins sends only their button presses, so they feel a slight delay. Swap who hosts if that seems unfair.
+- The two devices talk directly to each other. The free public [PeerJS](https://peerjs.com) server is used to introduce them and, when a direct link is not possible, to relay. Nothing is stored and there are no accounts. If that server is down, online play is too.
+- It works best with both players on Wi-Fi. Some mobile networks block direct links.
+- If either player's game goes to the background (a phone call, switching apps), the match waits. After 30 seconds of silence it ends.
+- Either player can pause; it pauses for both.
 
 ## Street rules
 
@@ -63,11 +79,14 @@ js/touch.js       phone controls: thumb stick and buttons
 js/data.js        crews, streets, power-ups (edit names and colours here)
 js/audio.js       synthesised sound effects and music
 js/game.js        the match: players, ball, CPU brains, fights, sin bin, cards
+js/net.js         online play: connecting, snapshots from the host, controls from the guest
+js/vendor/        PeerJS 1.5.5 (MIT), loaded only when you open the online screen
 js/venues.js      the three painted backdrops
 js/render.js      players, ball, HUD, fight cutscene
 js/ui.js          title, setup, pause, full-time screens
 js/main.js        screen flow and the game loop
 tools/smoke.js    plays CPU-vs-CPU matches with no browser, as a sanity check
+tools/netcheck.js sends a whole match through the online snapshot code with no browser
 DESIGN.md         the brainstorm: ideas, what is in, what could come next
 ```
 

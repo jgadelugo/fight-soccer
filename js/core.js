@@ -91,6 +91,7 @@
   const Input = (FS.Input = {
     p: [blank(), blank()],
     solo: true, // one human: arrow keys also move player 1
+    remote: null, // online host: player 2's controls arrive over the network (js/net.js)
     menu: { up: false, down: false, left: false, right: false, ok: false, back: false, pause: false, mute: false, quit: false },
     hasPad: [false, false],
   });
@@ -102,6 +103,21 @@
     for (let i = 0; i < 2; i++) {
       const m = MAPS[i];
       const s = Input.p[i];
+      const far = Input.remote;
+      if (i === 1 && far) {
+        s.mx = far.mx;
+        s.my = far.my;
+        s.sprint = far.sprint;
+        for (const k of ['shoot', 'pass', 'punch', 'jump']) {
+          s[k] = far[k];
+          if (far.edge[k]) {
+            s[k + 'P'] = true;
+            far.edge[k] = false;
+          }
+        }
+        Input.hasPad[1] = false;
+        continue;
+      }
       let mx = 0;
       let my = 0;
       const solo = i === 0 && Input.solo;

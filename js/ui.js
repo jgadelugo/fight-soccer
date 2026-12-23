@@ -21,13 +21,34 @@
     mute: [770, 560, 210, 64],
     rematch: [360, 622, 270, 66],
     menu: [650, 622, 270, 66],
+    online: [420, 616, 440, 54],
+    host: [190, 250, 420, 200],
+    join: [670, 250, 420, 200],
+    share: [440, 492, 400, 62],
+    okay: [520, 470, 240, 66],
+    del: [880, 122, 150, 106],
+  };
+  // The join screen's number pad: two rows of five.
+  UI.PAD = { x: 162, y: 262, w: 180, h: 112, gap: 14, keys: '1234567890' };
+  UI.keyAt = function (x, y) {
+    if (UI.hit('del', x, y)) return 'del';
+    const p = UI.PAD;
+    for (let i = 0; i < 10; i++) {
+      const kx = p.x + (i % 5) * (p.w + p.gap);
+      const ky = p.y + Math.floor(i / 5) * (p.h + p.gap);
+      if (x >= kx && x <= kx + p.w && y >= ky && y <= ky + p.h) return p.keys[i];
+    }
+    return null;
+  };
+  UI.canShare = function () {
+    return location.protocol !== 'file:' && !!(navigator.share || (navigator.clipboard && navigator.clipboard.writeText));
   };
   UI.ROW = { x: 60, y: 112, w: 560, h: 52, gap: 62 };
   UI.hit = function (name, x, y) {
     const b = UI.BTN[name];
     return x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3];
   };
-  function button(ctx, name, label, fill, fg) {
+  function button(ctx, name, label, fill, fg, size) {
     const b = UI.BTN[name];
     ctx.fillStyle = 'rgba(0,0,0,0.5)';
     rr(ctx, b[0] + 3, b[1] + 5, b[2], b[3], 14);
@@ -38,9 +59,25 @@
     ctx.strokeStyle = '#111111';
     ctx.lineWidth = 4;
     ctx.stroke();
-    txt(ctx, label, b[0] + b[2] / 2, b[1] + b[3] / 2 + 1, 30, fg, { italic: true, stroke: false });
+    txt(ctx, label, b[0] + b[2] / 2, b[1] + b[3] / 2 + 1, size || 30, fg, { italic: true, stroke: false });
   }
   const touch = () => !!(FS.Touch && FS.Touch.on);
+  // Centred text, wrapped at about `max` characters a line.
+  function para(ctx, text, x, y, size, color, max) {
+    const lines = [];
+    let line = '';
+    for (const w of text.split(' ')) {
+      if (line && (line + ' ' + w).length > max) {
+        lines.push(line);
+        line = w;
+      } else {
+        line = line ? line + ' ' + w : w;
+      }
+    }
+    lines.push(line);
+    lines.forEach((l, i) => txt(ctx, l, x, y + i * size * 1.35, size, color, { stroke: false, font: SANS }));
+    return y + lines.length * size * 1.35;
+  }
 
   function dim(ctx, a) {
     ctx.fillStyle = 'rgba(8,6,16,' + a + ')';
@@ -107,8 +144,9 @@
     logo(ctx, 640, 250, pop, app.t);
     txt(ctx, 'JUMP.  PUNCH.  DIVE.  SCORE.', 640, 455, 34, '#ffffff', { italic: true });
     txt(ctx, 'Street soccer where the loser of every fight goes to the sin bin', 640, 498, 18, 'rgba(255,255,255,0.85)', { stroke: false, font: SANS });
-    if (Math.floor(app.t * 2) % 2 === 0) txt(ctx, touch() ? 'TAP TO PLAY' : 'PRESS  ENTER', 640, 580, 46, '#ffe600', { italic: true });
-    txt(ctx, 'live CPU match playing behind this screen  ·  M to mute', 640, 690, 14, 'rgba(255,255,255,0.55)', { stroke: false, font: SANS });
+    if (Math.floor(app.t * 2) % 2 === 0) txt(ctx, touch() ? 'TAP TO PLAY' : 'PRESS  ENTER', 640, 568, 46, '#ffe600', { italic: true });
+    button(ctx, 'online', touch() ? 'PLAY A FRIEND ONLINE' : 'PLAY A FRIEND ONLINE  ·  O', '#5cc8ff', '#111111', 26);
+    txt(ctx, 'live CPU match playing behind this screen  ·  M to mute', 640, 696, 14, 'rgba(255,255,255,0.55)', { stroke: false, font: SANS });
   };
 
   function teamCard(ctx, def, x, y, w, label, color, dir, t) {
@@ -142,22 +180,25 @@
     ctx.drawImage(FS.Venues.get(vkey), 0, 0, FS.W, FS.H);
     dim(ctx, 0.62);
     txt(ctx, 'SET UP THE MATCH', 640, 52, 54, '#ffe600', { italic: true });
-    button(ctx, 'back', '◀ BACK', '#2a2a3a', '#ffffff');
-    button(ctx, 'kick', 'KICK OFF ▶', '#ffe600', '#111111');
+    const net = c.mode === 2;
+    const guest = net && FS.Net.role === 'guest';
+    button(ctx, 'back', net ? '◀ LEAVE' : '◀ BACK', '#2a2a3a', '#ffffff');
+    if (!guest) button(ctx, 'kick', 'KICK OFF ▶', '#ffe600', '#111111');
+    else txt(ctx, 'YOUR FRIEND KICKS OFF' + '.'.repeat(1 + (Math.floor(app.t * 2) % 3)), 1220, 52, 20, '#ffffff', { stroke: false, align: 'right' });
 
-    const two = c.mode === 1;
+    const two = c.mode !== 0;
     const rows = [
-      ['MODE', two ? '2 PLAYERS  ·  same keyboard' : '1 PLAYER  vs  CPU'],
+      ['MODE', net ? 'ONLINE  ·  against your friend' : two ? '2 PLAYERS  ·  same keyboard' : '1 PLAYER  vs  CPU'],
       ['STREET', v.name],
-      ['P1 CREW', FS.TEAMS[c.t1].full],
-      [two ? 'P2 CREW' : 'CPU CREW', FS.TEAMS[c.t2].full],
+      [net ? (guest ? 'THEIR CREW' : 'YOUR CREW') : 'P1 CREW', FS.TEAMS[c.t1].full],
+      [net ? (guest ? 'YOUR CREW' : 'THEIR CREW') : two ? 'P2 CREW' : 'CPU CREW', FS.TEAMS[c.t2].full],
       ['CPU LEVEL', two ? '—' : UI.DIFFS[c.diff].toUpperCase()],
       ['LENGTH', Math.floor(UI.LENS[c.len] / 60) + ':' + String(UI.LENS[c.len] % 60).padStart(2, '0')],
     ];
     rows.forEach((r, i) => {
       const y = 112 + i * 62;
       const sel = app.row === i;
-      const off = i === 4 && two;
+      const off = (i === 4 && two) || (net && i === 0) || (guest && i !== 3);
       ctx.fillStyle = sel ? 'rgba(255,230,0,0.95)' : 'rgba(10,10,18,0.85)';
       rr(ctx, 60, y, 560, 52, 10);
       ctx.fill();
@@ -170,8 +211,10 @@
         txt(ctx, '▶', 596 + w, y + 27, 22, '#111111', { stroke: false });
       }
     });
-    const hint = touch() ? 'Tap a row to change it (left side goes back), then KICK OFF' : 'W/S choose · A/D change · ENTER kick off · ESC back';
-    txt(ctx, hint, 340, 502, 15, 'rgba(255,255,255,0.8)', { stroke: false, font: SANS });
+    let hint = touch() ? 'Tap a row to change it (left side goes back), then KICK OFF' : 'W/S choose · A/D change · ENTER kick off · ESC back';
+    if (guest) hint = 'Your friend is setting up the match. ' + (touch() ? 'Tap YOUR CREW' : 'Press A/D') + ' to change your crew.';
+    else if (net) hint = 'Connected! Your friend sees this screen and picks their own crew.';
+    txt(ctx, hint, 340, 502, 15, net ? '#6dfc9a' : 'rgba(255,255,255,0.8)', { stroke: false, font: SANS });
 
     // Street preview.
     ctx.fillStyle = '#ffffff';
@@ -187,9 +230,9 @@
     txt(ctx, v.name + '  ·  ' + v.sub, 684, 374, 24, '#ffffff', { stroke: false, align: 'left' });
     txt(ctx, v.blurb + '.  ' + v.surface + '.', 684, 402, 14, 'rgba(255,255,255,0.8)', { stroke: false, align: 'left', font: SANS });
 
-    teamCard(ctx, FS.TEAMS[c.t1], 60, 524, 270, 'P1', R.PCOL[0], 1, app.t);
+    teamCard(ctx, FS.TEAMS[c.t1], 60, 524, 270, net ? (guest ? 'FRIEND' : 'YOU') : 'P1', R.PCOL[0], 1, app.t);
     txt(ctx, 'VS', 340 + 5, 612, 44, '#ffffff', { italic: true });
-    teamCard(ctx, FS.TEAMS[c.t2], 360, 524, 260, two ? 'P2' : 'CPU', two ? R.PCOL[1] : '#ffffff', -1, app.t);
+    teamCard(ctx, FS.TEAMS[c.t2], 360, 524, 260, net ? (guest ? 'YOU' : 'FRIEND') : two ? 'P2' : 'CPU', two ? R.PCOL[1] : '#ffffff', -1, app.t);
 
     // Rules crib.
     ctx.fillStyle = 'rgba(10,10,18,0.88)';
@@ -208,6 +251,92 @@
       R.emoji(ctx, r[0], 698, 506 + i * 32, 20);
       txt(ctx, r[1], 724, 506 + i * 32, 16, '#ffffff', { stroke: false, align: 'left', font: SANS });
     });
+  };
+
+  // ------------------------------------------------------------------ online
+  UI.online = function (ctx, app) {
+    const N = FS.Net;
+    ctx.drawImage(FS.Venues.get('par'), 0, 0, FS.W, FS.H);
+    dim(ctx, 0.74);
+    button(ctx, 'back', '◀ BACK', '#2a2a3a', '#ffffff');
+    const dots = '.'.repeat(1 + (Math.floor(app.t * 2) % 3));
+    const soft = 'rgba(255,255,255,0.8)';
+    if (app.sub === 'menu') {
+      txt(ctx, 'PLAY A FRIEND ONLINE', 660, 52, 54, '#ffe600', { italic: true });
+      para(ctx, 'Each of you plays on your own phone or computer. One hosts and gets a code. The other joins with it.', 640, 138, 22, '#ffffff', 60);
+      const big = (name, label, note, fill) => {
+        const b = UI.BTN[name];
+        ctx.fillStyle = 'rgba(0,0,0,0.5)';
+        rr(ctx, b[0] + 4, b[1] + 7, b[2], b[3], 20);
+        ctx.fill();
+        ctx.fillStyle = fill;
+        rr(ctx, b[0], b[1], b[2], b[3], 20);
+        ctx.fill();
+        ctx.strokeStyle = '#111111';
+        ctx.lineWidth = 5;
+        ctx.stroke();
+        txt(ctx, label, b[0] + b[2] / 2, b[1] + 84, 92, '#111111', { italic: true, stroke: false });
+        txt(ctx, note, b[0] + b[2] / 2, b[1] + 160, 20, '#111111', { stroke: false, font: SANS });
+      };
+      big('host', 'HOST', 'Get a code to give your friend' + (touch() ? '' : '  ·  press 1'), '#ffe600');
+      big('join', 'JOIN', "Type your friend's code" + (touch() ? '' : '  ·  press 2'), '#5cc8ff');
+      para(ctx, 'Works best when you are both on Wi-Fi. Whoever joins may feel a slight delay.', 640, 520, 18, soft, 90);
+    } else if (app.sub === 'host') {
+      txt(ctx, 'HOST A MATCH', 660, 52, 54, '#ffe600', { italic: true });
+      if (N.status === 'waiting') {
+        txt(ctx, 'YOUR CODE', 640, 138, 28, '#ffffff', { italic: true });
+        txt(ctx, N.code.split('').join(' '), 640, 262, 170, '#ffe600', { lw: 12 });
+        para(ctx, 'Your friend opens the game, taps PLAY A FRIEND ONLINE, then JOIN, and types this code.', 640, 392, 22, '#ffffff', 60);
+        if (UI.canShare()) {
+          const copied = app.t - app.copied < 2.5;
+          button(ctx, 'share', copied ? 'LINK COPIED' : navigator.share ? 'SEND THEM A LINK' : 'COPY A LINK', '#5cc8ff', '#111111', 26);
+        }
+        txt(ctx, 'Waiting for your friend' + dots, 640, 606, 28, '#6dfc9a', { italic: true });
+        txt(ctx, 'Keep this screen open until they join.', 640, 652, 18, soft, { stroke: false, font: SANS });
+      } else {
+        txt(ctx, 'Getting a code' + dots, 640, 330, 40, '#ffffff', { italic: true });
+      }
+    } else if (app.sub === 'join') {
+      txt(ctx, 'JOIN A MATCH', 660, 52, 54, '#ffe600', { italic: true });
+      for (let i = 0; i < 4; i++) {
+        const x = 398 + i * 116;
+        ctx.fillStyle = 'rgba(10,10,18,0.9)';
+        rr(ctx, x, 122, 100, 106, 12);
+        ctx.fill();
+        ctx.strokeStyle = i === app.entry.length ? '#ffe600' : 'rgba(255,255,255,0.4)';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        if (app.entry[i]) txt(ctx, app.entry[i], x + 50, 178, 72, '#ffe600', { stroke: false });
+      }
+      button(ctx, 'del', '⌫', '#2a2a3a', '#ffffff', 44);
+      const busy = N.status === 'connecting';
+      const p = UI.PAD;
+      for (let i = 0; i < 10; i++) {
+        const kx = p.x + (i % 5) * (p.w + p.gap);
+        const ky = p.y + Math.floor(i / 5) * (p.h + p.gap);
+        ctx.fillStyle = busy ? 'rgba(40,40,58,0.5)' : '#2a2a3a';
+        rr(ctx, kx, ky, p.w, p.h, 16);
+        ctx.fill();
+        ctx.strokeStyle = '#111111';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        txt(ctx, p.keys[i], kx + p.w / 2, ky + p.h / 2 + 2, 62, busy ? 'rgba(255,255,255,0.3)' : '#ffffff', { stroke: false });
+      }
+      if (busy) txt(ctx, 'Connecting to ' + N.code + dots, 640, 572, 30, '#6dfc9a', { italic: true });
+      else if (N.error) para(ctx, N.error, 640, 560, 20, '#ff8a7a', 78);
+      else txt(ctx, "Type the 4-digit code on your friend's screen", 640, 572, 22, soft, { stroke: false, font: SANS });
+    } else {
+      txt(ctx, 'ONLINE MATCH', 660, 52, 54, '#ffe600', { italic: true });
+      para(ctx, app.msg || 'The online match ended.', 640, 300, 28, '#ffffff', 52);
+      button(ctx, 'okay', 'OK', '#ffe600', '#111111');
+    }
+  };
+
+  // Drawn over an online match when the other player has gone quiet.
+  UI.waiting = function (ctx, app) {
+    dim(ctx, 0.6);
+    txt(ctx, 'WAITING FOR YOUR FRIEND' + '.'.repeat(1 + (Math.floor(app.t * 2) % 3)), 640, 330, 56, '#ffe600', { italic: true });
+    txt(ctx, 'Their game is in the background, or the connection dropped.', 640, 392, 20, 'rgba(255,255,255,0.85)', { stroke: false, font: SANS });
   };
 
   function controls(ctx, y, two) {
@@ -256,7 +385,7 @@
         txt(ctx, r[1], 380, yy, 22, '#ffffff', { stroke: false, align: 'left', font: SANS });
       });
     } else {
-      controls(ctx, 210, app.match.teams[1].human !== null);
+      controls(ctx, 210, app.match.teams[1].human !== null && !app.match.net);
       txt(ctx, 'In a fight: mash any of your action keys', 640, 500, 18, 'rgba(255,255,255,0.8)', { stroke: false, font: SANS });
     }
     const kb = !touch();
@@ -306,7 +435,7 @@
       txt(ctx, String(m.stats[1][r[1]]), 865, y, 26, '#ffffff', { stroke: false });
     });
     const kb = !touch();
-    button(ctx, 'rematch', kb ? 'REMATCH · ENTER' : 'REMATCH', '#ffe600', '#111111');
+    button(ctx, 'rematch', app.asked ? 'ASKED' + '.'.repeat(1 + (Math.floor(app.t * 2) % 3)) : kb ? 'REMATCH · ENTER' : 'REMATCH', '#ffe600', '#111111');
     button(ctx, 'menu', kb ? 'MENU · ESC' : 'MENU', '#2a2a3a', '#ffffff');
   };
 })();

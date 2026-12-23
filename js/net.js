@@ -1,0 +1,482 @@
+'use strict';
+// Fight Soccer — online play for two devices.
+// One player hosts: their device runs the match and sends about 30 snapshots a
+// second. The other joins with a 4-digit code, sends their button presses and
+// draws what the host sends. The two browsers talk directly (WebRTC); the free
+// public PeerJS server only introduces them to each other.
+// The snapshot code at the top has no browser calls, so tools/netcheck.js can
+// run it headless.
+(function () {
+  const FS = window.FS;
+  const VERSION = 1; // bump when the messages change
+  const PREFIX = 'fight-soccer-v' + VERSION + '-';
+  const SEND_EVERY = 1 / 30;
+  const KEYS = ['shoot', 'pass', 'punch', 'jump'];
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const r2 = (v) => Math.round(v * 100) / 100;
+
+  const Net = (FS.Net = {
+    role: null, // 'host' | 'guest' | null
+    status: 'idle', // idle | opening | waiting | connecting | connected | lost
+    code: '',
+    error: '',
+    side: 0, // which team this device plays
+    quiet: 0, // seconds since the other side was last heard from
+    stalled: false, // the other side has gone quiet (their page is probably hidden)
+    rec: false, // true while the host's match is stepping
+    ev: [], // sounds, shouts and puffs since the last snapshot
+    onEvent: null, // set by main.js: (type, message)
+  });
+
+  // ------------------------------------------------------------------ host side
+  let hooked = false;
+  function note(e) {
+    if (Net.ev.length < 90) Net.ev.push(e);
+  }
+  // Records what the match shouts, puffs and plays, so the guest can replay it.
+  Net.watch = function (m) {
+    Net.ev = [];
+    const say = m.say;
+    const puff = m.puff;
+    m.say = function (txt, x, y, z, color, size) {
+      note(['t', txt, r1(x), r1(y), r1(z || 0), color, size]);
+      return say.call(m, txt, x, y, z, color, size);
+    };
+    m.puff = function (kind, x, y, z, n, color) {
+      note(['p', kind, r1(x), r1(y), r1(z), n, color]);
+      return puff.call(m, kind, x, y, z, n, color);
+    };
+    if (!hooked && FS.Audio && FS.Audio.sfx) {
+      hooked = true;
+      const sfx = FS.Audio.sfx;
+      FS.Audio.sfx = function (name) {
+        if (Net.rec) note(['a', name]);
+        return sfx.apply(FS.Audio, arguments);
+      };
+    }
+  };
+
+  let seq = 0;
+  Net.encode = function (m, paused) {
+    const P = m.players;
+    const idx = (p) => (p ? P.indexOf(p) : -1);
+    const b = m.ball;
+    const f = m.fight;
+    const s = {
+      t: 's',
+      n: ++seq,
+      T: r2(m.time),
+      ph: m.phase,
+      pt: r2(m.phaseT),
+      ck: r1(m.clock),
+      fl: (m.golden ? 1 : 0) | (m.first ? 2 : 0) | (m.done ? 4 : 0) | (paused ? 8 : 0),
+      sc: m.score,
+      bg: [r1(m.bigGoal[0]), r1(m.bigGoal[1])],
+      w: m.winner,
+      fx: [r1(m.shake), r2(m.flash), r2(m.excite)],
+      c: [idx(m.teams[0].ctrl), idx(m.teams[1].ctrl)],
+      p: P.map((p) => [
+        r1(p.x), r1(p.y), r1(p.z), p.dir, p.state, r2(p.st), r2(p.anim),
+        (p.moving ? 1 : 0) | (p.tired ? 2 : 0) | (p.charging ? 4 : 0),
+        r2(p.stamina), p.yellow, r1(p.binT), r1(p.binMax), r2(p.charge), r2(p.frozen),
+        r1(p.eff.turbo), r1(p.eff.giant), r1(p.eff.fuego), r1(p.eff.fist),
+      ]),
+      b: [r1(b.x), r1(b.y), r1(b.z), Math.round(b.vx), b.fire ? 1 : 0, r2(b.chicken), r2(b.spin), idx(b.owner)],
+      it: m.items.map((i) => [i.type, r1(i.x), r1(i.y), r1(i.z), r2(i.t)]),
+      st: m.stats.map((q) => [q.shots, q.steals, q.fights, q.yellow, q.red, q.saves]),
+    };
+    if (m.banner) s.bn = [m.banner.txt, m.banner.color, r2(m.banner.t), m.banner.dur, m.banner.team];
+    if (m.goalInfo) s.gi = [m.goalInfo.team, m.goalInfo.name, m.goalInfo.own ? 1 : 0];
+    if (f) {
+      s.f = [
+        idx(f.a), idx(f.d), r2(f.t), f.phase, r2(f.bar), idx(f.winner), idx(f.loser), f.red ? 1 : 0, f.binned ? 1 : 0,
+        r2(f.mash[0]), r2(f.mash[1]),
+        f.pops.map((q) => [Math.round(q.x), Math.round(q.y), q.txt, r2(q.t), r2(q.rot), q.c]),
+      ];
+    }
+    if (Net.ev.length) {
+      s.e = Net.ev;
+      Net.ev = [];
+    }
+    return s;
+  };
+
+  // ------------------------------------------------------------------ guest side
+  let lerpT = 0;
+  let gap = SEND_EVERY;
+  function aim(o, x, y, z, snap) {
+    if (snap || Math.hypot(x - o.x, y - o.y) > 140) {
+      o.x = x; o.y = y; o.z = z;
+    }
+    o._fx = o.x; o._fy = o.y; o._fz = o.z;
+    o._tx = x; o._ty = y; o._tz = z;
+  }
+
+  // Copies a host snapshot onto the guest's stand-in match.
+  Net.apply = function (m, s) {
+    const P = m.players;
+    const at = (i) => (i >= 0 ? P[i] : null);
+    const snap = !m.synced;
+    m.synced = true;
+    if (!snap) gap = FS.clamp(gap * 0.8 + Math.min(lerpT, 0.2) * 0.2, 0.02, 0.12);
+    lerpT = 0;
+    m.time = s.T;
+    m.phase = s.ph;
+    m.phaseT = s.pt;
+    m.clock = s.ck;
+    m.golden = !!(s.fl & 1);
+    m.first = !!(s.fl & 2);
+    m.done = !!(s.fl & 4);
+    m.score = s.sc;
+    m.bigGoal = s.bg;
+    m.winner = s.w;
+    m.shake = s.fx[0];
+    m.flash = s.fx[1];
+    m.excite = s.fx[2];
+    m.teams[0].ctrl = at(s.c[0]);
+    m.teams[1].ctrl = at(s.c[1]);
+    for (let i = 0; i < P.length; i++) {
+      const a = s.p[i];
+      const p = P[i];
+      aim(p, a[0], a[1], a[2], snap || (a[4] === 'bin') !== (p.state === 'bin'));
+      p.dir = a[3];
+      p.state = a[4];
+      p.st = a[5];
+      // The run cycle only counts up; anything else is a reset, so jump to it.
+      if (a[6] >= p.anim && a[6] - p.anim < 3 && !snap) {
+        p._fa = p.anim;
+      } else {
+        p._fa = p.anim = a[6];
+      }
+      p._ta = a[6];
+      p.moving = !!(a[7] & 1);
+      p.tired = !!(a[7] & 2);
+      p.charging = !!(a[7] & 4);
+      p.stamina = a[8];
+      p.yellow = a[9];
+      p.binT = a[10];
+      p.binMax = a[11];
+      p.charge = a[12];
+      p.frozen = a[13];
+      p.eff.turbo = a[14];
+      p.eff.giant = a[15];
+      p.eff.fuego = a[16];
+      p.eff.fist = a[17];
+    }
+    const b = m.ball;
+    aim(b, s.b[0], s.b[1], s.b[2], snap);
+    b.vx = s.b[3];
+    b.fire = !!s.b[4];
+    b.chicken = s.b[5];
+    b.spin = s.b[6];
+    b.owner = at(s.b[7]);
+    m.items = s.it.map((i) => ({ type: i[0], x: i[1], y: i[2], z: i[3], t: i[4] }));
+    for (let t = 0; t < 2; t++) {
+      const q = s.st[t];
+      m.stats[t] = { shots: q[0], steals: q[1], fights: q[2], yellow: q[3], red: q[4], saves: q[5] };
+    }
+    m.banner = s.bn ? { txt: s.bn[0], color: s.bn[1], t: s.bn[2], dur: s.bn[3], team: s.bn[4] } : null;
+    m.goalInfo = s.gi ? { team: s.gi[0], name: s.gi[1], own: !!s.gi[2] } : null;
+    if (s.f) {
+      const f = s.f;
+      m.fight = {
+        a: at(f[0]), d: at(f[1]), t: f[2], phase: f[3], bar: f[4], winner: at(f[5]), loser: at(f[6]), red: !!f[7], binned: !!f[8],
+        mash: [f[9], f[10]], popT: 0,
+        pops: f[11].map((q) => ({ x: q[0], y: q[1], txt: q[2], t: q[3], rot: q[4], c: q[5] })),
+      };
+    } else {
+      m.fight = null;
+    }
+    if (s.e) {
+      for (const e of s.e) {
+        if (e[0] === 'a') FS.Audio.sfx(e[1]);
+        else if (e[0] === 't') m.say(e[1], e[2], e[3], e[4], e[5], e[6]);
+        else if (e[0] === 'p') m.puff(e[1], e[2], e[3], e[4], e[5], e[6]);
+      }
+    }
+  };
+
+  // Called every step on the guest: glides between snapshots and runs the
+  // sparks and shouts locally.
+  Net.mirror = function (m, dt) {
+    if (!m.synced) return;
+    lerpT += dt;
+    const a = Math.min(1, lerpT / gap);
+    const glide = (o) => {
+      o.x = o._fx + (o._tx - o._fx) * a;
+      o.y = o._fy + (o._ty - o._fy) * a;
+      o.z = o._fz + (o._tz - o._fz) * a;
+    };
+    for (const p of m.players) {
+      glide(p);
+      p.anim = p._fa + (p._ta - p._fa) * a;
+    }
+    glide(m.ball);
+    m.stepFx(dt);
+    if (lerpT > 0.25) return; // nothing new from the host: hold still
+    m.time += dt;
+    if (m.fight) {
+      m.fight.t += dt;
+      for (const q of m.fight.pops) q.t += dt;
+    }
+  };
+
+  // ------------------------------------------------------------------ connection
+  let gen = 0; // bumped on every reset so old callbacks can tell they are stale
+  let sendT = 0;
+  let aliveT = 0;
+  let lastIn = '';
+  let inT = 0;
+  let timers = [];
+  const remote = { mx: 0, my: 0, sprint: false, shoot: false, pass: false, punch: false, jump: false, edge: { shoot: false, pass: false, punch: false, jump: false } };
+
+  function emit(type, msg) {
+    if (Net.onEvent) Net.onEvent(type, msg);
+  }
+  function later(fn, ms) {
+    const my = gen;
+    timers.push(setTimeout(() => my === gen && fn(), ms));
+  }
+  function idleRemote() {
+    remote.mx = remote.my = 0;
+    remote.sprint = false;
+    for (const k of KEYS) remote[k] = remote.edge[k] = false;
+  }
+  function reset() {
+    gen++;
+    for (const t of timers) clearTimeout(t);
+    timers = [];
+    const peer = Net.peer;
+    Net.peer = Net.conn = null;
+    // Give a goodbye a moment to leave before the line is cut.
+    if (peer) setTimeout(() => peer.destroy(), 300);
+    Net.role = null;
+    Net.status = 'idle';
+    Net.code = '';
+    Net.quiet = 0;
+    Net.stalled = false;
+    Net.ev = [];
+    Net.rec = false;
+    idleRemote();
+    FS.Input.remote = null;
+  }
+  function fail(msg) {
+    reset();
+    Net.error = msg;
+    Net.status = 'lost';
+    emit('lost');
+  }
+
+  function loadLib(cb) {
+    if (window.Peer) return cb();
+    const my = gen;
+    const el = document.createElement('script');
+    el.src = 'js/vendor/peerjs.min.js';
+    el.onload = () => my === gen && cb();
+    el.onerror = () => my === gen && fail('Could not load the online part of the game. Check your internet and reload the page.');
+    document.head.appendChild(el);
+  }
+
+  function peerError(err) {
+    const type = err && err.type;
+    if (Net.status === 'connected' && type !== 'browser-incompatible') return; // the matchmaker is no longer needed
+    if (type === 'peer-unavailable') {
+      return fail('No match found with code ' + Net.code + '. Check the code, and make sure your friend still has it on their screen.');
+    }
+    // A host whose page was hidden loses the matchmaker for a moment; the
+    // 'disconnected' handler below reconnects and keeps the same code.
+    if (type === 'network' && Net.role === 'host' && Net.code) return;
+    if (type === 'browser-incompatible') return fail('This browser cannot play online. Try Safari or Chrome.');
+    if (type === 'network' || type === 'server-error' || type === 'socket-error' || type === 'socket-closed') {
+      return fail('Could not reach the matchmaking server. Check your internet and try again.');
+    }
+    fail('Online play hit a problem (' + (type || 'unknown') + '). Try again.');
+  }
+
+  function wire(conn) {
+    const my = gen;
+    Net.conn = conn;
+    conn.on('open', () => {
+      if (my !== gen || conn !== Net.conn) return;
+      Net.status = 'connected';
+      Net.quiet = 0;
+      if (Net.role === 'host') {
+        idleRemote();
+        FS.Input.remote = remote;
+      }
+      Net.send({ t: 'hello', v: VERSION });
+      emit('open');
+    });
+    conn.on('data', (msg) => {
+      if (my !== gen || conn !== Net.conn || !msg) return;
+      Net.quiet = 0;
+      Net.stalled = false;
+      try {
+        handle(msg);
+      } catch (err) {
+        fail('The online match hit a problem. Try again.');
+      }
+    });
+    conn.on('close', () => {
+      if (my !== gen || conn !== Net.conn) return;
+      if (Net.status === 'connected') fail('Your friend left the match.');
+    });
+    conn.on('error', () => {});
+  }
+
+  function handle(msg) {
+    switch (msg.t) {
+      case 'hello':
+        if (msg.v !== VERSION) fail('You and your friend have different versions of the game. Both reload the page, then try again.');
+        break;
+      case 'bye':
+        fail('Your friend left the match.');
+        break;
+      case 'full':
+        fail('That match already has two players.');
+        break;
+      case 'k':
+        break;
+      case 'i': {
+        if (Net.role !== 'host') break;
+        const d = msg.d;
+        remote.mx = FS.clamp(+d[0] || 0, -1, 1);
+        remote.my = FS.clamp(+d[1] || 0, -1, 1);
+        KEYS.forEach((k, i) => {
+          remote[k] = !!(d[2] & (1 << i));
+          if (d[3] & (1 << i)) remote.edge[k] = true;
+        });
+        remote.sprint = !!(d[2] & 16);
+        break;
+      }
+      default:
+        emit(msg.t, msg);
+    }
+  }
+
+  Net.send = function (msg) {
+    const c = Net.conn;
+    if (c && c.open) c.send(msg);
+  };
+
+  // Start hosting: asks the matchmaker for a 4-digit code and waits for a friend.
+  Net.host = function () {
+    reset();
+    Net.error = '';
+    Net.role = 'host';
+    Net.side = 0;
+    Net.status = 'opening';
+    loadLib(() => openHost(0));
+  };
+  function openHost(tries) {
+    const my = gen;
+    const code = String(1000 + Math.floor(Math.random() * 9000));
+    const peer = new window.Peer(PREFIX + code);
+    Net.peer = peer;
+    peer.on('open', () => {
+      if (my !== gen) return;
+      Net.code = code;
+      Net.status = 'waiting';
+    });
+    peer.on('connection', (conn) => {
+      if (my !== gen) return;
+      if (Net.conn) {
+        conn.on('open', () => {
+          conn.send({ t: 'full' });
+          setTimeout(() => conn.close(), 500);
+        });
+        return;
+      }
+      wire(conn);
+    });
+    peer.on('error', (err) => {
+      if (my !== gen) return;
+      if (err.type === 'unavailable-id' && tries < 6) {
+        peer.destroy();
+        openHost(tries + 1); // someone else has that code: pick another
+        return;
+      }
+      peerError(err);
+    });
+    peer.on('disconnected', () => later(() => peer === Net.peer && !peer.destroyed && peer.disconnected && peer.reconnect(), 1000));
+  }
+
+  // Join the match with this code.
+  Net.join = function (code) {
+    reset();
+    Net.error = '';
+    Net.role = 'guest';
+    Net.side = 1;
+    Net.code = code;
+    Net.status = 'connecting';
+    loadLib(() => {
+      const my = gen;
+      const peer = new window.Peer();
+      Net.peer = peer;
+      peer.on('open', () => my === gen && wire(peer.connect(PREFIX + code, { reliable: true, serialization: 'json' })));
+      peer.on('error', (err) => my === gen && peerError(err));
+      // Found the match but the two devices could not reach each other.
+      later(() => Net.status === 'connecting' && fail('Could not connect to your friend. If one of you is on mobile data, try with both of you on Wi-Fi.'), 15000);
+    });
+  };
+
+  Net.leave = function () {
+    Net.send({ t: 'bye' });
+    reset();
+  };
+
+  Net.link = function () {
+    return location.origin + location.pathname + '?join=' + Net.code;
+  };
+
+  // Called once per drawn frame.
+  Net.tick = function (dt) {
+    if (Net.status !== 'connected') return;
+    Net.quiet += dt;
+    Net.stalled = Net.quiet > 2.5;
+    if (Net.stalled) idleRemote();
+    if (Net.quiet > 30) return fail('Lost the connection to your friend.');
+    aliveT += dt;
+    if (aliveT > 1) {
+      aliveT = 0;
+      Net.send({ t: 'k' });
+    }
+  };
+
+  // Host, once per drawn frame during a match.
+  Net.hostFrame = function (dt, m, paused, force) {
+    sendT += dt;
+    if (sendT < SEND_EVERY && !force) return;
+    sendT = 0;
+    const ch = Net.conn && Net.conn.dataChannel;
+    if (!force && ch && ch.bufferedAmount > 200000) return; // the line is backed up: skip one
+    Net.send(Net.encode(m, paused));
+  };
+
+  // Guest: send this device's controls, when they change and a few times a second.
+  Net.sendInput = function (s, dt) {
+    let held = 0;
+    let edges = 0;
+    KEYS.forEach((k, i) => {
+      if (s[k]) held |= 1 << i;
+      if (s[k + 'P']) edges |= 1 << i;
+    });
+    if (s.sprint) held |= 16;
+    const d = [r2(s.mx), r2(s.my), held, edges];
+    const key = d.join();
+    inT += dt;
+    if (key === lastIn && !edges && inT < 0.1) return;
+    lastIn = key;
+    inT = 0;
+    Net.send({ t: 'i', d });
+  };
+
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    // Coming back to the page: the matchmaker link may have dropped while hidden.
+    document.addEventListener('visibilitychange', () => {
+      const p = Net.peer;
+      if (!document.hidden && p && !p.destroyed && p.disconnected && Net.status !== 'connected') p.reconnect();
+    });
+    window.addEventListener('pagehide', () => Net.role && Net.send({ t: 'bye' }));
+  }
+})();

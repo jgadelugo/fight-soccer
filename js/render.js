@@ -362,7 +362,7 @@
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      txt(ctx, 'P' + (team.human + 1), g.x, top - 24 + bobY, 13, c, { lw: 3 });
+      txt(ctx, m.net && m.net.side === team.idx ? 'YOU' : 'P' + (team.human + 1), g.x, top - 24 + bobY, 13, c, { lw: 3 });
       top -= 34;
     }
     if (p.yellow > 0) {
@@ -731,7 +731,7 @@
     ctx.fillStyle = 'rgba(10,10,18,0.6)';
     rr(ctx, 300, 664, 680, 46, 10);
     ctx.fill();
-    const two = m.teams[1].human !== null;
+    const two = m.teams[1].human !== null && !m.net;
     if (two) {
       txt(ctx, 'P1  WASD move · J shoot/slide · K pass · L punch · SPACE jump · L-SHIFT sprint', 640, 678, 12.5, PCOL[0], { stroke: false, font: 'Arial, sans-serif' });
       txt(ctx, 'P2  ARROWS move · , shoot/slide · . pass · / punch · R-SHIFT jump · ENTER sprint', 640, 697, 12.5, PCOL[1], { stroke: false, font: 'Arial, sans-serif' });
@@ -849,8 +849,14 @@
       txt(ctx, 'CPU', x, y, 20, 'rgba(255,255,255,0.6)', { stroke: false });
       return;
     }
-    const touch = team.human === 0 && FS.Touch && FS.Touch.on;
-    const keys = FS.Input.hasPad[team.human] ? 'ANY BUTTON' : team.human === 0 ? 'J / K / L' : ',  .  /';
+    if (m.net && m.net.side !== team.idx) {
+      txt(ctx, 'YOUR FRIEND', x, y, 20, 'rgba(255,255,255,0.6)', { stroke: false });
+      return;
+    }
+    // Online, each player uses the first set of controls on their own device.
+    const dev = m.net ? 0 : team.human;
+    const touch = dev === 0 && FS.Touch && FS.Touch.on;
+    const keys = FS.Input.hasPad[dev] ? 'ANY BUTTON' : dev === 0 ? 'J / K / L' : ',  .  /';
     const sc = 1 + (hot ? 0.18 : 0) + Math.sin(m.time * 18) * 0.04;
     ctx.save();
     ctx.translate(x, y);
