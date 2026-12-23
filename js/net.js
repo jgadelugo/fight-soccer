@@ -8,9 +8,21 @@
 // run it headless.
 (function () {
   const FS = window.FS;
-  const VERSION = 2; // bump when the messages change
+  const VERSION = 3; // bump when the messages change
   const PREFIX = 'fight-soccer-v' + VERSION + '-';
   const SEND_EVERY = 1 / 30;
+  // Keeping the two screens together. The guest reports the number of the last
+  // snapshot it drew; the host knows when it sent each one, so it can tell how
+  // far behind the guest's picture is and hold the match for both when the line
+  // goes bad in either direction.
+  const QUIET_HOLD = 1.5; // seconds of silence before the match is held
+  const LAG_HOLD = 1.25; // host: hold when the guest's picture is this many seconds old
+  const LAG_OK = 0.6; // host: the guest has caught up
+  const LAG_SLOW = 0.5; // show the slow-connection note
+  const COUNT_STEP = 0.7; // 3, 2, 1 before play carries on
+  const GIVE_UP = 30; // seconds of silence before the match ends
+  const GIVE_UP_AWAY = 90; // the same, when the other player said their game is in the background
+  const BACKLOG = 3000; // bytes waiting to leave before the host skips a snapshot
   const KEYS = ['shoot', 'pass', 'punch', 'jump'];
   const r1 = (v) => Math.round(v * 10) / 10;
   const r2 = (v) => Math.round(v * 100) / 100;
@@ -22,7 +34,13 @@
     error: '',
     side: 0, // which team this device plays
     quiet: 0, // seconds since the other side was last heard from
-    stalled: false, // the other side has gone quiet (their page is probably hidden)
+    hold: 0, // 0 playing, 1 held for the connection, 2 counting down to carry on
+    count: 0, // seconds left of that countdown
+    stalled: false, // hold !== 0: the match waits on both devices
+    away: false, // the other player's game is in the background
+    slow: false, // playing, but the guest's picture is running late
+    lag: 0, // host: how old the guest's picture is, in seconds
+    left: 0, // seconds before giving up, while nothing is heard
     rec: false, // true while the host's match is stepping
     ev: [], // sounds, shouts and puffs since the last snapshot
     onEvent: null, // set by main.js: (type, message)
@@ -69,7 +87,7 @@
       ph: m.phase,
       pt: r2(m.phaseT),
       ck: r1(m.clock),
-      fl: (m.golden ? 1 : 0) | (m.first ? 2 : 0) | (m.done ? 4 : 0) | (paused ? 8 : 0),
+      fl: (m.golden ? 1 : 0) | (m.first ? 2 : 0) | (m.done ? 4 : 0) | (paused ? 8 : 0) | (Net.slow ? 16 : 0),
       sc: m.score,
       bg: [r1(m.bigGoal[0]), r1(m.bigGoal[1])],
       w: m.winner,
@@ -95,6 +113,7 @@
         f.pops.map((q) => [Math.round(q.x), Math.round(q.y), q.txt, r2(q.t), r2(q.rot), q.c]),
       ];
     }
+    if (Net.hold) s.wa = [Net.hold, r1(Net.count)];
     if (Net.ev.length) {
       s.e = Net.ev;
       Net.ev = [];
@@ -232,6 +251,16 @@
   let lastIn = '';
   let inT = 0;
   let timers = [];
+  let lastHeard = 0; // clock time of the last message from the other side
+  let lastTick = 0;
+  let ackN = 0; // host: the newest snapshot the guest says it has drawn
+  const sentAt = new Float64Array(512); // host: when each recent snapshot left
+  let seen = 0; // guest: the newest snapshot drawn
+  let snapAt = 0; // guest: when it arrived
+  let hostHold = 0; // guest: what the host's last snapshot said
+  let hostCount = 0;
+  let hostSlow = false;
+  Net.now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
   const remote = { mx: 0, my: 0, sprint: false, shoot: false, pass: false, punch: false, jump: false, edge: { shoot: false, pass: false, punch: false, jump: false } };
 
   function emit(type, msg) {
@@ -258,7 +287,14 @@
     Net.status = 'idle';
     Net.code = '';
     Net.quiet = 0;
-    Net.stalled = false;
+    Net.hold = 0;
+    Net.count = 0;
+    Net.stalled = Net.away = Net.slow = false;
+    Net.lag = 0;
+    Net.left = 0;
+    ackN = seq;
+    seen = hostHold = hostCount = 0;
+    hostSlow = false;
     Net.ev = [];
     Net.rec = false;
     idleRemote();
@@ -269,6 +305,11 @@
     Net.error = msg;
     Net.status = 'lost';
     emit('lost');
+  }
+  // Give up on a live connection, telling the other side why first.
+  function drop(why, msg) {
+    Net.send({ t: 'bye', why });
+    fail(msg);
   }
 
   function loadLib(cb) {
@@ -304,6 +345,8 @@
       if (my !== gen || conn !== Net.conn) return;
       Net.status = 'connected';
       Net.quiet = 0;
+      lastHeard = lastTick = snapAt = Net.now();
+      ackN = seq;
       if (Net.role === 'host') {
         idleRemote();
         FS.Input.remote = remote;
@@ -313,17 +356,18 @@
     });
     conn.on('data', (msg) => {
       if (my !== gen || conn !== Net.conn || !msg) return;
-      Net.quiet = 0;
-      Net.stalled = false;
+      lastHeard = Net.now();
+      Net.away = msg.t === 'away';
       try {
         handle(msg);
       } catch (err) {
-        fail('The online match hit a problem. Try again.');
+        drop('error', 'The online match hit a problem. Try again.');
       }
     });
     conn.on('close', () => {
       if (my !== gen || conn !== Net.conn) return;
-      if (Net.status === 'connected') fail('Your friend left the match.');
+      // A player who leaves says goodbye first, so a bare close is the line going.
+      if (Net.status === 'connected') fail('The connection to your friend dropped.');
     });
     conn.on('error', () => {});
   }
@@ -334,15 +378,38 @@
         if (msg.v !== VERSION) fail('You and your friend have different versions of the game. Both reload the page, then try again.');
         break;
       case 'bye':
-        fail('Your friend left the match.');
+        fail(
+          msg.why === 'lost' ? 'Your friend lost the connection to you.'
+            : msg.why === 'error' ? "Your friend's game hit a problem. Try again."
+              : 'Your friend left the match.'
+        );
         break;
       case 'full':
         fail('That match already has two players.');
         break;
+      case 'away':
+        break;
       case 'k':
+        if (msg.a > ackN) ackN = msg.a;
+        break;
+      case 's':
+        if (Net.role === 'guest') {
+          seen = msg.n;
+          snapAt = lastHeard;
+          hostHold = msg.wa ? msg.wa[0] : 0;
+          hostCount = msg.wa ? msg.wa[1] : 0;
+          hostSlow = !!(msg.fl & 16);
+        }
+        emit('s', msg);
+        break;
+      case 'start':
+        snapAt = lastHeard;
+        hostHold = 0;
+        emit('start', msg);
         break;
       case 'i': {
         if (Net.role !== 'host') break;
+        if (msg.a > ackN) ackN = msg.a;
         const d = msg.d;
         remote.mx = FS.clamp(+d[0] || 0, -1, 1);
         remote.my = FS.clamp(+d[1] || 0, -1, 1);
@@ -384,12 +451,22 @@
     });
     peer.on('connection', (conn) => {
       if (my !== gen) return;
-      if (Net.conn) {
+      if (Net.conn && Net.status === 'connected') {
         conn.on('open', () => {
           conn.send({ t: 'full' });
           setTimeout(() => conn.close(), 500);
         });
         return;
+      }
+      // An earlier try that never got through must not keep the seat.
+      const old = Net.conn;
+      Net.conn = null;
+      if (old) {
+        try {
+          old.close();
+        } catch (err) {
+          // already gone
+        }
       }
       wire(conn);
     });
@@ -433,28 +510,68 @@
     return location.origin + location.pathname + '?join=' + Net.code;
   };
 
-  // Called once per drawn frame.
-  Net.tick = function (dt) {
+  // Called once per drawn frame. inMatch: an online match is being played.
+  // Works out whether the match must wait, by the clock on the wall, so time
+  // this page spent asleep (phone locked, another app in front) counts too.
+  Net.tick = function (dt, inMatch) {
     if (Net.status !== 'connected') return;
-    Net.quiet += dt;
-    Net.stalled = Net.quiet > 2.5;
-    if (Net.stalled) idleRemote();
-    if (Net.quiet > 30) return fail('Lost the connection to your friend.');
+    const now = Net.now();
+    const real = (now - lastTick) / 1000;
+    lastTick = now;
+    const limit = Net.away ? GIVE_UP_AWAY : GIVE_UP;
+    const woke = real > 1.5; // this page was asleep
+    if (woke) lastHeard = Math.max(lastHeard, now - (limit - 6) * 1000); // give the line a moment to speak
+    Net.quiet = (now - lastHeard) / 1000;
+    if (Net.quiet > limit) return drop('lost', 'Lost the connection to your friend.');
+    const silent = Net.quiet > QUIET_HOLD;
+    Net.left = silent ? Math.ceil(limit - Net.quiet) : 0;
+    if (Net.role === 'host') {
+      // How long ago the oldest snapshot the guest has not drawn yet was sent.
+      Net.lag = seq <= ackN ? 0 : seq - ackN > 500 ? 99 : (now - sentAt[(ackN + 1) & 511]) / 1000;
+      const behind = inMatch ? Net.lag : 0;
+      const bad = silent || Net.away || behind > LAG_HOLD;
+      if (!inMatch) {
+        Net.hold = bad ? 1 : 0;
+      } else if (bad || woke) {
+        Net.hold = 1;
+      } else if (Net.hold === 1) {
+        if (behind < LAG_OK) {
+          Net.hold = 2;
+          Net.count = 3 * COUNT_STEP;
+        }
+      } else if (Net.hold === 2) {
+        Net.count -= Math.min(real, 0.1);
+        if (Net.count <= 0) Net.hold = 0;
+      }
+      if (Net.hold) idleRemote(); // nothing pressed while waiting carries over
+      Net.slow = inMatch && !Net.hold && behind > LAG_SLOW;
+    } else {
+      Net.hold = silent || Net.away ? 1 : inMatch ? hostHold : 0;
+      Net.count = Net.hold === 2 ? hostCount : 0;
+      Net.slow = inMatch && !Net.hold && (hostSlow || now - snapAt > LAG_SLOW * 1000);
+    }
+    Net.stalled = Net.hold !== 0;
     aliveT += dt;
-    if (aliveT > 1) {
+    if (aliveT > 0.4) {
       aliveT = 0;
-      Net.send({ t: 'k' });
+      Net.send(Net.role === 'guest' ? { t: 'k', a: seen } : { t: 'k' });
     }
   };
+  Net.COUNT_STEP = COUNT_STEP;
 
   // Host, once per drawn frame during a match.
   Net.hostFrame = function (dt, m, paused, force) {
     sendT += dt;
-    if (sendT < SEND_EVERY && !force) return;
+    // While waiting, a few a second is enough to see when the guest is back.
+    if (sendT < (Net.hold === 1 ? 0.2 : SEND_EVERY) && !force) return;
     sendT = 0;
     const ch = Net.conn && Net.conn.dataChannel;
-    if (!force && ch && ch.bufferedAmount > 200000) return; // the line is backed up: skip one
-    Net.send(Net.encode(m, paused));
+    // The line is backed up: skip this one, so the guest gets a fresh picture
+    // when it clears instead of working through a queue of old ones.
+    if (!force && ch && ch.bufferedAmount > BACKLOG) return;
+    const s = Net.encode(m, paused);
+    sentAt[s.n & 511] = Net.now();
+    Net.send(s);
   };
 
   // Guest: send this device's controls, when they change and a few times a second.
@@ -472,7 +589,7 @@
     if (key === lastIn && !edges && inT < 0.1) return;
     lastIn = key;
     inT = 0;
-    Net.send({ t: 'i', d });
+    Net.send({ t: 'i', d, a: seen });
   };
 
   if (typeof document !== 'undefined' && document.addEventListener) {
@@ -480,6 +597,8 @@
     document.addEventListener('visibilitychange', () => {
       const p = Net.peer;
       if (!document.hidden && p && !p.destroyed && p.disconnected && Net.status !== 'connected') p.reconnect();
+      // Tell the other player at once, so their match waits without guessing.
+      if (document.hidden && Net.status === 'connected') Net.send({ t: 'away' });
     });
     window.addEventListener('pagehide', () => Net.role && Net.send({ t: 'bye' }));
   }

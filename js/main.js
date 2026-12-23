@@ -269,7 +269,7 @@
     if (App.state !== 'match' || App.match.done) return;
     FS.Audio.sfx('menu');
     if (isGuest()) {
-      N.send({ t: 'pause' }); // the host pauses for both
+      if (!N.stalled) N.send({ t: 'pause' }); // the host pauses for both
       return;
     }
     App.paused = !App.paused;
@@ -322,7 +322,11 @@
         }
         break;
       case 'match':
-        if (!App.paused) break;
+        if (!App.paused) {
+          // Waiting for the connection: the only button is the way out.
+          if (App.match.net && N.stalled && N.hold === 1 && UI.hit('leave', x, y)) App.toTitle();
+          break;
+        }
         if (UI.hit('resume', x, y)) App.togglePause();
         else if (UI.hit('quit', x, y)) App.toTitle();
         else if (UI.hit('mute', x, y)) FS.Audio.toggleMute();
@@ -408,10 +412,14 @@
           if (M.quit) App.toTitle();
           break;
         }
+        if (m.net && N.stalled && M.quit) {
+          App.toTitle();
+          break;
+        }
         if (m.net && N.role === 'guest') {
           N.mirror(m, dt); // the host runs the match; this device only draws it
         } else if (m.net && N.stalled) {
-          break; // the friend's game has gone quiet: wait for them
+          break; // the connection is in trouble: the match waits on both devices
         } else {
           N.rec = !!m.net;
           m.update(dt);
@@ -437,8 +445,10 @@
   let defCls = false;
   function render() {
     // Tells the page's CSS when to show the touch buttons.
-    const want = App.state === 'match' ? (App.paused || App.match.done ? 'match' : 'match play') : '';
+    const held = App.state === 'match' && !!App.match.net && N.stalled;
+    const want = App.state === 'match' ? (App.paused || App.match.done || held ? 'match' : 'match play') : '';
     if (want !== cls) {
+      if (held && FS.Touch && FS.Touch.reset) FS.Touch.reset();
       const bl = document.body.classList;
       bl.toggle('match', want !== '');
       bl.toggle('play', want === 'match play');
@@ -459,6 +469,7 @@
         break;
       case 'setup':
         UI.setup(ctx, App);
+        if (N.status === 'connected' && N.stalled) UI.netNote(ctx, 'NO SIGNAL FROM YOUR FRIEND');
         break;
       case 'online':
         UI.online(ctx, App);
@@ -466,11 +477,14 @@
       case 'match':
         FS.Render.match(ctx, App.match, {});
         if (App.paused) UI.pause(ctx, App);
-        else if (App.match.net && N.stalled) UI.waiting(ctx, App);
+        else if (held) UI.waiting(ctx, App);
+        else if (App.match.net && N.slow) UI.netNote(ctx, 'SLOW CONNECTION');
+        if (App.paused && held) UI.netNote(ctx, 'NO SIGNAL FROM YOUR FRIEND');
         break;
       case 'result':
         FS.Render.match(ctx, App.match, { attract: true });
         UI.result(ctx, App);
+        if (N.status === 'connected' && N.stalled) UI.netNote(ctx, 'NO SIGNAL FROM YOUR FRIEND');
         break;
     }
   }
@@ -479,7 +493,7 @@
   let acc = 0;
   function tick(dt) {
     FS.Input.poll();
-    N.tick(dt);
+    N.tick(dt, App.state === 'match' && !!App.match.net && !App.match.done);
     acc += dt;
     let first = true;
     while (acc >= STEP) {

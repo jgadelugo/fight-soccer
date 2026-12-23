@@ -26,6 +26,7 @@
     join: [670, 250, 420, 200],
     share: [440, 492, 400, 62],
     okay: [520, 470, 240, 66],
+    leave: [505, 486, 270, 62],
     del: [880, 122, 150, 106],
   };
   // The join screen's number pad: two rows of five.
@@ -334,10 +335,35 @@
   };
 
   // Drawn over an online match when the other player has gone quiet.
+  // An online match that is waiting for the connection. Both devices show it.
   UI.waiting = function (ctx, app) {
+    const N = FS.Net;
     dim(ctx, 0.6);
-    txt(ctx, 'WAITING FOR YOUR FRIEND' + '.'.repeat(1 + (Math.floor(app.t * 2) % 3)), 640, 330, 56, '#ffe600', { italic: true });
-    txt(ctx, 'Their game is in the background, or the connection dropped.', 640, 392, 20, 'rgba(255,255,255,0.85)', { stroke: false, font: SANS });
+    if (N.hold === 2) {
+      txt(ctx, 'BACK ON!', 640, 262, 50, '#6dfc9a', { italic: true });
+      txt(ctx, String(FS.clamp(Math.ceil(N.count / N.COUNT_STEP), 1, 3)), 640, 400, 170, '#ffe600', { italic: true });
+      return;
+    }
+    const head = N.away ? 'YOUR FRIEND STEPPED AWAY' : 'CONNECTION TROUBLE';
+    txt(ctx, head + '.'.repeat(1 + (Math.floor(app.t * 2) % 3)), 640, 286, 54, '#ffe600', { italic: true });
+    txt(ctx, 'The match is paused for both of you.', 640, 348, 24, '#ffffff', { stroke: false, font: SANS });
+    const why = N.away ? 'Their game is in the background. It carries on when they are back.' : 'It carries on by itself when the connection is back.';
+    txt(ctx, why, 640, 384, 20, 'rgba(255,255,255,0.85)', { stroke: false, font: SANS });
+    if (N.left > 0) txt(ctx, 'Giving up in ' + N.left + ' s', 640, 430, 20, '#ff9a8a', { stroke: false, font: SANS });
+    button(ctx, 'leave', FS.Touch && FS.Touch.on ? 'QUIT MATCH' : 'QUIT MATCH · Q', '#2a2a3a', '#ffffff', 26);
+  };
+
+  // A small note under the scoreboard about the online connection.
+  UI.netNote = function (ctx, label) {
+    ctx.font = 'italic 900 17px ' + SANS;
+    const w = ctx.measureText(label).width + 34;
+    ctx.fillStyle = 'rgba(20,16,30,0.85)';
+    rr(ctx, 640 - w / 2, 62, w, 30, 15);
+    ctx.fill();
+    ctx.strokeStyle = '#ff9a3a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    txt(ctx, label, 640, 78, 17, '#ffb45a', { stroke: false, italic: true, font: SANS });
   };
 
   function controls(ctx, y, two) {

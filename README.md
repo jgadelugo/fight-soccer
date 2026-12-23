@@ -43,7 +43,9 @@ How it works, and what to expect:
 - The host's device runs the match and sends it to the other one about 30 times a second. Whoever joins sends only their button presses, so they feel a slight delay. Swap who hosts if that seems unfair.
 - The two devices talk directly to each other. The free public [PeerJS](https://peerjs.com) server is used to introduce them and, when a direct link is not possible, to relay. Nothing is stored and there are no accounts. If that server is down, online play is too.
 - It works best with both players on Wi-Fi. Some mobile networks block direct links.
-- If either player's game goes to the background (a phone call, switching apps), the match waits. After 30 seconds of silence it ends.
+- **If the connection has trouble, the match pauses for both of you.** The joiner's device keeps telling the host which picture it last drew. When that is more than about a second old, or either device stops hearing the other, both screens show CONNECTION TROUBLE and the match waits. When the line is back there is a 3-2-1 and play carries on.
+- The same happens if either player's game goes to the background (a phone call, switching apps). After 30 seconds of silence the match ends (90 seconds if the other device said it was going to the background). QUIT MATCH on the waiting screen leaves at once.
+- A SLOW CONNECTION note under the scoreboard means the joiner's picture is running half a second or more late.
 - Either player can pause; it pauses for both.
 - Both players need the same version of the game. After an update, both reload the page; otherwise the code is not found.
 
