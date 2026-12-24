@@ -402,7 +402,7 @@
     const pose = poseOf(p, m);
     ctx.save();
     ctx.translate(g.x, fy);
-    ctx.scale(s * p.dir, s);
+    ctx.scale(s * (FS.VIEW.flip ? -p.dir : p.dir), s);
     if (pose === 'slide') {
       ctx.translate(6, -4);
       ctx.rotate(-1.15);
@@ -610,7 +610,7 @@
     if (b.chicken > 0) {
       ctx.save();
       ctx.translate(g.x, y - r);
-      if (b.vx < 0) ctx.scale(-1, 1);
+      if (b.vx < 0 !== FS.VIEW.flip) ctx.scale(-1, 1);
       ctx.rotate(Math.sin(m.time * 20) * 0.15);
       emoji(ctx, '🐔', 0, 0, 30 * g.s);
       ctx.restore();
@@ -949,9 +949,15 @@
   }
 
   // ------------------------------------------------------------ HUD
+  // Which team the scoreboard shows on the left: the one shooting right on this screen.
+  const leftTeam = () => (FS.VIEW.flip ? 1 : 0);
+  R.leftTeam = leftTeam;
+
   function drawHUD(ctx, m, opts) {
-    const a = m.teams[0].def;
-    const b = m.teams[1].def;
+    const tl = leftTeam();
+    const tr = 1 - tl;
+    const a = m.teams[tl].def;
+    const b = m.teams[tr].def;
     const x = 345;
     const y = 10;
     ctx.fillStyle = 'rgba(10,10,18,0.88)';
@@ -971,10 +977,10 @@
         txt(ctx, 'P' + (human + 1), bx + 19, y + 5, 12, '#111111', { stroke: false });
       }
     };
-    block(a, x + 6, m.teams[0].human);
-    block(b, x + 404, m.teams[1].human);
-    txt(ctx, String(m.score[0]), x + 222, y + 31, 40, '#ffffff', { stroke: false });
-    txt(ctx, String(m.score[1]), x + 368, y + 31, 40, '#ffffff', { stroke: false });
+    block(a, x + 6, m.teams[tl].human);
+    block(b, x + 404, m.teams[tr].human);
+    txt(ctx, String(m.score[tl]), x + 222, y + 31, 40, '#ffffff', { stroke: false });
+    txt(ctx, String(m.score[tr]), x + 368, y + 31, 40, '#ffffff', { stroke: false });
     if (m.prac) {
       txt(ctx, 'PRACTICE', x + 295, y + 22, 19, '#6dfc9a', { stroke: false });
       txt(ctx, m.prac.slow ? 'slow motion' : 'no clock', x + 295, y + 42, 13, 'rgba(255,255,255,0.7)', { stroke: false, font: 'Arial, sans-serif' });
@@ -988,13 +994,15 @@
     } else {
       const c = Math.ceil(m.clock);
       const s = Math.floor(c / 60) + ':' + String(c % 60).padStart(2, '0');
-      if (m.period) txt(ctx, 'EXTRA ' + (m.period === 1 ? '1st' : '2nd'), x + 295, y + 14, 13, '#ffffff', { stroke: false });
-      txt(ctx, s, x + 295, y + (m.period ? 38 : 31), 28, m.clock < 15 && Math.floor(m.time * 3) % 2 ? '#ff5a3c' : '#ffe94a', { stroke: false });
+      const part = m.period ? 'EXTRA ' + (m.period === 1 ? '1st' : '2nd') : m.halfTime ? (m.half === 1 ? '1st HALF' : '2nd HALF') : '';
+      if (part) txt(ctx, part, x + 295, y + 14, 13, '#ffffff', { stroke: false });
+      txt(ctx, s, x + 295, y + (part ? 38 : 31), 28, m.clock < 15 && Math.floor(m.time * 3) % 2 ? '#ff5a3c' : '#ffe94a', { stroke: false });
     }
     // Timed effects.
     const chips = [];
-    if (m.bigGoal[1] > 0) chips.push({ s: '🥅 BIG GOAL ' + Math.ceil(m.bigGoal[1]) + 's', x: x + 96, c: '#ff7ad9' });
-    if (m.bigGoal[0] > 0) chips.push({ s: '🥅 BIG GOAL ' + Math.ceil(m.bigGoal[0]) + 's', x: x + 494, c: '#ff7ad9' });
+    // Under the name of the team that shoots at the big goal.
+    if (m.bigGoal[1] > 0) chips.push({ s: '🥅 BIG GOAL ' + Math.ceil(m.bigGoal[1]) + 's', x: x + (tl === 0 ? 96 : 494), c: '#ff7ad9' });
+    if (m.bigGoal[0] > 0) chips.push({ s: '🥅 BIG GOAL ' + Math.ceil(m.bigGoal[0]) + 's', x: x + (tl === 0 ? 494 : 96), c: '#ff7ad9' });
     if (m.ball.chicken > 0) chips.push({ s: '🐔 CHICKEN ' + Math.ceil(m.ball.chicken) + 's', x: x + 295, c: '#ffffff' });
     for (const c of chips) {
       ctx.fillStyle = 'rgba(10,10,18,0.8)';
@@ -1066,7 +1074,7 @@
   function drawBins(ctx, m, by) {
     for (let t = 0; t < 2; t++) {
       const def = m.teams[t].def;
-      const bx = t === 0 ? 14 : 1280 - 14 - 270;
+      const bx = t === leftTeam() ? 14 : 1280 - 14 - 270;
       ctx.fillStyle = 'rgba(10,10,18,0.86)';
       rr(ctx, bx, by, 270, 54, 10);
       ctx.fill();
@@ -1111,7 +1119,7 @@
     for (let t = 0; t < 2; t++) {
       const on = q.team === t && (m.phase === 'play' || m.phase === 'kickoff');
       for (let i = 0; i < 5; i++) {
-        const x = (t ? 762 : 378) + i * 35;
+        const x = (t === leftTeam() ? 378 : 762) + i * 35;
         const r = q.m[t][from + i];
         ctx.beginPath();
         ctx.arc(x, 87, 10, 0, TAU);
@@ -1125,13 +1133,18 @@
         if (r !== undefined) txt(ctx, r ? '✓' : '✕', x, 88, 14, '#111111', { stroke: false, font: 'Arial, sans-serif' });
       }
     }
-    txt(ctx, q.n[0] + ' - ' + q.n[1], 640, 88, 24, '#ffe600', { stroke: false });
+    txt(ctx, q.n[leftTeam()] + ' - ' + q.n[1 - leftTeam()], 640, 88, 24, '#ffe600', { stroke: false });
   }
 
   // The card between normal time, the halves of extra time and the shootout.
   function drawBreak(ctx, m) {
     const half = Math.round((m.duration * FS.Match.ET.part) / 2);
+    const tl = leftTeam();
+    const tr = 1 - tl;
+    const ht = m.brk === 'ht';
+    const left = Math.ceil(m.clock);
     const lines = {
+      ht: ['HALF TIME', (FS.VIEW.swap ? 'You change ends.  ' : '') + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + ' to play. Everyone gets their breath back.'],
       extra: ['EXTRA TIME', 'Two halves of ' + half + ' seconds. Every goal counts.'],
       half: ['HALF TIME', 'Catch your breath. ' + half + ' seconds to go.'],
       pens: ['PENALTIES', 'Run at the keeper: 5 seconds to score. Best of 5, then sudden death.'],
@@ -1141,13 +1154,30 @@
     ctx.fillStyle = 'rgba(8,6,16,0.6)';
     ctx.fillRect(0, 0, FS.W, FS.H);
     ctx.save();
-    ctx.translate(640, 320);
+    ctx.translate(640, ht ? 214 : 320);
     ctx.scale(k, k);
     txt(ctx, lines[0], 0, 0, 110, '#ffe600', { italic: true });
     ctx.restore();
-    txt(ctx, m.teams[0].def.name + '  ' + m.score[0] + ' - ' + m.score[1] + '  ' + m.teams[1].def.name, 640, 412, 36, '#ffffff', { italic: true });
-    txt(ctx, lines[1], 640, 460, 20, '#ffffff', { stroke: false, font: 'Arial, sans-serif' });
-    txt(ctx, FS.Touch && FS.Touch.on ? 'tap to go on' : 'any button to go on', 640, 494, 15, 'rgba(255,255,255,0.6)', { stroke: false, font: 'Arial, sans-serif' });
+    let y = ht ? 306 : 412;
+    txt(ctx, m.teams[tl].def.name + '  ' + m.score[tl] + ' - ' + m.score[tr] + '  ' + m.teams[tr].def.name, 640, y, 36, '#ffffff', { italic: true });
+    if (ht) {
+      // The first half in numbers.
+      const A = m.stats[tl];
+      const B = m.stats[tr];
+      const rows = [['SHOTS', A.shots, B.shots], ['SAVES', A.saves, B.saves], ['STEALS', A.steals, B.steals], ['FIGHTS WON', A.fights, B.fights], ['CARDS', A.yellow + A.red, B.yellow + B.red]];
+      ctx.fillStyle = 'rgba(10,10,18,0.78)';
+      rr(ctx, 440, 338, 400, 30 * rows.length + 16, 12);
+      ctx.fill();
+      rows.forEach((r, i) => {
+        const ry = 362 + i * 30;
+        txt(ctx, String(r[1]), 500, ry, 24, r[1] > r[2] ? '#ffe600' : '#ffffff', { stroke: false });
+        txt(ctx, r[0], 640, ry, 16, 'rgba(255,255,255,0.65)', { stroke: false });
+        txt(ctx, String(r[2]), 780, ry, 24, r[2] > r[1] ? '#ffe600' : '#ffffff', { stroke: false });
+      });
+      y = 338 + 30 * rows.length + 16 - 12;
+    }
+    txt(ctx, lines[1], 640, y + 48, 20, '#ffffff', { stroke: false, font: 'Arial, sans-serif' });
+    txt(ctx, FS.Touch && FS.Touch.on ? 'tap to go on' : 'any button to go on', 640, y + 82, 15, 'rgba(255,255,255,0.6)', { stroke: false, font: 'Arial, sans-serif' });
   }
 
   function drawPhase(ctx, m) {

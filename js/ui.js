@@ -11,7 +11,9 @@
   UI.LENS = [90, 150, 240];
   UI.DIFFS = ['easy', 'normal', 'hard'];
   UI.PLAYERS = ['STREET CREWS', '★ STAR DRAFT ★', '$ CASH DRAFT $'];
-  UI.ROWS = ['mode', 'venue', 't1', 't2', 'diff', 'len', 'end', 'fight', 'stars'];
+  UI.ROWS = ['mode', 'venue', 't1', 't2', 'diff', 'len', 'end', 'fight', 'stars', 'side'];
+  // Which goal you shoot at on this screen. Each screen picks its own: online, both players can shoot right.
+  UI.SIDES = ['RIGHT GOAL', 'LEFT GOAL', 'RIGHT  ·  swap at half time'];
   // What happens when the match is tied.
   UI.ENDS = [
     { key: 'extra', name: 'EXTRA TIME, PENALTIES' },
@@ -66,7 +68,7 @@
   UI.canShare = function () {
     return location.protocol !== 'file:' && !!(navigator.share || (navigator.clipboard && navigator.clipboard.writeText));
   };
-  UI.ROW = { x: 60, y: 110, w: 560, h: 38, gap: 42 };
+  UI.ROW = { x: 60, y: 108, w: 560, h: 34, gap: 38 };
   // The setup screen's switches: seven power-ups, then the replay.
   UI.EXTRA = { x: 664, y: 370, w: 556, h: 98, cx: 676, cw: 60, gap: 6, rx: 1144, rw: 64 };
   // Which switch a tap landed on: 0 to 6 a power-up, 7 the replay, -1 none.
@@ -270,25 +272,26 @@
       ['IF TIED', UI.ENDS[c.end].name],
       ['FIGHTS', UI.FIGHTS[c.fight].name],
       ['PLAYERS', UI.PLAYERS[c.stars]],
+      [two && !net ? 'P1 SHOOTS AT' : 'YOU SHOOT AT', UI.SIDES[app.side]],
     ];
     rows.forEach((r, i) => {
       const y = UI.ROW.y + i * UI.ROW.gap;
       const sel = app.row === i;
-      const off = (i === 4 && two) || (net && i === 0) || (guest && i !== 3);
+      const off = (i === 4 && two) || (net && i === 0) || (guest && i !== 3 && UI.ROWS[i] !== 'side');
       ctx.fillStyle = sel ? 'rgba(255,230,0,0.95)' : 'rgba(10,10,18,0.85)';
       rr(ctx, 60, y, 560, UI.ROW.h, 10);
       ctx.fill();
       const fg = sel ? '#111111' : off ? 'rgba(255,255,255,0.3)' : '#ffffff';
-      txt(ctx, r[0], 82, y + 20, 19, sel ? '#7a1016' : 'rgba(255,255,255,0.55)', { stroke: false, align: 'left' });
-      txt(ctx, r[1], 390, y + 20, 23, fg, { stroke: false });
+      txt(ctx, r[0], 82, y + 18, 18, sel ? '#7a1016' : 'rgba(255,255,255,0.55)', { stroke: false, align: 'left' });
+      txt(ctx, r[1], 400, y + 18, 22, fg, { stroke: false });
       if (sel) {
         const w = Math.sin(app.t * 8) * 3;
-        txt(ctx, '◀', 210 - w, y + 20, 22, '#111111', { stroke: false });
-        txt(ctx, '▶', 596 + w, y + 20, 22, '#111111', { stroke: false });
+        txt(ctx, '◀', 218 - w, y + 18, 21, '#111111', { stroke: false });
+        txt(ctx, '▶', 598 + w, y + 18, 21, '#111111', { stroke: false });
       }
     });
     let hint = touch() ? 'Tap a row to change it (left side goes back), then KICK OFF' : 'W/S choose · A/D change · 1-8 power-ups and replay · ENTER kick off';
-    if (guest) hint = 'Your friend is setting up the match. ' + (touch() ? 'Tap YOUR CREW' : 'Press A/D') + ' to change your crew.';
+    if (guest) hint = 'Your friend is setting up the match. ' + (touch() ? 'Tap YOUR CREW or YOU SHOOT AT' : 'W/S and A/D') + ' to change yours.';
     else if (net) hint = 'Connected! Your friend sees this screen and picks their own crew.';
     txt(ctx, hint, 340, 502, 15, net ? '#6dfc9a' : 'rgba(255,255,255,0.8)', { stroke: false, font: SANS });
 
@@ -611,8 +614,10 @@
   UI.result = function (ctx, app) {
     const m = app.match;
     dim(ctx, 0.78);
-    const a = m.teams[0].def;
-    const b = m.teams[1].def;
+    const tl = R.leftTeam(); // the same way round as the scoreboard was
+    const tr = 1 - tl;
+    const a = m.teams[tl].def;
+    const b = m.teams[tr].def;
     const w = m.winner;
     txt(ctx, 'FULL TIME', 640, 70, 64, '#ffffff', { italic: true });
     const head = w < 0 ? 'DRAW' : m.teams[w].def.full.toUpperCase() + ' WIN';
@@ -628,10 +633,10 @@
       txt(ctx, String(score), x + 165, 276, 84, R.ink(def.c1), { stroke: false });
       if (won) R.emoji(ctx, '🏆', x + 290, 276, 44);
     };
-    panel(a, 250, m.score[0], w === 0);
-    panel(b, 700, m.score[1], w === 1);
+    panel(a, 250, m.score[tl], w === tl);
+    panel(b, 700, m.score[tr], w === tr);
     txt(ctx, '–', 640, 262, 70, '#ffffff', { stroke: false });
-    if (m.pens) txt(ctx, 'PENS ' + m.pens.n[0] + '-' + m.pens.n[1], 640, 312, 24, '#ffe600', { stroke: false });
+    if (m.pens) txt(ctx, 'PENS ' + m.pens.n[tl] + '-' + m.pens.n[tr], 640, 312, 24, '#ffe600', { stroke: false });
     else if (m.period) txt(ctx, 'EXTRA TIME', 640, 312, 20, '#ffe600', { stroke: false });
 
     const rows = [
@@ -646,9 +651,9 @@
         ctx.fillStyle = 'rgba(255,255,255,0.06)';
         ctx.fillRect(262, y - 16, 756, 32);
       }
-      txt(ctx, String(m.stats[0][r[1]]), 415, y, 26, '#ffffff', { stroke: false });
+      txt(ctx, String(m.stats[tl][r[1]]), 415, y, 26, '#ffffff', { stroke: false });
       txt(ctx, r[0], 640, y, 18, 'rgba(255,255,255,0.75)', { stroke: false, font: SANS });
-      txt(ctx, String(m.stats[1][r[1]]), 865, y, 26, '#ffffff', { stroke: false });
+      txt(ctx, String(m.stats[tr][r[1]]), 865, y, 26, '#ffffff', { stroke: false });
     });
     const kb = !touch();
     button(ctx, 'rematch', app.asked ? 'ASKED' + '.'.repeat(1 + (Math.floor(app.t * 2) % 3)) : kb ? 'REMATCH · ENTER' : 'REMATCH', '#ffe600', '#111111');

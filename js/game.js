@@ -78,6 +78,8 @@
   const KEEPER = { zone: 150, push: 260, cover: 0.8, wait: 2, cpuWait: 0.75, early: 0.25 };
   // Instant replay after a goal: how far back it starts, where the slow motion
   // begins and ends around the goal, how slow, and how long the whole thing runs.
+  // Half time: how long a shot on its way may hold the whistle up.
+  const HALF = { wait: 2.5 };
   const REPLAY = { lead: 2.8, slowLead: 0.7, tail: 0.6, speed: 0.5, len: 5, grace: 0.5 };
 
   // CPU tuning. react/dive are for the keeper, the rest for outfield players.
@@ -122,6 +124,8 @@
       // If it is tied: 'extra' (extra time, then a shootout), 'pens', 'golden' or 'draw'.
       this.ending = o.ending || 'golden';
       this.period = 0; // 0 normal time, 1 and 2 extra time, 3 the shootout
+      this.half = 1; // normal time is two halves with a break between them
+      this.halfTime = o.halfTime !== false && !o.practice && !o.attract;
       this.brk = ''; // which card a break shows
       this.pens = null; // the shootout: js/ending.js
       this.score = [0, 0];
@@ -155,7 +159,8 @@
       this.replays = !!o.replay && !this.prac && !this.attract; // a replay after every goal
       this.gB = BG; // gravity on the ball and on players: practice can turn it down
       this.gP = G;
-      this.kickoff(this.prac ? 0 : Math.random() < 0.5 ? 0 : 1, true);
+      this.kick0 = this.prac ? 0 : Math.random() < 0.5 ? 0 : 1; // the other team kicks off the second half
+      this.kickoff(this.kick0, true);
       if (this.prac) this.pracApply();
     }
 
@@ -294,6 +299,14 @@
         if (this.prac) this.pracStep(dt);
         else if (!this.golden && !this.pens) {
           this.clock -= dt;
+          if (this.halfDue()) {
+            // A shot on its way is allowed to finish, for a moment.
+            const b = this.ball;
+            if (!(b.shot && !b.owner) || this.clock <= this.duration / 2 - HALF.wait) {
+              this.startBreak('ht');
+              return;
+            }
+          }
           if (this.clock <= 0) {
             this.clock = 0;
             if (this.ending !== 'golden') {
@@ -341,7 +354,13 @@
 
     afterGoal() {
       if (this.golden || this.clock <= 0) this.endMatch();
+      else if (this.halfDue()) this.startBreak('ht');
       else this.kickoff(1 - this.goalInfo.team, false);
+    }
+
+    // Has the first half of normal time run out?
+    halfDue() {
+      return this.halfTime && this.period === 0 && this.half === 1 && !this.golden && this.clock <= this.duration / 2;
     }
 
     // The replay is only pictures: nothing moves here. Any button skips it.
@@ -2188,6 +2207,7 @@
   Match.DUEL = DUEL;
   Match.KEEPER = KEEPER;
   Match.REPLAY = REPLAY;
+  Match.HALF = HALF;
   Match.BEATS = BEATS;
   Match.favMove = favMove;
   Match.duelJudge = duelJudge;

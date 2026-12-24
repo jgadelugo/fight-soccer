@@ -11,6 +11,7 @@ require(js('core.js'));
 require(js('data.js'));
 window.FS.Audio = new Proxy({}, { get: () => () => {} });
 require(js('game.js'));
+require(js('ending.js'));
 
 const FS = window.FS;
 const N = Number(process.argv[2]) || 60;

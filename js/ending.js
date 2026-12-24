@@ -11,7 +11,8 @@
   const H = FS.PITCH.h;
   const hyp = Math.hypot;
 
-  const ET = { part: 0.4, card: { extra: 3.5, half: 4, pens: 4.5 }, grace: 1 };
+  // card: how long each break's card stays up. ht is half time in normal time.
+  const ET = { part: 0.4, card: { ht: 6, extra: 3.5, half: 4, pens: 4.5 }, grace: 1 };
   // from: how far out the run starts. late: how long a shot already on its way
   // may take after the five seconds. smother: how near the keeper must get to
   // take the ball off the runner's feet, and how quickly he does (a second).
@@ -55,6 +56,14 @@
       const kind = this.brk;
       this.brk = '';
       for (const p of this.players) p.stamina = 1;
+      if (kind === 'ht') {
+        // Second half: fresh legs, a clear pitch, and the other team kicks off.
+        this.half = 2;
+        this.items = [];
+        for (const p of this.players) p.tired = false;
+        this.kickoff(1 - this.kick0, false);
+        return;
+      }
       if (kind === 'pens') {
         this.startPens();
         return;

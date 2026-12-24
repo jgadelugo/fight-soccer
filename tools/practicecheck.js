@@ -13,6 +13,7 @@ require(js('core.js'));
 require(js('data.js'));
 window.FS.Audio = quiet;
 require(js('game.js'));
+require(js('ending.js'));
 
 const FS = window.FS;
 FS.Input.learnTap = () => {};

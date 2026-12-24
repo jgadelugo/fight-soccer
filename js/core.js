@@ -38,11 +38,14 @@
   // The pitch always fills the same 1100-wide strip of the screen, so a bigger
   // pitch means everything on it is drawn a little smaller.
   const ZOOM = 1100 / FS.PITCH.w;
-  FS.VIEW = { farY: FAR_Y, nearY: NEAR_Y, farS: FAR_S, zoom: ZOOM };
+  // flip: this screen shows the pitch mirrored, so the team that plays towards
+  // the left goal is seen shooting right. Only the picture and this screen's
+  // stick change (js/main.js sets it every frame); the match itself never does.
+  FS.VIEW = { farY: FAR_Y, nearY: NEAR_Y, farS: FAR_S, zoom: ZOOM, flip: false };
   FS.project = function (x, y, z) {
     const t = y / FS.PITCH.h;
     const s = (FAR_S + (1 - FAR_S) * t) * ZOOM;
-    return { x: 640 + (x - FS.PITCH.w / 2) * s, y: FAR_Y + (NEAR_Y - FAR_Y) * t - (z || 0) * s, s };
+    return { x: 640 + (x - FS.PITCH.w / 2) * (FS.VIEW.flip ? -s : s), y: FAR_Y + (NEAR_Y - FAR_Y) * t - (z || 0) * s, s };
   };
 
   // ---------------------------------------------------------------- input
@@ -263,7 +266,7 @@
         mx /= len;
         my /= len;
       }
-      s.mx = mx;
+      s.mx = FS.VIEW.flip ? -mx : mx; // on a mirrored screen, left is right
       s.my = my;
     }
     M.up = M.up || edge.has('ArrowUp') || edge.has('KeyW');

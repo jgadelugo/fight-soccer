@@ -12,6 +12,7 @@ require(js('data.js'));
 window.FS.Audio = new Proxy({}, { get: () => () => {} });
 require(js('game.js'));
 require(js('stars.js'));
+require(js('ending.js'));
 require(js('draft.js'));
 require(js('net.js'));
 

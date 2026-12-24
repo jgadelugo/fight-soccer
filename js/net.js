@@ -8,7 +8,7 @@
 // run it headless.
 (function () {
   const FS = window.FS;
-  const VERSION = 10; // bump when the messages change
+  const VERSION = 11; // bump when the messages change
   const PREFIX = 'fight-soccer-v' + VERSION + '-';
   const SEND_EVERY = 1 / 30;
   // Keeping the two screens together. The guest reports the number of the last
@@ -117,7 +117,7 @@
       it: m.items.map((i) => [i.type, r1(i.x), r1(i.y), r1(i.z), r2(i.t)]),
       st: m.stats.map((q) => [q.shots, q.steals, q.fights, q.yellow, q.red, q.saves, q.skills]),
     };
-    if (m.period || m.brk) s.pd = [m.period, m.brk];
+    if (m.period || m.brk || m.half > 1) s.pd = [m.period, m.brk, m.half];
     if (m.pens) s.pk = [m.pens.team, r1(m.pens.t), m.pens.n, m.pens.m, m.pens.res];
     if (m.banner) s.bn = [m.banner.txt, m.banner.color, r2(m.banner.t), m.banner.dur, m.banner.team];
     if (m.goalInfo) s.gi = [m.goalInfo.team, m.goalInfo.name, m.goalInfo.own ? 1 : 0, m.goalInfo.star, m.goalInfo.len];
@@ -291,6 +291,7 @@
     if (s.mt) m.meter = s.mt;
     m.period = s.pd ? s.pd[0] : 0;
     m.brk = s.pd ? s.pd[1] : '';
+    m.half = s.pd ? s.pd[2] : 1;
     m.pens = s.pk ? { team: s.pk[0], t: s.pk[1], n: s.pk[2], m: s.pk[3], res: s.pk[4] } : null;
     m.banner = s.bn ? { txt: s.bn[0], color: s.bn[1], t: s.bn[2], dur: s.bn[3], team: s.bn[4] } : null;
     m.goalInfo = s.gi ? { team: s.gi[0], name: s.gi[1], own: !!s.gi[2], star: s.gi[3], len: s.gi[4] } : null;

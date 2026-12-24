@@ -15,6 +15,9 @@
     match: null,
     paused: false,
     row: 0,
+    // side: which goal this screen's player shoots at: 0 right, 1 left, 2 right and swap at half time.
+    // It is this screen's own choice, so it is not part of cfg, which the other player is sent.
+    side: 0,
     // mode: 0 against the CPU, 1 two players on one keyboard, 2 online
     // fight: index into UI.FIGHTS. stars: 1 for a star draft before kick-off, 2 for a cash draft
     // items: one bit a power-up in FS.ITEM_KEYS order, set when it may drop.
@@ -63,6 +66,7 @@
     if (Number.isInteger(o.items) && o.items >= 0 && o.items <= ALL_ITEMS) App.cfg.items = o.items;
     if (o.replay === 0 || o.replay === 1) App.cfg.replay = o.replay;
     if (UI.ENDS[o.end]) App.cfg.end = o.end;
+    if (UI.SIDES[o.side]) App.side = o.side;
   } catch (e) {
     // nothing saved, or private browsing
   }
@@ -318,7 +322,7 @@
   const isGuest = () => App.cfg.mode === 2 && N.role === 'guest';
   function rowOk(i) {
     const c = App.cfg;
-    if (c.mode === 2) return N.role === 'guest' ? i === 3 : i !== 0 && i !== 4;
+    if (c.mode === 2) return N.role === 'guest' ? i === 3 || UI.ROWS[i] === 'side' : i !== 0 && i !== 4;
     return !(i === 4 && c.mode === 1);
   }
   function moveRow(d) {
@@ -365,6 +369,11 @@
   function change(d) {
     if (!d || !rowOk(App.row)) return;
     FS.Audio.sfx('menu');
+    if (UI.ROWS[App.row] === 'side') {
+      App.side = cycle(App.side, UI.SIDES.length, d); // nobody else needs to know
+      saveSetup();
+      return;
+    }
     if (isGuest()) {
       N.send({ t: 'pick', d }); // the host owns the setup; ask it to change our crew
       return;
@@ -375,7 +384,7 @@
   function saveSetup() {
     const c = App.cfg;
     try {
-      localStorage.setItem(SKEY, JSON.stringify({ items: c.items, replay: c.replay, end: c.end }));
+      localStorage.setItem(SKEY, JSON.stringify({ items: c.items, replay: c.replay, end: c.end, side: App.side }));
     } catch (e) {
       // private browsing: it just resets next time
     }
@@ -851,7 +860,21 @@
 
   // One drawn frame: read the controls, step the game, talk to the other player, draw.
   let acc = 0;
+  // Does this screen show the pitch mirrored? Team one plays towards the right
+  // goal, so its player sees the pitch as it is and the other player sees it
+  // mirrored, unless they chose to shoot left. Two on one keyboard: player 1 chooses.
+  function viewFlip() {
+    const m = App.match;
+    FS.VIEW.swap = false;
+    if (!m || (App.state !== 'match' && App.state !== 'result')) return false;
+    const mine = m.net ? m.net.side : m.teams[0].human === null && m.teams[1].human !== null ? 1 : 0;
+    FS.VIEW.swap = App.side === 2 && m.halfTime;
+    const swapped = FS.VIEW.swap && (m.period === 0 ? m.half === 2 : m.period === 2);
+    return (mine === 1) !== (App.side === 1 || swapped);
+  }
+  App.viewFlip = viewFlip;
   function tick(dt, now) {
+    FS.VIEW.flip = viewFlip();
     // The clock time the match has been played up to.
     FS.Input.poll((now === undefined ? performance.now() : now) - (dt + acc) * 1000);
     N.tick(dt, App.state === 'match' && !!App.match.net && !App.match.done);

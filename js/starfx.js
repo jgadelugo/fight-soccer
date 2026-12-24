@@ -14,7 +14,7 @@
   // Under each team's name on the scoreboard. Full: it pulses and names the move.
   FX.meters = function (ctx, m) {
     for (let t = 0; t < 2; t++) {
-      const x = t === 0 ? 351 : 749;
+      const x = t === FS.Render.leftTeam() ? 351 : 749; // under that team's name
       const y = 73;
       const w = 180;
       const full = m.meter[t] >= 1;

@@ -164,6 +164,8 @@ The famous ones go by nicknames on purpose: no real names, faces or badges. Star
 - **Cards.** The winner gets a yellow. A second yellow is a red: 25 seconds in the bin for him too.
 - **Cage.** Walls are in play. No throw-ins, no corners, no offside.
 - **Keepers** cannot be punched or tackled. While yours holds the ball, the other team is kept out of the ring around him and cannot touch the throw until it leaves the ring. Point the stick at a team-mate and press PASS to throw; after 2 seconds he throws it himself. Rebounds and loose balls are still anyone's.
+- **Half time.** At the middle of the match there is a short break with the score and the first half in numbers. Any button skips it. Everyone gets their breath back, crates on the pitch are cleared, and the team that did not kick off the match kicks off the second half. The score, the cards, sin-bin time still to serve and the star meters carry over. Practice has no half time.
+- **Which goal you shoot at.** Everyone shoots at the right goal unless they choose otherwise on the setup screen (YOU SHOOT AT): *right goal*, *left goal*, or *right, swap at half time*. It is each screen's own choice, so online both players can shoot right: the joiner's screen shows the pitch mirrored, and their stick is mirrored with it. Two players on one keyboard share a screen, so there the row says which goal Player 1 shoots at.
 - **Tied at full time?** You choose on the setup screen (IF TIED):
   - *Extra time, penalties*: extra time lasts 40% of the match, in two halves with a short half-time. Every goal counts and it is always played to the end. Still tied, it goes to penalties.
   - *Straight to penalties*, *Golden goal* (next goal wins) or *It is a draw*.
@@ -203,7 +205,7 @@ js/net.js         online play: connecting, snapshots from the host, controls fro
 js/vendor/        PeerJS 1.5.5 (MIT), loaded only when you open the online screen
 js/venues.js      the three painted backdrops
 js/render.js      players, ball, HUD, fight cutscene
-js/ending.js      tied matches: extra time and the shootout
+js/ending.js      the half-time break, and tied matches: extra time and the shootout
 js/replay.js      instant replay: records the last few seconds, plays a goal back
 js/ui.js          title, setup, pause, full-time screens
 js/main.js        screen flow and the game loop
@@ -215,6 +217,7 @@ tools/practicecheck.js  tries every practice switch with no browser
 tools/replaycheck.js  the power-up choice and the replay after a goal, with no browser
 tools/starcheck.js  CPU matches between random star squads: how often each star wins
 tools/specialcheck.js  Oscar Alba's and Migueldinho's special moves, with no browser
+tools/endcheck.js  half time, and how a tied match ends, with no browser
 DESIGN.md         the brainstorm: ideas, what is in, what could come next
 ```
 

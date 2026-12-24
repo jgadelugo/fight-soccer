@@ -194,7 +194,7 @@
     const bot = FS.H - bar + 25;
     if (gi) {
       const def = m.teams[gi.team].def;
-      const who = (gi.own ? 'OWN GOAL  ·  ' : 'GOAL  ·  ') + gi.name + '  ·  ' + def.name + '   ' + m.score[0] + ' - ' + m.score[1];
+      const who = (gi.own ? 'OWN GOAL  ·  ' : 'GOAL  ·  ') + gi.name + '  ·  ' + def.name + '   ' + m.score[R.leftTeam()] + ' - ' + m.score[1 - R.leftTeam()];
       R.txt(ctx, who, 640, bot, 24, '#ffe600', { italic: true, stroke: false });
     }
     const touch = FS.Touch && FS.Touch.on;
