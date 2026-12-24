@@ -8,7 +8,7 @@
 // run it headless.
 (function () {
   const FS = window.FS;
-  const VERSION = 12; // bump when the messages change
+  const VERSION = 13; // bump when the messages change
   const PREFIX = 'fight-soccer-v' + VERSION + '-';
   const SEND_EVERY = 1 / 30;
   // Keeping the two screens together. The guest reports the number of the last
@@ -112,7 +112,8 @@
         r2(p.stamina), p.yellow, r1(p.binT), r1(p.binMax), r2(p.charge), r2(p.frozen),
         r1(p.eff.turbo), r1(p.eff.giant), r1(p.eff.fuego), r1(p.eff.fist),
         p.trick, r2(p.trT), p.dizzy > 0 ? r1(p.dizzy) : 0,
-        p.charging ? r2(p.aim) : 0, p.eff.star > 0 ? r1(p.eff.star) : 0, p.fooled > 0 ? r1(p.fooled) : 0,
+        p.charging ? r2(p.aim) : 0, p.eff.star > 0 ? r2(p.eff.star) || 0.01 : 0, p.fooled > 0 ? r1(p.fooled) : 0,
+        ...(p.scared > 0 || p.injured ? [r1(Math.max(0, p.scared)), p.injured ? 1 : 0] : []),
       ]),
       b: [r1(b.x), r1(b.y), r1(b.z), Math.round(b.vx), b.fire ? 1 : 0, r2(b.chicken), r2(b.spin), idx(b.owner), b.mega > 0 ? r2(b.mega) : 0, ...(b.passTo && m.passFor(b.passTo) ? [idx(b.passTo)] : [])],
       it: m.items.map((i) => [i.type, r1(i.x), r1(i.y), r1(i.z), r2(i.t)]),
@@ -132,6 +133,10 @@
         f.seats.map((k) => (k === null ? -1 : k)),
       ];
     }
+    const q = m.trip;
+    if (q) s.tr = [idx(q.p), q.r, q.gone, q.shot ? [q.shot.id, r1(q.shot.x0), q.shot.d.map((d) => [d[0], r1(d[1]), r1(d[2])])] : 0];
+    const g = m.magic;
+    if (g) s.mg = [idx(g.p), g.seat === null ? -1 : g.seat, g.phase, r2(g.t), g.id, g.tu, g.tol, g.lo, g.hi, g.fill, g.u, g.ag, g.bar, g.pg, g.hold > 0 ? 1 : 0, r2(g.rt)];
     let away = 0;
     let calling = 0;
     for (const q of m.seats) {
@@ -198,8 +203,10 @@
     ME.raw = { p: { x: p.x, y: p.y, anim: p.anim, dir: p.dir, moving: p.moving }, b: { x: b.x, y: b.y } };
     ME.t += dt;
     // A pass is coming to him: he runs to meet it by himself, and only the server knows where.
-    const go = b.passTo !== p && m.phase === 'play' && !m.fight && !m.pens && p.state === 'free' && !p.trick && p.frozen <= 0 && !(p.fooled > 0) && lerpT <= 0.25;
+    const go = b.passTo !== p && m.phase === 'play' && !m.fight && !m.magic && !m.pens && p.state === 'free' && !p.trick && p.frozen <= 0 && !(p.fooled > 0) && lerpT <= 0.25;
     if (go) {
+      const real = dt;
+      dt *= m.warpRate(p); // somebody has slowed the world down
       p.ix = stick.mx;
       p.iy = stick.my;
       p.sprint = stick.sprint;
@@ -207,7 +214,7 @@
       const k = 1 - Math.exp(-m.venue.grip * dt);
       ME.vx += (p.ix * sp - ME.vx) * k;
       ME.vy += (p.iy * sp * 0.82 - ME.vy) * k;
-      const e = Math.min(1 - Math.exp(-EASE * dt), (CATCH * dt) / (Math.hypot(ME.cx, ME.cy) || 1));
+      const e = Math.min(1 - Math.exp(-EASE * real), (CATCH * real) / (Math.hypot(ME.cx, ME.cy) || 1));
       const dx = ME.cx * e;
       const dy = ME.cy * e;
       ME.cx -= dx;
@@ -340,6 +347,43 @@
     f.rt = L.rt;
   }
 
+  // Magic Juan's shot. Like an exchange in a fight: the kicker's own device runs
+  // each tap on its own clock from the moment it first sees it.
+  function applyMagic(m, g, at) {
+    if (!g) {
+      m.magic = null;
+      return;
+    }
+    const q = { p: at(g[0]), seat: g[1] < 0 ? null : g[1], phase: g[2], t: g[3], id: g[4], tu: g[5], tol: g[6], lo: g[7], hi: g[8], fill: g[9], u: g[10], ag: g[11], bar: g[12], pg: g[13], hold: g[14], rt: g[15] };
+    const own = Net.ownSeat(m);
+    q.mine = !!own && q.seat === own.i;
+    let L = m.spell;
+    if (!L || L.id !== q.id) L = m.spell = { id: q.id, rt: q.mine ? -FS.Match.MAGIC.ready : q.rt, sent: false, u: null, bar: null };
+    q.L = L;
+    if (q.mine) q.rt = L.rt;
+    m.magic = q;
+  }
+  function stepMagic(m, dt) {
+    const q = m.magic;
+    if (!q || (q.phase !== 'aim' && q.phase !== 'power') || !m.net || Net.stalled) return;
+    const L = q.L;
+    if (q.hold || L.sent) return; // the sight and the bar stay where they were tapped
+    if (q.mine) {
+      const inp = FS.Input.p[0];
+      const raw = L.rt + (inp.lead || 0);
+      const over = L.rt > FS.Match.MAGIC.limit[q.phase] + FS.Match.MAGIC.late;
+      if (over || (raw >= 0 && (inp.shootP || inp.passP || inp.punchP || inp.jumpP))) {
+        L.sent = true;
+        L.at = over ? null : r4(Math.max(0, raw - FS.Input.tapFix(0)));
+        if (!over) FS.Audio.sfx('whoosh');
+        Net.send({ t: 'h', x: L.id, at: L.at, mv: null });
+        return;
+      }
+    }
+    L.rt += dt;
+    q.rt = L.rt;
+  }
+
   // Copies a host snapshot onto the guest's stand-in match.
   Net.apply = function (m, s) {
     const P = m.players;
@@ -400,6 +444,8 @@
       p.aim = a[21];
       p.eff.star = a[22];
       p.fooled = a[23];
+      p.scared = a[24] || 0;
+      p.injured = !!a[25];
     }
     if (m.room) compare();
     // Your own marker follows your thumb at once, not a round trip later.
@@ -440,6 +486,8 @@
     } else {
       m.fight = null;
     }
+    m.trip = s.tr ? { p: at(s.tr[0]), r: s.tr[1], gone: s.tr[2], shot: s.tr[3] ? { id: s.tr[3][0], x0: s.tr[3][1], d: s.tr[3][2] } : null } : null;
+    applyMagic(m, s.mg, at);
     if (s.e) {
       for (const e of s.e) {
         if (e[0] === 'a') FS.Audio.sfx(e[1]);
@@ -469,8 +517,10 @@
     if (m.room) runOwn(m, dt);
     m.stepFx(dt);
     stepDuel(m, dt);
+    stepMagic(m, dt);
     if (lerpT > 0.25) return; // nothing new from the host: hold still
     m.time += dt;
+    if (m.magic) m.magic.t += dt;
     if (m.fight) {
       m.fight.t += dt;
       if (m.fight.res) m.fight.res.t += dt;

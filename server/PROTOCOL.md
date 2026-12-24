@@ -42,7 +42,7 @@ Rules:
 8. Shootout: team-mates take turns as the runner.
 9. With one seat on a team everything plays exactly as before.
 
-`m.netTap(seat, id, at, move)`: a fight tap from a remote seat.
+`m.netTap(seat, id, at, move)`: a fight tap, or a tap in Magic Juan's shot, from a remote seat.
 
 `m.net` on a device that takes part in an online match: `{ side, seat }`. `seat` is the index in `m.seats`, or -1 when watching (`side` is then 0). On the server: `{ side: -1, seat: -1 }`. In the two-player PeerJS mode `seat === side`.
 
@@ -54,6 +54,9 @@ The same snapshots as the two-player mode, with:
 - `aw`: bit mask of away seats (left out when 0). `cl`: bit mask of seats that are calling (left out when 0).
 - `b[9]`: the player a pass is on its way to (left out when there is none). He runs to meet it on the server, so his own device follows the server until he has it.
 - `f[13]`: `[seatA, seatD]`, seat index or -1. A device runs its own marker when the seat is its own.
+- `p[i][24]`, `p[i][25]`: seconds of fear left (NIGHTMARE), and 1 when he is on the bench with an injury. Left out when neither applies.
+- `tr`: Chipi and her copies, `[player, her place 0-2, bit mask of popped copies, 0 or [kickId, x at the kick, [[place, offset, offset at the goal], ...]]]`. Every device works out where the copies are from where she is.
+- `mg`: Magic Juan's shot, `[player, seat or -1, phase, t, id, target, tolerance, green from, green to, fill time, tapped aim, aim right, tapped power, power right, showing the result, rt]`. The kicker's own device runs each tap on its own clock and sends it as an `h` message, exactly as in a fight.
 
 ## HTTP
 

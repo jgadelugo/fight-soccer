@@ -109,7 +109,7 @@
 
   // One colour for each person in a family match (server/PROTOCOL.md). The first two are the old player 1 and 2.
   FS.SEAT_COLS = ['#ffe600', '#19e6ff', '#ff5ad1', '#7cff4f', '#ff8a1f', '#b18cff', '#ffffff', '#ff4b4b'];
-  FS.ROOM_V = 3; // bump when the messages in server/PROTOCOL.md change
+  FS.ROOM_V = 4; // bump when the messages in server/PROTOCOL.md change
 
   const Input = (FS.Input = {
     blank,

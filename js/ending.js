@@ -90,6 +90,8 @@
         }
         for (const k of Object.keys(p.eff)) p.eff[k] = 0;
         p.fooled = 0;
+        p.scared = 0;
+        p.hurt = 0;
         p.homing = null;
       }
       this.penSetup();

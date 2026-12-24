@@ -163,9 +163,10 @@ console.log('the tape:');
   check(JSON.stringify([m.ball.x, m.ball.y, m.players.map((p) => [p.x, p.y, p.state])]) === before, 'the real match is untouched');
   // Playback speed: full, then half.
   const d1 = Rp.pos(0.5) - Rp.pos(0.4);
-  const late = R.lead - R.slowLead + 1;
+  // The tape can start late: a fight or a magic shot just before the goal cuts it.
+  const late = Math.max(0, Rp.goalAt - R.slowLead - a) + 0.1;
   const d2 = Rp.pos(late + 0.1) - Rp.pos(late);
-  check(Math.abs(d1 - 0.1) < 0.001 && Math.abs(d2 - 0.1 * R.speed) < 0.001, 'full speed, then ' + R.speed + 'x around the goal');
+  check((late < 0.6 || Math.abs(d1 - 0.1) < 0.001) && Math.abs(d2 - 0.1 * R.speed) < 0.001, 'full speed, then ' + R.speed + 'x around the goal');
   const len = R.lead - R.slowLead + (R.slowLead + R.tail) / R.speed;
   check(len <= R.len, 'the whole playback (' + len.toFixed(1) + ' s) fits in the ' + R.len + ' s the match waits');
 }

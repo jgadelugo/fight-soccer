@@ -95,8 +95,8 @@
   };
 
   // ---------------------------------------------------------------- the screen
-  const COLS = 9;
-  const CARD = { x: 24, y: 98, w: 101, h: 212, gx: 7, gy: 10 };
+  const COLS = 8;
+  const CARD = { x: 24, y: 98, w: 115, h: 139, gx: 6, gy: 8 };
   const PICK = { x: 1000, y: 446, w: 254, h: 84 };
   const BACK = { x: 318, y: 20, w: 100, h: 54 };
   const TILES = FS.STARS.length + 1; // the last one is the mystery pick
@@ -117,9 +117,13 @@
     return null;
   };
   D.move = function (d, dx, dy) {
-    let i = d.sel + dx + dy * COLS;
-    if (i < 0) i += TILES;
-    if (i >= TILES) i -= TILES;
+    if (dx) d.sel = (d.sel + dx + TILES) % TILES;
+    if (!dy) return;
+    // Up and down stay in their column; the last row may be a short one.
+    const rows = Math.ceil(TILES / COLS);
+    let i = d.sel;
+    do i = (i + dy * COLS + rows * COLS) % (rows * COLS);
+    while (i >= TILES);
     d.sel = i;
   };
   // The star a tile stands for: the mystery tile is a random free one.
@@ -194,29 +198,29 @@
       ctx.save();
       ctx.clip();
       ctx.fillStyle = col;
-      ctx.fillRect(x, y, CARD.w, 26);
-      const gr = ctx.createRadialGradient(x + CARD.w / 2, y + 110, 5, x + CARD.w / 2, y + 110, 80);
+      ctx.fillRect(x, y, CARD.w, 23);
+      const gr = ctx.createRadialGradient(x + CARD.w / 2, y + 74, 5, x + CARD.w / 2, y + 74, 62);
       gr.addColorStop(0, 'rgba(255,255,255,0.22)');
       gr.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = gr;
-      ctx.fillRect(x, y + 26, CARD.w, 160);
+      ctx.fillRect(x, y + 23, CARD.w, 100);
       ctx.restore();
       if (s) {
-        txt(ctx, POS[s.pos][0], x + 8, y + 14, 13, '#111111', { stroke: false, align: 'left' });
-        txt(ctx, String(s.ovr), x + CARD.w - 19, y + 14, 21, '#111111', { stroke: false });
-      } else txt(ctx, 'MYSTERY', x + CARD.w / 2, y + 14, 16, '#111111', { stroke: false });
+        txt(ctx, POS[s.pos][0], x + 8, y + 12, 13, '#111111', { stroke: false, align: 'left' });
+        txt(ctx, String(s.ovr), x + CARD.w - 18, y + 12, 20, '#111111', { stroke: false });
+      } else txt(ctx, 'MYSTERY', x + CARD.w / 2, y + 12, 16, '#111111', { stroke: false });
       if (s) {
-        person(ctx, s, x + CARD.w / 2, y + 168, 1.45, o.defs[own >= 0 ? own : side >= 0 ? side : 0], sel && own < 0 ? 'cheer' : 'idle', t);
-        if (d.cash) txt(ctx, '$' + s.price, x + 8, y + 43, 23, side >= 0 && own < 0 && !D.afford(d, side, i) ? '#ff6b5a' : '#6dfc9a', { align: 'left', lw: 4 });
-        txt(ctx, s.n.toUpperCase(), x + CARD.w / 2, y + 193, s.n.length > 10 ? 15 : s.n.length > 8 ? 17 : 21, '#ffffff', { stroke: false });
+        person(ctx, s, x + CARD.w / 2, y + 116, 0.92, o.defs[own >= 0 ? own : side >= 0 ? side : 0], sel && own < 0 ? 'cheer' : 'idle', t);
+        if (d.cash) txt(ctx, '$' + s.price, x + 7, y + 39, 22, side >= 0 && own < 0 && !D.afford(d, side, i) ? '#ff6b5a' : '#6dfc9a', { align: 'left', lw: 4 });
+        txt(ctx, s.n.toUpperCase(), x + CARD.w / 2, y + 128, s.n.length > 10 ? 17 : 19, '#ffffff', { stroke: false });
       } else {
-        txt(ctx, '?', x + CARD.w / 2, y + 112, 100, '#c79bff', { italic: true });
-        txt(ctx, 'ANYONE', x + CARD.w / 2, y + 193, 22, '#ffffff', { stroke: false });
+        txt(ctx, '?', x + CARD.w / 2, y + 72, 76, '#c79bff', { italic: true });
+        txt(ctx, 'ANYONE', x + CARD.w / 2, y + 128, 19, '#ffffff', { stroke: false });
       }
       if (own >= 0) {
         const def = o.defs[own];
         ctx.save();
-        ctx.translate(x + CARD.w / 2, y + 100);
+        ctx.translate(x + CARD.w / 2, y + 76);
         ctx.rotate(-0.22);
         ctx.fillStyle = def.c1;
         rr(ctx, -55, -17, 110, 34, 6);

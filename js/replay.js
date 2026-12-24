@@ -45,6 +45,7 @@
       parts: m.parts.map(copy),
       texts: m.texts.map(copy),
       bigGoal: m.bigGoal.slice(),
+      trip: m.trip ? Object.assign({}, m.trip, { p: P.indexOf(m.trip.p) }) : null,
     };
   }
 
@@ -94,7 +95,7 @@
     }
     Rp.on = false;
     // A kick-off or a fight is a cut: the tape starts again after it.
-    if (m.fight || (m.phase !== 'play' && m.phase !== 'goal')) {
+    if (m.fight || m.magic || (m.phase !== 'play' && m.phase !== 'goal')) {
       if (Rp.frames.length) Rp.frames = [];
       was = m.phase;
       return;
@@ -150,6 +151,8 @@
     v.shake = 0;
     v.flash = 0;
     v.fight = null;
+    v.magic = null;
+    v.trip = a.trip ? Object.assign({}, a.trip, { p: at(a.trip.p) }) : null;
     v.banner = null;
     return v;
   };

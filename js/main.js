@@ -1031,9 +1031,9 @@
       bl.toggle('practice', want !== '' && !!App.match.prac);
       cls = want;
     }
-    let fk = want && App.match.fight ? App.match.fight.kind : '';
+    let fk = want && App.match.fight ? App.match.fight.kind : want && App.match.magic ? 'timing' : '';
     // The move buttons are only for the two who fight.
-    const f = fk && App.match.room ? App.match.fight : null;
+    const f = App.match && App.match.room && want ? App.match.fight : null;
     const fighting = !f || !!(f.seats && f.seats.includes(App.match.net.seat) && App.match.net.seat >= 0);
     if (fk === 'moves' && (!fighting || App.menu)) fk = 'timing';
     if (fk !== fightCls) {

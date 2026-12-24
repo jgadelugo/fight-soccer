@@ -236,6 +236,12 @@
         ctx.lineTo(hx - 9 - i * 2.5, hy + 12 + (i % 2) * 4);
       }
       ctx.stroke();
+    } else if (hair === 'buns') {
+      for (const cx of [-9, 6]) {
+        ctx.beginPath();
+        ctx.arc(hx + cx, hy - 12, 5.8, 0, TAU);
+        ctx.fill();
+      }
     } else if (hair === 'bun') {
       ctx.beginPath();
       ctx.arc(hx - 8, hy - 11, 5.5, 0, TAU);
@@ -292,6 +298,24 @@
     if (hair === 'cap') {
       ctx.fillStyle = hc;
       ctx.fillRect(hx + 2, hy - 6.5, 16, 3.5);
+    }
+    if (hair === 'tophat') {
+      ctx.save();
+      ctx.translate(hx - 1, hy - 8);
+      ctx.rotate(-0.12);
+      ctx.fillStyle = '#17131f';
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.lineWidth = 1;
+      rr(ctx, -10, -21, 20, 21, 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#8a3dff';
+      ctx.fillRect(-10, -6, 20, 4.5);
+      ctx.fillStyle = '#17131f';
+      rr(ctx, -16, -2, 32, 4, 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
     }
     if (f.look.beard || f.look.stache) {
       ctx.fillStyle = f.look.beard || hc;
@@ -376,15 +400,20 @@
     return z > 0 ? 1 + 0.75 * z : p.eff.giant > 0 ? 1.5 : 1;
   };
 
-  function drawPlayer(ctx, p, m) {
+  // Whoever plays against Chipi must not see which of the three is real.
+  const inOnIt = (m, p) => (m.net && m.net.side >= 0 ? m.net.side === p.team : m.teams[1 - p.team].human === null);
+
+  // src: the real player, when p is one of Chipi's copies.
+  function drawPlayer(ctx, p, m, src) {
+    const as = src && !inOnIt(m, src) ? src : p;
     const g = pr(p.x, p.y, 0);
     const giant = sizeOf(p);
     const s = g.s * 1.08 * giant;
     const team = m.teams[p.team];
     const def = team.def;
     const sh = Math.max(0.45, 1 - p.z / 260);
-    const seat = m.room ? m.seatOf(p) : null;
-    const ctrl = m.room ? !!seat : team.human !== null && team.ctrl === p;
+    const seat = m.room ? m.seatOf(as) : null;
+    const ctrl = m.room ? !!seat : team.human !== null && team.ctrl === as;
     const own = !!seat && seat.i === m.net.seat;
     const col = !ctrl ? '' : seat ? seatCol(seat) : PCOL[team.human];
     ctx.fillStyle = 'rgba(0,0,0,0.33)';
@@ -416,14 +445,26 @@
       ctx.fillRect(g.x - 60 * s, fy - 100 * s, 120 * s, 110 * s);
     }
     if (m.stars) FS.StarFX.aura(ctx, p, g.x, fy, s);
-    const pose = poseOf(p, m);
+    const pose = p.scared > 0 ? 'down' : poseOf(p, m);
+    const rate = m.stars ? m.warpRate(p) : 1;
+    if (m.stars && p.eff.star > 0 && p.sig.k === 'warp' && p.moving) {
+      // ENERGY RUSH: she leaves copies of herself behind.
+      for (let i = 3; i > 0; i--) {
+        ctx.save();
+        ctx.globalAlpha = 0.34 - i * 0.08;
+        ctx.translate(g.x - (FS.VIEW.flip ? -p.dir : p.dir) * i * 20 * s, fy);
+        ctx.scale(s * (FS.VIEW.flip ? -p.dir : p.dir), s);
+        figure(ctx, { look: p.look, kit: kitOf(p, def), pose, a: p.anim - i * 0.7, t: m.time, seed: p.seed });
+        ctx.restore();
+      }
+    }
     ctx.save();
-    ctx.translate(g.x, fy);
+    ctx.translate(g.x + (p.scared > 0 ? Math.sin(m.time * 70) * 2.5 : 0), fy);
     ctx.scale(s * (FS.VIEW.flip ? -p.dir : p.dir), s);
     if (pose === 'slide') {
       ctx.translate(6, -4);
       ctx.rotate(-1.15);
-    } else if (pose === 'down') {
+    } else if (pose === 'down' && !(p.scared > 0)) {
       ctx.translate(30, -5);
       ctx.rotate(-Math.PI / 2);
     } else if (pose === 'dive') {
@@ -495,7 +536,16 @@
       ctx.strokeRect(-4, -6, 8, 12);
       ctx.restore();
     }
+    if (p.scared > 0) {
+      // NIGHTMARE: the ghost behind him, and his face.
+      ctx.globalAlpha = 0.8;
+      emoji(ctx, '👻', g.x + Math.sin(m.time * 4) * 14, top - 34 + Math.sin(m.time * 6) * 5, 50);
+      ctx.globalAlpha = 1;
+      emoji(ctx, '😱', g.x + 2, fy - 76 * s, 30 * s);
+    }
     let icons = '';
+    if (rate < 1) icons += '🐌';
+    if (p.eff.star > 0 && p.sig.k === 'onetime') icons += '🎯';
     if (p.eff.fuego > 0) icons += '🔥';
     if (p.eff.turbo > 0) icons += '⚡';
     if (p.eff.giant > 0) icons += '💪';
@@ -667,8 +717,8 @@
     emoji(ctx, '🎯', c.x, c.y, 30);
   }
 
-  function drawBall(ctx, m) {
-    const b = m.ball;
+  function drawBall(ctx, m, fake) {
+    const b = fake || m.ball;
     const g = pr(b.x, b.y, 0);
     const y = g.y - b.z * g.s;
     const mega = b.mega > 0 && b.chicken <= 0;
@@ -1205,6 +1255,7 @@
       }
       list.forEach((p, i) => {
         const cx = bx + 112 + i * 92;
+        if (p.injured) emoji(ctx, '🩼', cx + 62, by + 20, 20);
         ctx.save();
         ctx.beginPath();
         ctx.rect(cx - 24, by + 4, 48, 46);
@@ -1784,6 +1835,12 @@
     ctx.save();
     if (m.shake > 0) ctx.translate((Math.random() - 0.5) * m.shake, (Math.random() - 0.5) * m.shake);
     drawCrowd(ctx, m);
+    const slow = m.stars && m.warper();
+    if (slow) {
+      // Time has slowed down for everybody but her.
+      ctx.fillStyle = 'rgba(30,60,190,' + (0.3 + 0.06 * Math.sin(m.time * 5)).toFixed(3) + ')';
+      ctx.fillRect(-20, -20, FS.W + 40, FS.H + 40);
+    }
     drawGoal(ctx, m, 0, false);
     drawGoal(ctx, m, 1, false);
     drawKeeperZone(ctx, m);
@@ -1793,14 +1850,33 @@
     for (const p of m.players) if (p.state !== 'bin') list.push({ y: p.y, f: () => drawPlayer(ctx, p, m) });
     for (const it of m.items) list.push({ y: it.y, f: () => drawItem(ctx, it, m) });
     list.push({ y: m.ball.y + 1, f: () => drawBall(ctx, m) });
+    const copies = [];
+    if (m.trip) {
+      const src = m.trip.p;
+      // Her own side sees through the copies.
+      const faint = (f) => () => {
+        ctx.globalAlpha = inOnIt(m, src) ? 0.5 : 1;
+        f();
+        ctx.globalAlpha = 1;
+      };
+      for (const c of m.clones()) {
+        const q = Object.assign(Object.create(src), { x: c.x, y: c.y });
+        copies.push(q);
+        list.push({ y: c.y, f: faint(() => drawPlayer(ctx, q, m, src)) });
+      }
+      for (const c of m.fakeBalls()) {
+        const q = Object.assign(Object.create(m.ball), c);
+        list.push({ y: c.y + 1, f: faint(() => drawBall(ctx, m, q)) });
+      }
+    }
     list.push({ y: m.goal(0).y1, f: () => drawGoal(ctx, m, 0, true) });
     list.push({ y: m.goal(1).y1, f: () => drawGoal(ctx, m, 1, true) });
     list.sort((a, b) => a.y - b.y);
     tags = [];
     for (const d of list) d.f();
     drawParts(ctx, m);
-    if (m.room && !opts.attract && !m.fight) drawTags(ctx, m);
-    if (!opts.attract && !m.fight) for (const p of m.players) if (p.charging) drawShot(ctx, m, p);
+    if (m.room && !opts.attract && !m.fight && !m.magic) drawTags(ctx, m);
+    if (!opts.attract && !m.fight) for (const p of m.players.concat(copies.length && !inOnIt(m, m.trip.p) ? copies : [])) if (p.charging) drawShot(ctx, m, p);
     drawTexts(ctx, m);
     if (!opts.attract) drawThrowMark(ctx, m);
     ctx.restore();
@@ -1808,7 +1884,8 @@
 
     if (m.stars) FS.StarFX.show(ctx, m);
     if (!opts.attract) drawPhase(ctx, m);
-    if (m.fight) drawFight(ctx, m);
+    if (m.magic) FS.drawMagic(ctx, m);
+    else if (m.fight) drawFight(ctx, m);
     else drawHUD(ctx, m, opts);
     if (m.flash > 0) {
       ctx.fillStyle = 'rgba(255,255,255,' + (m.flash * 0.8).toFixed(3) + ')';

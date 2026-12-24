@@ -131,7 +131,7 @@
       for (let t = 0; t < 2; t++) for (let s = 0; s < 4; s++) this.players.push(this.makePlayer(t, s));
       this.ball = {
         x: W / 2, y: H / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: null, lastTeam: 0, lastKicker: null, passTo: null, passAt: -9, rollT: 0, rollX: 0, rollY: 0,
-        shot: false, fire: false, chicken: 0, chT: 0, squirmT: 1, spin: 0, kickId: 0, lob: -1, special: -1, specialName: '', curve: null, mega: 0, inNet: null,
+        shot: false, fire: false, chicken: 0, chT: 0, squirmT: 1, spin: 0, kickId: 0, lob: -1, special: -1, specialName: '', curve: null, mega: 0, sure: -1, inNet: null,
       };
       this.duration = o.duration || 150;
       this.clock = this.duration;
@@ -160,6 +160,8 @@
       this.excite = 0;
       this.guard = null; // { k, t }: the keeper being left alone, seconds since he threw
       this.fight = null;
+      this.magic = null; // Magic Juan's shot, seen through his eyes (js/stars.js)
+      this.trip = null; // Chipi and her two copies (js/stars.js)
       this.fightCount = 0;
       this.duelIds = 0;
       this.goalInfo = null;
@@ -183,13 +185,13 @@
       const pd = this.teams[t].def.players[s];
       const dir = t === 0 ? 1 : -1;
       return {
-        team: t, slot: SLOTS[s], role: s === 0 ? 'gk' : s === 1 ? 'def' : 'fwd', name: pd.n, num: pd.num || [1, 4, 10, 7][s], perk: pd.perk || NO_PERK, sig: pd.sig || null, cdSig: 0, fooled: 0, homing: null, look: pd, seed: Math.random() * 10,
+        team: t, slot: SLOTS[s], role: s === 0 ? 'gk' : s === 1 ? 'def' : 'fwd', name: pd.n, num: pd.num || [1, 4, 10, 7][s], perk: pd.perk || NO_PERK, sig: pd.sig || null, cdSig: 0, fooled: 0, scared: 0, hurt: 0, injured: false, homing: null, look: pd, seed: Math.random() * 10,
         x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, dir, faceX: dir, faceY: 0, ix: 0, iy: 0, sprint: false,
         state: 'free', st: 0, anim: 0, moving: false, stamina: 1, tired: false, yellow: 0, binT: 0, binMax: 1,
         cdPunch: 0, cdSlide: 0, noBallT: 0, charging: false, charge: 0, aim: 0, hit: false, frozen: 0, holdT: 0, carryT: 0,
         trick: 0, trT: 0, trX: 0, trY: 0, trS: 1, cdTrick: 0, dizzy: 0,
         eff: { turbo: 0, giant: 0, fuego: 0, fist: 0, star: 0 },
-        ai: { t: 0, react: 0, seen: 0, shotId: -1, caught: false, hold: 0, aim: 0 },
+        ai: { t: 0, react: 0, seen: 0, shotId: -1, caught: false, hold: 0, aim: 0, fake: 0, lure: -1 },
       };
     }
 
@@ -262,6 +264,7 @@
         // He keeps his player, but anyone who needs one may take him.
         const f = this.fight;
         if (f) f.seats = f.seats.map((k) => (k === i ? null : k)); // the computer taps until he is back
+        if (this.magic && this.magic.seat === i) this.magic.seat = null;
       } else {
         if (this.pens) {
           // In a shootout only the runner is played.
@@ -327,12 +330,14 @@
       const b = this.ball;
       b.x = W / 2; b.y = H / 2; b.z = 0; b.vx = b.vy = b.vz = 0;
       b.owner = null; b.passTo = null; b.shot = false; b.fire = false; b.inNet = null; b.mega = 0;
+      this.trip = null;
       for (const p of this.players) {
+        if (p.hurt > 0) this.injure(p);
         if (p.state === 'bin') continue;
         const h = this.homePos(p);
         p.x = h.x; p.y = h.y; p.z = 0; p.vx = p.vy = p.vz = 0;
         p.state = 'free'; p.charging = false; p.frozen = 0; p.noBallT = 0;
-        p.trick = 0; p.dizzy = 0;
+        p.trick = 0; p.dizzy = 0; p.scared = 0;
         p.dir = p.faceX = p.team === 0 ? 1 : -1; p.faceY = 0;
       }
       for (const s of this.seats) s.callT = 0;
@@ -368,6 +373,10 @@
       this.stepFx(dt);
       if (this.fight) {
         this.updateFight(dt);
+        return;
+      }
+      if (this.magic) {
+        this.updateMagic(dt);
         return;
       }
       if (this.phase === 'replay') {
@@ -424,11 +433,14 @@
         this.phaseT -= dt;
       }
       this.assignChasers();
-      for (const p of this.players) this.stepPlayer(p, dt);
-      if (this.fight) return; // a punch just landed
+      const w = this.stars ? this.warper() : null; // somebody has slowed the world down
+      for (const p of this.players) this.stepPlayer(p, w && p !== w ? dt * Match.WARP : dt);
+      if (this.fight || this.magic) return; // a punch just landed, or a magic shot begins
       this.stepGuard(dt);
       this.collide();
-      this.stepBall(dt);
+      // The ball is in slow motion too, unless it was she who kicked it.
+      this.stepBall(w && !this.ball.owner && this.ball.lastKicker !== w ? dt * Match.WARP : dt);
+      if (this.trip) this.stepTrip();
       this.fixCtrl();
       if (this.pens && this.phase === 'play') this.penStep(dt);
       else if (this.phase === 'break') this.stepBreak();
@@ -926,7 +938,10 @@
       b.owner = null; b.shot = true; b.fire = fire; b.passTo = null;
       b.lastTeam = p.team; b.lastKicker = p; b.kickId++;
       if (chip) b.lob = b.kickId;
-      if (p.eff.star > 0) this.markSpecial(p); // scored in the middle of a special
+      if (p.eff.star > 0) {
+        this.markSpecial(p); // scored in the middle of a special
+        this.starStrike(p);
+      }
       p.noBallT = 0.35; p.state = 'kick'; p.st = 0.22; p.charging = false; p.charge = 0;
       p.dir = p.faceX = g.x > p.x ? 1 : -1; p.faceY = 0;
       this.stats[p.team].shots++;
@@ -1095,6 +1110,7 @@
 
     slideCheck(p) {
       if (p.hit || p.st < 0.08) return;
+      if (this.trip && this.popClone(p)) return;
       const b = this.ball;
       const o = b.owner;
       if (!o || o.team === p.team || o.role === 'gk' || o.z > 22) return;
@@ -1104,7 +1120,7 @@
         this.say('NOPE!', o.x, o.y, 100, '#ffffff', 28); // rides the tackle
         return;
       }
-      if (o.eff.star > 0 || (o.trick && o.trick !== TRICK.FLIP)) {
+      if ((o.eff.star > 0 && o.sig.k !== 'triple') || (o.trick && o.trick !== TRICK.FLIP)) {
         // Skilled past: the tackler slides through thin air.
         p.dizzy = 0.8;
         this.puff('star', p.x, p.y, 60, 3, '#ffe94a');
@@ -1154,6 +1170,7 @@
     punchCheck(p) {
       const el = PUNCH_TIME - p.st;
       if (p.hit || el < 0.09 || el > 0.24) return;
+      if (this.trip && this.popClone(p)) return;
       for (const o of this.players) {
         if (o.team === p.team || o.role === 'gk' || o.frozen > 0) continue;
         if (o.state === 'bin' || o.state === 'down' || o.state === 'celebrate') continue;
@@ -1224,6 +1241,13 @@
         if (p.frozen <= 0) this.puff('spark', p.x, p.y, 40, 8, '#bff0ff');
         return;
       }
+      if (p.scared > 0) {
+        // Too frightened to move.
+        p.scared -= dt;
+        p.vx = 0; p.vy = 0; p.moving = false;
+        this.fall(p, dt);
+        return;
+      }
       if (this.phase === 'play' && p.state === 'free') {
         const seat = team.human !== null ? this.seatOf(p) : null;
         if (seat) {
@@ -1243,7 +1267,7 @@
           p.iy = -p.iy;
         }
         this.stepStar(p, dt);
-        if (this.fight) return;
+        if (this.fight || p.state === 'bin') return;
       }
       if (this.ball.owner !== p) p.charging = false;
       if (p.trick) this.stepTrick(p, dt);
@@ -1438,13 +1462,15 @@
         return;
       }
       if (team.chaser === p && !teamHas) {
-        const o = b.owner;
-        const d = hyp(b.x - p.x, b.y - p.y);
+        // Chipi's copies draw some of them away.
+        const lure = b.owner && this.trip ? this.lure(p) : null;
+        const o = lure || b.owner;
+        const d = lure ? hyp(o.x - p.x, o.y - p.y) : hyp(b.x - p.x, b.y - p.y);
         if (o) {
           this.moveTo(p, o.x + o.vx * 0.2, o.y + o.vy * 0.2, d > 60);
           if (o.role !== 'gk') {
             if (d < 85 && d > 24 && p.cdSlide <= 0 && p.z <= 0 && Math.random() < D.tackle * dt) {
-              this.startSlide(p, b.x - p.x, b.y - p.y);
+              this.startSlide(p, (lure || b).x - p.x, (lure || b).y - p.y);
             } else if (cpu && d < 50 && p.cdPunch <= 0 && Math.random() < D.punch * (this.attract ? 2 : 1) * dt) {
               p.dir = o.x > p.x ? 1 : -1;
               this.startPunch(p);
@@ -1636,13 +1662,14 @@
             p.ai.react = rand(kd.react[0], kd.react[1]) * (read ? 0.15 : 1) * (this.pens ? 1 : p.perk.react || 1) * (pen ? pen.react : 1);
             p.ai.caught = !read && Math.abs(p.x - g.x) > 44;
             p.ai.seen = 0;
+            p.ai.fake = this.trip ? this.fakeFor(p) : 0; // three balls coming: which one is it?
             if (this.stars && !this.pens) this.keeperSignature(p);
             if (p.eff.star > 0) p.ai.react = 0;
             else if (this.stars && !p.perk.calm && this.isSpecial()) p.ai.react += 0.12; // nobody sees those coming
           }
           p.ai.seen += dt;
           if (p.ai.seen >= p.ai.react) {
-            const yC = b.y + b.vy * t;
+            const yC = b.y + b.vy * t + p.ai.fake;
             const zC = Math.max(0, b.z + b.vz * t - 0.5 * this.gB * t * t);
             const dy = yC - p.y;
             if (lob && p.ai.caught) {
@@ -1693,6 +1720,7 @@
       if (b.passTo === p && b.lastKicker !== p) this.fill(p.team, 'pass');
       const from = b.passKick === b.kickId && b.passSeat !== null ? this.seats[b.passSeat] : null;
       b.special = -1;
+      b.sure = -1;
       b.mega = 0;
       b.rollT = 0;
       b.owner = p; b.shot = false; b.fire = false; b.passTo = null;
@@ -1702,6 +1730,7 @@
       this.takeBall(p, from);
       const s = this.seatOf(p);
       if (s) s.callT = 0;
+      if (p.eff.star > 0 && p.sig.k === 'onetime' && this.phase === 'play') this.oneTime(p);
     }
 
     scoreGoal(side) {
@@ -2049,7 +2078,8 @@
       const sp3 = hyp(sp, b.vz);
       for (const p of this.players) {
         if (p.state === 'bin' || p.state === 'down' || p.state === 'punch' || p.state === 'celebrate') continue;
-        if (p.noBallT > 0 || p.frozen > 0 || p.dummy) continue;
+        if (b.shot && b.sure === b.kickId) break; // nobody can stop this one
+        if (p.noBallT > 0 || p.frozen > 0 || p.scared > 0 || p.dummy) continue;
         if (this.guard && p.team !== this.guard.k.team && p.role !== 'gk' && this.guarded(b)) continue;
         const gk = p.role === 'gk';
         if (this.stars && !gk && b.shot && p.team !== b.lastTeam && this.isSpecial()) continue; // only a keeper stops a special
@@ -2111,7 +2141,7 @@
           this.give(p);
           if (mine) {
             // He took it at a stretch: it rolls to his feet instead of jumping there.
-            b.rollT = PASS.roll;
+            b.rollT = b.owner ? PASS.roll : 0;
             b.rollX = b.x - p.x;
             b.rollY = b.y - p.y;
           }
@@ -2199,7 +2229,7 @@
     bin(p, secs) {
       const b = this.ball;
       if (b.owner === p) b.owner = null;
-      p.state = 'bin'; p.binT = secs; p.binMax = secs;
+      p.state = 'bin'; p.binT = secs; p.binMax = secs; p.hurt = 0; p.injured = false; p.scared = 0;
       p.charging = false; p.frozen = 0; p.vx = p.vy = p.vz = 0; p.z = 0;
       for (const s of this.seats) {
         if (s.ctrl !== p) continue;
@@ -2407,11 +2437,16 @@
     duelRestart() {
       const f = this.fight;
       if (f && f.phase === 'duel' && !f.res && f.rt > -DUEL.ready) this.duelRound(f.round);
+      if (this.magic) this.magicRestart();
     }
 
     // Online host: a remote seat's device says when they tapped, on its own
     // clock (null: they never did). Anything old, repeated or odd is ignored.
     netTap(seat, id, at, move) {
+      if (this.magic) {
+        this.magicNet(seat, id, at);
+        return;
+      }
       const f = this.fight;
       if (!f || f.phase !== 'duel' || f.res || id !== f.id) return;
       const i = Number.isInteger(seat) ? f.seats.indexOf(seat) : -1;

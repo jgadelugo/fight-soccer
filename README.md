@@ -135,7 +135,7 @@ Without the ball the same button is a flip jump: it hops slide tackles and sets 
 
 ## Star draft
 
-Set **PLAYERS** to **STAR DRAFT** on the setup screen and both teams pick from one pool of 17 stars before kick-off: 15 famous-looking ones and two home-grown superstars, Oscar Alba and Migueldinho.
+Set **PLAYERS** to **STAR DRAFT** on the setup screen and both teams pick from one pool of 22 stars before kick-off: 15 famous-looking ones, two home-grown superstars, Oscar Alba and Migueldinho, and five from the family: Juancho, Caroloca, Josedelu, Magic Juan and Chipi.
 
 - Player 2 picks first: the joiner online, the CPU when you play alone. Then it snakes: 2, 1, 1, 2, 2, 1, 1, 2.
 - A squad is one keeper, one defender and two forwards. Nobody can be picked twice.
@@ -168,6 +168,8 @@ Each star also has ratings out of 99, and they really change how he plays:
 | Hombre Bala | Defender | $20 | 87 95 78 74 86 | The hardest shot in the draft | **BANANA ROCKET.** A wild shot that starts wide and bends into the corner |
 | Tarzán | Defender | $14 | 82 66 76 66 97 | Starts every fight well ahead | **JUNGLE ROAR.** Without the ball: a roar that knocks over everyone near him |
 | Oscar Alba | Defender | $28 | 93 78 90 86 90 | Runs all day: sprints three times as long | **OSCARZILLA.** Any time, with or without the ball: he and his hair grow huge for 6 seconds. Anyone he touches goes flying and loses the ball |
+| Juancho | Defender | $20 | 84 79 80 74 94 | Rides slide tackles | **NIGHTMARE.** Any time: terrifies the other keeper, who freezes with fear for 2.5 seconds |
+| Caroloca | Defender | $24 | 94 80 85 88 74 | Sprints twice as long | **ENERGY RUSH.** Any time: she speeds up and everybody else, the ball too, goes into slow motion for 3 seconds. Her own shot ends it |
 | O Rei | Forward | $36 | 92 95 88 94 82 | Deadly volleys and bicycle kicks | **THE KING'S KICK.** Flicks it up and hits a flaming bicycle kick |
 | El Diez | Forward | $34 | 88 92 91 97 82 | Rides slide tackles | **HAND OF GOD.** Punches it in over the keeper. Sometimes the ref sees it: yellow card |
 | La Pulga | Forward | $34 | 90 94 95 98 76 | The ball is glued to his feet | **SLALOM.** Glides past everyone for 2.8 seconds. Slide tackles miss him |
@@ -177,6 +179,9 @@ Each star also has ratings out of 99, and they really change how he plays:
 | Kyky | Forward | $28 | 99 91 79 89 74 | The fastest man on the street | **JET MODE.** 2.5 seconds nobody can catch him |
 | A Rainha | Forward | $20 | 85 86 83 90 72 | Her chips fool keepers | **SAMBA STORM.** Everyone near her gets dizzy, for a long time |
 | Becks | Forward | $16 | 75 86 97 76 76 | The sharpest passes in the draft | **BEND IT.** Shoots, then you steer the ball up or down in the air |
+| Josedelu | Forward | $24 | 82 94 78 80 88 | Deadly volleys and bicycle kicks | **ONE-TIMER.** With the ball, or waiting for it: smashes it first time, nearly always a goal. About one time in eight the ACL tears: 15 seconds out |
+| Magic Juan | Forward | $26 | 83 90 90 95 72 | Bigger green zone on the power bar | **HOCUS POCUS.** The match stops and you shoot through his eyes: one tap to aim, one for the power. Both right: nobody can stop it. One right: an ordinary shot. None: over the bar |
+| Chipi | Forward | $22 | 93 83 84 93 66 | Skill moves recharge fast | **TRIPLE CHIPI.** Two copies of her run out, each with a ball. The other side cannot tell which is real, and tackling a copy pops it. When she shoots, all three do |
 | Migueldinho | Forward | $28 | 90 97 86 92 84 | Lucky 21: one green shot in five catches fire | **TRUENO 21.** A growing lightning ball. It zaps everyone near it and can carry the keeper into the net |
 
 Ratings are in the order SPD SHO PAS SKL STR, or REF DIV THR for keepers.
@@ -232,6 +237,7 @@ js/game.js        the match: players, ball, CPU brains, fights, sin bin, cards
 js/stars.js       star draft: the stars, their specials and the star meter
 js/draft.js       star draft: the picking screen and its rules
 js/starfx.js      star draft: meters, glow and goal fireworks
+js/magicview.js   star draft: Magic Juan's shot through his own eyes
 js/net.js         online play: connecting, snapshots from the host, controls from the guest
 js/room.js        family room: the phone's line to the server
 js/lobby.js       family room: name and code form, lobby, pause and result screens
@@ -253,6 +259,7 @@ tools/practicecheck.js  tries every practice switch with no browser
 tools/replaycheck.js  the power-up choice and the replay after a goal, with no browser
 tools/starcheck.js  CPU matches between random star squads: how often each star wins
 tools/specialcheck.js  Oscar Alba's and Migueldinho's special moves, with no browser
+tools/familycheck.js   the five family stars' special moves, with no browser
 tools/endcheck.js  half time, and how a tied match ends, with no browser
 tools/seatcheck.js  several people a team: who controls whom, bins, fights, shootouts, snapshots
 tools/roomcheck.js  the family server with real connections, bad data and strangers (about 90 seconds)
