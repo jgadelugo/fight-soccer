@@ -10,6 +10,7 @@
 
   UI.LENS = [90, 150, 240];
   UI.DIFFS = ['easy', 'normal', 'hard'];
+  UI.PLAYERS = ['STREET CREWS', '★ STAR DRAFT ★', '$ CASH DRAFT $'];
   UI.ROWS = ['mode', 'venue', 't1', 't2', 'diff', 'len', 'fight', 'stars'];
   UI.FIGHTS = [
     { style: 'timing', wide: false, name: 'TIMING' },
@@ -27,8 +28,9 @@
     mute: [770, 560, 210, 64],
     rematch: [360, 622, 270, 66],
     menu: [650, 622, 270, 66],
-    online: [655, 616, 410, 54],
-    practice: [215, 616, 410, 54],
+    draft: [140, 616, 310, 54],
+    practice: [470, 616, 270, 54],
+    online: [760, 616, 380, 54],
     pBall: [664, 300, 270, 64],
     pFight: [950, 300, 270, 64],
     pPlay: [170, 566, 220, 64],
@@ -192,6 +194,7 @@
     txt(ctx, 'SKILL.  PUNCH.  DIVE.  SCORE.', 640, 455, 34, '#ffffff', { italic: true });
     txt(ctx, 'Street soccer where the loser of every fight goes to the sin bin', 640, 498, 18, 'rgba(255,255,255,0.85)', { stroke: false, font: SANS });
     if (Math.floor(app.t * 2) % 2 === 0) txt(ctx, touch() ? 'TAP TO PLAY' : 'PRESS  ENTER', 640, 568, 46, '#ffe600', { italic: true });
+    button(ctx, 'draft', touch() ? '$ CASH DRAFT $' : '$ CASH DRAFT $  ·  C', '#ffe600', '#111111', 26);
     button(ctx, 'practice', touch() ? 'PRACTICE' : 'PRACTICE  ·  T', '#6dfc9a', '#111111', 26);
     button(ctx, 'online', touch() ? 'PLAY A FRIEND ONLINE' : 'PLAY A FRIEND ONLINE  ·  O', '#5cc8ff', '#111111', 26);
     txt(ctx, 'live CPU match playing behind this screen  ·  M to mute', 640, 696, 14, 'rgba(255,255,255,0.55)', { stroke: false, font: SANS });
@@ -249,7 +252,7 @@
       ['CPU LEVEL', two ? '—' : UI.DIFFS[c.diff].toUpperCase()],
       ['LENGTH', Math.floor(UI.LENS[c.len] / 60) + ':' + String(UI.LENS[c.len] % 60).padStart(2, '0')],
       ['FIGHTS', UI.FIGHTS[c.fight].name],
-      ['PLAYERS', c.stars ? '★ STAR DRAFT ★' : 'STREET CREWS'],
+      ['PLAYERS', UI.PLAYERS[c.stars]],
     ];
     rows.forEach((r, i) => {
       const y = UI.ROW.y + i * UI.ROW.gap;

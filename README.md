@@ -103,7 +103,7 @@ Without the ball the same button is a flip jump: it hops slide tackles and sets 
 
 ## Star draft
 
-Set **PLAYERS** to **STAR DRAFT** on the setup screen and both teams pick from one pool of 13 famous-looking stars before kick-off.
+Set **PLAYERS** to **STAR DRAFT** on the setup screen and both teams pick from one pool of 15 famous-looking stars before kick-off.
 
 - Player 2 picks first: the joiner online, the CPU when you play alone. Then it snakes: 2, 1, 1, 2, 2, 1, 1, 2.
 - A squad is one keeper, one defender and two forwards. Nobody can be picked twice.
@@ -114,26 +114,36 @@ Every star is always good at one thing and has one special move. Passes, skill m
 
 Score with a special and the sky fills with fireworks.
 
+### Cash draft
+
+The same draft with money, so nobody can put all the best players on one team. Tap **CASH DRAFT** on the title screen to play the computer, or set **PLAYERS** to **CASH DRAFT** for any mode, online too.
+
+- Each team has $100, and every star has a price.
+- A star goes grey when buying him would not leave enough for the rest of your team, even if the other side takes the cheapest players first. So you can never get stuck.
+- Money you do not spend is worth nothing.
+
 Each star also has ratings out of 99, and they really change how he plays:
 
 - **SPD** running speed. **SHO** shot power and accuracy. **PAS** pass speed. **SKL** how soon the next skill move is ready. **STR** riding tackles, and a head start in fights.
 - Keepers have **REF** (how fast they react), **DIV** (how far they dive) and **THR** (throws).
 
-| Star | Position | Ratings | Always | Special move |
-| --- | --- | --- | --- | --- |
-| Black Spider | Keeper | 93 88 80 | Reads shots early | **EIGHT ARMS.** Now and then he grows a giant reach and saves everything near him |
-| El Loco | Keeper | 89 92 95 | Comes further off his line | **SCORPION!.** Now and then he heels a shot away and launches a counter-attack |
-| Il Capitano | Defender | 84 72 87 76 95 | Longer slide tackles | **THE WALL.** Without the ball: a homing tackle that cannot miss, and he keeps the ball |
-| Hombre Bala | Defender | 87 95 78 74 86 | The hardest shot in the draft | **BANANA ROCKET.** A wild shot that starts wide and bends into the corner |
-| O Rei | Forward | 88 92 84 91 78 | Deadly volleys and bicycle kicks | **THE KING'S KICK.** Flicks it up and hits a flaming bicycle kick |
-| El Diez | Forward | 84 88 88 95 80 | Rides slide tackles | **HAND OF GOD.** Punches it in over the keeper. Sometimes the ref sees it: yellow card |
-| La Pulga | Forward | 86 88 91 96 62 | The ball is glued to his feet | **SLALOM.** Glides past everyone for 2.6 seconds. Slide tackles miss him |
-| El Bicho | Forward | 89 93 78 84 88 | Jumps higher, reaches higher balls | **SKY HEADER.** A huge leap and a bullet header |
-| Dinho | Forward | 84 83 88 99 72 | Skill moves recharge fast | **NO-LOOK.** The whole other team runs the wrong way for 2.5 seconds |
-| Zizou | Forward | 85 90 90 93 90 | Bigger green zone on the power bar | **HEADBUTT.** Close to someone: starts a fight he has nearly won |
-| Kyky | Forward | 99 88 78 88 72 | The fastest man on the street | **JET MODE.** 2.5 seconds nobody can catch him |
-| A Rainha | Forward | 88 88 85 92 74 | Her chips fool keepers | **SAMBA STORM.** Everyone near her gets dizzy, for a long time |
-| Becks | Forward | 77 88 99 78 78 | The sharpest passes in the draft | **BEND IT.** Shoots, then you steer the ball up or down in the air |
+| Star | Position | Price | Ratings | Always | Special move |
+| --- | --- | --- | --- | --- | --- |
+| Black Spider | Keeper | $24 | 96 93 82 | Reads shots early | **EIGHT ARMS.** Now and then he grows a giant reach and saves everything near him |
+| El Loco | Keeper | $18 | 91 89 95 | Comes further off his line | **SCORPION!.** Now and then he heels a shot away and launches a counter-attack |
+| Dibu | Keeper | $16 | 87 86 84 | Special shots never surprise him | **MIND GAMES.** Now and then he dances on his line and the other team runs the wrong way |
+| Il Capitano | Defender | $24 | 86 74 88 78 95 | Longer slide tackles | **THE WALL.** Without the ball: a homing tackle that cannot miss, and he keeps the ball |
+| Hombre Bala | Defender | $20 | 87 95 78 74 86 | The hardest shot in the draft | **BANANA ROCKET.** A wild shot that starts wide and bends into the corner |
+| Tarzán | Defender | $14 | 82 66 76 66 97 | Starts every fight well ahead | **JUNGLE ROAR.** Without the ball: a roar that knocks over everyone near him |
+| O Rei | Forward | $36 | 92 95 88 94 82 | Deadly volleys and bicycle kicks | **THE KING'S KICK.** Flicks it up and hits a flaming bicycle kick |
+| El Diez | Forward | $34 | 88 92 91 97 82 | Rides slide tackles | **HAND OF GOD.** Punches it in over the keeper. Sometimes the ref sees it: yellow card |
+| La Pulga | Forward | $36 | 90 94 95 98 76 | The ball is glued to his feet | **SLALOM.** Glides past everyone for 2.8 seconds. Slide tackles miss him |
+| El Bicho | Forward | $30 | 92 95 80 87 88 | Jumps higher, reaches higher balls | **SKY HEADER.** A huge leap and a bullet header |
+| Dinho | Forward | $26 | 85 84 89 98 73 | Skill moves recharge fast | **NO-LOOK.** The whole other team runs the wrong way for 2.5 seconds |
+| Zizou | Forward | $26 | 87 91 92 94 90 | Bigger green zone on the power bar | **HEADBUTT.** Close to someone: starts a fight he has nearly won, and the ref never sees it |
+| Kyky | Forward | $28 | 99 91 79 89 74 | The fastest man on the street | **JET MODE.** 2.5 seconds nobody can catch him |
+| A Rainha | Forward | $20 | 85 86 83 90 72 | Her chips fool keepers | **SAMBA STORM.** Everyone near her gets dizzy, for a long time |
+| Becks | Forward | $16 | 75 86 97 76 76 | The sharpest passes in the draft | **BEND IT.** Shoots, then you steer the ball up or down in the air |
 
 Ratings are in the order SPD SHO PAS SKL STR, or REF DIV THR for keepers.
 

@@ -2,6 +2,7 @@
 // Fight Soccer — the star draft: both teams pick from one pool, player 2 (the
 // joiner online, the CPU against one player) first. The host owns the draft; a
 // joiner sends the pick and draws what the host sends back.
+// In a cash draft every star has a price and each team the same money to spend.
 (function () {
   const FS = window.FS;
   const D = (FS.Draft = {});
@@ -10,18 +11,34 @@
   const CLOCK = 15; // seconds a pick
   const REVEAL = 1.1; // the picked card shows off before the next pick
   const FINAL = 2.8; // both squads line up before kick-off
+  const CASH = 100; // each team's money in a cash draft
   D.ORDER = ORDER;
 
-  D.fresh = function () {
-    return { turn: 0, squads: [[null, null, null, null], [null, null, null, null]], left: CLOCK, hold: 0, last: null, think: 1.4, sel: 4, t: 0 };
+  D.fresh = function (cash) {
+    return { cash: cash ? CASH : 0, turn: 0, squads: [[null, null, null, null], [null, null, null, null]], left: CLOCK, hold: 0, last: null, think: 1.4, sel: 6, t: 0 };
   };
   D.over = (d) => d.turn >= ORDER.length;
   D.side = (d) => (D.over(d) ? -1 : ORDER[d.turn]);
   D.owner = (d, i) => (d.squads[0].includes(i) ? 0 : d.squads[1].includes(i) ? 1 : -1);
   const slotFor = (d, team, i) => FS.SQUAD.findIndex((pos, s) => pos === FS.STARS[i].pos && d.squads[team][s] === null);
+  D.money = (d, t) => d.cash - d.squads[t].reduce((a, i) => a + (i === null ? 0 : FS.STARS[i].price), 0);
+  // Can this team buy him and still fill its other places, even if the other team
+  // snaps up the cheapest stars first? So nobody can ever get stuck.
+  D.afford = function (d, t, i) {
+    if (!d.cash) return true;
+    let left = D.money(d, t) - FS.STARS[i].price;
+    const open = (k, pos) => FS.SQUAD.filter((q, s) => q === pos && d.squads[k][s] === null).length;
+    for (const pos of new Set(FS.SQUAD)) {
+      const n = open(t, pos) - (FS.STARS[i].pos === pos ? 1 : 0);
+      const gone = open(1 - t, pos);
+      const prices = FS.STARS.filter((s, k) => s.pos === pos && k !== i && D.owner(d, k) < 0).map((s) => s.price).sort((a, b) => a - b);
+      for (let k = 0; k < n; k++) left -= prices[gone + k];
+    }
+    return left >= 0;
+  };
   D.can = function (d, i) {
     const t = D.side(d);
-    return t >= 0 && d.hold <= 0 && !!FS.STARS[i] && D.owner(d, i) < 0 && slotFor(d, t, i) >= 0;
+    return t >= 0 && d.hold <= 0 && !!FS.STARS[i] && D.owner(d, i) < 0 && slotFor(d, t, i) >= 0 && D.afford(d, t, i);
   };
   D.pick = function (d, i) {
     if (!D.can(d, i)) return false;
@@ -37,6 +54,13 @@
   D.any = function (d) {
     return FS.pick(FS.STARS.map((s, i) => i).filter((i) => D.can(d, i)));
   };
+  // The CPU's pick: anyone it can have, but it likes the big names.
+  D.cpu = function (d) {
+    const can = FS.STARS.map((s, i) => i).filter((i) => D.can(d, i));
+    let r = Math.random() * can.reduce((a, i) => a + FS.STARS[i].price ** 2, 0);
+    for (const i of can) if ((r -= FS.STARS[i].price ** 2) <= 0) return i;
+    return can[can.length - 1];
+  };
   // Runs the clocks. cpu: the team the computer picks for, or -1.
   // Returns true when someone was picked by the clock or the CPU.
   D.step = function (d, dt, cpu) {
@@ -48,7 +72,7 @@
     if (D.over(d)) return false;
     if (D.side(d) === cpu) {
       d.think -= dt;
-      return d.think <= 0 && D.pick(d, D.any(d));
+      return d.think <= 0 && D.pick(d, D.cpu(d));
     }
     d.left -= dt;
     return d.left <= 0 && D.pick(d, D.any(d));
@@ -56,11 +80,12 @@
   D.ready = (d) => D.over(d) && d.hold <= 0;
 
   // What the joiner needs, and reading it back safely.
-  D.pack = (d) => ({ turn: d.turn, sq: d.squads, left: Math.ceil(d.left), hold: Math.round(d.hold * 100) / 100, last: d.last });
+  D.pack = (d) => ({ cash: d.cash ? 1 : 0, turn: d.turn, sq: d.squads, left: Math.ceil(d.left), hold: Math.round(d.hold * 100) / 100, last: d.last });
   D.unpack = function (old, o) {
     const ok = o && Number.isInteger(o.turn) && Array.isArray(o.sq) && o.sq.length === 2 && o.sq.every((s) => Array.isArray(s) && s.length === 4 && s.every((v) => v === null || !!FS.STARS[v]));
     if (!ok) return old;
     const d = old || D.fresh();
+    d.cash = o.cash ? CASH : 0;
     d.turn = FS.clamp(o.turn, 0, ORDER.length);
     d.squads = o.sq;
     d.left = +o.left || 0;
@@ -70,8 +95,8 @@
   };
 
   // ---------------------------------------------------------------- the screen
-  const COLS = 7;
-  const CARD = { x: 26, y: 98, w: 130, h: 212, gx: 8, gy: 10 };
+  const COLS = 8;
+  const CARD = { x: 26, y: 98, w: 113, h: 212, gx: 8, gy: 10 };
   const PICK = { x: 1000, y: 446, w: 254, h: 84 };
   const BACK = { x: 318, y: 20, w: 100, h: 54 };
   const TILES = FS.STARS.length + 1; // the last one is the mystery pick
@@ -134,7 +159,7 @@
     ctx.fillRect(0, 0, FS.W, FS.H);
     const side = D.side(d);
     const mine = side >= 0 && o.mine.includes(side);
-    txt(ctx, 'STAR DRAFT', 26, 48, 50, '#ffe600', { italic: true, align: 'left' });
+    txt(ctx, d.cash ? 'CASH DRAFT' : 'STAR DRAFT', 26, 48, 50, '#ffe600', { italic: true, align: 'left' });
     ctx.fillStyle = 'rgba(255,255,255,0.14)';
     rr(ctx, BACK.x, BACK.y, BACK.w, BACK.h, 10);
     ctx.fill();
@@ -154,7 +179,7 @@
       const [x, y] = box(i);
       const s = FS.STARS[i];
       const own = s ? D.owner(d, i) : -1;
-      const free = s ? own < 0 && (side < 0 || slotFor(d, side, i) >= 0) : side >= 0;
+      const free = s ? own < 0 && (side < 0 || (slotFor(d, side, i) >= 0 && D.afford(d, side, i))) : side >= 0;
       const sel = d.sel === i;
       const col = s ? POS[s.pos][1] : '#c79bff';
       ctx.globalAlpha = free ? 1 : own >= 0 ? 0.75 : 0.35;
@@ -178,9 +203,10 @@
       if (s) {
         person(ctx, s, x + CARD.w / 2, y + 168, 1.45, o.defs[own >= 0 ? own : side >= 0 ? side : 0], sel && own < 0 ? 'cheer' : 'idle', t);
         const long = s.n.length > 10;
-        txt(ctx, s.n.toUpperCase(), x + CARD.w / 2, y + 193, long ? 18 : 23, '#ffffff', { stroke: false });
+        if (d.cash) txt(ctx, '$' + s.price, x + 8, y + 43, 23, side >= 0 && own < 0 && !D.afford(d, side, i) ? '#ff6b5a' : '#6dfc9a', { align: 'left', lw: 4 });
+        txt(ctx, s.n.toUpperCase(), x + CARD.w / 2, y + 193, long ? 16 : 21, '#ffffff', { stroke: false });
       } else {
-        txt(ctx, '?', x + CARD.w / 2, y + 112, 110, '#c79bff', { italic: true });
+        txt(ctx, '?', x + CARD.w / 2, y + 112, 100, '#c79bff', { italic: true });
         txt(ctx, 'ANYONE', x + CARD.w / 2, y + 193, 22, '#ffffff', { stroke: false });
       }
       if (own >= 0) {
@@ -189,7 +215,7 @@
         ctx.translate(x + CARD.w / 2, y + 100);
         ctx.rotate(-0.22);
         ctx.fillStyle = def.c1;
-        rr(ctx, -62, -17, 124, 34, 6);
+        rr(ctx, -55, -17, 110, 34, 6);
         ctx.fill();
         txt(ctx, o.names[own] === 'YOU' ? 'YOURS' : o.names[own], 0, 1, 22, R.ink(def.c1), { stroke: false });
         ctx.restore();
@@ -208,7 +234,7 @@
     const s = FS.STARS[d.sel];
     if (s) {
       txt(ctx, s.n.toUpperCase(), 1127, 124, s.n.length > 10 ? 27 : 34, '#ffe600', { italic: true });
-      txt(ctx, POS[s.pos][0] + '  ·  ' + s.num, 1127, 150, 15, POS[s.pos][1], { stroke: false });
+      txt(ctx, POS[s.pos][0] + '  ·  ' + s.num + (d.cash ? '  ·  $' + s.price : ''), 1127, 150, 15, POS[s.pos][1], { stroke: false });
       const cells = Object.keys(s.stats).map((k) => [k.toUpperCase(), s.stats[k]]);
       cells.push(['OVERALL', s.ovr]);
       cells.forEach((c, i) => {
@@ -224,6 +250,8 @@
       txt(ctx, 'MYSTERY', 1127, 126, 34, '#c79bff', { italic: true });
       lines(ctx, 'A surprise star from whoever is left. Feeling lucky?', 1016, 200, 19, '#ffffff', 24, 'left');
     }
+    const dear = !!s && side >= 0 && D.owner(d, d.sel) < 0 && slotFor(d, side, d.sel) >= 0 && !D.afford(d, side, d.sel);
+    if (dear && mine) txt(ctx, 'You need money left for the rest', 1127, 422, 14, '#ff9d5c', { stroke: false, font: 'Arial, sans-serif' });
     const okay = mine && d.hold <= 0 && (d.sel === TILES - 1 || D.can(d, d.sel));
     ctx.fillStyle = okay ? '#ffe600' : '#34344a';
     rr(ctx, PICK.x, PICK.y, PICK.w, PICK.h, 14);
@@ -231,7 +259,7 @@
     ctx.strokeStyle = '#111111';
     ctx.lineWidth = 4;
     ctx.stroke();
-    const word = okay ? 'DRAFT!' : side < 0 ? 'READY' : !mine ? 'WAIT...' : d.hold > 0 ? '...' : D.owner(d, d.sel) >= 0 ? 'TAKEN' : 'SPOT FILLED';
+    const word = okay ? 'DRAFT!' : side < 0 ? 'READY' : !mine ? 'WAIT...' : d.hold > 0 ? '...' : D.owner(d, d.sel) >= 0 ? 'TAKEN' : s && slotFor(d, side, d.sel) >= 0 ? 'TOO PRICEY' : 'SPOT FILLED';
     txt(ctx, word, PICK.x + PICK.w / 2, PICK.y + PICK.h / 2 + 1, okay ? 44 : 28, okay ? '#111111' : 'rgba(255,255,255,0.55)', { italic: true, stroke: false });
 
     // Both squads so far.
@@ -247,8 +275,10 @@
       ctx.fillStyle = def.c1;
       rr(ctx, x + 10, 556, 132, 140, 9);
       ctx.fill();
-      txt(ctx, o.names[k], x + 76, 606, 30, R.ink(def.c1), { stroke: false });
-      txt(ctx, def.name, x + 76, 646, 17, R.ink(def.c1), { stroke: false });
+      const up = d.cash ? 22 : 0;
+      txt(ctx, o.names[k], x + 76, 606 - up, 30, R.ink(def.c1), { stroke: false });
+      txt(ctx, def.name, x + 76, 646 - up * 1.6, 17, R.ink(def.c1), { stroke: false });
+      if (d.cash) txt(ctx, '$' + D.money(d, k), x + 76, 664, 42, '#6dfc9a', { lw: 7, stroke: '#111111' });
       for (let q = 0; q < 4; q++) {
         const cx = x + 204 + q * 113;
         const st = FS.STARS[d.squads[k][q]];

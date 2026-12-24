@@ -8,7 +8,7 @@
 // run it headless.
 (function () {
   const FS = window.FS;
-  const VERSION = 6; // bump when the messages change
+  const VERSION = 7; // bump when the messages change
   const PREFIX = 'fight-soccer-v' + VERSION + '-';
   const SEND_EVERY = 1 / 30;
   // Keeping the two screens together. The guest reports the number of the last
@@ -125,6 +125,7 @@
         idx(f.a), idx(f.d), r2(f.t), f.phase, r2(f.bar), idx(f.winner), idx(f.loser), f.red ? 1 : 0, f.binned ? 1 : 0,
         f.kind, duelBits(f),
         f.pops.map((q) => [Math.round(q.x), Math.round(q.y), q.txt, r2(q.t), r2(q.rot), q.c]),
+        f.free ? 1 : 0,
       ];
     }
     if (Net.hold) s.wa = [Net.hold, r1(Net.count)];
@@ -290,7 +291,7 @@
     if (s.f) {
       const f = s.f;
       m.fight = {
-        a: at(f[0]), d: at(f[1]), t: f[2], phase: f[3], bar: f[4], winner: at(f[5]), loser: at(f[6]), red: !!f[7], binned: !!f[8],
+        a: at(f[0]), d: at(f[1]), t: f[2], phase: f[3], bar: f[4], winner: at(f[5]), loser: at(f[6]), red: !!f[7], binned: !!f[8], free: !!f[12],
         kind: f[9],
         pops: f[11].map((q) => ({ x: q[0], y: q[1], txt: q[2], t: q[3], rot: q[4], c: q[5] })),
       };

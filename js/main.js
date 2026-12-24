@@ -16,7 +16,7 @@
     paused: false,
     row: 0,
     // mode: 0 against the CPU, 1 two players on one keyboard, 2 online
-    // fight: index into UI.FIGHTS. stars: 1 for a star draft before kick-off
+    // fight: index into UI.FIGHTS. stars: 1 for a star draft before kick-off, 2 for a cash draft
     cfg: { mode: 0, venue: 0, t1: 0, t2: 1, diff: 1, len: 1, fight: 0, stars: 0 },
     draft: null, // the star draft being played, see js/draft.js
     sub: 'menu', // online screen: menu | host | join | msg
@@ -130,7 +130,7 @@
     if (App.cfg.mode === 2 && N.status !== 'connected') return;
     FS.Input.solo = App.cfg.mode !== 1;
     told = '';
-    openDraft(D.fresh());
+    openDraft(D.fresh(App.cfg.stars === 2));
     tellDraft();
   };
   function openDraft(d) {
@@ -335,7 +335,7 @@
       case 'diff': c.diff = cycle(c.diff, 3, d); break;
       case 'len': c.len = cycle(c.len, UI.LENS.length, d); break;
       case 'fight': c.fight = cycle(c.fight, UI.FIGHTS.length, d); break;
-      case 'stars': c.stars = 1 - c.stars; break;
+      case 'stars': c.stars = cycle(c.stars, UI.PLAYERS.length, d); break;
     }
   }
 
@@ -349,6 +349,16 @@
     }
     stepRow(UI.ROWS[App.row], d);
     if (App.cfg.mode === 2) N.send({ t: 'cfg', c: App.cfg });
+  }
+
+  // The title's short cut: a cash draft against the CPU, ready to go.
+  function openCash() {
+    App.cfg.mode = 0;
+    App.cfg.stars = 2;
+    App.row = 0;
+    App.state = 'setup';
+    App.t = 0;
+    FS.Audio.sfx('ok');
   }
 
   // ------------------------------------------------------------------ online screens
@@ -415,7 +425,7 @@
     c.t2 = int(o.t2, FS.TEAMS.length, c.t2);
     c.len = int(o.len, UI.LENS.length, c.len);
     c.fight = int(o.fight, UI.FIGHTS.length, c.fight);
-    c.stars = int(o.stars, 2, c.stars);
+    c.stars = int(o.stars, UI.PLAYERS.length, c.stars);
   }
 
   // Messages and events from the other player.
@@ -516,6 +526,10 @@
           openOnline();
           break;
         }
+        if (UI.hit('draft', x, y)) {
+          openCash();
+          break;
+        }
         if (UI.hit('practice', x, y)) {
           App.startPractice();
           break;
@@ -606,6 +620,7 @@
   window.addEventListener('keydown', (e) => {
     if (e.repeat) return;
     if (App.state === 'title' && e.code === 'KeyO') openOnline();
+    else if (App.state === 'title' && e.code === 'KeyC') openCash();
     else if (App.state === 'title' && e.code === 'KeyT') App.startPractice();
     else if (inPractice()) {
       const d = /^(?:Digit|Numpad)([1-7])$/.exec(e.code);

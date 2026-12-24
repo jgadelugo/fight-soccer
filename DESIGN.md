@@ -60,9 +60,9 @@ So the question every few seconds is "is this worth a card?" That is the hook to
 
 ### Star draft, next steps
 
-In: 13 nicknamed stars, one shared pool, player 2 picks first, a team star meter, fireworks. Balance is checked by `tools/starcheck.js` (every star should win 36-64% of CPU matches). Not in yet:
+In: 15 nicknamed stars, one shared pool, player 2 picks first, a team star meter, fireworks, and a cash draft ($100 a team). The dearer stars are meant to be a little better. `tools/starcheck.js` checks that prices are fair: every star should win 40-60% of cash drafts. Not in yet:
 
-- More stars, above all a third keeper and defender. With two of each, the second pick there is forced.
+- More stars.
 - Bans: each side strikes one star before the draft.
 - Chemistry: pairs who play better together.
 

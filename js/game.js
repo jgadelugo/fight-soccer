@@ -1353,7 +1353,7 @@
             p.ai.seen = 0;
             if (this.stars) this.keeperSignature(p);
             if (p.eff.star > 0) p.ai.react = 0;
-            else if (this.stars && this.isSpecial()) p.ai.react += 0.12; // nobody sees those coming
+            else if (this.stars && !p.perk.calm && this.isSpecial()) p.ai.react += 0.12; // nobody sees those coming
           }
           p.ai.seen += dt;
           if (p.ai.seen >= p.ai.react) {
@@ -1982,11 +1982,15 @@
       const w = f.winner;
       this.stats[w.team].fights++;
       this.fill(w.team, 'fight');
-      this.stats[w.team].yellow++;
-      w.yellow++;
+      // A headbutt special (sly) goes unseen: no card if he wins.
+      f.free = !!f.sly && w === f.a;
+      if (!f.free) {
+        this.stats[w.team].yellow++;
+        w.yellow++;
+      }
       // The bench holds two a side, so a team always keeps an outfield player.
       f.binned = this.benchCount(f.loser.team) < 2;
-      f.red = w.yellow >= 2 && this.benchCount(w.team) + (f.binned && f.loser.team === w.team ? 1 : 0) < 2;
+      f.red = !f.free && w.yellow >= 2 && this.benchCount(w.team) + (f.binned && f.loser.team === w.team ? 1 : 0) < 2;
       if (this.prac) {
         // Practice: nobody sits out, so the next fight can start straight away.
         f.binned = false;
@@ -1998,7 +2002,7 @@
       f.t = 0;
       this.shake = 14;
       FS.Audio.sfx('ko');
-      FS.Audio.sfx('card');
+      if (!f.free) FS.Audio.sfx('card');
     }
 
     // ---- the duel: up to three exchanges. A marker sweeps along a bar and each

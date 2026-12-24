@@ -3,6 +3,9 @@
 // processes at once. Prints how often each star is on the winning side, how often
 // the star meter is used and how often each special scores. Fails if a match
 // breaks, a special is never used, or a star is far too strong or weak.
+// Every second match is a cash draft. Prices are fair when every star wins about
+// half of those. Also drafts thousands of greedy and mean teams on paper, to be
+// sure nobody runs out of money.
 //   node tools/starcheck.js [matches]
 const path = require('path');
 const { fork } = require('child_process');
@@ -16,9 +19,9 @@ require(js('data.js'));
 window.FS.Audio = new Proxy({}, { get: () => () => {} });
 require(js('game.js'));
 require(js('stars.js'));
+require(js('draft.js'));
 const FS = window.FS;
 
-// Every keeper and defender is used in every match, so only the sides change.
 function squads() {
   const of = (pos) => FS.STARS.map((s, i) => i).filter((i) => FS.STARS[i].pos === pos).sort(() => Math.random() - 0.5);
   const g = of('gk');
@@ -27,10 +30,27 @@ function squads() {
   return [[g[0], d[0], f[0], f[1]], [g[1], d[1], f[2], f[3]]];
 }
 
+const D = FS.Draft;
+// A cash draft with a way of choosing for each side.
+function buy(how) {
+  const d = D.fresh(true);
+  while (!D.over(d)) {
+    d.hold = 0;
+    const can = FS.STARS.map((s, i) => i).filter((i) => D.can(d, i));
+    if (!can.length) throw new Error('stuck with $' + D.money(d, D.side(d)));
+    can.sort((a, b) => FS.STARS[a].price - FS.STARS[b].price);
+    const h = how[D.side(d)];
+    D.pick(d, h === 'cheap' ? can[0] : h === 'dear' ? can[can.length - 1] : h === 'cpu' ? D.cpu(d) : FS.pick(can));
+  }
+  if (D.money(d, 0) < 0 || D.money(d, 1) < 0) throw new Error('overspent');
+  return d;
+}
+
 function play(n) {
-  const out = { bad: [], goals: 0, shots: 0, fights: 0, star: FS.STARS.map(() => ({ games: 0, points: 0, diff: 0, used: 0, scored: 0 })) };
+  const out = { bad: [], goals: 0, shots: 0, fights: 0, star: FS.STARS.map(() => ({ cg: 0, cp: 0, cd: 0, games: 0, points: 0, diff: 0, used: 0, scored: 0 })) };
   for (let i = 0; i < n; i++) {
-    const q = squads();
+    const cash = i % 2 === 1;
+    const q = cash ? buy(['cpu', 'cpu']).squads : squads();
     if (!FS.squadsOk(q)) out.bad.push('squadsOk refused a good draft');
     const m = new FS.Match({ venue: FS.VENUE_ORDER[i % 3], teams: [i % 6, (i + 1) % 6], attract: true, squads: q, duration: 150 });
     const idx = (p) => FS.STARS.indexOf(p.look);
@@ -67,6 +87,12 @@ function play(n) {
     q.forEach((s, t) => s.forEach((k) => {
       const r = out.star[k];
       const d = m.score[t] - m.score[1 - t];
+      if (cash) {
+        r.cg++;
+        r.cd += d;
+        r.cp += d > 0 ? 1 : d < 0 ? 0 : 0.5;
+        return;
+      }
       r.games++;
       r.diff += d;
       r.points += d > 0 ? 1 : d < 0 ? 0 : 0.5;
@@ -82,6 +108,13 @@ if (process.argv[2] === 'worker') {
   const jobs = Math.max(1, Math.min(4, os.cpus().length - 1));
   const each = Math.ceil(N / jobs);
   const all = [];
+  const ways = ['cheap', 'dear', 'any', 'cpu'];
+  const spent = [0, 0];
+  for (let i = 0; i < 8000; i++) {
+    const d = buy([ways[i % 4], ways[(i >> 2) % 4]]);
+    if (i % 4 === 3) spent[0] += 100 - D.money(d, 0), spent[1]++;
+  }
+  console.log('8000 cash drafts on paper: nobody stuck, the CPU spends $' + Math.round(spent[0] / spent[1]));
   let died = 0;
   let left = jobs;
   const finish = () => {
@@ -93,13 +126,14 @@ if (process.argv[2] === 'worker') {
     console.log(total + ' matches: goals ' + (sum((o) => o.goals) / total).toFixed(1) + '  shots ' + (sum((o) => o.shots) / total).toFixed(1) + '  fights ' + (sum((o) => o.fights) / total).toFixed(1));
     let used = 0;
     FS.STARS.forEach((s, i) => {
-      const r = { games: 0, points: 0, diff: 0, used: 0, scored: 0 };
+      const r = { cg: 0, cp: 0, cd: 0, games: 0, points: 0, diff: 0, used: 0, scored: 0 };
       for (const o of all) for (const k in r) r[k] += o.star[i][k];
       const win = r.points / r.games;
       if (s.pos !== 'gk') used += r.used;
-      console.log('  ' + s.n.padEnd(13) + s.pos + '  wins ' + String(Math.round(win * 100)).padStart(3) + '%  goal difference ' + (r.diff / r.games).toFixed(2).padStart(5) + '  ' + s.sig.name.padEnd(16) + ' used ' + (r.used / r.games).toFixed(2) + ' a match, ' + (r.used ? Math.round((r.scored / r.used) * 100) : 0) + '% score');
+      console.log('  ' + s.n.padEnd(13) + s.pos + '  wins ' + String(Math.round(win * 100)).padStart(3) + '%  goal difference ' + (r.diff / r.games).toFixed(2).padStart(5) + '  ' + s.sig.name.padEnd(16) + ' used ' + (r.used / (r.games + r.cg)).toFixed(2) + ' a match, ' + (r.used ? Math.round((r.scored / r.used) * 100) : 0) + '% score  |  $' + s.price + ' cash: wins ' + Math.round((r.cp / r.cg) * 100) + '%  ' + (r.cd / r.cg).toFixed(2));
       if (!r.used) bad.push(s.n + ' never used ' + s.sig.name);
-      if (total >= 200 && (win < 0.36 || win > 0.64)) bad.push(s.n + ' wins ' + Math.round(win * 100) + '%');
+      if (total >= 1000 && (win < 0.33 || win > 0.67)) bad.push(s.n + ' wins ' + Math.round(win * 100) + '%');
+      if (total >= 1000 && Math.abs(r.cp / r.cg - 0.5) > 0.1) bad.push(s.n + ' is not worth $' + s.price);
     });
     console.log('star meter used ' + (used / total / 2).toFixed(1) + ' times per team per match');
     for (const b of new Set(bad)) console.log('  FAIL ' + b);

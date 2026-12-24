@@ -1417,7 +1417,7 @@
     bigFigure(ctx, l, m, lx, ly, 3, wLeft ? -1 : 1, 'down', f.t * 9 * (wLeft ? 1 : -1));
     txt(ctx, w.name.toUpperCase() + ' WINS!', 640, 66, 74, wd.c1, { italic: true, lw: 10, stroke: ink(wd.c1) === '#111111' ? '#111111' : '#ffffff' });
     const cs = FS.easeOutBack(clamp((f.t - 0.25) / 0.35, 0, 1));
-    if (cs > 0) {
+    if (cs > 0 && !f.free) {
       const cardX = wLeft ? 610 : 670;
       ctx.save();
       ctx.translate(cardX, 300);
@@ -1443,7 +1443,7 @@
       ctx.restore();
     }
     if (f.t > 0.45) {
-      const line1 = f.red && f.t > redAt ? '2nd YELLOW = RED!  ' + w.name + ' sits ' + FS.Match.RED_TIME + 's too' : 'YELLOW CARD  →  ' + w.name;
+      const line1 = f.red && f.t > redAt ? '2nd YELLOW = RED!  ' + w.name + ' sits ' + FS.Match.RED_TIME + 's too' : f.free ? 'THE REF SAW NOTHING...' : 'YELLOW CARD  →  ' + w.name;
       txt(ctx, line1, 640, 632, 34, f.red && f.t > redAt ? '#ff5a5a' : '#ffe100', { italic: true });
       const line2 = f.binned ? l.name + '  →  ' + FS.Match.BIN_TIME + 's IN THE SIN BIN' : m.prac ? l.name + ' is out cold. No sin bin in practice.' : l.name + ' is out cold (bench is full)';
       txt(ctx, line2, 640, 676, 26, '#ffffff', { italic: true });
