@@ -11,7 +11,14 @@
   UI.LENS = [90, 150, 240];
   UI.DIFFS = ['easy', 'normal', 'hard'];
   UI.PLAYERS = ['STREET CREWS', '★ STAR DRAFT ★', '$ CASH DRAFT $'];
-  UI.ROWS = ['mode', 'venue', 't1', 't2', 'diff', 'len', 'fight', 'stars'];
+  UI.ROWS = ['mode', 'venue', 't1', 't2', 'diff', 'len', 'end', 'fight', 'stars'];
+  // What happens when the match is tied.
+  UI.ENDS = [
+    { key: 'extra', name: 'EXTRA TIME, PENALTIES' },
+    { key: 'pens', name: 'STRAIGHT TO PENALTIES' },
+    { key: 'golden', name: 'GOLDEN GOAL' },
+    { key: 'draw', name: 'IT IS A DRAW' },
+  ];
   UI.FIGHTS = [
     { style: 'timing', wide: false, name: 'TIMING' },
     { style: 'moves', wide: false, name: 'BLOCK & DODGE' },
@@ -59,7 +66,7 @@
   UI.canShare = function () {
     return location.protocol !== 'file:' && !!(navigator.share || (navigator.clipboard && navigator.clipboard.writeText));
   };
-  UI.ROW = { x: 60, y: 112, w: 560, h: 42, gap: 47 };
+  UI.ROW = { x: 60, y: 110, w: 560, h: 38, gap: 42 };
   // The setup screen's switches: seven power-ups, then the replay.
   UI.EXTRA = { x: 664, y: 370, w: 556, h: 98, cx: 676, cw: 60, gap: 6, rx: 1144, rw: 64 };
   // Which switch a tap landed on: 0 to 6 a power-up, 7 the replay, -1 none.
@@ -260,6 +267,7 @@
       [net ? (guest ? 'YOUR CREW' : 'THEIR CREW') : two ? 'P2 CREW' : 'CPU CREW', FS.TEAMS[c.t2].full],
       ['CPU LEVEL', two ? '—' : UI.DIFFS[c.diff].toUpperCase()],
       ['LENGTH', Math.floor(UI.LENS[c.len] / 60) + ':' + String(UI.LENS[c.len] % 60).padStart(2, '0')],
+      ['IF TIED', UI.ENDS[c.end].name],
       ['FIGHTS', UI.FIGHTS[c.fight].name],
       ['PLAYERS', UI.PLAYERS[c.stars]],
     ];
@@ -271,12 +279,12 @@
       rr(ctx, 60, y, 560, UI.ROW.h, 10);
       ctx.fill();
       const fg = sel ? '#111111' : off ? 'rgba(255,255,255,0.3)' : '#ffffff';
-      txt(ctx, r[0], 82, y + 22, 20, sel ? '#7a1016' : 'rgba(255,255,255,0.55)', { stroke: false, align: 'left' });
-      txt(ctx, r[1], 390, y + 22, 24, fg, { stroke: false });
+      txt(ctx, r[0], 82, y + 20, 19, sel ? '#7a1016' : 'rgba(255,255,255,0.55)', { stroke: false, align: 'left' });
+      txt(ctx, r[1], 390, y + 20, 23, fg, { stroke: false });
       if (sel) {
         const w = Math.sin(app.t * 8) * 3;
-        txt(ctx, '◀', 210 - w, y + 22, 22, '#111111', { stroke: false });
-        txt(ctx, '▶', 596 + w, y + 22, 22, '#111111', { stroke: false });
+        txt(ctx, '◀', 210 - w, y + 20, 22, '#111111', { stroke: false });
+        txt(ctx, '▶', 596 + w, y + 20, 22, '#111111', { stroke: false });
       }
     });
     let hint = touch() ? 'Tap a row to change it (left side goes back), then KICK OFF' : 'W/S choose · A/D change · 1-8 power-ups and replay · ENTER kick off';
@@ -623,6 +631,8 @@
     panel(a, 250, m.score[0], w === 0);
     panel(b, 700, m.score[1], w === 1);
     txt(ctx, '–', 640, 262, 70, '#ffffff', { stroke: false });
+    if (m.pens) txt(ctx, 'PENS ' + m.pens.n[0] + '-' + m.pens.n[1], 640, 312, 24, '#ffe600', { stroke: false });
+    else if (m.period) txt(ctx, 'EXTRA TIME', 640, 312, 20, '#ffe600', { stroke: false });
 
     const rows = [
       ['Shots', 'shots'], ['Keeper saves', 'saves'], ['Steals', 'steals'], ['Defenders skilled', 'skills'], ['Fights won', 'fights'], ['Yellow cards', 'yellow'], ['Red cards', 'red'],

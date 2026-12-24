@@ -19,7 +19,8 @@
     // fight: index into UI.FIGHTS. stars: 1 for a star draft before kick-off, 2 for a cash draft
     // items: one bit a power-up in FS.ITEM_KEYS order, set when it may drop.
     // replay: 1 for an instant replay after every goal
-    cfg: { mode: 0, venue: 0, t1: 0, t2: 1, diff: 1, len: 1, fight: 0, stars: 0, items: (1 << FS.ITEM_KEYS.length) - 1, replay: 1 },
+    // end: what a tied match goes to, an index into UI.ENDS
+    cfg: { mode: 0, venue: 0, t1: 0, t2: 1, diff: 1, len: 1, fight: 0, stars: 0, items: (1 << FS.ITEM_KEYS.length) - 1, replay: 1, end: 0 },
     draft: null, // the star draft being played, see js/draft.js
     sub: 'menu', // online screen: menu | host | join | msg
     entry: '', // code being typed on the join screen
@@ -61,6 +62,7 @@
     const o = JSON.parse(localStorage.getItem(SKEY)) || {};
     if (Number.isInteger(o.items) && o.items >= 0 && o.items <= ALL_ITEMS) App.cfg.items = o.items;
     if (o.replay === 0 || o.replay === 1) App.cfg.replay = o.replay;
+    if (UI.ENDS[o.end]) App.cfg.end = o.end;
   } catch (e) {
     // nothing saved, or private browsing
   }
@@ -115,6 +117,7 @@
       squads,
       items: FS.ITEM_KEYS.filter((k, i) => c.items & (1 << i)),
       replay: !!c.replay,
+      ending: UI.ENDS[c.end].key,
     }));
     if (online) {
       m.net = { side: N.side };
@@ -349,6 +352,10 @@
         break;
       case 'diff': c.diff = cycle(c.diff, 3, d); break;
       case 'len': c.len = cycle(c.len, UI.LENS.length, d); break;
+      case 'end':
+        c.end = cycle(c.end, UI.ENDS.length, d);
+        saveSetup();
+        break;
       case 'fight': c.fight = cycle(c.fight, UI.FIGHTS.length, d); break;
       case 'stars': c.stars = cycle(c.stars, UI.PLAYERS.length, d); break;
     }
@@ -365,6 +372,14 @@
     stepRow(UI.ROWS[App.row], d);
     if (App.cfg.mode === 2) N.send({ t: 'cfg', c: App.cfg });
   }
+  function saveSetup() {
+    const c = App.cfg;
+    try {
+      localStorage.setItem(SKEY, JSON.stringify({ items: c.items, replay: c.replay, end: c.end }));
+    } catch (e) {
+      // private browsing: it just resets next time
+    }
+  }
   // The switches under the street picture: power-ups 0 to 6, the replay is 7.
   function extra(i) {
     if (isGuest()) return; // the host owns the setup
@@ -372,11 +387,7 @@
     if (i === FS.ITEM_KEYS.length) c.replay = 1 - c.replay;
     else c.items ^= 1 << i;
     FS.Audio.sfx('menu');
-    try {
-      localStorage.setItem(SKEY, JSON.stringify({ items: c.items, replay: c.replay }));
-    } catch (e) {
-      // private browsing: it just resets next time
-    }
+    saveSetup();
     if (c.mode === 2) N.send({ t: 'cfg', c });
   }
 
@@ -457,6 +468,7 @@
     c.stars = int(o.stars, UI.PLAYERS.length, c.stars);
     c.items = int(o.items, ALL_ITEMS + 1, c.items);
     c.replay = int(o.replay, 2, c.replay);
+    c.end = int(o.end, UI.ENDS.length, c.end);
   }
 
   // Messages and events from the other player.

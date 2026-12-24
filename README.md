@@ -164,7 +164,10 @@ The famous ones go by nicknames on purpose: no real names, faces or badges. Star
 - **Cards.** The winner gets a yellow. A second yellow is a red: 25 seconds in the bin for him too.
 - **Cage.** Walls are in play. No throw-ins, no corners, no offside.
 - **Keepers** cannot be punched or tackled. While yours holds the ball, the other team is kept out of the ring around him and cannot touch the throw until it leaves the ring. Point the stick at a team-mate and press PASS to throw; after 2 seconds he throws it himself. Rebounds and loose balls are still anyone's.
-- **Tied at full time?** Golden goal.
+- **Tied at full time?** You choose on the setup screen (IF TIED):
+  - *Extra time, penalties*: extra time lasts 40% of the match, in two halves with a short half-time. Every goal counts and it is always played to the end. Still tied, it goes to penalties.
+  - *Straight to penalties*, *Golden goal* (next goal wins) or *It is a draw*.
+- **Penalties** are the old American kind. Run at the keeper from far out: 5 seconds to score, rebounds included. Shoot, chip, or beat the keeper with a skill move, because running straight at the keeper loses the ball. The keeper always plays automatically. Best of 5, then sudden death. No power-ups, fights or star specials.
 - **Instant replay.** After every goal the build-up plays back, then the goal itself in slow motion with a close-up. Any button, or a tap, skips it. The 🎬 switch on the setup screen (key `8`) turns replays off. Practice has none.
 
 ## Power-ups
@@ -200,6 +203,7 @@ js/net.js         online play: connecting, snapshots from the host, controls fro
 js/vendor/        PeerJS 1.5.5 (MIT), loaded only when you open the online screen
 js/venues.js      the three painted backdrops
 js/render.js      players, ball, HUD, fight cutscene
+js/ending.js      tied matches: extra time and the shootout
 js/replay.js      instant replay: records the last few seconds, plays a goal back
 js/ui.js          title, setup, pause, full-time screens
 js/main.js        screen flow and the game loop

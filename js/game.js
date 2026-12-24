@@ -119,6 +119,11 @@
       this.duration = o.duration || 150;
       this.clock = this.duration;
       this.golden = false;
+      // If it is tied: 'extra' (extra time, then a shootout), 'pens', 'golden' or 'draw'.
+      this.ending = o.ending || 'golden';
+      this.period = 0; // 0 normal time, 1 and 2 extra time, 3 the shootout
+      this.brk = ''; // which card a break shows
+      this.pens = null; // the shootout: js/ending.js
       this.score = [0, 0];
       this.stats = [0, 1].map(() => ({ shots: 0, steals: 0, fights: 0, yellow: 0, red: 0, saves: 0, skills: 0 }));
       this.items = [];
@@ -247,7 +252,8 @@
     endMatch() {
       this.phase = 'fulltime';
       this.phaseT = 3.6;
-      this.winner = this.score[0] === this.score[1] ? -1 : this.score[0] > this.score[1] ? 0 : 1;
+      const sc = this.pens ? this.pens.n : this.score;
+      this.winner = sc[0] === sc[1] ? -1 : sc[0] > sc[1] ? 0 : 1;
       for (const p of this.players) {
         if (p.state === 'bin') continue;
         p.charging = false;
@@ -286,10 +292,14 @@
       }
       if (this.phase === 'play') {
         if (this.prac) this.pracStep(dt);
-        else if (!this.golden) {
+        else if (!this.golden && !this.pens) {
           this.clock -= dt;
           if (this.clock <= 0) {
             this.clock = 0;
+            if (this.ending !== 'golden') {
+              this.timeUp();
+              return;
+            }
             if (this.score[0] === this.score[1]) {
               this.golden = true;
               this.banner = { txt: 'GOLDEN GOAL: next goal wins!', color: '#ffd60a', t: 0, dur: 3 };
@@ -300,8 +310,8 @@
             }
           }
         }
-        if (this.stars) this.trickle(dt);
-        this.stepItems(dt);
+        if (this.stars && !this.pens) this.trickle(dt);
+        if (!this.pens) this.stepItems(dt);
         for (let i = 0; i < 2; i++) if (this.bigGoal[i] > 0) this.bigGoal[i] -= dt;
       } else {
         this.phaseT -= dt;
@@ -313,8 +323,12 @@
       this.collide();
       this.stepBall(dt);
       this.fixCtrl();
-      if (this.phase === 'goal' && this.phaseT <= 0) {
+      if (this.pens && this.phase === 'play') this.penStep(dt);
+      else if (this.phase === 'break') this.stepBreak();
+      else if (this.phase === 'miss' && this.phaseT <= 0) this.penNext();
+      else if (this.phase === 'goal' && this.phaseT <= 0) {
         if (this.prac) this.pracAfterGoal();
+        else if (this.pens) this.penNext();
         else if (this.replays) {
           // The match waits while every screen plays the goal back (js/replay.js).
           this.phase = 'replay';
@@ -345,6 +359,7 @@
 
     skipReplay() {
       if (this.phase === 'replay' && this.phaseT < REPLAY.len - REPLAY.grace) this.phaseT = 0;
+      if (this.phase === 'break' && this.phaseT < Match.ET.card[this.brk] - Match.ET.grace) this.phaseT = 0;
     }
 
     // The space around a keeper who has the ball: move the other team out of it.
@@ -434,6 +449,7 @@
 
     // ------------------------------------------------------------ control
     fixCtrl() {
+      if (this.pens) return; // only the runner is controlled
       const b = this.ball;
       for (const team of this.teams) {
         if (team.human === null) continue;
@@ -518,6 +534,7 @@
     }
 
     controlHuman(p, inp, dt) {
+      if (this.pens) inp = Object.assign({}, inp, { passP: false, punchP: false }); // nobody to pass to or hit
       const b = this.ball;
       p.ix = inp.mx;
       p.iy = inp.my;
@@ -607,8 +624,9 @@
       this.puff('spark', p.x, p.y, 20, 10, TRICK_COLOR[k]);
       FS.Audio.sfx('whoosh');
       let beat = false;
+      if (this.pens) this.pens.wise = Math.random() < Match.PEN.wise;
       for (const o of this.players) {
-        if (o.team === p.team || o.role === 'gk' || o.state !== 'free' || o.frozen > 0 || o.eff.giant > 0) continue;
+        if (o.team === p.team || (o.role === 'gk' && (!this.pens || this.pens.wise)) || o.state !== 'free' || o.frozen > 0 || o.eff.giant > 0) continue;
         if (hyp(o.x - p.x, o.y - p.y) > 64) continue;
         o.dizzy = 0.6;
         this.puff('star', o.x, o.y, 84, 3, '#ffe94a');
@@ -1028,6 +1046,7 @@
           // A practice dummy stands there and takes it, then walks back to its spot.
           if (p.spot) this.moveTo(p, p.spot[0], p.spot[1], false);
         } else if (p.role === 'gk') this.aiKeeper(p, dt);
+        else if (this.pens) this.aiPen(p, dt);
         else this.aiOutfield(p, dt);
       }
       if (this.stars) {
@@ -1384,11 +1403,12 @@
         if (t > 0 && t < (lob ? 1.6 : 1)) {
           if (p.ai.shotId !== b.kickId) {
             p.ai.shotId = b.kickId;
-            const read = Math.random() < kd.read + (p.perk.read || 0) + (lob ? 0.35 - (b.lastKicker.perk.chip || 0) : 0); // sometimes he guesses right
-            p.ai.react = rand(kd.react[0], kd.react[1]) * (read ? 0.15 : 1) * (p.perk.react || 1);
+            const pen = this.pens && !this.stars ? Match.PEN : null; // the stars are good enough already
+            const read = Math.random() < kd.read + (pen ? pen.read : 0) + (p.perk.read || 0) + (lob ? 0.35 - (b.lastKicker.perk.chip || 0) : 0); // sometimes he guesses right
+            p.ai.react = rand(kd.react[0], kd.react[1]) * (read ? 0.15 : 1) * (this.pens ? 1 : p.perk.react || 1) * (pen ? pen.react : 1);
             p.ai.caught = !read && Math.abs(p.x - g.x) > 44;
             p.ai.seen = 0;
-            if (this.stars) this.keeperSignature(p);
+            if (this.stars && !this.pens) this.keeperSignature(p);
             if (p.eff.star > 0) p.ai.react = 0;
             else if (this.stars && !p.perk.calm && this.isSpecial()) p.ai.react += 0.12; // nobody sees those coming
           }
@@ -1406,7 +1426,7 @@
             } else if (yC > g.y0 - 45 && yC < g.y1 + 45) {
               if (t < 0.32 && (Math.abs(dy) > 20 || zC > 75) && p.z <= 0) {
                 p.state = 'dive'; p.st = 0.5; p.vx = 0;
-                const reachV = kd.dive * (p.perk.dive || 1) * (p.eff.star > 0 ? 1.8 : 1);
+                const reachV = kd.dive * (this.pens ? 1 : p.perk.dive || 1) * (p.eff.star > 0 ? 1.8 : 1);
                 p.vy = clamp(dy / Math.max(t, 0.1), -reachV, reachV);
                 p.vz = zC > 50 ? 400 : 170;
                 p.faceY = dy > 0 ? 1 : -1;
@@ -1433,7 +1453,8 @@
       // corners better and leaves room for a chip.
       const o = b.owner;
       const near = o && o.team !== p.team ? clamp((490 - Math.abs(o.x - g.x)) / 200, 0, 1) : 0;
-      const tx = g.x + out * (26 + (36 + (p.perk.out || 0)) * near);
+      // In a shootout he comes a lot further, to meet the runner.
+      const tx = g.x + out * (26 + ((this.pens ? 95 : 36) + (p.perk.out || 0)) * near);
       const ty = clamp(g.cy + (b.y - g.cy) * 0.45, g.y0 + 18, g.y1 - 18);
       this.moveTo(p, tx, ty, false);
     }
@@ -1455,15 +1476,23 @@
     scoreGoal(side) {
       const team = 1 - side;
       const b = this.ball;
-      this.score[team]++;
-      const k = b.lastKicker;
+      const q = this.pens;
+      if (q && team !== q.team) {
+        this.penMiss('NO GOAL!'); // rolled all the way into the wrong net
+        return;
+      }
+      if (q) {
+        q.n[team]++;
+        q.m[team].push(1);
+      } else this.score[team]++;
+      const k = q ? q.p : b.lastKicker;
       this.goalInfo = { team, name: k ? k.name : '', own: !!k && k.team !== team };
       // Scored with a star's special move: the big show.
-      const star = this.stars && k && k.team === team && (this.isSpecial() || (b.owner === k && k.eff.star > 0));
+      const star = this.stars && !q && k && k.team === team && (this.isSpecial() || (b.owner === k && k.eff.star > 0));
       this.fill(team, 'goal');
       this.fill(side, 'against');
       this.goalInfo.star = star ? k.sig.name : '';
-      this.goalInfo.len = star ? 5.4 : this.prac ? 1.5 : 3.4;
+      this.goalInfo.len = star ? 5.4 : this.prac ? 1.5 : q ? 2 : 3.4;
       this.phase = 'goal';
       this.phaseT = this.goalInfo.len;
       this.slow = 0.5;
@@ -1810,7 +1839,7 @@
             if (b.mega > 0 && this.megaCarry(p)) break;
             this.stats[p.team].saves++;
             this.fill(p.team, 'save');
-            if (this.stars && this.scorpion(p)) {
+            if (this.stars && !this.pens && this.scorpion(p)) {
               FS.Audio.sfx('save');
               break;
             }

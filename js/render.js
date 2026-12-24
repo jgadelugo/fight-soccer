@@ -978,13 +978,18 @@
     if (m.prac) {
       txt(ctx, 'PRACTICE', x + 295, y + 22, 19, '#6dfc9a', { stroke: false });
       txt(ctx, m.prac.slow ? 'slow motion' : 'no clock', x + 295, y + 42, 13, 'rgba(255,255,255,0.7)', { stroke: false, font: 'Arial, sans-serif' });
+    } else if (m.pens) {
+      txt(ctx, 'PENALTIES', x + 295, y + 15, 13, '#ffffff', { stroke: false });
+      const t = Math.max(0, m.pens.t);
+      txt(ctx, t.toFixed(1), x + 295, y + 38, 28, t < 2 ? '#ff5a3c' : '#ffe94a', { stroke: false });
     } else if (m.golden) {
       txt(ctx, 'GOLDEN', x + 295, y + 20, 17, '#ffd60a', { stroke: false });
       txt(ctx, 'GOAL', x + 295, y + 40, 17, '#ffd60a', { stroke: false });
     } else {
       const c = Math.ceil(m.clock);
       const s = Math.floor(c / 60) + ':' + String(c % 60).padStart(2, '0');
-      txt(ctx, s, x + 295, y + 31, 28, m.clock < 15 && Math.floor(m.time * 3) % 2 ? '#ff5a3c' : '#ffe94a', { stroke: false });
+      if (m.period) txt(ctx, 'EXTRA ' + (m.period === 1 ? '1st' : '2nd'), x + 295, y + 14, 13, '#ffffff', { stroke: false });
+      txt(ctx, s, x + 295, y + (m.period ? 38 : 31), 28, m.clock < 15 && Math.floor(m.time * 3) % 2 ? '#ff5a3c' : '#ffe94a', { stroke: false });
     }
     // Timed effects.
     const chips = [];
@@ -998,7 +1003,8 @@
       ctx.fill();
       txt(ctx, c.s, c.x, cy + 13, 14, c.c, { stroke: false, font: FONT + ', ' + EMOJI });
     }
-    if (m.stars && !opts.attract) FS.StarFX.meters(ctx, m);
+    if (m.pens) drawPens(ctx, m);
+    else if (m.stars && !opts.attract) FS.StarFX.meters(ctx, m);
     if (m.banner) {
       const bn = m.banner;
       const k = Math.min(1, bn.t / 0.2);
@@ -1095,7 +1101,70 @@
     }
   }
 
+  // The shootout board: a dot for every kick, the last five of each side.
+  function drawPens(ctx, m) {
+    const q = m.pens;
+    const from = Math.max(0, q.m[0].length - 5, q.m[1].length - 5);
+    ctx.fillStyle = 'rgba(10,10,18,0.88)';
+    rr(ctx, 345, 70, 590, 34, 10);
+    ctx.fill();
+    for (let t = 0; t < 2; t++) {
+      const on = q.team === t && (m.phase === 'play' || m.phase === 'kickoff');
+      for (let i = 0; i < 5; i++) {
+        const x = (t ? 762 : 378) + i * 35;
+        const r = q.m[t][from + i];
+        ctx.beginPath();
+        ctx.arc(x, 87, 10, 0, TAU);
+        ctx.fillStyle = r === 1 ? '#37d67a' : r === 0 ? '#ff4b4b' : 'rgba(255,255,255,0.14)';
+        ctx.fill();
+        if (on && from + i === q.m[t].length) {
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#ffe600';
+          ctx.stroke();
+        }
+        if (r !== undefined) txt(ctx, r ? '✓' : '✕', x, 88, 14, '#111111', { stroke: false, font: 'Arial, sans-serif' });
+      }
+    }
+    txt(ctx, q.n[0] + ' - ' + q.n[1], 640, 88, 24, '#ffe600', { stroke: false });
+  }
+
+  // The card between normal time, the halves of extra time and the shootout.
+  function drawBreak(ctx, m) {
+    const half = Math.round((m.duration * FS.Match.ET.part) / 2);
+    const lines = {
+      extra: ['EXTRA TIME', 'Two halves of ' + half + ' seconds. Every goal counts.'],
+      half: ['HALF TIME', 'Catch your breath. ' + half + ' seconds to go.'],
+      pens: ['PENALTIES', 'Run at the keeper: 5 seconds to score. Best of 5, then sudden death.'],
+    }[m.brk];
+    if (!lines) return;
+    const k = FS.easeOutBack(Math.min(1, (FS.Match.ET.card[m.brk] - m.phaseT) / 0.35));
+    ctx.fillStyle = 'rgba(8,6,16,0.6)';
+    ctx.fillRect(0, 0, FS.W, FS.H);
+    ctx.save();
+    ctx.translate(640, 320);
+    ctx.scale(k, k);
+    txt(ctx, lines[0], 0, 0, 110, '#ffe600', { italic: true });
+    ctx.restore();
+    txt(ctx, m.teams[0].def.name + '  ' + m.score[0] + ' - ' + m.score[1] + '  ' + m.teams[1].def.name, 640, 412, 36, '#ffffff', { italic: true });
+    txt(ctx, lines[1], 640, 460, 20, '#ffffff', { stroke: false, font: 'Arial, sans-serif' });
+    txt(ctx, FS.Touch && FS.Touch.on ? 'tap to go on' : 'any button to go on', 640, 494, 15, 'rgba(255,255,255,0.6)', { stroke: false, font: 'Arial, sans-serif' });
+  }
+
   function drawPhase(ctx, m) {
+    if (m.phase === 'break') {
+      drawBreak(ctx, m);
+      return;
+    }
+    if (m.phase === 'miss' && m.pens) {
+      const k = FS.easeOutBack(clamp((FS.Match.PEN.miss - m.phaseT) / 0.25, 0, 1));
+      ctx.save();
+      ctx.translate(640, 330);
+      ctx.rotate(-0.05);
+      ctx.scale(k, k);
+      txt(ctx, m.pens.res, 0, 0, 110, '#ff5a3c', { italic: true });
+      ctx.restore();
+      return;
+    }
     if (m.phase === 'kickoff' && m.first) {
       const n = Math.ceil(m.phaseT - 0.3);
       const k = (m.phaseT - 0.3) % 1;
@@ -1132,7 +1201,7 @@
       ctx.fillRect(0, 0, FS.W, FS.H);
       txt(ctx, 'FULL TIME', 640, 330, 120, '#ffffff', { italic: true });
       const w = m.winner;
-      txt(ctx, w < 0 ? 'DRAW' : m.teams[w].def.full + ' WIN!', 640, 430, 40, w < 0 ? '#ffffff' : m.teams[w].def.c1, { italic: true });
+      txt(ctx, w < 0 ? 'DRAW' : m.teams[w].def.full + ' WIN' + (m.pens ? ' ' + Math.max(...m.pens.n) + '-' + Math.min(...m.pens.n) + ' ON PENALTIES!' : '!'), 640, 430, 40, w < 0 ? '#ffffff' : m.teams[w].def.c1, { italic: true });
     }
   }
 

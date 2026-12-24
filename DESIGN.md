@@ -41,7 +41,7 @@ So the question every few seconds is "is this worth a card?" That is the hook to
 - Punch, fight cutscene (first a mash tug-of-war, now a timing duel with optional punch / block / dodge), sin bin with on-screen timers, yellow and red cards
 - Seven power-ups
 - Three streets with different ball and footing physics
-- Six made-up crews, three CPU levels, golden goal, full-time stats
+- Six made-up crews, three CPU levels, extra time and running penalties (or golden goal), full-time stats
 - Synthesised music per street, sound effects, crowd
 - Live CPU match behind the title screen
 
