@@ -1,6 +1,6 @@
 # Fly.io settings for the family server. The app's name is given on the command
 # line (--app), so that the address is not in a public repository.
-primary_region = "ewr"
+primary_region = "iad"
 kill_signal = "SIGINT"
 kill_timeout = 5
 
