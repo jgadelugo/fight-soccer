@@ -434,6 +434,56 @@ async function crowd() {
   await two.app.close();
 }
 
+// On a rented server everyone comes through one front door, which says who they are.
+async function cloud() {
+  const { app, port, room } = await server({ cloud: true, site: 'family-game.fly.dev' });
+  const line = (ip, code, extra) => new Promise((done) => {
+    const w = new WebSocket('ws://127.0.0.1:' + port + '/ws', { headers: Object.assign({ origin: 'https://family-game.fly.dev', host: 'inside:1' }, ip ? { 'fly-client-ip': ip } : {}, extra) });
+    const o = { w, why: '' };
+    w.onopen = () => (code ? w.send(JSON.stringify({ t: 'join', v: FS.ROOM_V, code, name: 'X', key: '' })) : done(o));
+    w.onmessage = (e) => {
+      const m = JSON.parse(e.data);
+      if (m.t === 'hi' || m.t === 'no') {
+        o.why = m.why || 'in';
+        done(o);
+      }
+    };
+    w.onerror = () => {};
+    w.onclose = () => done(o);
+  });
+  for (let i = 0; i < 5; i++) ok((await line('203.0.113.5', '0000000000', { 'x-forwarded-for': '198.51.100.' + i })).why === 'code', 'cloud: wrong code ' + i);
+  ok((await line('203.0.113.5', CODE, { 'x-forwarded-for': '198.51.100.77' })).why === 'slow', 'cloud: a guesser got round the limit with X-Forwarded-For');
+  const mum = await line('198.51.100.8', CODE);
+  ok(mum.why === 'in', 'cloud: family shut out by a guesser: ' + mum.why);
+  ok((await line('198.51.100.9', CODE, { origin: 'https://evil.example' })).why === '', 'cloud: another site got in');
+  const lines = await Promise.all(Array.from({ length: 16 }, () => line('203.0.113.6')));
+  await sleep(200);
+  ok(lines.filter((o) => o.w.readyState === 1).length === 12, 'cloud: one address held ' + lines.filter((o) => o.w.readyState === 1).length + ' WebSockets, wanted 12');
+  for (const o of lines) o.w.close();
+  mum.w.close();
+  const page = async (ip) => (await fetch('http://127.0.0.1:' + port + '/manifest.webmanifest', { headers: { 'fly-client-ip': ip } }).then((r) => (r.arrayBuffer(), r.status)));
+  const got = [];
+  for (let k = 0; k < 45; k++) got.push(...(await Promise.all(Array.from({ length: 10 }, () => page('203.0.113.7')))));
+  const let_ = got.filter((c) => c === 200).length;
+  ok(let_ >= 400 && let_ < 440 && got[got.length - 1] === 429, 'cloud: ' + let_ + ' of 450 quick page requests were served, wanted about 400');
+  ok((await page('198.51.100.8')) === 200, 'cloud: one address asking a lot shut out another');
+  ok(room.st === 'lobby', 'cloud: room upset');
+  await app.close();
+  // The program itself: it wants the code from outside and never prints it.
+  const run = (env) => new Promise((done) => {
+    const p = spawn(process.execPath, ['server/server.js', '--cloud', '--port', String(port)], { cwd: path.join(__dirname, '..'), env: Object.assign({}, process.env, env) });
+    let out = '';
+    p.stdout.on('data', (d) => (out += d));
+    p.stderr.on('data', (d) => (out += d));
+    p.on('exit', (code) => done({ code, out }));
+    setTimeout(() => p.kill(), 1500);
+  });
+  const none = await run({ ROOM_CODE: '' });
+  ok(none.code === 2 && /ROOM_CODE/.test(none.out), 'cloud: started without a code');
+  const good = await run({ ROOM_CODE: CODE });
+  ok(/In the cloud/.test(good.out) && !good.out.includes(CODE), 'cloud: did not start, or printed the code: ' + good.out);
+}
+
 async function codes() {
   const { app, port, room } = await server();
   const no = async (ip, code, key, v) => {
@@ -910,7 +960,7 @@ async function main() {
   // Every part has its own server, so parts can run side by side:
   //   node tools/roomcheck.js match      (one or more names; none runs them all)
   const only = process.argv.slice(2);
-  const parts = [['lists', lists], ['small parts', small], ['web', web], ['room alone', alone], ['hostile sockets', hostile], ['crowd', crowd], ['codes', codes], ['match', match], ['program', program], ['load', load]];
+  const parts = [['lists', lists], ['small parts', small], ['web', web], ['room alone', alone], ['hostile sockets', hostile], ['crowd', crowd], ['cloud', cloud], ['codes', codes], ['match', match], ['program', program], ['load', load]];
   try {
     if (only.some((n) => !parts.some((p) => p[0] === n))) throw new Error('no such part');
     for (const [name, fn] of parts) {

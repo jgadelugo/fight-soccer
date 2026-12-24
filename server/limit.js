@@ -36,4 +36,26 @@ class CodeGate {
   }
 }
 
-module.exports = { CodeGate };
+// Page requests: a burst big enough for a whole family opening the game from one
+// home, then a few a second. Keeps one machine from running up the data bill.
+const PAGE_BURST = 400;
+const PAGE_RATE = 5;
+class PageGate {
+  constructor() {
+    this.by = new Map(); // address -> [requests left, when]
+  }
+
+  ok(addr, now) {
+    const q = this.by.get(addr) || [PAGE_BURST, now];
+    q[0] = Math.min(PAGE_BURST, q[0] + (now - q[1]) * PAGE_RATE);
+    q[1] = now;
+    this.by.delete(addr); // the one heard from last goes to the back
+    this.by.set(addr, q);
+    if (this.by.size > MOST_ADDRESSES) this.by.delete(this.by.keys().next().value);
+    if (q[0] < 1) return false;
+    q[0]--;
+    return true;
+  }
+}
+
+module.exports = { CodeGate, PageGate };

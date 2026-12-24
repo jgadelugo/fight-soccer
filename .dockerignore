@@ -1,0 +1,9 @@
+# Only what the game needs leaves this PC.
+*
+!index.html
+!manifest.webmanifest
+!icons
+!js
+!server
+server/*
+!server/*.js

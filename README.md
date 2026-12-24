@@ -92,6 +92,15 @@ Close the window to stop. For a new room code, run `node server/server.js --lan 
 
 **Family in other homes:** the PC needs a public address, for example with [Tailscale Funnel](https://tailscale.com/kb/1223/funnel): with the server running, `tailscale funnel --https=10000 4747` gives an `https://` address ending in `:10000`. (Without `--https` it uses port 443, which gets in the way if Tailscale already serves something else there; `tailscale serve status` shows what is in use.) Add the same `/#code` to the end of it. Anyone with the full link can join, so share it only with family, and stop the funnel when you are done. This has not been tried with this game yet.
 
+**On a rented server** the PC does not need to be on at all. `Dockerfile` and `fly.toml` are for [Fly.io](https://fly.io), where the smallest machine costs about $2 a month if it runs all the time; it sleeps when nobody is connected. With the `fly` program installed and signed in, and a name of your own in place of `NAME`:
+
+1. `fly apps create NAME`
+2. `fly secrets set ROOM_CODE=(ten digits) --stage --app NAME`. The code is kept there and never printed.
+3. `fly deploy --remote-only --ha=false --app NAME`, run in this folder. Run it again to update the game.
+4. The family link is `https://NAME.fly.dev/#(the ten digits)`.
+
+`fly apps destroy NAME` ends it and its costs. `fly logs --app NAME` shows who joined and any wrong room codes. There is no hard limit on spending there, so set a spend alert on the billing page.
+
 How the server and the phones talk is in `server/PROTOCOL.md`.
 
 ## Shooting

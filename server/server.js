@@ -9,6 +9,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { Room } = require('./room');
 const { handler } = require('./http');
+const { PageGate } = require('./limit');
 const ws = require('./ws');
 
 const PORT = 4747;
@@ -36,8 +37,13 @@ function group(a) {
 
 // Who is calling. A tunnel on this PC makes everyone look local, and says who
 // they really are in X-Forwarded-For: the last entry is the one it added.
-function caller(req) {
+// cloud: on a rented server at Fly.io, whose front door writes Fly-Client-IP itself.
+function caller(req, cloud) {
   const ra = bare(req.socket.remoteAddress);
+  if (cloud) {
+    const ip = String(req.headers['fly-client-ip'] || '').trim();
+    return { addr: net.isIP(ip) ? group(bare(ip)) : 'unknown', home: false };
+  }
   if (loopback(ra)) {
     const last = String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();
     return { addr: net.isIP(last) ? group(bare(last)) : ra, home: false };
@@ -46,7 +52,7 @@ function caller(req) {
 }
 
 // The page that opens the socket must be the one this server sent.
-function sameOrigin(req) {
+function sameOrigin(req, site) {
   let origin;
   try {
     origin = new URL(req.headers.origin);
@@ -56,16 +62,26 @@ function sameOrigin(req) {
   if (origin.protocol !== 'http:' && origin.protocol !== 'https:') return false;
   const port = origin.protocol === 'https:' ? /:443$/ : /:80$/;
   const hosts = [req.headers.host];
+  if (site) hosts.push(site);
   // A browser page cannot set this one, so from a tunnel on this PC it can be believed.
   if (loopback(bare(req.socket.remoteAddress))) hosts.push(req.headers['x-forwarded-host']);
   return hosts.some((h) => typeof h === 'string' && h.toLowerCase().replace(port, '') === origin.host);
 }
 
-// o: { code, host, port, times, match, log, note, root, countLocal (tests: hold this PC to MAX_EACH too) }
+// o: { code, host, port, times, match, log, note, root, cloud, site (the public name, in the cloud), countLocal (tests: hold this PC to MAX_EACH too) }
 function createServer(o) {
   const room = new Room(o);
   const open = new Set();
-  const server = http.createServer({ maxHeaderSize: 8192, connectionsCheckingInterval: 2000 }, handler(o.root || path.join(__dirname, '..')));
+  const pages = new PageGate();
+  const give = handler(o.root || path.join(__dirname, '..'));
+  const server = http.createServer({ maxHeaderSize: 8192, connectionsCheckingInterval: 2000 }, (req, res) => {
+    const { addr } = caller(req, o.cloud);
+    if (!loopback(addr) && !pages.ok(addr, performance.now() / 1000)) {
+      res.writeHead(429, { 'Content-Length': 0, 'Retry-After': 5 });
+      return res.end();
+    }
+    return give(req, res);
+  });
   server.headersTimeout = 10000;
   server.requestTimeout = 15000;
   server.keepAliveTimeout = 5000;
@@ -76,10 +92,11 @@ function createServer(o) {
   server.on('clientError', (err, socket) => socket.destroy());
 
   // Through a tunnel everyone comes from this PC, so that one address is not counted.
+  // Nor is the cloud's front door, which everyone comes through.
   const from = new Map();
   server.on('connection', (socket) => {
     const a = group(bare(socket.remoteAddress));
-    if (loopback(bare(socket.remoteAddress)) && !o.countLocal) return;
+    if (o.cloud || (loopback(bare(socket.remoteAddress)) && !o.countLocal)) return;
     const n = (from.get(a) || 0) + 1;
     from.set(a, n);
     socket.once('close', () => (from.get(a) > 1 ? from.set(a, from.get(a) - 1) : from.delete(a)));
@@ -95,12 +112,12 @@ function createServer(o) {
     };
     try {
       if (req.url !== '/ws') return refuse('404 Not Found');
-      if (!sameOrigin(req)) return refuse('403 Forbidden');
+      if (!sameOrigin(req, o.site)) return refuse('403 Forbidden');
       const answer = ws.handshake(req);
       if (!answer) return refuse('400 Bad Request');
       if (open.size >= MAX_SOCKETS) return refuse('503 Service Unavailable');
       // Through a tunnel too, one stranger cannot take every place. This PC itself may.
-      const who = caller(req);
+      const who = caller(req, o.cloud);
       const n = sockets.get(who.addr) || 0;
       if (n >= SOCKETS_EACH && !loopback(who.addr)) return refuse('503 Service Unavailable');
       socket.write(answer);
@@ -215,9 +232,10 @@ function addresses(all) {
 }
 
 function args(argv) {
-  const o = { lan: false, port: PORT, newCode: false };
+  const o = { lan: false, port: PORT, newCode: false, cloud: false };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--lan') o.lan = true;
+    else if (argv[i] === '--cloud') o.cloud = true;
     else if (argv[i] === '--new-code') o.newCode = true;
     else if (argv[i] === '--port' && /^\d{1,5}$/.test(argv[i + 1] || '') && +argv[i + 1] >= 1 && +argv[i + 1] <= 65535) o.port = +argv[++i];
     else return null;
@@ -228,12 +246,18 @@ function args(argv) {
 async function main() {
   const a = args(process.argv.slice(2));
   if (!a) {
-    console.error('Use: node server/server.js [--lan] [--port 4747] [--new-code]');
+    console.error('Use: node server/server.js [--lan] [--port 4747] [--new-code] [--cloud]');
     process.exit(2);
   }
-  const code = roomCode(a.newCode, ROOM_FILE);
+  // In the cloud the code is a secret kept there, never written down by the server.
+  if (a.cloud && !/^\d{10}$/.test(process.env.ROOM_CODE || '')) {
+    console.error('Set ROOM_CODE to ten digits first.');
+    process.exit(2);
+  }
+  const code = a.cloud ? process.env.ROOM_CODE : roomCode(a.newCode, ROOM_FILE);
+  const site = a.cloud && process.env.FLY_APP_NAME ? process.env.FLY_APP_NAME + '.fly.dev' : '';
   const note = (s) => console.log(new Date().toLocaleString('sv') + '  ' + s);
-  const app = createServer({ code, host: a.lan ? '0.0.0.0' : '127.0.0.1', port: a.port, note });
+  const app = createServer({ code, host: a.lan || a.cloud ? '0.0.0.0' : '127.0.0.1', port: a.port, note, cloud: a.cloud, site });
   try {
     await app.listen();
   } catch (err) {
@@ -244,7 +268,8 @@ async function main() {
   }
   const link = (host) => '  http://' + host + ':' + a.port + '/#' + code;
   console.log('Fight Soccer family server is running.\n');
-  if (a.lan) {
+  if (a.cloud) console.log('In the cloud, on port ' + a.port + '.');
+  else if (a.lan) {
     const list = addresses();
     console.log(list.length ? 'Open one of these on each phone (same Wi-Fi), the first is the likeliest:' : 'No network found. On this PC only:');
     for (const x of list) console.log(link(x.address) + '   (' + x.name + ')');

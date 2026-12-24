@@ -1,0 +1,21 @@
+# Fly.io settings for the family server. The app's name is given on the command
+# line (--app), so that the address is not in a public repository.
+primary_region = "ewr"
+kill_signal = "SIGINT"
+kill_timeout = 5
+
+[http_service]
+  internal_port = 4747
+  force_https = true
+  auto_stop_machines = "stop" # nobody connected: it sleeps, and costs next to nothing
+  auto_start_machines = true # and wakes when somebody opens the page
+  min_machines_running = 0
+
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 100
+    hard_limit = 180
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
