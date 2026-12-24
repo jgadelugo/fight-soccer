@@ -41,6 +41,7 @@ Rules:
 7. Skipping a replay or a break card: any press with one or two present seats, more than half of the present seats otherwise.
 8. Shootout: team-mates take turns as the runner.
 9. With one seat on a team everything plays exactly as before.
+10. The pitch grows with the number of seats: 1-2 the usual size, 3-4 8% longer and wider, 5-6 15%, 7-8 20% (`FS.pitchFor`). Goals stay the same. Every device works it out from `seats`, so it is not sent.
 
 `m.netTap(seat, id, at, move)`: a fight tap, or a tap in Magic Juan's shot, from a remote seat.
 

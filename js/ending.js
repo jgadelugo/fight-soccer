@@ -7,8 +7,9 @@
   const FS = window.FS;
   const Match = FS.Match;
   const { clamp, rand } = FS;
-  const W = FS.PITCH.w;
-  const H = FS.PITCH.h;
+  let W = 0; // the pitch, always the size of the match at hand
+  let H = 0;
+  FS.onPitch((w, h) => ((W = w), (H = h)));
   const hyp = Math.hypot;
 
   // card: how long each break's card stays up. ht is half time in normal time.

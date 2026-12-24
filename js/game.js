@@ -8,8 +8,9 @@
   const rand = FS.rand;
   const pick = FS.pick;
   const hyp = Math.hypot;
-  const W = FS.PITCH.w;
-  const H = FS.PITCH.h;
+  let W = 0; // the pitch, always the size of the match at hand
+  let H = 0;
+  FS.onPitch((w, h) => ((W = w), (H = h)));
   const G = 1500; // gravity on players
   const BG = 1150; // gravity on the ball
   const BIN_TIME = 15; // seconds the fight loser sits out
@@ -115,6 +116,8 @@
       this.wideZones = !!o.wideZones;
       const ids = o.teams || [0, 1];
       this.makeSeats(o);
+      this.size = o.size || (this.seated ? FS.pitchFor(this.seats.length) : 1); // more people, bigger pitch
+      FS.setPitch(this.size);
       const humans = this.seated ? [0, 1].map((t) => (this.seats.some((s) => s.team === t) ? t : null)) : o.humans || [null, null];
       this.teams = [0, 1].map((i) => ({ idx: i, def: FS.TEAMS[ids[i]], human: humans[i], chaser: null, throwAt: -1, callPassAt: -9 }));
       // teams[t].ctrl is short for the team's first seat's player.
@@ -368,6 +371,7 @@
 
     // ------------------------------------------------------------ main step
     update(dt) {
+      FS.setPitch(this.size);
       if (this.prac && this.prac.slow) dt *= 0.5;
       this.time += dt;
       this.stepFx(dt);

@@ -4,8 +4,9 @@
   const FS = window.FS;
   const pr = FS.project;
   const TAU = FS.TAU;
-  const W = FS.PITCH.w;
-  const H = FS.PITCH.h;
+  let W = 0; // the pitch, always the size of the match at hand
+  let H = 0;
+  FS.onPitch((w, h) => ((W = w), (H = h)));
   const clamp = FS.clamp;
   const lerp = FS.lerp;
   const R = (FS.Render = {});
@@ -1831,6 +1832,7 @@
   // ------------------------------------------------------------ frame
   R.match = function (ctx, m, opts) {
     opts = opts || {};
+    FS.setPitch(m.size);
     ctx.drawImage(FS.Venues.get(m.venueKey), 0, 0, FS.W, FS.H);
     ctx.save();
     if (m.shake > 0) ctx.translate((Math.random() - 0.5) * m.shake, (Math.random() - 0.5) * m.shake);

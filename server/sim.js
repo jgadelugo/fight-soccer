@@ -88,6 +88,7 @@ class Sim {
   // when a snapshot is due.
   advance(dt, held) {
     const m = this.m;
+    FS.setPitch(m.size);
     this.acc += Math.min(dt, MOST);
     while (this.acc >= STEP) {
       this.acc -= STEP;
@@ -117,6 +118,7 @@ class Sim {
   }
 
   snapshot(held) {
+    FS.setPitch(this.m.size);
     Net.hold = 0;
     Net.slow = false;
     return JSON.stringify(Net.encode(this.m, held));
@@ -144,10 +146,12 @@ class Sim {
   }
 
   tap(i, id, at, move) {
+    FS.setPitch(this.m.size);
     this.m.netTap(i, id, at, move);
   }
 
   away(i, on) {
+    FS.setPitch(this.m.size);
     rest(this.m.seats[i].inp);
     this.m.setAway(i, on);
   }

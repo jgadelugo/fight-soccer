@@ -8,7 +8,8 @@
   const clamp = FS.clamp;
   const rand = FS.rand;
   const hyp = Math.hypot;
-  const W = FS.PITCH.w;
+  let W = 0; // the pitch, always the size of the match at hand
+  FS.onPitch((w) => (W = w));
   const BG = 1150; // gravity on the ball, as in game.js
 
   // stats: the ratings on the card, out of 99. rate() below turns them into perk

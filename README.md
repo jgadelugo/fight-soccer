@@ -259,6 +259,7 @@ tools/practicecheck.js  tries every practice switch with no browser
 tools/replaycheck.js  the power-up choice and the replay after a goal, with no browser
 tools/starcheck.js  CPU matches between random star squads: how often each star wins
 tools/specialcheck.js  Oscar Alba's and Migueldinho's special moves, with no browser
+tools/pitchcheck.js    the bigger pitch for more people, with no browser
 tools/familycheck.js   the five family stars' special moves, with no browser
 tools/endcheck.js  half time, and how a tied match ends, with no browser
 tools/seatcheck.js  several people a team: who controls whom, bins, fights, shootouts, snapshots

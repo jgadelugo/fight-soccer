@@ -7,7 +7,8 @@
   FS.H = 720;
   // World units. x runs goal to goal, y is depth (0 = far wall), z is height.
   // The goal is 140 wide, in the middle of the goal line.
-  FS.PITCH = { w: 1250, h: 568, goalY0: 214, goalY1: 354, goalH: 100, goalDepth: 50 };
+  // This is the usual size. FS.setPitch makes it bigger when more people play.
+  FS.PITCH = { size: 1, w: 1250, h: 568, goalY0: 214, goalY1: 354, goalH: 100, goalDepth: 50 };
   FS.TAU = Math.PI * 2;
 
   FS.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -37,11 +38,37 @@
   const FAR_S = 0.76;
   // The pitch always fills the same 1100-wide strip of the screen, so a bigger
   // pitch means everything on it is drawn a little smaller.
-  const ZOOM = 1100 / FS.PITCH.w;
+  let ZOOM = 1100 / FS.PITCH.w;
   // flip: this screen shows the pitch mirrored, so the team that plays towards
   // the left goal is seen shooting right. Only the picture and this screen's
   // stick change (js/main.js sets it every frame); the match itself never does.
   FS.VIEW = { farY: FAR_Y, nearY: NEAR_Y, farS: FAR_S, zoom: ZOOM, flip: false };
+
+  // How big the pitch is for this many people: a step more for every two.
+  const SIZES = [1, 1.08, 1.15, 1.2];
+  FS.pitchFor = (people) => SIZES[clampInt(Math.ceil(people / 2) - 1, 0, SIZES.length - 1)];
+  function clampInt(v, a, b) {
+    return v < a ? a : v > b ? b : v;
+  }
+  // The server runs several matches side by side, each with a pitch of its own,
+  // so whatever works on a match first says which size it is (m.size). The goals
+  // stay the same. FS.onPitch: a file that keeps its own copy of the size.
+  const copies = [];
+  FS.onPitch = function (fn) {
+    copies.push(fn);
+    fn(FS.PITCH.w, FS.PITCH.h);
+  };
+  FS.setPitch = function (size) {
+    const P = FS.PITCH;
+    if (P.size === size) return;
+    P.size = size;
+    P.w = Math.round(1250 * size);
+    P.h = Math.round((568 * size) / 2) * 2;
+    P.goalY0 = P.h / 2 - 70;
+    P.goalY1 = P.h / 2 + 70;
+    FS.VIEW.zoom = ZOOM = 1100 / P.w;
+    for (const fn of copies) fn(P.w, P.h);
+  };
   FS.project = function (x, y, z) {
     const t = y / FS.PITCH.h;
     const s = (FAR_S + (1 - FAR_S) * t) * ZOOM;
@@ -109,7 +136,7 @@
 
   // One colour for each person in a family match (server/PROTOCOL.md). The first two are the old player 1 and 2.
   FS.SEAT_COLS = ['#ffe600', '#19e6ff', '#ff5ad1', '#7cff4f', '#ff8a1f', '#b18cff', '#ffffff', '#ff4b4b'];
-  FS.ROOM_V = 4; // bump when the messages in server/PROTOCOL.md change
+  FS.ROOM_V = 5; // bump when the messages in server/PROTOCOL.md change
 
   const Input = (FS.Input = {
     blank,
