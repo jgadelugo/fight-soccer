@@ -83,12 +83,13 @@ function holding() {
   const m = new FS.Match({ venue: 'rio', teams: [0, 1], humans: [0, null] });
   m.phase = 'play';
   m.players[0].x = 40;
-  m.players[0].y = 250;
-  [[250, 250], [420, 90], [420, 410]].forEach((q, i) => {
+  const mid = FS.PITCH.h / 2;
+  m.players[0].y = mid;
+  [[250, mid], [420, mid - 160], [420, mid + 160]].forEach((q, i) => {
     m.players[1 + i].x = q[0];
     m.players[1 + i].y = q[1];
   });
-  for (let i = 5; i < 8; i++) m.players[i].x = 1000;
+  for (let i = 5; i < 8; i++) m.players[i].x = FS.PITCH.w - 100;
   m.setCtrl(m.teams[0], m.players[1]);
   m.give(m.players[0]);
   m.items = [];

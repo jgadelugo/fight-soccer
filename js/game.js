@@ -704,11 +704,11 @@
       const side = 1 - p.team;
       const g = this.goal(side);
       power = clamp(power, 0, 1);
-      // Lucky 21: now and then a proper shot of his catches fire by itself.
-      const fire = p.eff.fuego > 0 || (!!p.perk.lucky && !strike && power >= SHOT.chip && Math.random() < p.perk.lucky);
       const zone = this.zone(p);
       const over = strike ? 0 : clamp((power - zone.hi) / (1 - zone.hi), 0, 1);
       const sweet = !strike && power >= zone.lo && !over;
+      // Lucky 21: now and then a shot of his let go in the green catches fire by itself.
+      const fire = p.eff.fuego > 0 || (!!p.perk.lucky && sweet && Math.random() < p.perk.lucky);
       const chip = !strike && !fire && power < SHOT.chip;
       let ty;
       if (strike) {

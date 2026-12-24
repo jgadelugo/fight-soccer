@@ -23,7 +23,8 @@ const check = (ok, what) => {
   console.log((ok ? '  ok    ' : '  FAIL  ') + what);
 };
 const id = (k) => FS.STARS.findIndex((s) => s.id === k);
-const hyp = Math.hypot;
+const PW = FS.PITCH.w;
+const MID = FS.PITCH.h / 2;
 
 // A star match already under way. Team 0 has both of them; nobody is human unless asked.
 function match(humans) {
@@ -60,7 +61,8 @@ console.log('OSCARZILLA:');
   check(!m.canSignature(osc), 'not without a full star meter');
   m.meter[0] = 1;
   check(m.canSignature(osc), 'with one, any time: no ball and nobody near needed');
-  place(fwd, 470, 250);
+  place(fwd, 520, 250);
+  fwd.dummy = true; // he stands still, so the chase always ends the same way
   m.give(fwd);
   check(m.signature(osc, 0, 0) && osc.eff.star > 5.9 && osc.eff.giant > 5.9 && m.meter[0] === 0, 'he grows for 6 seconds and it empties the meter');
   // Left to himself, he goes and gets the ball.
@@ -140,7 +142,7 @@ console.log('TRUENO 21:');
     const t = match();
     const { m, mig, keeper, def } = t;
     m.players.forEach((p) => p.team === 1 && p.role !== 'gk' && place(p, 250, 420));
-    place(mig, 720, 250);
+    place(mig, PW - 380, MID);
     m.give(mig);
     m.meter[0] = 1;
     if (setup) setup(t);
@@ -160,14 +162,14 @@ console.log('TRUENO 21:');
       if (m.ball.mega > 0) {
         big = Math.max(big, FS.megaSize(m.ball.mega));
         // Stand the keeper right in front of it, so he always gets a hand to it.
-        if (dice >= 0 && m.ball.x > 900) Object.assign(keeper, { y: m.ball.y, state: keeper.state === 'down' ? 'down' : 'free' });
+        if (dice >= 0 && m.ball.x > PW - 200) Object.assign(keeper, { y: m.ball.y, state: keeper.state === 'down' ? 'down' : 'free' });
       }
       if (def.state === 'down') zapped = true;
     }
     Math.random = rnd;
     return { t, ok, big, zapped, carried, goal: m.phase === 'goal', star: m.goalInfo && m.goalInfo.star, megaInNet: m.ball.mega };
   };
-  let r = shot(0.2, (t) => place(t.def, 900, 254));
+  let r = shot(0.2, (t) => place(t.def, PW - 200, MID + 4));
   check(r.ok, 'with the ball and a full meter he can use it');
   check(r.big > 2.8, 'the ball grows to ' + r.big.toFixed(1) + ' times its size');
   check(r.zapped, 'a defender in its path is knocked over');
@@ -193,32 +195,25 @@ console.log('TRUENO 21:');
 
 console.log('Lucky 21:');
 {
-  const fires = (name) => {
+  const fires = (name, power) => {
     const t = match();
     const p = t.m.players.find((q) => q.name === name);
     let fire = 0;
     const N = 4000;
     for (let i = 0; i < N; i++) {
       t.m.phase = 'play';
-      place(p, 700, 250);
+      place(p, PW - 400, MID);
       t.m.give(p);
-      t.m.shoot(p, 0.7, 0, 0, false);
+      t.m.shoot(p, power, 0, 0, false);
       if (t.m.ball.fire) fire++;
     }
     return fire / N;
   };
-  const a = fires('Migueldinho');
-  check(Math.abs(a - 0.21) < 0.03, Math.round(a * 100) + '% of his shots catch fire');
-  check(fires('Kyky') === 0, "nobody else's do");
-  const t = match();
-  let chip = 0;
-  for (let i = 0; i < 500; i++) {
-    place(t.mig, 700, 250);
-    t.m.give(t.mig);
-    t.m.shoot(t.mig, 0.05, 0, 0, false);
-    if (t.m.ball.fire) chip++;
-  }
-  check(chip === 0, 'a chip never does');
+  const a = fires('Migueldinho', 0.8);
+  check(Math.abs(a - 0.21) < 0.03, Math.round(a * 100) + '% of his shots let go in the green catch fire');
+  check(fires('Kyky', 0.8) === 0, "nobody else's do");
+  check(fires('Migueldinho', 0.5) === 0 && fires('Migueldinho', 0.97) === 0, 'not a shot short of the green or in the red');
+  check(fires('Migueldinho', 0.05) === 0, 'and never a chip');
 }
 
 console.log('cash draft:');

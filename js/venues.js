@@ -90,9 +90,9 @@
     for (const s of [0, 1]) {
       const x0 = s ? W : 0;
       const x1 = s ? W - 150 : 150;
-      seg(ctx, x0, 95, x1, 95);
-      seg(ctx, x1, 95, x1, 405);
-      seg(ctx, x1, 405, x0, 405);
+      seg(ctx, x0, H / 2 - 155, x1, H / 2 - 155);
+      seg(ctx, x1, H / 2 - 155, x1, H / 2 + 155);
+      seg(ctx, x1, H / 2 + 155, x0, H / 2 + 155);
       ring(ctx, x1, H / 2, 55, s ? Math.PI / 2 : -Math.PI / 2, s ? (Math.PI * 3) / 2 : Math.PI / 2);
     }
     ctx.stroke();
@@ -104,9 +104,9 @@
   }
   function boxes(ctx, color) {
     ctx.fillStyle = color;
-    quad(ctx, 0, 95, 150, 405);
+    quad(ctx, 0, H / 2 - 155, 150, H / 2 + 155);
     ctx.fill();
-    quad(ctx, W - 150, 95, W, 405);
+    quad(ctx, W - 150, H / 2 - 155, W, H / 2 + 155);
     ctx.fill();
   }
   function vignette(ctx) {

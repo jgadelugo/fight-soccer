@@ -78,7 +78,7 @@
     },
     {
       id: 'pulga', n: 'La Pulga', num: 10, pos: 'fwd', skin: 0, hair: 'short', hc: '#6b3f1d', beard: '#8a5426',
-      stats: { spd: 90, sho: 94, pas: 95, skl: 98, str: 76 }, price: 36,
+      stats: { spd: 90, sho: 94, pas: 95, skl: 98, str: 76 }, price: 34,
       perk: { glue: 1 }, perkT: 'The ball is glued to his feet',
       sig: { k: 'slalom', name: 'SLALOM', tip: 'Glides past everyone for 2.8 seconds. Slide tackles miss him', when: 'ball', time: 2.8, boost: 1.32, reach: 74 },
     },
@@ -121,7 +121,7 @@
     {
       id: 'migue', n: 'Migueldinho', num: 21, pos: 'fwd', skin: 2, hair: 'band', hc: '#17100a',
       stats: { spd: 90, sho: 97, pas: 86, skl: 92, str: 84 }, price: 34,
-      perk: { lucky: 0.21 }, perkT: 'Lucky 21: one shot in five catches fire',
+      perk: { lucky: 0.21 }, perkT: 'Lucky 21: one green shot in five catches fire',
       sig: { k: 'trueno', name: 'TRUENO 21', tip: 'A growing lightning ball. It zaps everyone near it and can carry the keeper into the net', when: 'ball', time: 0, shot: true },
     },
   ];

@@ -6,7 +6,8 @@
   FS.W = 1280;
   FS.H = 720;
   // World units. x runs goal to goal, y is depth (0 = far wall), z is height.
-  FS.PITCH = { w: 1100, h: 500, goalY0: 180, goalY1: 320, goalH: 100, goalDepth: 50 };
+  // The goal is 140 wide, in the middle of the goal line.
+  FS.PITCH = { w: 1250, h: 568, goalY0: 214, goalY1: 354, goalH: 100, goalDepth: 50 };
   FS.TAU = Math.PI * 2;
 
   FS.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -34,10 +35,13 @@
   const FAR_Y = 318;
   const NEAR_Y = 650;
   const FAR_S = 0.76;
-  FS.VIEW = { farY: FAR_Y, nearY: NEAR_Y, farS: FAR_S };
+  // The pitch always fills the same 1100-wide strip of the screen, so a bigger
+  // pitch means everything on it is drawn a little smaller.
+  const ZOOM = 1100 / FS.PITCH.w;
+  FS.VIEW = { farY: FAR_Y, nearY: NEAR_Y, farS: FAR_S, zoom: ZOOM };
   FS.project = function (x, y, z) {
     const t = y / FS.PITCH.h;
-    const s = FAR_S + (1 - FAR_S) * t;
+    const s = (FAR_S + (1 - FAR_S) * t) * ZOOM;
     return { x: 640 + (x - FS.PITCH.w / 2) * s, y: FAR_Y + (NEAR_Y - FAR_Y) * t - (z || 0) * s, s };
   };
 

@@ -138,7 +138,7 @@ Each star also has ratings out of 99, and they really change how he plays:
 | Oscar Alba | Defender | $28 | 93 78 90 86 90 | Runs all day: sprints three times as long | **OSCARZILLA.** Any time, with or without the ball: he and his hair grow huge for 6 seconds. Anyone he touches goes flying and loses the ball |
 | O Rei | Forward | $36 | 92 95 88 94 82 | Deadly volleys and bicycle kicks | **THE KING'S KICK.** Flicks it up and hits a flaming bicycle kick |
 | El Diez | Forward | $34 | 88 92 91 97 82 | Rides slide tackles | **HAND OF GOD.** Punches it in over the keeper. Sometimes the ref sees it: yellow card |
-| La Pulga | Forward | $36 | 90 94 95 98 76 | The ball is glued to his feet | **SLALOM.** Glides past everyone for 2.8 seconds. Slide tackles miss him |
+| La Pulga | Forward | $34 | 90 94 95 98 76 | The ball is glued to his feet | **SLALOM.** Glides past everyone for 2.8 seconds. Slide tackles miss him |
 | El Bicho | Forward | $30 | 92 95 80 87 88 | Jumps higher, reaches higher balls | **SKY HEADER.** A huge leap and a bullet header |
 | Dinho | Forward | $26 | 85 84 89 98 73 | Skill moves recharge fast | **NO-LOOK.** The whole other team runs the wrong way for 2.5 seconds |
 | Zizou | Forward | $26 | 87 91 92 94 90 | Bigger green zone on the power bar | **HEADBUTT.** Close to someone: starts a fight he has nearly won, and the ref never sees it |
@@ -146,7 +146,7 @@ Each star also has ratings out of 99, and they really change how he plays:
 | A Rainha | Forward | $20 | 85 86 83 90 72 | Her chips fool keepers | **SAMBA STORM.** Everyone near her gets dizzy, for a long time |
 | Becks | Forward | $16 | 75 86 97 76 76 | The sharpest passes in the draft | **BEND IT.** Shoots, then you steer the ball up or down in the air |
 
-| Migueldinho | Forward | $34 | 90 97 86 92 84 | Lucky 21: one shot in five catches fire | **TRUENO 21.** A growing lightning ball. It zaps everyone near it and can carry the keeper into the net |
+| Migueldinho | Forward | $34 | 90 97 86 92 84 | Lucky 21: one green shot in five catches fire | **TRUENO 21.** A growing lightning ball. It zaps everyone near it and can carry the keeper into the net |
 
 Ratings are in the order SPD SHO PAS SKL STR, or REF DIV THR for keepers.
 
@@ -227,3 +227,5 @@ Plays six full CPU matches headless and prints the scores, fights and cards, the
 ## Tuning
 
 Most feel lives in a few numbers at the top of `js/game.js`: `BIN_TIME`, `RED_TIME`, `SHOT` (the power bar: fill time, chip, sweet spot) and the `DIFF` table (CPU reactions, tackling, how often it punches, how well it times its hits). The fight is the `DUEL` table just above it: speeds, zone sizes and how far each hit moves the bar. Surface feel per street (`friction`, `bounce`, `grip`) is in `js/data.js`.
+
+The size of the pitch is `FS.PITCH` at the top of `js/core.js` (1250 by 568; it started at 1100 by 500). The pitch always fills the same part of the screen, so a bigger one draws the players a little smaller. Keep the goal in the middle of the goal line, and bump `VERSION` in `js/net.js` when you change it, so two online players never have different pitches.
