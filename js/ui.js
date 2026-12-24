@@ -10,7 +10,7 @@
 
   UI.LENS = [90, 150, 240];
   UI.DIFFS = ['easy', 'normal', 'hard'];
-  UI.PLAYERS = ['STREET CREWS', '★ STAR DRAFT ★', '$ CASH DRAFT $'];
+  UI.PLAYERS = ['STREET CREWS', '★ STAR DRAFT ★', '$ CASH DRAFT $', '♛ LEGENDS DRAFT ♛'];
   UI.ROWS = ['mode', 'venue', 't1', 't2', 'diff', 'len', 'end', 'fight', 'stars', 'side'];
   // Which goal you shoot at on this screen. Each screen picks its own: online, both players can shoot right.
   UI.SIDES = ['RIGHT GOAL', 'LEFT GOAL', 'RIGHT  ·  swap at half time'];
@@ -349,6 +349,14 @@
     teamCard(ctx, FS.TEAMS[c.t1], 60, 524, 270, net ? (guest ? 'FRIEND' : 'YOU') : 'P1', R.PCOL[0], 1, app.t);
     txt(ctx, 'VS', 340 + 5, 612, 44, '#ffffff', { italic: true });
     teamCard(ctx, FS.TEAMS[c.t2], 360, 524, 260, net ? (guest ? 'YOU' : 'FRIEND') : two ? 'P2' : 'CPU', two ? R.PCOL[1] : '#ffffff', -1, app.t);
+
+    // A Legends draft shows who plays, where the rules usually are.
+    const lg = app.preview();
+    if (lg) {
+      const who = [net ? (guest ? 'FRIEND' : 'YOU') : two ? 'P1' : 'YOU', net ? (guest ? 'YOU' : 'FRIEND') : two ? 'P2' : 'CPU'];
+      FS.Draft.preview(ctx, [664, 480, 556, 220], lg, who, [FS.TEAMS[c.t1], FS.TEAMS[c.t2]], app.t);
+      return;
+    }
 
     // Rules crib.
     ctx.fillStyle = 'rgba(10,10,18,0.88)';

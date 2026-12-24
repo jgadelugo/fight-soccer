@@ -19,12 +19,18 @@
     // It is this screen's own choice, so it is not part of cfg, which the other player is sent.
     side: 0,
     // mode: 0 against the CPU, 1 two players on one keyboard, 2 online
-    // fight: index into UI.FIGHTS. stars: 1 for a star draft before kick-off, 2 for a cash draft
+    // fight: index into UI.FIGHTS. stars: 1 for a star draft before kick-off, 2 for a cash draft,
+    // 3 for a Legends draft
     // items: one bit a power-up in FS.ITEM_KEYS order, set when it may drop.
     // replay: 1 for an instant replay after every goal
     // end: what a tied match goes to, an index into UI.ENDS
     cfg: { mode: 0, venue: 0, t1: 0, t2: 1, diff: 1, len: 1, fight: 0, stars: 0, items: (1 << FS.ITEM_KEYS.length) - 1, replay: 1, end: 0 },
     draft: null, // the star draft being played, see js/draft.js
+    foe: null, // Legends draft: the rival picked for this run of rematches
+    versus: null, // Legends draft against a chosen rival: { rival, boss, back }
+    theirs: '', // host: the share code of the guest's Legend
+    heard: [], // guest: both Legends, as the host last sent them
+    codes: null, // host: the two share codes locked in for this draft
     sub: 'menu', // online screen: menu | host | join | msg
     entry: '', // code being typed on the join screen
     msg: '',
@@ -95,6 +101,7 @@
   App.toTitle = function () {
     if (N.role) N.leave();
     if (App.cfg.mode === 2) App.cfg.mode = 0;
+    noLegends();
     App.state = 'title';
     App.t = 0;
     App.paused = false;
@@ -109,6 +116,10 @@
     const c = App.cfg;
     const online = c.mode === 2;
     if (online && N.status !== 'connected') return;
+    // Legends play in a Legends draft and nowhere else.
+    const lg = c.stars === 3;
+    if (!lg) L.enter(null, null);
+    if (lg ? !D.squadsFit(squads, true) : squads && !D.squadsFit(squads, false)) return;
     FS.Input.solo = c.mode !== 1;
     const m = (App.match = new FS.Match({
       venue: FS.VENUE_ORDER[c.venue],
@@ -123,11 +134,12 @@
       replay: !!c.replay,
       ending: UI.ENDS[c.end].key,
     }));
+    m.boss = App.versus && c.mode === 0 ? App.versus.boss : ''; // for the result screen
     if (online) {
       m.net = { side: N.side };
       if (N.role === 'host') {
         N.watch(m);
-        N.send({ t: 'start', c, seeds: m.players.map((p) => p.seed), squads });
+        N.send({ t: 'start', c, seeds: m.players.map((p) => p.seed), squads, l: lg ? App.codes : undefined });
       } else if (Array.isArray(seeds)) {
         m.players.forEach((p, i) => (p.seed = +seeds[i] || 0));
       }
@@ -142,9 +154,75 @@
 
   // ------------------------------------------------------------------ star draft
   const D = FS.Draft;
+  const L = FS.Legends;
+
+  // ------------------------------------------------------------------ Legends draft
+  const mine = () => L.current() || L.fresh();
+  // A code from the other device: rubbish gets the fresh rookie.
+  const fromFriend = (code) => L.fromCode(code) || L.fresh();
+  // Who brings what, one for each side. Player 2 on the same keyboard takes the
+  // next saved Legend; the CPU, or a lone Legend's friend, gets a rival.
+  function lineup() {
+    const c = App.cfg;
+    const list = L.store.list;
+    if (c.mode === 2) return [mine(), fromFriend(App.theirs)];
+    if (c.mode === 1 && list.length > 1) return [mine(), list[(L.store.cur + 1) % list.length]];
+    if (!App.foe) App.foe = (App.versus && L.clean(App.versus.rival)) || FS.pick(FS.Rivals);
+    return [mine(), App.foe];
+  }
+  // For the setup screen. null: not a Legends draft. In the list, null is a
+  // surprise and a gap is not heard yet.
+  App.preview = function () {
+    const c = App.cfg;
+    if (c.stars !== 3) return null;
+    if (c.mode === 2) return isGuest() ? App.heard : lineup();
+    return c.mode === 1 && L.store.list.length > 1 ? lineup() : [mine(), null];
+  };
+  // Guest: both Legends, from the two codes the host sent. They are only kept to
+  // be looked at until a draft or a match calls them in.
+  function hear(codes) {
+    App.heard = [0, 1].map((i) => fromFriend(Array.isArray(codes) ? codes[i] : ''));
+  }
+  function callIn(codes) {
+    if (App.cfg.stars !== 3) return L.enter(null, null);
+    hear(codes);
+    L.enter(App.heard[0], App.heard[1]);
+  }
+  // Send them home, so they never leak into another match.
+  function noLegends() {
+    L.enter(null, null);
+    App.foe = App.versus = App.codes = null;
+    App.theirs = '';
+    App.heard = [];
+  }
+  function tellCfg() {
+    N.send({ t: 'cfg', c: App.cfg, l: App.cfg.stars === 3 ? lineup().map(L.toCode) : undefined });
+  }
+  // Online: each device says which Legend it has, and again when that changes.
+  let sentCode = '';
+  function legendSync() {
+    if (App.cfg.mode !== 2 || N.status !== 'connected' || (App.state !== 'setup' && App.state !== 'result')) return;
+    const code = L.toCode(mine());
+    if (code === sentCode) return;
+    sentCode = code;
+    if (isGuest()) N.send({ t: 'legend', c: code });
+    else tellCfg();
+  }
+  // A Legends draft against this rival (the boss ladder). o: { boss: id, back:
+  // what BACK on the draft does instead of going to the setup screen }
+  App.legendDraft = function (rival, o) {
+    if (N.role) N.leave();
+    noLegends();
+    App.cfg.mode = 0;
+    App.cfg.stars = 3;
+    App.versus = { rival, boss: (o && o.boss) || '', back: o && o.back };
+    App.kick();
+  };
+
   let told = ''; // the last draft state sent to the guest
   // Kick-off from the setup screen or a rematch: with a draft first if it is on.
-  App.kick = function () {
+  // again: a rematch, so the same rival comes back.
+  App.kick = function (again) {
     if (!App.cfg.stars) {
       App.startMatch();
       return;
@@ -152,7 +230,14 @@
     if (App.cfg.mode === 2 && N.status !== 'connected') return;
     FS.Input.solo = App.cfg.mode !== 1;
     told = '';
-    openDraft(D.fresh(App.cfg.stars === 2));
+    const lg = App.cfg.stars === 3;
+    if (lg) {
+      if (!again) App.foe = null;
+      const two = lineup();
+      L.enter(two[0], two[1]);
+      App.codes = two.map(L.toCode);
+    } else L.enter(null, null);
+    openDraft(D.fresh(App.cfg.stars === 2, lg));
     tellDraft();
   };
   function openDraft(d) {
@@ -174,6 +259,7 @@
       names: net ? (N.side === 0 ? ['YOU', 'FRIEND'] : ['FRIEND', 'YOU']) : c.mode === 1 ? ['P1', 'P2'] : ['YOU', 'CPU'],
       venue: FS.VENUE_ORDER[c.venue],
       touch: document.body.classList.contains('touch'),
+      canSkip: !net,
     };
   };
   function tellDraft() {
@@ -182,7 +268,7 @@
     const key = d.turn + ':' + d.left + ':' + (d.hold > 0);
     if (key === told) return;
     told = key;
-    N.send({ t: 'draft', d });
+    N.send({ t: 'draft', d, l: App.draft.legends ? App.codes : undefined });
   }
   function draftPick(i) {
     const d = App.draft;
@@ -205,9 +291,19 @@
       App.toTitle();
       return;
     }
+    const back = App.versus && App.versus.back;
+    L.enter(null, null);
+    App.foe = App.versus = App.codes = null;
     App.state = 'setup';
     App.t = 0;
-    if (App.cfg.mode === 2) N.send({ t: 'cfg', c: App.cfg }); // brings the guest back too
+    if (App.cfg.mode === 2) tellCfg(); // brings the guest back too
+    else if (back) back();
+  }
+  // Against the CPU or on one keyboard the Legends face-off can be skipped.
+  function skipIntro() {
+    if (App.cfg.mode === 2 || App.t < 0.4) return;
+    App.draft.hold = 0;
+    FS.Audio.sfx('ok');
   }
   function draftStep(M, dt) {
     const d = App.draft;
@@ -221,7 +317,10 @@
       draftBack();
       return;
     }
-    if (M.ok && App.t > 0.3) draftPick(d.sel);
+    if (M.ok && App.t > 0.3) {
+      if (D.intro(d)) skipIntro();
+      else draftPick(d.sel);
+    }
     if (App.cfg.mode === 2 && N.stalled) return; // the clock waits for the connection
     if (isGuest()) {
       d.t += dt;
@@ -361,7 +460,10 @@
         saveSetup();
         break;
       case 'fight': c.fight = cycle(c.fight, UI.FIGHTS.length, d); break;
-      case 'stars': c.stars = cycle(c.stars, UI.PLAYERS.length, d); break;
+      case 'stars':
+        c.stars = cycle(c.stars, UI.PLAYERS.length, d);
+        App.foe = App.versus = null;
+        break;
     }
   }
 
@@ -379,7 +481,7 @@
       return;
     }
     stepRow(UI.ROWS[App.row], d);
-    if (App.cfg.mode === 2) N.send({ t: 'cfg', c: App.cfg });
+    if (App.cfg.mode === 2) tellCfg();
   }
   function saveSetup() {
     const c = App.cfg;
@@ -397,7 +499,7 @@
     else c.items ^= 1 << i;
     FS.Audio.sfx('menu');
     saveSetup();
-    if (c.mode === 2) N.send({ t: 'cfg', c });
+    if (c.mode === 2) tellCfg();
   }
 
   // The title's short cut: a cash draft against the CPU, ready to go.
@@ -431,6 +533,7 @@
     App.t = 0;
     App.copied = -9;
     FS.Audio.sfx('ok');
+    noLegends();
     N.host();
   }
   function joinNow() {
@@ -462,7 +565,7 @@
       }
       return;
     }
-    App.kick();
+    App.kick(true);
   }
 
   const int = (v, n, fallback) => (Number.isInteger(v) && v >= 0 && v < n ? v : fallback);
@@ -490,20 +593,26 @@
         App.t = 0;
         App.paused = false;
         App.row = N.role === 'guest' ? 3 : 1;
-        if (N.role === 'host') N.send({ t: 'cfg', c });
+        sentCode = '';
+        legendSync(); // the host's goes out with its setup
         FS.Audio.sfx('ok');
         break;
       case 'cfg':
         if (N.role === 'guest' && msg.c) {
           takeCfg(msg.c);
-          if (App.state === 'draft') App.state = 'setup'; // the host called the draft off
+          if (c.stars === 3) hear(msg.l);
+          if (App.state === 'draft') {
+            App.state = 'setup'; // the host called the draft off
+            L.enter(null, null);
+          }
         }
         break;
       case 'draft':
         if (N.role === 'guest') {
           const was = App.state === 'draft' ? App.draft : null;
           const turn = was ? was.turn : 0;
-          const d = D.unpack(was, msg.d);
+          callIn(msg.l);
+          const d = D.unpack(was, msg.d, c.stars === 3);
           if (!d) break;
           if (!was) openDraft(d);
           if (d.turn > turn) FS.Audio.sfx('draft');
@@ -518,12 +627,18 @@
       case 'pick':
         if (N.role === 'host' && App.state === 'setup') {
           stepRow('t2', msg.d > 0 ? 1 : -1);
-          N.send({ t: 'cfg', c });
+          tellCfg();
         }
+        break;
+      case 'legend': // the guest's Legend, to be checked like anything from outside
+        if (N.role !== 'host') break;
+        App.theirs = L.fromCode(msg.c) ? msg.c : '';
+        if (App.state === 'setup') tellCfg();
         break;
       case 'start':
         if (N.role === 'guest' && msg.c) {
           takeCfg(msg.c);
+          callIn(msg.l);
           App.startMatch(msg.seeds, FS.squadsOk(msg.squads) ? msg.squads : undefined);
         }
         break;
@@ -540,7 +655,7 @@
         if (N.role === 'host') App.togglePause();
         break;
       case 'rematch':
-        if (N.role === 'host' && App.state === 'result') App.kick();
+        if (N.role === 'host' && App.state === 'result') App.kick(true);
         break;
       case 'lost':
         if (App.state === 'online' && App.sub === 'join') {
@@ -548,6 +663,7 @@
           break;
         }
         if (c.mode === 2) c.mode = 0;
+        noLegends();
         App.msg = N.error;
         App.state = 'online';
         App.sub = 'msg';
@@ -616,8 +732,9 @@
       }
       case 'draft': {
         const h = D.hit(App.draft, x, y);
-        if (!h) break;
-        if (h.back) draftBack();
+        if (h && h.back) draftBack();
+        else if (D.intro(App.draft)) skipIntro();
+        else if (!h) break;
         else if (h.pick !== undefined) draftPick(h.pick);
         else {
           App.draft.sel = h.sel;
@@ -878,6 +995,7 @@
     // The clock time the match has been played up to.
     FS.Input.poll((now === undefined ? performance.now() : now) - (dt + acc) * 1000);
     N.tick(dt, App.state === 'match' && !!App.match.net && !App.match.done);
+    legendSync();
     acc += dt;
     let first = true;
     while (acc >= STEP) {
