@@ -22,47 +22,51 @@
   canvas { display: block; background: #111; box-shadow: 0 0 60px rgba(0, 0, 0, 0.8); }
   #err { display: none; position: fixed; left: 12px; right: 12px; bottom: 12px; padding: 10px 14px; background: #7a1016; color: #fff; font: 14px/1.4 Consolas, monospace; border-radius: 8px; z-index: 9; }
 
-  /* Touch controls: only on a touch screen, only while a match is being played. */
+  /* Touch controls: only on a touch screen, only while a match is being played.
+     Everything is measured in --u: a hundredth of the short side of a phone, and
+     no more than that on a tablet, because thumbs do not grow with the screen.
+     js/touch.js caps the stick's travel the same way. */
+  :root { --u: min(1vmin, 4.7px); }
   #touch, #moves, #pauseBtn, #rotate { display: none; }
   body.touch.play #touch { display: block; }
   /* A fight needs the whole screen, or its own three buttons when a tap picks a move. */
   body.fight #touch { visibility: hidden; }
   body.touch.play.moves #moves { display: block; }
-  #moves .tbtn { width: 27vmin; height: 27vmin; opacity: 0.9; font-size: 4.2vmin; }
+  #moves .tbtn { width: calc(27 * var(--u)); height: calc(27 * var(--u)); opacity: 0.9; font-size: calc(4.2 * var(--u)); }
   #moves .tbtn.down { opacity: 1; }
-  #mDodge { left: calc(env(safe-area-inset-left) + 2vmin); bottom: calc(env(safe-area-inset-bottom) + 3vmin); background: #6dfc9a; }
-  #mBlock { right: calc(env(safe-area-inset-right) + 2vmin); bottom: calc(env(safe-area-inset-bottom) + 33vmin); background: #5cc8ff; }
-  #mPunch { right: calc(env(safe-area-inset-right) + 2vmin); bottom: calc(env(safe-area-inset-bottom) + 3vmin); background: #ff5a4a; }
+  #mDodge { left: calc(env(safe-area-inset-left) + calc(2 * var(--u))); bottom: calc(env(safe-area-inset-bottom) + calc(3 * var(--u))); background: #6dfc9a; }
+  #mBlock { right: calc(env(safe-area-inset-right) + calc(2 * var(--u))); bottom: calc(env(safe-area-inset-bottom) + calc(33 * var(--u))); background: #5cc8ff; }
+  #mPunch { right: calc(env(safe-area-inset-right) + calc(2 * var(--u))); bottom: calc(env(safe-area-inset-bottom) + calc(3 * var(--u))); background: #ff5a4a; }
   body.touch.match #pauseBtn { display: flex; }
   /* Practice: new ball and a fight, next to the pause button. */
-  #pracBtns { display: none; position: fixed; gap: 1.5vmin; left: calc(env(safe-area-inset-left) + 14vmin); top: calc(env(safe-area-inset-top) + 1.5vmin); }
+  #pracBtns { display: none; position: fixed; gap: calc(1.5 * var(--u)); left: calc(env(safe-area-inset-left) + calc(14 * var(--u))); top: calc(env(safe-area-inset-top) + calc(1.5 * var(--u))); }
   body.touch.play.practice #pracBtns { display: flex; }
   body.fight #pracBtns { visibility: hidden; }
   .qbtn {
-    width: 11vmin; height: 11vmin; border-radius: 2.5vmin; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    background: rgba(10, 10, 18, 0.7); border: 0.5vmin solid rgba(255, 255, 255, 0.5); color: #fff;
-    font: 2.3vmin/1 Impact, 'Arial Black', sans-serif; letter-spacing: 0.03em; box-sizing: border-box;
+    width: calc(11 * var(--u)); height: calc(11 * var(--u)); border-radius: calc(2.5 * var(--u)); display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(10, 10, 18, 0.7); border: calc(0.5 * var(--u)) solid rgba(255, 255, 255, 0.5); color: #fff;
+    font: calc(2.3 * var(--u))/1 Impact, 'Arial Black', sans-serif; letter-spacing: 0.03em; box-sizing: border-box;
   }
-  .qbtn span { font-size: 5vmin; line-height: 1.15; }
+  .qbtn span { font-size: calc(5 * var(--u)); line-height: 1.15; }
   .qbtn.down { background: rgba(255, 230, 0, 0.8); color: #111; }
   #stickZone { position: fixed; left: 0; bottom: 0; width: 48vw; height: 82vh; }
   #stick {
     display: none; position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none;
   }
   #stick::before {
-    content: ''; position: absolute; left: -13vmin; top: -13vmin; width: 26vmin; height: 26vmin; box-sizing: border-box;
-    border-radius: 50%; background: rgba(255, 255, 255, 0.12); border: 0.6vmin solid rgba(255, 255, 255, 0.45);
+    content: ''; position: absolute; left: calc(-13 * var(--u)); top: calc(-13 * var(--u)); width: calc(26 * var(--u)); height: calc(26 * var(--u)); box-sizing: border-box;
+    border-radius: 50%; background: rgba(255, 255, 255, 0.12); border: calc(0.6 * var(--u)) solid rgba(255, 255, 255, 0.45);
   }
   #knob {
-    position: absolute; left: -6vmin; top: -6vmin; width: 12vmin; height: 12vmin; border-radius: 50%;
-    background: rgba(255, 230, 0, 0.75); border: 0.6vmin solid rgba(17, 17, 17, 0.7); box-sizing: border-box;
+    position: absolute; left: calc(-6 * var(--u)); top: calc(-6 * var(--u)); width: calc(12 * var(--u)); height: calc(12 * var(--u)); border-radius: 50%;
+    background: rgba(255, 230, 0, 0.75); border: calc(0.6 * var(--u)) solid rgba(17, 17, 17, 0.7); box-sizing: border-box;
   }
   .tbtn {
     position: fixed; display: flex; align-items: center; justify-content: center; flex-direction: column;
-    border-radius: 50%; box-sizing: border-box; border: 0.7vmin solid rgba(17, 17, 17, 0.75);
-    font: 3.4vmin/1 Impact, 'Arial Black', sans-serif; color: #111; letter-spacing: 0.03em; opacity: 0.62;
+    border-radius: 50%; box-sizing: border-box; border: calc(0.7 * var(--u)) solid rgba(17, 17, 17, 0.75);
+    font: calc(3.4 * var(--u))/1 Impact, 'Arial Black', sans-serif; color: #111; letter-spacing: 0.03em; opacity: 0.62;
   }
-  .tbtn span { font-size: 6vmin; line-height: 1.05; }
+  .tbtn span { font-size: calc(6 * var(--u)); line-height: 1.05; }
   /* Labels follow the game: SHOOT/PASS with the ball, TACKLE/SWITCH without. */
   .tbtn i { font-style: normal; }
   body:not(.def) .tbtn .def, body.def .tbtn .att { display: none; }
@@ -71,22 +75,31 @@
   .tbtn.down { opacity: 1; transform: scale(0.92); }
   /* While SHOOT is held with the ball: slide the thumb up or down to aim. */
   body:not(.def) #bShoot.down::before {
-    content: '▲ AIM ▼'; position: absolute; bottom: 104%; white-space: nowrap; font-size: 4.2vmin;
-    color: #fff; background: rgba(10, 10, 18, 0.8); padding: 1vmin 2vmin; border-radius: 2vmin;
+    content: '▲ AIM ▼'; position: absolute; bottom: 104%; white-space: nowrap; font-size: calc(4.2 * var(--u));
+    color: #fff; background: rgba(10, 10, 18, 0.8); padding: calc(1 * var(--u)) calc(2 * var(--u)); border-radius: calc(2 * var(--u));
   }
-  #bShoot { width: 23vmin; height: 23vmin; right: calc(env(safe-area-inset-right) + 3vmin); bottom: calc(env(safe-area-inset-bottom) + 4vmin); background: #ffe600; }
-  #bPass { width: 19vmin; height: 19vmin; right: calc(env(safe-area-inset-right) + 28vmin); bottom: calc(env(safe-area-inset-bottom) + 3vmin); background: #5cc8ff; }
-  #bPunch { width: 19vmin; height: 19vmin; right: calc(env(safe-area-inset-right) + 3vmin); bottom: calc(env(safe-area-inset-bottom) + 29vmin); background: #ff5a4a; }
-  #bJump { width: 19vmin; height: 19vmin; right: calc(env(safe-area-inset-right) + 4vmin); bottom: calc(env(safe-area-inset-bottom) + 50vmin); background: #6dfc9a; }
+  #bShoot { width: calc(23 * var(--u)); height: calc(23 * var(--u)); right: calc(env(safe-area-inset-right) + calc(3 * var(--u))); bottom: calc(env(safe-area-inset-bottom) + calc(4 * var(--u))); background: #ffe600; }
+  #bPass { width: calc(19 * var(--u)); height: calc(19 * var(--u)); right: calc(env(safe-area-inset-right) + calc(28 * var(--u))); bottom: calc(env(safe-area-inset-bottom) + calc(3 * var(--u))); background: #5cc8ff; }
+  #bPunch { width: calc(19 * var(--u)); height: calc(19 * var(--u)); right: calc(env(safe-area-inset-right) + calc(3 * var(--u))); bottom: calc(env(safe-area-inset-bottom) + calc(29 * var(--u))); background: #ff5a4a; }
+  #bJump { width: calc(19 * var(--u)); height: calc(19 * var(--u)); right: calc(env(safe-area-inset-right) + calc(4 * var(--u))); bottom: calc(env(safe-area-inset-bottom) + calc(50 * var(--u))); background: #6dfc9a; }
   /* Star draft: SKILL glows when it would fire the special move. */
   body:not(.starup) .tbtn .st, body.starup .tbtn .sk { display: none; }
   body.starup #bJump { background: #ffe94a; opacity: 1; animation: starup 0.5s infinite alternate; }
-  @keyframes starup { from { box-shadow: 0 0 1vmin #ffe94a; } to { box-shadow: 0 0 6vmin 2vmin #ff9a1f; } }
+  @keyframes starup { from { box-shadow: 0 0 calc(1 * var(--u)) #ffe94a; } to { box-shadow: 0 0 calc(6 * var(--u)) calc(2 * var(--u)) #ff9a1f; } }
   #pauseBtn {
-    position: fixed; left: calc(env(safe-area-inset-left) + 1.5vmin); top: calc(env(safe-area-inset-top) + 1.5vmin);
-    width: 11vmin; height: 11vmin; border-radius: 2.5vmin; align-items: center; justify-content: center;
-    background: rgba(10, 10, 18, 0.7); border: 0.5vmin solid rgba(255, 255, 255, 0.5); color: #fff;
-    font: 5vmin/1 Impact, 'Arial Black', sans-serif; box-sizing: border-box;
+    position: fixed; left: calc(env(safe-area-inset-left) + calc(1.5 * var(--u))); top: calc(env(safe-area-inset-top) + calc(1.5 * var(--u)));
+    width: calc(11 * var(--u)); height: calc(11 * var(--u)); border-radius: calc(2.5 * var(--u)); align-items: center; justify-content: center;
+    background: rgba(10, 10, 18, 0.7); border: calc(0.5 * var(--u)) solid rgba(255, 255, 255, 0.5); color: #fff;
+    font: calc(5 * var(--u))/1 Impact, 'Arial Black', sans-serif; box-sizing: border-box;
+  }
+  /* Tablets: a tight group in the corner, below the goal, instead of a tall stack
+     over it. The numbers keep the four circles just clear of each other. */
+  @media (orientation: landscape) and (min-height: 560px) {
+    #touch { --b: max(env(safe-area-inset-bottom), calc(4 * var(--u))); }
+    #bShoot { bottom: var(--b); }
+    #bPass { bottom: var(--b); }
+    #bPunch { width: calc(18 * var(--u)); height: calc(18 * var(--u)); right: calc(env(safe-area-inset-right) + 4 * var(--u)); bottom: calc(var(--b) + 23.5 * var(--u)); }
+    #bJump { width: calc(18 * var(--u)); height: calc(18 * var(--u)); right: calc(env(safe-area-inset-right) + 22 * var(--u)); bottom: calc(var(--b) + 19 * var(--u)); }
   }
   @media (orientation: portrait) {
     body.touch { align-items: flex-start; }

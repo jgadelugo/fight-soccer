@@ -43,7 +43,7 @@
   let id = null;
   let ox = 0;
   let oy = 0;
-  const radius = () => Math.min(window.innerWidth, window.innerHeight) * 0.11;
+  const radius = () => Math.min(window.innerWidth, window.innerHeight, 470) * 0.11; // 470: see --u in index.html
 
   function setStick(x, y) {
     const r = radius();
