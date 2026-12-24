@@ -94,7 +94,8 @@ console.log('your own player, thumb to screen:');
 for (const rtt of [0.04, 0.15, 0.3]) {
   const all = [false, true].map((ahead) => {
     const o = { reply: [], off: [], rest: [], jump: 0, bad: 0 };
-    for (let s = 0; s < 10; s++) {
+    // About one start in twelve is slow, so it takes many to judge the slowest tenth.
+    for (let s = 0; s < (ahead ? 40 : 10); s++) {
       const r = play(rtt, ahead, s * 17 + 3, 60);
       for (const k of ['reply', 'off', 'rest']) o[k].push(...r[k]);
       o.jump = Math.max(o.jump, r.jump);

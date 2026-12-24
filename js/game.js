@@ -1141,7 +1141,7 @@
       this.knock(o, 0.9, p.vx * 0.3, p.vy * 0.3);
       b.owner = null; b.passTo = null; b.shot = false;
       b.vx = p.vx * 0.6 + rand(-60, 60); b.vy = p.vy * 0.6 + rand(-60, 60); b.vz = 190;
-      b.lastTeam = p.team;
+      b.lastTeam = p.team; b.robber = p;
       o.noBallT = 1;
       this.stats[p.team].steals++;
       this.fill(p.team, 'steal');
@@ -1315,10 +1315,12 @@
         case 'dive': {
           p.st -= dt;
           acc = 0;
+          if (this.ball.owner === p) p.holdT += dt; // his time with the ball starts at the catch
           const f = Math.exp(-1.4 * dt);
           p.vy *= f;
           if (p.st <= 0 && p.z <= 0) {
-            p.state = 'down';
+            // Whoever is down lets go of the ball. A keeper who caught it holds on.
+            p.state = this.ball.owner === p ? 'free' : 'down';
             p.st = 0.3;
           }
           break;
@@ -1751,7 +1753,9 @@
         q.n[team]++;
         q.m[team].push(1);
       } else this.score[team]++;
-      const k = q ? q.p : b.lastKicker;
+      let k = q ? q.p : b.lastKicker;
+      // Straight in from a tackle: the tackler scored it, it is no own goal.
+      if (!q && k && k.team !== team && b.lastTeam === team && b.robber) k = b.robber;
       this.goalInfo = { team, name: k ? k.name : '', own: !!k && k.team !== team };
       // Scored with a star's special move: the big show.
       const star = this.stars && !q && k && k.team === team && (this.isSpecial() || (k.eff.star > 0 && (b.owner === k || k.sig.k === 'zilla')));
