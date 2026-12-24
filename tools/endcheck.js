@@ -10,7 +10,7 @@ const js = (f) => path.join(__dirname, '..', 'js', f);
 require(js('core.js'));
 require(js('data.js'));
 window.FS.Audio = new Proxy({}, { get: () => () => {} });
-for (const f of ['game', 'stars', 'ending', 'net']) require(js(f + '.js'));
+for (const f of ['game', 'stars', 'legends', 'ending', 'net']) require(js(f + '.js'));
 
 const FS = window.FS;
 const Net = FS.Net;

@@ -96,7 +96,7 @@
     blast: (f, s) => 'A ' + ['small', 'big', 'giant'][s - 1] + ' blast that ' + f + ' everyone near him',
     dash: (f, s) => ['A quick', 'A long', 'An endless'][s - 1] + ' burst of speed that ' + f + ' anyone he touches',
     grow: (f, s) => 'Grows ' + ['big', 'huge', 'gigantic'][s - 1] + ' and ' + f + ' anyone he touches',
-    wave: (f, s) => 'Hits the whole other team and ' + f + ' them for ' + ['a blink', 'a moment', 'a good while'][s - 1],
+    wave: (f, s) => 'Hits the whole other team and ' + { 'knocks down': 'knocks them down', freezes: 'freezes them', 'makes dizzy': 'makes them dizzy', 'sends the wrong way': 'sends them the wrong way', 'shoves away': 'shoves them away' }[f] + ' for ' + ['a blink', 'a moment', 'a good while'][s - 1],
     pull: (f, s) => 'Pulls the ball to him from ' + ['near', 'far', 'very far'][s - 1] + ' and ' + f + ' whoever had it',
   };
   const COST_T = {

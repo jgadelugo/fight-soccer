@@ -37,9 +37,11 @@
     mute: [770, 560, 210, 64],
     rematch: [360, 622, 270, 66],
     menu: [650, 622, 270, 66],
-    draft: [140, 616, 310, 54],
-    practice: [470, 616, 270, 54],
-    online: [760, 616, 380, 54],
+    play: [300, 536, 330, 66],
+    legends: [650, 536, 330, 66],
+    draft: [140, 620, 310, 58],
+    practice: [470, 620, 270, 58],
+    online: [760, 620, 380, 58],
     pBall: [664, 300, 270, 64],
     pFight: [950, 300, 270, 64],
     pPlay: [170, 566, 220, 64],
@@ -211,7 +213,8 @@
     logo(ctx, 640, 250, pop, app.t);
     txt(ctx, 'SKILL.  PUNCH.  DIVE.  SCORE.', 640, 455, 34, '#ffffff', { italic: true });
     txt(ctx, 'Street soccer where the loser of every fight goes to the sin bin', 640, 498, 18, 'rgba(255,255,255,0.85)', { stroke: false, font: SANS });
-    if (Math.floor(app.t * 2) % 2 === 0) txt(ctx, touch() ? 'TAP TO PLAY' : 'PRESS  ENTER', 640, 568, 46, '#ffe600', { italic: true });
+    button(ctx, 'play', touch() ? '▶  KICK OFF' : '▶  KICK OFF  ·  ENTER', '#ffffff', '#111111', 30);
+    button(ctx, 'legends', touch() ? '★ LEGENDS ★' : '★ LEGENDS  ·  L', '#d39bff', '#111111', 30);
     button(ctx, 'draft', touch() ? '$ CASH DRAFT $' : '$ CASH DRAFT $  ·  C', '#ffe600', '#111111', 26);
     button(ctx, 'practice', touch() ? 'PRACTICE' : 'PRACTICE  ·  T', '#6dfc9a', '#111111', 26);
     button(ctx, 'online', touch() ? 'PLAY A FRIEND ONLINE' : 'PLAY A FRIEND ONLINE  ·  O', '#5cc8ff', '#111111', 26);
@@ -271,7 +274,7 @@
       ['LENGTH', Math.floor(UI.LENS[c.len] / 60) + ':' + String(UI.LENS[c.len] % 60).padStart(2, '0')],
       ['IF TIED', UI.ENDS[c.end].name],
       ['FIGHTS', UI.FIGHTS[c.fight].name],
-      ['PLAYERS', UI.PLAYERS[c.stars]],
+      ['PLAYERS', UI.PLAYERS[c.stars] || '★ LEGENDS DRAFT ★'],
       [two && !net ? 'P1 SHOOTS AT' : 'YOU SHOOT AT', UI.SIDES[app.side]],
     ];
     rows.forEach((r, i) => {
