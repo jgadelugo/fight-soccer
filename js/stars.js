@@ -1,0 +1,410 @@
+'use strict';
+// Fight Soccer — the star draft's players: who they are, what they are always
+// good at (perk) and the special move they cash a full star meter in for (sig).
+// The match hooks in game.js call the methods added to Match at the bottom.
+(function () {
+  const FS = window.FS;
+  const Match = FS.Match;
+  const clamp = FS.clamp;
+  const rand = FS.rand;
+  const hyp = Math.hypot;
+  const W = FS.PITCH.w;
+  const BG = 1150; // gravity on the ball, as in game.js
+
+  // perk numbers are read all over game.js; a missing one means "like anyone else".
+  // sig.when: 'ball' he needs the ball, 'def' an opponent has it nearby,
+  // 'near' an opponent is in reach, 'auto' a keeper does it by himself.
+  // sig.time: how long the effect lasts. sig.boost: running speed while it does.
+  FS.STARS = [
+    {
+      id: 'arana', n: 'Black Spider', num: 1, pos: 'gk', skin: 0, hair: 'cap', hc: '#15151c',
+      perk: { read: 0.18 }, perkT: 'Reads shots early',
+      sig: { k: 'arms', name: 'EIGHT ARMS', tip: 'Now and then he grows a giant reach and saves everything near him', when: 'auto', time: 2, wait: 60 },
+    },
+    {
+      id: 'loco', n: 'El Loco', num: 22, pos: 'gk', skin: 3, hair: 'curls', hc: '#17100a', stache: true,
+      perk: { out: 16, read: 0.06 }, perkT: 'Comes further off his line',
+      sig: { k: 'scorpion', name: 'SCORPION!', tip: 'Now and then he heels a shot away and launches a counter-attack', when: 'auto', time: 1.6, wait: 45 },
+    },
+    {
+      id: 'capitano', n: 'Il Capitano', num: 3, pos: 'def', skin: 0, hair: 'long', hc: '#2b1a0e',
+      perk: { slide: 1.25 }, perkT: 'Longer slide tackles',
+      sig: { k: 'wall', name: 'THE WALL', tip: 'Without the ball: a homing tackle that cannot miss, and he keeps the ball', when: 'def', time: 0 },
+    },
+    {
+      id: 'bala', n: 'Hombre Bala', num: 6, pos: 'def', skin: 3, hair: 'bald', hc: '#111111',
+      perk: { power: 1.15, speed: 1.04 }, perkT: 'Harder shots, quick feet',
+      sig: { k: 'banana', name: 'BANANA ROCKET', tip: 'A wild shot that starts wide and bends into the corner', when: 'ball', time: 0, shot: true },
+    },
+    {
+      id: 'rei', n: 'O Rei', num: 10, pos: 'fwd', skin: 5, hair: 'short', hc: '#120c06',
+      perk: { volley: 1.12 }, perkT: 'Deadly volleys and bicycle kicks',
+      sig: { k: 'rei', name: "THE KING'S KICK", tip: 'Flicks it up and hits a flaming bicycle kick', when: 'ball', time: 0, shot: true, air: true },
+    },
+    {
+      id: 'diez', n: 'El Diez', num: 10, pos: 'fwd', skin: 1, hair: 'curls', hc: '#17100a',
+      perk: { tough: 0.4 }, perkT: 'Rides slide tackles',
+      sig: { k: 'hand', name: 'HAND OF GOD', tip: 'Punches it in over the keeper. Sometimes the ref sees it: yellow card', when: 'ball', time: 0, shot: true, air: true },
+    },
+    {
+      id: 'pulga', n: 'La Pulga', num: 10, pos: 'fwd', skin: 0, hair: 'short', hc: '#6b3f1d', beard: '#8a5426',
+      perk: { glue: 1 }, perkT: 'The ball is glued to his feet',
+      sig: { k: 'slalom', name: 'SLALOM', tip: 'Glides past everyone for 2.6 seconds. Slide tackles miss him', when: 'ball', time: 2.6, boost: 1.25, reach: 74 },
+    },
+    {
+      id: 'bicho', n: 'El Bicho', num: 7, pos: 'fwd', skin: 1, hair: 'quiff', hc: '#17100a',
+      perk: { leap: 1.2, power: 1.06, speed: 1.03 }, perkT: 'Jumps higher and hits it harder',
+      sig: { k: 'header', name: 'SKY HEADER', tip: 'A huge leap and a bullet header', when: 'ball', time: 0, shot: true, air: true },
+    },
+    {
+      id: 'dinho', n: 'Dinho', num: 80, pos: 'fwd', skin: 3, hair: 'tail', hc: '#17100a',
+      perk: { quick: 0.35 }, perkT: 'Skill moves recharge fast',
+      sig: { k: 'nolook', name: 'NO-LOOK', tip: 'The whole other team runs the wrong way for 2.5 seconds', when: 'ball', time: 2.5, boost: 1.1 },
+    },
+    {
+      id: 'zizou', n: 'Zizou', num: 5, pos: 'fwd', skin: 1, hair: 'ring', hc: '#2a1a0c',
+      perk: { sweet: 0.1, tough: 0.3, power: 1.08 }, perkT: 'Bigger green zone, hard to tackle',
+      sig: { k: 'headbutt', name: 'HEADBUTT', tip: 'Close to someone: starts a fight he has nearly won', when: 'near', time: 0 },
+    },
+    {
+      id: 'kyky', n: 'Kyky', num: 9, pos: 'fwd', skin: 4, hair: 'short', hc: '#0f0b08',
+      perk: { speed: 1.08 }, perkT: 'The fastest man on the street',
+      sig: { k: 'jet', name: 'JET MODE', tip: '2.5 seconds nobody can catch him', when: 'ball', time: 2.5, boost: 1.75 },
+    },
+    {
+      id: 'rainha', n: 'A Rainha', num: 14, pos: 'fwd', skin: 3, hair: 'pony', hc: '#17100a',
+      perk: { chip: 0.25, quick: 0.7 }, perkT: 'Her chips fool keepers, quick skill moves',
+      sig: { k: 'samba', name: 'SAMBA STORM', tip: 'Everyone near her gets dizzy, for a long time', when: 'ball', time: 2.6, boost: 1.12 },
+    },
+    {
+      id: 'becks', n: 'Becks', num: 23, pos: 'fwd', skin: 0, hair: 'mohawk', hc: '#d9b45a',
+      perk: { pass: 1.2 }, perkT: 'Faster, sharper passes',
+      sig: { k: 'bend', name: 'BEND IT', tip: 'Shoots, then you steer the ball up or down in the air', when: 'ball', time: 0, shot: true },
+    },
+  ];
+  // Squad slots, in the order game.js lines a team up.
+  FS.SQUAD = ['gk', 'def', 'fwd', 'fwd'];
+  // What fills the star meter (1 is full).
+  const FILL = { pass: 0.03, skill: 0.08, steal: 0.025, save: 0.03, fight: 0.14, goal: 0.06, against: 0.12, time: 0.0025 };
+  const WINDUP = 0.55; // same as TRICK_TIME for a special in game.js
+
+  // A crew's shirts with drafted players in them. ids: indexes into FS.STARS.
+  FS.starTeam = function (def, ids) {
+    return Object.assign({}, def, { players: ids.map((i) => FS.STARS[i]) });
+  };
+  // True for two full squads with everyone in his place and nobody twice.
+  FS.squadsOk = function (q) {
+    if (!Array.isArray(q) || q.length !== 2) return false;
+    const seen = new Set();
+    for (const s of q) {
+      if (!Array.isArray(s) || s.length !== 4) return false;
+      for (let i = 0; i < 4; i++) {
+        const st = Number.isInteger(s[i]) ? FS.STARS[s[i]] : null;
+        if (!st || st.pos !== FS.SQUAD[i] || seen.has(s[i])) return false;
+        seen.add(s[i]);
+      }
+    }
+    return true;
+  };
+
+  Object.assign(Match.prototype, {
+    fill(t, what) {
+      if (!this.stars || this.phase !== 'play' || this.meter[t] >= 1) return;
+      this.meter[t] = Math.min(1, this.meter[t] + FILL[what]);
+      if (this.meter[t] >= 1) {
+        FS.Audio.sfx('full');
+        const c = this.teams[t].ctrl;
+        if (c) this.say('★ STAR POWER!', c.x, c.y, 140, '#ffe94a', 32);
+      }
+    },
+
+    // The meter creeps up on its own too, so nobody waits for ever.
+    trickle(dt) {
+      for (let t = 0; t < 2; t++) {
+        if (this.meter[t] >= 1) continue;
+        this.meter[t] = Math.min(0.999, this.meter[t] + FILL.time * dt);
+      }
+    },
+
+    // The nearest opponent a signature could use, or null.
+    sigTarget(p) {
+      const b = this.ball;
+      if (p.sig.when === 'def') {
+        const o = b.owner;
+        return o && o.team !== p.team && o.role !== 'gk' && o.state !== 'down' && hyp(o.x - p.x, o.y - p.y) < 320 ? o : null;
+      }
+      let best = null;
+      let bd = 130;
+      for (const o of this.players) {
+        if (o.team === p.team || o.role === 'gk' || o.state === 'bin' || o.state === 'down' || o.frozen > 0 || o.eff.giant > 0) continue;
+        const d = hyp(o.x - p.x, o.y - p.y);
+        if (d < bd) {
+          bd = d;
+          best = o;
+        }
+      }
+      return best;
+    },
+
+    // Could this player use the star meter right now? (Also asked by the screen.)
+    canSignature(p) {
+      if (!this.stars || !p || !p.sig || this.phase !== 'play' || this.fight || this.meter[p.team] < 1) return false;
+      if (p.state !== 'free' || p.trick || p.z > 0 || p.dizzy > 0 || p.frozen > 0) return false;
+      if (p.sig.when === 'ball') return this.ball.owner === p;
+      return p.sig.when !== 'auto' && !!this.sigTarget(p);
+    },
+
+    signature(p, mx, my) {
+      if (!this.canSignature(p)) return false;
+      const s = p.sig;
+      this.meter[p.team] = 0;
+      this.banner = { txt: '★ ' + p.name.toUpperCase() + ': ' + s.name + ' ★', color: '#ffe94a', t: 0, dur: 2.2, team: p.team };
+      this.puff('star', p.x, p.y, 70, 10, '#ffe94a');
+      this.puff('spark', p.x, p.y, 40, 16, this.teams[p.team].def.c1);
+      this.shake = Math.max(this.shake, 7);
+      this.slow = 0.25;
+      this.excite = 1;
+      p.charging = false;
+      p.stamina = 1;
+      p.tired = false;
+      FS.Audio.sfx('star');
+      if (s.shot) {
+        // Wind up first; stepWindup takes the shot.
+        p.trick = Match.TRICK.SPECIAL;
+        p.trT = 0;
+        p.trX = 0;
+        p.trY = my;
+        if (s.air) p.vz = 560;
+        return true;
+      }
+      p.eff.star = s.time;
+      if (s.k === 'nolook') {
+        for (const o of this.players) if (o.team !== p.team && o.state !== 'bin') o.fooled = s.time;
+      } else if (s.k === 'samba') {
+        for (const o of this.players) {
+          if (o.team === p.team || o.state === 'bin' || hyp(o.x - p.x, o.y - p.y) > 230) continue;
+          o.dizzy = s.time;
+          this.puff('star', o.x, o.y, 84, 4, '#ff7ad9');
+        }
+      } else if (s.k === 'headbutt') {
+        const o = this.sigTarget(p);
+        p.x = clamp(o.x + (p.x < o.x ? -30 : 30), 8, W - 8);
+        p.y = o.y;
+        this.startFight(p, o);
+        this.fight.bar = 0.8;
+      } else if (s.k === 'wall') {
+        p.state = 'slide';
+        p.st = 0.7;
+        p.hit = true; // the homing below does the tackling
+        p.homing = this.sigTarget(p);
+      }
+      return true;
+    },
+
+    // Every step for a drafted player.
+    stepStar(p, dt) {
+      if (p.eff.star > 0) {
+        p.eff.star -= dt;
+        if (Math.random() < dt * 30) this.puff('spark', p.x, p.y, rand(10, 70), 1, '#ffe94a');
+        if (p.sig.reach && this.ball.owner === p) {
+          for (const o of this.players) {
+            if (o.team === p.team || o.role === 'gk' || o.state !== 'free' || o.dizzy > 0 || hyp(o.x - p.x, o.y - p.y) > p.sig.reach) continue;
+            o.dizzy = 0.9;
+            this.puff('star', o.x, o.y, 84, 3, '#ffe94a');
+            this.say('OLÉ!', o.x, o.y, 120, '#ffffff', 28);
+          }
+        }
+      }
+      if (p.fooled > 0) p.fooled -= dt;
+      const o = p.homing;
+      if (!o) return;
+      if (p.state !== 'slide' || o.state === 'bin' || this.ball.owner !== o) {
+        p.homing = null;
+        return;
+      }
+      const dx = o.x - p.x;
+      const dy = o.y - p.y;
+      const d = hyp(dx, dy) || 1;
+      if (d < 34) {
+        p.homing = null;
+        this.knock(o, 1.2, p.vx * 0.3, p.vy * 0.3);
+        o.noBallT = 1.2;
+        p.state = 'free';
+        this.give(p);
+        this.stats[p.team].steals++;
+        this.say('NOT TODAY!', p.x, p.y, 90, '#ffffff', 34);
+        this.shake = 9;
+        FS.Audio.sfx('tackle');
+        return;
+      }
+      p.vx = (dx / d) * 820;
+      p.vy = (dy / d) * 820;
+      p.faceX = dx / d;
+      p.faceY = dy / d;
+      p.dir = dx > 0 ? 1 : -1;
+    },
+
+    stepWindup(p, dt) {
+      if (p.state !== 'free' || this.ball.owner !== p) {
+        p.trick = 0;
+        return;
+      }
+      p.trT += dt;
+      p.ix = p.iy = 0;
+      p.dir = p.team === 0 ? 1 : -1;
+      this.puff('fire', this.ball.x, this.ball.y, this.ball.z, 1, '#ffd24a');
+      if (p.trT >= WINDUP) {
+        p.trick = 0;
+        this.starShot(p);
+      }
+    },
+
+    // Where the ball is during the wind-up.
+    windupBall(p, b) {
+      const u = clamp(p.trT / WINDUP, 0, 1);
+      b.x = p.x + p.dir * 16;
+      b.y = p.y + 2;
+      b.z = p.sig.air ? p.z + 78 * Math.sqrt(u) : 0;
+    },
+
+    markSpecial(p) {
+      this.ball.special = this.ball.kickId;
+      this.ball.specialName = p.sig.name;
+    },
+    isSpecial() {
+      return this.ball.special === this.ball.kickId;
+    },
+
+    starShot(p) {
+      const b = this.ball;
+      const s = p.sig;
+      const g = this.goal(1 - p.team);
+      const k = this.players.find((q) => q.team !== p.team && q.role === 'gk');
+      // The stick picks the side; left alone, it goes away from the keeper.
+      const side = Math.abs(p.trY) > 0.3 ? Math.sign(p.trY) : k && k.state !== 'bin' && k.y > g.cy ? -1 : 1;
+      const hw = g.y1 - g.cy;
+      let ty = g.cy + side * (hw - rand(12, 24));
+      let sp = 1150;
+      let hT = rand(14, 50);
+      if (s.k === 'rei') sp = 1300;
+      else if (s.k === 'hand') {
+        sp = 930;
+        hT = 78;
+      } else if (s.k === 'bend') {
+        sp = 840;
+        ty = g.cy + side * hw * 0.65;
+        hT = 34;
+      } else if (s.k === 'banana') sp = 1250;
+      else if (s.k === 'header') sp = 1280;
+      const dx = g.x - b.x;
+      const d = hyp(dx, ty - b.y) || 1;
+      const t = clamp(d / sp, 0.12, 1);
+      b.vx = dx / t;
+      b.vy = (ty - b.y) / t;
+      b.vz = clamp((hT - b.z + 0.5 * BG * t * t) / t, -600, 640);
+      b.owner = null; b.shot = true; b.passTo = null;
+      b.fire = s.k === 'rei' && Math.abs(dx) < 430; // too far out, it is only a hard shot
+      b.lastTeam = p.team; b.lastKicker = p; b.kickId++;
+      b.curve = null;
+      if (s.k === 'banana') {
+        // Sets off wide of the post, then bends back to land on the same spot.
+        const bow = side * 620;
+        b.vy += bow;
+        b.curve = { id: b.kickId, a: (-2 * bow) / t, steer: false };
+      } else if (s.k === 'bend') {
+        b.curve = { id: b.kickId, a: 0, steer: true, side, o: side * 0.7 };
+      }
+      this.markSpecial(p);
+      p.noBallT = 0.5; p.state = 'kick'; p.st = 0.3; p.faceX = p.dir; p.faceY = 0;
+      this.stats[p.team].shots++;
+      this.shake = 10;
+      this.puff('spark', b.x, b.y, b.z, 14, '#ffe94a');
+      FS.Audio.sfx('fire');
+      if (s.k === 'hand' && Math.random() < 0.25) this.sawHand(p);
+    },
+
+    // The ref saw that hand: a yellow, and the bin for a second one.
+    sawHand(p) {
+      p.yellow++;
+      this.stats[p.team].yellow++;
+      this.say('HANDBALL? YELLOW!', p.x, p.y, 120, '#ffe100', 30);
+      FS.Audio.sfx('card');
+      if (p.yellow < 2) return;
+      if (this.benchCount(p.team) < 2) {
+        p.yellow = 0;
+        this.stats[p.team].red++;
+        this.bin(p, Match.RED_TIME);
+      } else {
+        p.yellow = 1;
+      }
+    },
+
+    // A bending or steered shot, every step of its flight.
+    stepCurve(b, dt) {
+      const c = b.curve;
+      if (c.id !== b.kickId || b.owner || !b.shot || Math.abs(b.vx) < 60) {
+        b.curve = null;
+        return;
+      }
+      if (!c.steer) {
+        b.vy += c.a * dt;
+        return;
+      }
+      // The stick slides the landing spot along the goal and the ball bends after it,
+      // so a late change of mind leaves the keeper behind.
+      const human = this.teams[b.lastTeam].human;
+      const g = this.goal(1 - b.lastTeam);
+      const my = human !== null ? FS.Input.p[human].my : c.side;
+      c.o = clamp(c.o + my * 5 * dt, -1, 1);
+      const t = Math.max(0.06, (g.x - b.x) / b.vx);
+      const want = (g.cy + c.o * (g.y1 - g.cy - 14) - b.y) / t;
+      b.vy += clamp(want - b.vy, -2600 * dt, 2600 * dt);
+    },
+
+    // Keepers use theirs by themselves when a shot comes in, but not to spoil a
+    // special: that cost the other team a whole star meter.
+    keeperSignature(p) {
+      if (this.isSpecial() || this.time < p.cdSig || this.phase !== 'play') return;
+      p.cdSig = this.time + p.sig.wait;
+      p.eff.star = p.sig.time;
+      this.say(p.sig.name, p.x, p.y, 130, '#7fe9ff', 32);
+      this.puff('star', p.x, p.y, 70, 6, '#7fe9ff');
+      FS.Audio.sfx('star');
+    },
+
+    // El Loco heels the save upfield to his most advanced team-mate.
+    scorpion(p) {
+      if (p.sig.k !== 'scorpion' || p.eff.star <= 0) return false;
+      const b = this.ball;
+      const out = p.team === 0 ? 1 : -1;
+      let best = null;
+      for (const m of this.players) {
+        if (m.team !== p.team || m.role === 'gk' || m.state === 'bin' || m.state === 'down') continue;
+        if (!best || (m.x - best.x) * out > 0) best = m;
+      }
+      if (!best) return false;
+      p.eff.star = 0;
+      const d = hyp(best.x - b.x, best.y - b.y) || 1;
+      const t = clamp(d / 720, 0.35, 1.1);
+      b.z = Math.max(b.z, 30);
+      b.vx = (best.x - b.x) / t;
+      b.vy = (best.y - b.y) / t;
+      b.vz = (0.5 * BG * t * t - b.z) / t;
+      b.shot = false; b.fire = false; b.owner = null; b.passTo = best;
+      b.lastTeam = p.team; b.lastKicker = p; b.kickId++;
+      p.noBallT = 0.6; p.state = 'dive'; p.st = 0.4; p.vz = 260;
+      this.say('OLÉ!', p.x, p.y, 110, '#ffffff', 34);
+      return true;
+    },
+
+    // The CPU spends its meter when the moment suits the move.
+    aiSignature(p, dt) {
+      if (this.meter[p.team] < 1 || Math.random() > 2.5 * dt || !this.canSignature(p)) return false;
+      const g = this.goal(1 - p.team);
+      const dG = hyp(g.x - p.x, g.cy - p.y);
+      if (p.sig.shot ? dG > 430 || dG < 90 : p.sig.when === 'ball' && dG > 620) return false;
+      if (p.sig.when === 'near' && this.ball.owner === p) return false; // no sense starting a fight on the ball
+      return this.signature(p, 0, 0);
+    },
+  });
+})();

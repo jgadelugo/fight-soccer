@@ -125,6 +125,10 @@
     menu() { tone(660, 0.05, { type: 'square', vol: 0.1 }); },
     ok() { tone(660, 0.07, { type: 'square', vol: 0.12 }); tone(990, 0.1, { at: 0.07, type: 'square', vol: 0.12 }); },
     back() { tone(500, 0.07, { type: 'square', vol: 0.1 }); tone(330, 0.1, { at: 0.07, type: 'square', vol: 0.1 }); },
+    full() { [659, 784, 988, 1319].forEach((f, i) => tone(f, 0.16, { at: i * 0.07, vol: 0.22, type: 'square' })); },
+    star() { noise(0.6, { vol: 0.4, ft: 'bandpass', f: 400, fto: 3200 }); [392, 523, 659, 1047].forEach((f, i) => tone(f, 0.35, { at: i * 0.05, vol: 0.18, type: 'sawtooth' })); },
+    boom() { noise(0.55, { vol: 0.5, f: 900, fto: 120 }); tone(95, 0.4, { to: 38, vol: 0.5 }); noise(0.5, { at: 0.16, vol: 0.12, ft: 'highpass', f: 5000 }); },
+    draft() { tone(110, 0.25, { to: 55, vol: 0.55 }); [523, 784, 1047].forEach((f, i) => tone(f, 0.18, { at: 0.05 + i * 0.07, vol: 0.2, type: 'triangle' })); },
     count() { tone(520, 0.12, { type: 'square', vol: 0.14 }); },
   };
 

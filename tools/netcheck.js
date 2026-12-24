@@ -15,6 +15,7 @@ require(js('data.js'));
 let sounds = 0;
 window.FS.Audio = { sfx: () => sounds++, crowd() {}, music() {} };
 require(js('game.js'));
+require(js('stars.js'));
 require(js('net.js'));
 
 const FS = window.FS;
@@ -36,6 +37,7 @@ const near = (a, b, tol, what) => {
 
 for (let i = 0; i < N; i++) {
   const opts = { venue: FS.VENUE_ORDER[i % 3], teams: [i % 6, (i + 2) % 6], attract: true, duration: 90 };
+  if (i % 2 === 0) opts.squads = [[0, 2, 4, 5 + (i % 4)], [1, 3, 9 + (i % 4), 9 + ((i + 1) % 4)]]; // a star draft
   const host = new FS.Match(opts);
   const guest = new FS.Match(opts);
   host.net = guest.net = { side: 0 }; // online fights, as in a real match
@@ -70,6 +72,8 @@ for (let i = 0; i < N; i++) {
         near(p.aim, q.aim, 0.006, 'player ' + k + ' aim');
       }
       near(p.binT, q.binT, 0.06, 'player ' + k + ' bin timer');
+      near(p.eff.star, q.eff.star, 0.06, 'player ' + k + ' special');
+      near(p.fooled, q.fooled, 0.06, 'player ' + k + ' fooled');
       near(p.eff.giant, q.eff.giant, 0.06, 'player ' + k + ' giant');
       near(p.x, q._tx, 0.06, 'player ' + k + ' x');
       near(p.y, q._ty, 0.06, 'player ' + k + ' y');
@@ -90,6 +94,9 @@ for (let i = 0; i < N; i++) {
     }
     if (host.fight && host.players.indexOf(host.fight.a) !== guest.players.indexOf(guest.fight.a)) fail('fighter');
     if (host.items.length !== guest.items.length) fail('items');
+    near(host.meter[0], guest.meter[0], 0.006, 'star meter');
+    near(host.meter[1], guest.meter[1], 0.006, 'star meter');
+    if (host.goalInfo && host.phase === 'goal' && host.goalInfo.star !== guest.goalInfo.star) fail('special goal');
     near(host.clock, guest.clock, 0.06, 'clock');
     // Then it glides for four steps, like a real guest between snapshots.
     for (let k = 0; k < 4; k++) Net.mirror(guest, STEP);

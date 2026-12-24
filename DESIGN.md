@@ -58,6 +58,14 @@ So the question every few seconds is "is this worth a card?" That is the hook to
 9. **Real art and voices.** Hand-drawn sprites and a shouting commentator would lift it more than any feature.
 10. **Online play.** Big job; only worth it once local play is clearly fun.
 
+### Star draft, next steps
+
+In: 13 nicknamed stars, one shared pool, player 2 picks first, a team star meter, fireworks. Balance is checked by `tools/starcheck.js` (every star should win 36-64% of CPU matches). Not in yet:
+
+- More stars, above all a third keeper and defender. With two of each, the second pick there is forced.
+- Bans: each side strikes one star before the draft.
+- Chemistry: pairs who play better together.
+
 ## Open questions
 
 - Should keepers be punchable? Right now they are safe, because 15 seconds of empty net decides the match. A version where the puncher's own keeper also leaves might work.

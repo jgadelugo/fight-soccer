@@ -10,7 +10,7 @@
 
   UI.LENS = [90, 150, 240];
   UI.DIFFS = ['easy', 'normal', 'hard'];
-  UI.ROWS = ['mode', 'venue', 't1', 't2', 'diff', 'len', 'fight'];
+  UI.ROWS = ['mode', 'venue', 't1', 't2', 'diff', 'len', 'fight', 'stars'];
   UI.FIGHTS = [
     { style: 'timing', wide: false, name: 'TIMING' },
     { style: 'moves', wide: false, name: 'BLOCK & DODGE' },
@@ -50,7 +50,7 @@
   UI.canShare = function () {
     return location.protocol !== 'file:' && !!(navigator.share || (navigator.clipboard && navigator.clipboard.writeText));
   };
-  UI.ROW = { x: 60, y: 112, w: 560, h: 46, gap: 53 };
+  UI.ROW = { x: 60, y: 112, w: 560, h: 42, gap: 47 };
   UI.hit = function (name, x, y) {
     const b = UI.BTN[name];
     return x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3];
@@ -196,7 +196,7 @@
     const net = c.mode === 2;
     const guest = net && FS.Net.role === 'guest';
     button(ctx, 'back', net ? '◀ LEAVE' : '◀ BACK', '#2a2a3a', '#ffffff');
-    if (!guest) button(ctx, 'kick', 'KICK OFF ▶', '#ffe600', '#111111');
+    if (!guest) button(ctx, 'kick', c.stars ? 'DRAFT ▶' : 'KICK OFF ▶', '#ffe600', '#111111');
     else txt(ctx, 'YOUR FRIEND KICKS OFF' + '.'.repeat(1 + (Math.floor(app.t * 2) % 3)), 1220, 52, 20, '#ffffff', { stroke: false, align: 'right' });
 
     const two = c.mode !== 0;
@@ -208,6 +208,7 @@
       ['CPU LEVEL', two ? '—' : UI.DIFFS[c.diff].toUpperCase()],
       ['LENGTH', Math.floor(UI.LENS[c.len] / 60) + ':' + String(UI.LENS[c.len] % 60).padStart(2, '0')],
       ['FIGHTS', UI.FIGHTS[c.fight].name],
+      ['PLAYERS', c.stars ? '★ STAR DRAFT ★' : 'STREET CREWS'],
     ];
     rows.forEach((r, i) => {
       const y = UI.ROW.y + i * UI.ROW.gap;
@@ -217,12 +218,12 @@
       rr(ctx, 60, y, 560, UI.ROW.h, 10);
       ctx.fill();
       const fg = sel ? '#111111' : off ? 'rgba(255,255,255,0.3)' : '#ffffff';
-      txt(ctx, r[0], 82, y + 24, 20, sel ? '#7a1016' : 'rgba(255,255,255,0.55)', { stroke: false, align: 'left' });
-      txt(ctx, r[1], 390, y + 24, 24, fg, { stroke: false });
+      txt(ctx, r[0], 82, y + 22, 20, sel ? '#7a1016' : 'rgba(255,255,255,0.55)', { stroke: false, align: 'left' });
+      txt(ctx, r[1], 390, y + 22, 24, fg, { stroke: false });
       if (sel) {
         const w = Math.sin(app.t * 8) * 3;
-        txt(ctx, '◀', 210 - w, y + 24, 22, '#111111', { stroke: false });
-        txt(ctx, '▶', 596 + w, y + 24, 22, '#111111', { stroke: false });
+        txt(ctx, '◀', 210 - w, y + 22, 22, '#111111', { stroke: false });
+        txt(ctx, '▶', 596 + w, y + 22, 22, '#111111', { stroke: false });
       }
     });
     let hint = touch() ? 'Tap a row to change it (left side goes back), then KICK OFF' : 'W/S choose · A/D change · ENTER kick off · ESC back';
@@ -422,6 +423,7 @@
         ['SKILL', 'Rainbow flick. Stick up or down: roulette. Thumb off the stick: elastico. No ball: flip jump.'],
         ['In a fight', fightHelp(app.match, true)],
       ];
+      if (app.match.stars) tips.push(['STAR!', 'Meter full: SKILL turns gold. Tap it for your player’s special move.']);
       tips.forEach((r, i) => {
         const yy = 200 + i * 46;
         if (i % 2 === 0) {
@@ -434,6 +436,7 @@
     } else {
       controls(ctx, 210, app.match.teams[1].human !== null && !app.match.net);
       txt(ctx, 'In a fight: ' + fightHelp(app.match, false), 640, 500, 18, 'rgba(255,255,255,0.8)', { stroke: false, font: SANS });
+      if (app.match.stars) txt(ctx, '★ Star meter full: the skill key does your player’s special move', 640, 528, 18, '#ffe94a', { stroke: false, font: SANS });
     }
     const kb = !touch();
     button(ctx, 'resume', kb ? 'RESUME · P' : 'RESUME', '#ffe600', '#111111');

@@ -81,6 +81,37 @@ Without the ball the same button is a flip jump: it hops slide tackles and sets 
 
 **Switching player:** when you are defending, the pass button switches you to the team-mate nearest the ball. Press it again straight away to go round the rest of your team.
 
+## Star draft
+
+Set **PLAYERS** to **STAR DRAFT** on the setup screen and both teams pick from one pool of 13 famous-looking stars before kick-off.
+
+- Player 2 picks first: the joiner online, the CPU when you play alone. Then it snakes: 2, 1, 1, 2, 2, 1, 1, 2.
+- A squad is one keeper, one defender and two forwards. Nobody can be picked twice.
+- You have 15 seconds a pick, then one is made for you. The **?** card gives you a surprise.
+- A rematch drafts again.
+
+Every star is always good at one thing and has one special move. Passes, skill moves, steals, saves, goals and won fights fill your team's **star meter**, under the scoreboard. When it is full, the skill button fires the special of the player you are controlling (on a phone the button turns gold and says STAR!). If he cannot use it right now, you get a normal skill move and keep the meter. Keepers use theirs by themselves. Expect about three specials a team in a 2:30 match.
+
+Score with a special and the sky fills with fireworks.
+
+| Star | Position | Always | Special move |
+| --- | --- | --- | --- |
+| Black Spider | Keeper | Reads shots early | **EIGHT ARMS.** Now and then he grows a giant reach and saves everything near him |
+| El Loco | Keeper | Comes further off his line | **SCORPION!.** Now and then he heels a shot away and launches a counter-attack |
+| Il Capitano | Defender | Longer slide tackles | **THE WALL.** Without the ball: a homing tackle that cannot miss, and he keeps the ball |
+| Hombre Bala | Defender | Harder shots, quick feet | **BANANA ROCKET.** A wild shot that starts wide and bends into the corner |
+| O Rei | Forward | Deadly volleys and bicycle kicks | **THE KING'S KICK.** Flicks it up and hits a flaming bicycle kick |
+| El Diez | Forward | Rides slide tackles | **HAND OF GOD.** Punches it in over the keeper. Sometimes the ref sees it: yellow card |
+| La Pulga | Forward | The ball is glued to his feet | **SLALOM.** Glides past everyone for 2.6 seconds. Slide tackles miss him |
+| El Bicho | Forward | Jumps higher and hits it harder | **SKY HEADER.** A huge leap and a bullet header |
+| Dinho | Forward | Skill moves recharge fast | **NO-LOOK.** The whole other team runs the wrong way for 2.5 seconds |
+| Zizou | Forward | Bigger green zone, hard to tackle | **HEADBUTT.** Close to someone: starts a fight he has nearly won |
+| Kyky | Forward | The fastest man on the street | **JET MODE.** 2.5 seconds nobody can catch him |
+| A Rainha | Forward | Her chips fool keepers, quick skill moves | **SAMBA STORM.** Everyone near her gets dizzy, for a long time |
+| Becks | Forward | Faster, sharper passes | **BEND IT.** Shoots, then you steer the ball up or down in the air |
+
+The names are nicknames on purpose: no real names, faces or badges. Stars live in `js/stars.js`.
+
 ## Street rules
 
 - **Fights.** A punch that lands starts a fight: up to three quick exchanges. A marker sweeps along a bar and you get one press each time. Green is a hit, the gold star is a big one, and if both land the closer one wins. Each exchange is faster. Gold against a miss is a knockout. The puncher starts slightly ahead.
@@ -119,6 +150,9 @@ js/touch.js       phone controls: thumb stick and buttons
 js/data.js        crews, streets, power-ups (edit names and colours here)
 js/audio.js       synthesised sound effects and music
 js/game.js        the match: players, ball, CPU brains, fights, sin bin, cards
+js/stars.js       star draft: the stars, their specials and the star meter
+js/draft.js       star draft: the picking screen and its rules
+js/starfx.js      star draft: meters, glow and goal fireworks
 js/net.js         online play: connecting, snapshots from the host, controls from the guest
 js/vendor/        PeerJS 1.5.5 (MIT), loaded only when you open the online screen
 js/venues.js      the three painted backdrops
@@ -128,6 +162,7 @@ js/main.js        screen flow and the game loop
 tools/smoke.js    plays CPU-vs-CPU matches with no browser, as a sanity check
 tools/shotcheck.js  one shooter against one keeper: how often each kind of shot scores
 tools/netcheck.js sends a whole match through the online snapshot code with no browser
+tools/starcheck.js  CPU matches between random star squads: how often each star wins
 DESIGN.md         the brainstorm: ideas, what is in, what could come next
 ```
 

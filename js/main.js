@@ -9,15 +9,16 @@
   const STEP = 1 / 120;
 
   const App = (FS.App = {
-    state: 'title', // title | setup | online | match | result
+    state: 'title', // title | setup | online | draft | match | result
     t: 0,
     k: 1,
     match: null,
     paused: false,
     row: 0,
     // mode: 0 against the CPU, 1 two players on one keyboard, 2 online
-    // fight: index into UI.FIGHTS
-    cfg: { mode: 0, venue: 0, t1: 0, t2: 1, diff: 1, len: 1, fight: 0 },
+    // fight: index into UI.FIGHTS. stars: 1 for a star draft before kick-off
+    cfg: { mode: 0, venue: 0, t1: 0, t2: 1, diff: 1, len: 1, fight: 0, stars: 0 },
+    draft: null, // the star draft being played, see js/draft.js
     sub: 'menu', // online screen: menu | host | join | msg
     entry: '', // code being typed on the join screen
     msg: '',
@@ -59,7 +60,8 @@
   };
 
   // seeds: only on the guest, the host's player seeds so both draw the same idle poses.
-  App.startMatch = function (seeds) {
+  // squads: the two drafted teams, or nothing for the crews.
+  App.startMatch = function (seeds, squads) {
     const c = App.cfg;
     const online = c.mode === 2;
     if (online && N.status !== 'connected') return;
@@ -72,12 +74,13 @@
       fightStyle: UI.FIGHTS[c.fight].style,
       wideZones: UI.FIGHTS[c.fight].wide,
       duration: UI.LENS[c.len],
+      squads,
     }));
     if (online) {
       m.net = { side: N.side };
       if (N.role === 'host') {
         N.watch(m);
-        N.send({ t: 'start', c, seeds: m.players.map((p) => p.seed) });
+        N.send({ t: 'start', c, seeds: m.players.map((p) => p.seed), squads });
       } else if (Array.isArray(seeds)) {
         m.players.forEach((p, i) => (p.seed = +seeds[i] || 0));
       }
@@ -89,6 +92,99 @@
     FS.Audio.music(m.venueKey);
     FS.Audio.crowd(1);
   };
+
+  // ------------------------------------------------------------------ star draft
+  const D = FS.Draft;
+  let told = ''; // the last draft state sent to the guest
+  // Kick-off from the setup screen or a rematch: with a draft first if it is on.
+  App.kick = function () {
+    if (!App.cfg.stars) {
+      App.startMatch();
+      return;
+    }
+    if (App.cfg.mode === 2 && N.status !== 'connected') return;
+    FS.Input.solo = App.cfg.mode !== 1;
+    told = '';
+    openDraft(D.fresh());
+    tellDraft();
+  };
+  function openDraft(d) {
+    App.draft = d;
+    App.state = 'draft';
+    App.t = 0;
+    App.asked = false;
+    App.paused = false;
+    FS.Audio.music('rio');
+    FS.Audio.crowd(0.6);
+  }
+  // Who this device picks for, and what to call each side.
+  App.draftView = function () {
+    const c = App.cfg;
+    const net = c.mode === 2;
+    return {
+      defs: [FS.TEAMS[c.t1], FS.TEAMS[c.t2]],
+      mine: net ? [N.side] : c.mode === 1 ? [0, 1] : [0],
+      names: net ? (N.side === 0 ? ['YOU', 'FRIEND'] : ['FRIEND', 'YOU']) : c.mode === 1 ? ['P1', 'P2'] : ['YOU', 'CPU'],
+      venue: FS.VENUE_ORDER[c.venue],
+      touch: document.body.classList.contains('touch'),
+    };
+  };
+  function tellDraft() {
+    if (App.cfg.mode !== 2 || N.role !== 'host') return;
+    const d = D.pack(App.draft);
+    const key = d.turn + ':' + d.left + ':' + (d.hold > 0);
+    if (key === told) return;
+    told = key;
+    N.send({ t: 'draft', d });
+  }
+  function draftPick(i) {
+    const d = App.draft;
+    if (!App.draftView().mine.includes(D.side(d))) return;
+    const s = D.star(d, i);
+    if (!D.can(d, s)) {
+      FS.Audio.sfx('back');
+      return;
+    }
+    if (isGuest()) {
+      N.send({ t: 'dpick', i: s, n: d.turn }); // n: a late one must not count for the next pick
+      return;
+    }
+    D.pick(d, s);
+    FS.Audio.sfx('draft');
+  }
+  function draftBack() {
+    FS.Audio.sfx('back');
+    if (isGuest()) {
+      App.toTitle();
+      return;
+    }
+    App.state = 'setup';
+    App.t = 0;
+    if (App.cfg.mode === 2) N.send({ t: 'cfg', c: App.cfg }); // brings the guest back too
+  }
+  function draftStep(M, dt) {
+    const d = App.draft;
+    const dx = (M.right ? 1 : 0) - (M.left ? 1 : 0);
+    const dy = (M.down ? 1 : 0) - (M.up ? 1 : 0);
+    if (dx || dy) {
+      D.move(d, dx, dy);
+      FS.Audio.sfx('menu');
+    }
+    if (M.back) {
+      draftBack();
+      return;
+    }
+    if (M.ok && App.t > 0.3) draftPick(d.sel);
+    if (App.cfg.mode === 2 && N.stalled) return; // the clock waits for the connection
+    if (isGuest()) {
+      d.t += dt;
+      d.hold = Math.max(0, d.hold - dt);
+      return;
+    }
+    if (D.step(d, dt, App.cfg.mode === 0 ? 1 : -1)) FS.Audio.sfx('draft');
+    tellDraft();
+    if (D.ready(d)) App.startMatch(null, d.squads);
+  }
 
   function cycle(v, n, d) {
     return (v + d + n) % n;
@@ -133,6 +229,7 @@
       case 'diff': c.diff = cycle(c.diff, 3, d); break;
       case 'len': c.len = cycle(c.len, UI.LENS.length, d); break;
       case 'fight': c.fight = cycle(c.fight, UI.FIGHTS.length, d); break;
+      case 'stars': c.stars = 1 - c.stars; break;
     }
   }
 
@@ -200,7 +297,7 @@
       }
       return;
     }
-    App.startMatch();
+    App.kick();
   }
 
   const int = (v, n, fallback) => (Number.isInteger(v) && v >= 0 && v < n ? v : fallback);
@@ -212,6 +309,7 @@
     c.t2 = int(o.t2, FS.TEAMS.length, c.t2);
     c.len = int(o.len, UI.LENS.length, c.len);
     c.fight = int(o.fight, UI.FIGHTS.length, c.fight);
+    c.stars = int(o.stars, 2, c.stars);
   }
 
   // Messages and events from the other player.
@@ -228,7 +326,26 @@
         FS.Audio.sfx('ok');
         break;
       case 'cfg':
-        if (N.role === 'guest' && msg.c) takeCfg(msg.c);
+        if (N.role === 'guest' && msg.c) {
+          takeCfg(msg.c);
+          if (App.state === 'draft') App.state = 'setup'; // the host called the draft off
+        }
+        break;
+      case 'draft':
+        if (N.role === 'guest') {
+          const was = App.state === 'draft' ? App.draft : null;
+          const turn = was ? was.turn : 0;
+          const d = D.unpack(was, msg.d);
+          if (!d) break;
+          if (!was) openDraft(d);
+          if (d.turn > turn) FS.Audio.sfx('draft');
+        }
+        break;
+      case 'dpick':
+        if (N.role === 'host' && App.state === 'draft' && D.side(App.draft) === 1 && msg.n === App.draft.turn && D.pick(App.draft, msg.i)) {
+          FS.Audio.sfx('draft');
+          tellDraft();
+        }
         break;
       case 'pick':
         if (N.role === 'host' && App.state === 'setup') {
@@ -239,7 +356,7 @@
       case 'start':
         if (N.role === 'guest' && msg.c) {
           takeCfg(msg.c);
-          App.startMatch(msg.seeds);
+          App.startMatch(msg.seeds, FS.squadsOk(msg.squads) ? msg.squads : undefined);
         }
         break;
       case 's':
@@ -255,7 +372,7 @@
         if (N.role === 'host') App.togglePause();
         break;
       case 'rematch':
-        if (N.role === 'host' && App.state === 'result') App.startMatch();
+        if (N.role === 'host' && App.state === 'result') App.kick();
         break;
       case 'lost':
         if (App.state === 'online' && App.sub === 'join') {
@@ -299,7 +416,7 @@
       case 'setup': {
         if (!isGuest() && UI.hit('kick', x, y)) {
           FS.Audio.sfx('ok');
-          App.startMatch();
+          App.kick();
           break;
         }
         if (UI.hit('back', x, y)) {
@@ -313,6 +430,17 @@
         if (!rowOk(i)) break;
         App.row = i;
         change(x < r.x + r.w * 0.35 ? -1 : 1);
+        break;
+      }
+      case 'draft': {
+        const h = D.hit(App.draft, x, y);
+        if (!h) break;
+        if (h.back) draftBack();
+        else if (h.pick !== undefined) draftPick(h.pick);
+        else {
+          App.draft.sel = h.sel;
+          FS.Audio.sfx('menu');
+        }
         break;
       }
       case 'online':
@@ -402,8 +530,11 @@
           App.toTitle();
         } else if (M.ok && !isGuest()) {
           FS.Audio.sfx('ok');
-          App.startMatch();
+          App.kick();
         }
+        break;
+      case 'draft':
+        draftStep(M, dt);
         break;
       case 'online':
         if (M.back) {
@@ -478,6 +609,7 @@
       const def = !mine || m.ball.owner !== mine;
       if (def !== defCls) document.body.classList.toggle('def', (defCls = def));
     }
+    FS.StarFX.button(want === 'match play' ? App.match : null, App.match.net ? App.match.net.side : 0);
     ctx.setTransform(App.k, 0, 0, App.k, 0, 0);
     switch (App.state) {
       case 'title':
@@ -486,6 +618,10 @@
         break;
       case 'setup':
         UI.setup(ctx, App);
+        if (N.status === 'connected' && N.stalled) UI.netNote(ctx, 'NO SIGNAL FROM YOUR FRIEND');
+        break;
+      case 'draft':
+        D.draw(ctx, App.draft, App.draftView());
         if (N.status === 'connected' && N.stalled) UI.netNote(ctx, 'NO SIGNAL FROM YOUR FRIEND');
         break;
       case 'online':

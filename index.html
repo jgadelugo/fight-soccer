@@ -65,6 +65,10 @@
   #bPass { width: 19vmin; height: 19vmin; right: calc(env(safe-area-inset-right) + 28vmin); bottom: calc(env(safe-area-inset-bottom) + 3vmin); background: #5cc8ff; }
   #bPunch { width: 19vmin; height: 19vmin; right: calc(env(safe-area-inset-right) + 3vmin); bottom: calc(env(safe-area-inset-bottom) + 29vmin); background: #ff5a4a; }
   #bJump { width: 19vmin; height: 19vmin; right: calc(env(safe-area-inset-right) + 4vmin); bottom: calc(env(safe-area-inset-bottom) + 50vmin); background: #6dfc9a; }
+  /* Star draft: SKILL glows when it would fire the special move. */
+  body:not(.starup) .tbtn .st, body.starup .tbtn .sk { display: none; }
+  body.starup #bJump { background: #ffe94a; opacity: 1; animation: starup 0.5s infinite alternate; }
+  @keyframes starup { from { box-shadow: 0 0 1vmin #ffe94a; } to { box-shadow: 0 0 6vmin 2vmin #ff9a1f; } }
   #pauseBtn {
     position: fixed; left: calc(env(safe-area-inset-left) + 1.5vmin); top: calc(env(safe-area-inset-top) + 1.5vmin);
     width: 11vmin; height: 11vmin; border-radius: 2.5vmin; align-items: center; justify-content: center;
@@ -87,7 +91,7 @@
   <div id="stickZone"></div>
   <div id="stick"><div id="knob"></div></div>
   <div class="tbtn" id="bPunch" data-k="punch"><span>🥊</span>PUNCH</div>
-  <div class="tbtn" id="bJump" data-k="jump"><span>🌈</span>SKILL</div>
+  <div class="tbtn" id="bJump" data-k="jump"><span>🌈</span><i class="sk">SKILL</i><i class="st">STAR!</i></div>
   <div class="tbtn" id="bPass" data-k="pass"><i class="att">PASS</i><i class="def">SWITCH</i></div>
   <div class="tbtn" id="bShoot" data-k="shoot"><span>⚽</span><i class="att">SHOOT</i><i class="def">TACKLE</i></div>
 </div>
@@ -103,10 +107,13 @@
 <script src="js/data.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/game.js"></script>
+<script src="js/stars.js"></script>
 <script src="js/net.js"></script>
 <script src="js/venues.js"></script>
 <script src="js/render.js"></script>
+<script src="js/starfx.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/draft.js"></script>
 <script src="js/touch.js"></script>
 <script src="js/main.js"></script>
 </body>

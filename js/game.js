@@ -16,8 +16,9 @@
   const RED_TIME = 25; // seconds for a second yellow
   const PUNCH_TIME = 0.36;
   // Skill moves (the SKILL button). 1-3 need the ball and beat slide tackles; 4 is a flip jump.
-  const TRICK = { RAINBOW: 1, ROULETTE: 2, ELASTICO: 3, FLIP: 4 };
-  const TRICK_TIME = [0, 0.6, 0.5, 0.42, 0.72];
+  const TRICK = { RAINBOW: 1, ROULETTE: 2, ELASTICO: 3, FLIP: 4, SPECIAL: 5 }; // 5: winding up a star shot (js/stars.js)
+  const TRICK_TIME = [0, 0.6, 0.5, 0.42, 0.72, 0.55];
+  const NO_PERK = {}; // what a drafted star is always good at; empty for everyone else
   const TRICK_NAME = ['', 'RAINBOW!', 'ROULETTE!', 'ELASTICO!', ''];
   const TRICK_COLOR = ['', '#ff7ad9', '#7fe9ff', '#ffe94a', ''];
 
@@ -97,11 +98,15 @@
       const ids = o.teams || [0, 1];
       const humans = o.humans || [null, null];
       this.teams = [0, 1].map((i) => ({ idx: i, def: FS.TEAMS[ids[i]], human: humans[i], ctrl: null, ctrlAt: -1, chaser: null, swapAt: -9, swapSeen: [] }));
+      // squads: two lists of drafted stars (indexes into FS.STARS), or nothing for the crews.
+      this.stars = !!o.squads;
+      if (this.stars) this.teams.forEach((t, i) => (t.def = FS.starTeam(t.def, o.squads[i])));
+      this.meter = [0, 0]; // star meter, per team
       this.players = [];
       for (let t = 0; t < 2; t++) for (let s = 0; s < 4; s++) this.players.push(this.makePlayer(t, s));
       this.ball = {
         x: W / 2, y: H / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: null, lastTeam: 0, lastKicker: null, passTo: null,
-        shot: false, fire: false, chicken: 0, chT: 0, squirmT: 1, spin: 0, kickId: 0, lob: -1, inNet: null,
+        shot: false, fire: false, chicken: 0, chT: 0, squirmT: 1, spin: 0, kickId: 0, lob: -1, special: -1, specialName: '', curve: null, inNet: null,
       };
       this.duration = o.duration || 150;
       this.clock = this.duration;
@@ -133,15 +138,18 @@
       const pd = this.teams[t].def.players[s];
       const dir = t === 0 ? 1 : -1;
       return {
-        team: t, slot: SLOTS[s], role: s === 0 ? 'gk' : s === 1 ? 'def' : 'fwd', name: pd.n, num: [1, 4, 10, 7][s], look: pd, seed: Math.random() * 10,
+        team: t, slot: SLOTS[s], role: s === 0 ? 'gk' : s === 1 ? 'def' : 'fwd', name: pd.n, num: pd.num || [1, 4, 10, 7][s], perk: pd.perk || NO_PERK, sig: pd.sig || null, cdSig: 0, fooled: 0, homing: null, look: pd, seed: Math.random() * 10,
         x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, dir, faceX: dir, faceY: 0, ix: 0, iy: 0, sprint: false,
         state: 'free', st: 0, anim: 0, moving: false, stamina: 1, tired: false, yellow: 0, binT: 0, binMax: 1,
         cdPunch: 0, cdSlide: 0, noBallT: 0, charging: false, charge: 0, aim: 0, hit: false, frozen: 0, holdT: 0, carryT: 0,
         trick: 0, trT: 0, trX: 0, trY: 0, trS: 1, cdTrick: 0, dizzy: 0,
-        eff: { turbo: 0, giant: 0, fuego: 0, fist: 0 },
+        eff: { turbo: 0, giant: 0, fuego: 0, fist: 0, star: 0 },
         ai: { t: 0, react: 0, seen: 0, shotId: -1, caught: false, hold: 0, aim: 0 },
       };
     }
+
+    // Fills a team's star meter. js/stars.js puts the real one here; the crews have none.
+    fill() {}
 
     // ------------------------------------------------------------ helpers
     goal(side) {
@@ -265,6 +273,7 @@
             }
           }
         }
+        if (this.stars) this.trickle(dt);
         this.stepItems(dt);
         for (let i = 0; i < 2; i++) if (this.bigGoal[i] > 0) this.bigGoal[i] -= dt;
       } else {
@@ -406,7 +415,7 @@
       p.ix = inp.mx;
       p.iy = inp.my;
       p.sprint = inp.sprint;
-      if (inp.jumpP) this.startTrick(p, inp.mx, inp.my);
+      if (inp.jumpP && !(this.stars && this.signature(p, inp.mx, inp.my))) this.startTrick(p, inp.mx, inp.my);
       if (p.trick && p.trick !== TRICK.FLIP) return; // busy showing off
       if (b.owner === p) {
         if (inp.shootP && !p.charging) {
@@ -458,7 +467,7 @@
       if (b.owner !== p || p.role === 'gk') {
         p.trick = TRICK.FLIP;
         p.trT = 0;
-        p.vz = 540;
+        p.vz = 540 * (p.perk.leap || 1);
         FS.Audio.sfx('jump');
         return true;
       }
@@ -479,7 +488,7 @@
       p.trX = dx;
       p.trY = dy;
       p.trS = dy < 0 || (dy === 0 && p.y > H / 2) ? -1 : 1;
-      p.cdTrick = TRICK_TIME[k] + 0.9;
+      p.cdTrick = TRICK_TIME[k] + 0.9 * (p.perk.quick || 1);
       p.charging = false;
       p.stamina = Math.max(0, p.stamina - 0.15);
       this.say(TRICK_NAME[k], p.x, p.y, 104, TRICK_COLOR[k], 30);
@@ -501,9 +510,14 @@
       this.say('OLÉ!', p.x, p.y, 136, '#ffffff', 34);
       this.excite = 1;
       this.stats[p.team].skills++;
+      this.fill(p.team, 'skill');
     }
 
     stepTrick(p, dt) {
+      if (p.trick === TRICK.SPECIAL) {
+        this.stepWindup(p, dt);
+        return;
+      }
       p.trT += dt;
       if (p.trick === TRICK.FLIP) {
         if (p.state !== 'free' || (p.z <= 0 && p.trT > 0.1)) p.trick = 0;
@@ -523,6 +537,10 @@
 
     // Where the ball is while its owner does a trick.
     trickBall(o, b) {
+      if (o.trick === TRICK.SPECIAL) {
+        this.windupBall(o, b);
+        return;
+      }
       const u = clamp(o.trT / TRICK_TIME[o.trick], 0, 1);
       if (o.trick === TRICK.RAINBOW) {
         // Heel it up behind, over the head, down in front.
@@ -546,7 +564,13 @@
       const b = this.ball;
       if (b.owner || p.noBallT > 0) return false;
       const zr = b.z - p.z;
-      return b.z > 16 && zr > -8 && zr < 100 && hyp(b.x - p.x, b.y - p.y) < 40;
+      return b.z > 16 && zr > -8 && zr < (p.perk.leap ? 130 : 100) && hyp(b.x - p.x, b.y - p.y) < 40;
+    }
+
+    // Where the green starts and ends on this player's power bar.
+    zone(p) {
+      const w = p.perk.sweet || 0;
+      return { lo: SHOT.lo - w, hi: SHOT.hi + w * 0.5 };
     }
 
     startCharge(p) {
@@ -569,8 +593,9 @@
       const g = this.goal(side);
       const fire = p.eff.fuego > 0;
       power = clamp(power, 0, 1);
-      const over = strike ? 0 : clamp((power - SHOT.hi) / (1 - SHOT.hi), 0, 1);
-      const sweet = !strike && power >= SHOT.lo && !over;
+      const zone = this.zone(p);
+      const over = strike ? 0 : clamp((power - zone.hi) / (1 - zone.hi), 0, 1);
+      const sweet = !strike && power >= zone.lo && !over;
       const chip = !strike && !fire && power < SHOT.chip;
       let ty;
       if (strike) {
@@ -580,7 +605,7 @@
       } else {
         ty = this.aimY(p, aim);
       }
-      ty += rand(-1, 1) * err * (sweet ? 0.4 : 1);
+      ty += rand(-1, 1) * err * (sweet || (strike && p.perk.volley) ? 0.4 : 1);
       // Overcharged: over the bar from range, or past the post on the side aimed at.
       const high = over > 0 && Math.abs(g.x - p.x) > 200 && Math.random() < 0.5;
       if (over > 0 && !high) {
@@ -597,6 +622,7 @@
       const d = hyp(dx, dy) || 1;
       let sp = strike ? lerp(650, 980, power) * 1.1 : lerp(620, 960, Math.min(1, power / SHOT.lo));
       if (sweet) sp = 1120;
+      sp *= (strike ? p.perk.volley : p.perk.power) || 1;
       if (fire) {
         sp = 1300;
         p.eff.fuego = 0;
@@ -618,6 +644,7 @@
       b.owner = null; b.shot = true; b.fire = fire; b.passTo = null;
       b.lastTeam = p.team; b.lastKicker = p; b.kickId++;
       if (chip) b.lob = b.kickId;
+      if (p.eff.star > 0) this.markSpecial(p); // scored in the middle of a special
       p.noBallT = 0.35; p.state = 'kick'; p.st = 0.22; p.charging = false; p.charge = 0;
       p.dir = p.faceX = g.x > p.x ? 1 : -1; p.faceY = 0;
       this.stats[p.team].shots++;
@@ -660,7 +687,7 @@
       const dx = tx - b.x;
       const dy = ty - b.y;
       const d = hyp(dx, dy) || 1;
-      const sp = clamp(430 + d * 0.45, 470, 720);
+      const sp = clamp(430 + d * 0.45, 470, 720) * (p.perk.pass || 1);
       b.vx = (dx / d) * sp;
       b.vy = (dy / d) * sp;
       b.z = Math.max(b.z, 0);
@@ -711,7 +738,8 @@
       dx /= d;
       dy /= d;
       p.state = 'slide'; p.st = 0.46; p.hit = false; p.cdSlide = 1.1;
-      p.vx = dx * 440; p.vy = dy * 440 * 0.82;
+      const go = 440 * (p.perk.slide || 1);
+      p.vx = dx * go; p.vy = dy * go * 0.82;
       p.faceX = dx; p.faceY = dy;
       if (Math.abs(dx) > 0.15) p.dir = dx > 0 ? 1 : -1;
       FS.Audio.sfx('tackle');
@@ -722,9 +750,13 @@
       const b = this.ball;
       const o = b.owner;
       if (!o || o.team === p.team || o.role === 'gk' || o.z > 22) return;
-      if (hyp(o.x - p.x, o.y - p.y) > 30) return;
+      if (hyp(o.x - p.x, o.y - p.y) > 30 * (o.perk.glue ? 0.85 : 1)) return;
       p.hit = true;
-      if (o.trick && o.trick !== TRICK.FLIP) {
+      if (o.perk.tough && o.eff.star <= 0 && !o.trick && Math.random() < o.perk.tough) {
+        this.say('NOPE!', o.x, o.y, 100, '#ffffff', 28); // rides the tackle
+        return;
+      }
+      if (o.eff.star > 0 || (o.trick && o.trick !== TRICK.FLIP)) {
         // Skilled past: the tackler slides through thin air.
         p.dizzy = 0.8;
         this.puff('star', p.x, p.y, 60, 3, '#ffe94a');
@@ -742,6 +774,7 @@
       b.lastTeam = p.team;
       o.noBallT = 1;
       this.stats[p.team].steals++;
+      this.fill(p.team, 'steal');
       this.say('ROBO!', o.x, o.y, 80, '#ffffff', 30);
       this.shake = Math.max(this.shake, 4);
     }
@@ -805,7 +838,9 @@
         p.stamina = Math.min(1, p.stamina + dt / 4.5);
         if (p.tired && p.stamina > 0.3) p.tired = false;
       }
-      if (this.ball.owner === p) sp *= 0.9;
+      if (this.ball.owner === p && !p.perk.glue) sp *= 0.9;
+      sp *= p.perk.speed || 1;
+      if (p.eff.star > 0) sp *= p.sig.boost || 1;
       if (p.charging) sp *= 0.7;
       if (p.trick && p.trick !== TRICK.FLIP) sp *= 1.6;
       if (p.dizzy > 0) sp *= 0.3;
@@ -843,6 +878,15 @@
           if (team.ctrlAt !== this.time) this.controlHuman(p, FS.Input.p[team.human], dt);
         } else if (p.role === 'gk') this.aiKeeper(p, dt);
         else this.aiOutfield(p, dt);
+      }
+      if (this.stars) {
+        if (p.fooled > 0) {
+          // Sent the wrong way by a no-look.
+          p.ix = -p.ix;
+          p.iy = -p.iy;
+        }
+        this.stepStar(p, dt);
+        if (this.fight) return;
       }
       if (this.ball.owner !== p) p.charging = false;
       if (p.trick) this.stepTrick(p, dt);
@@ -1012,6 +1056,7 @@
       const cpu = team.human === null;
       const D = cpu && !this.attract ? this.diff : DIFF.normal;
       p.ai.t -= dt;
+      if (this.stars && cpu && this.aiSignature(p, dt)) return;
       if (b.owner === p) {
         this.aiCarrier(p, dt, D);
         return;
@@ -1165,10 +1210,13 @@
         if (t > 0 && t < (lob ? 1.6 : 1)) {
           if (p.ai.shotId !== b.kickId) {
             p.ai.shotId = b.kickId;
-            const read = Math.random() < kd.read + (lob ? 0.35 : 0); // sometimes he guesses right
+            const read = Math.random() < kd.read + (p.perk.read || 0) + (lob ? 0.35 - (b.lastKicker.perk.chip || 0) : 0); // sometimes he guesses right
             p.ai.react = rand(kd.react[0], kd.react[1]) * (read ? 0.15 : 1);
             p.ai.caught = !read && Math.abs(p.x - g.x) > 44;
             p.ai.seen = 0;
+            if (this.stars) this.keeperSignature(p);
+            if (p.eff.star > 0) p.ai.react = 0;
+            else if (this.stars && this.isSpecial()) p.ai.react += 0.12; // nobody sees those coming
           }
           p.ai.seen += dt;
           if (p.ai.seen >= p.ai.react) {
@@ -1184,7 +1232,8 @@
             } else if (yC > g.y0 - 45 && yC < g.y1 + 45) {
               if (t < 0.32 && (Math.abs(dy) > 20 || zC > 75) && p.z <= 0) {
                 p.state = 'dive'; p.st = 0.5; p.vx = 0;
-                p.vy = clamp(dy / Math.max(t, 0.1), -kd.dive, kd.dive);
+                const reachV = kd.dive * (p.eff.star > 0 ? 1.8 : 1);
+                p.vy = clamp(dy / Math.max(t, 0.1), -reachV, reachV);
                 p.vz = zC > 50 ? 400 : 170;
                 p.faceY = dy > 0 ? 1 : -1;
                 FS.Audio.sfx('whoosh');
@@ -1210,7 +1259,7 @@
       // corners better and leaves room for a chip.
       const o = b.owner;
       const near = o && o.team !== p.team ? clamp((490 - Math.abs(o.x - g.x)) / 200, 0, 1) : 0;
-      const tx = g.x + out * (26 + 36 * near);
+      const tx = g.x + out * (26 + (36 + (p.perk.out || 0)) * near);
       const ty = clamp(g.cy + (b.y - g.cy) * 0.45, g.y0 + 18, g.y1 - 18);
       this.moveTo(p, tx, ty, false);
     }
@@ -1218,6 +1267,8 @@
     // ------------------------------------------------------------ ball
     give(p) {
       const b = this.ball;
+      if (b.passTo === p && b.lastKicker !== p) this.fill(p.team, 'pass');
+      b.special = -1;
       b.owner = p; b.shot = false; b.fire = false; b.passTo = null;
       b.lastTeam = p.team; b.lastKicker = p; b.vz = 0;
       b.squirmT = rand(0.8, 1.5);
@@ -1232,8 +1283,14 @@
       this.score[team]++;
       const k = b.lastKicker;
       this.goalInfo = { team, name: k ? k.name : '', own: !!k && k.team !== team };
+      // Scored with a star's special move: the big show.
+      const star = this.stars && k && k.team === team && (this.isSpecial() || (b.owner === k && k.eff.star > 0));
+      this.fill(team, 'goal');
+      this.fill(side, 'against');
+      this.goalInfo.star = star ? k.sig.name : '';
+      this.goalInfo.len = star ? 5.4 : 3.4;
       this.phase = 'goal';
-      this.phaseT = 3.4;
+      this.phaseT = this.goalInfo.len;
       this.slow = 0.5;
       this.shake = 14;
       this.excite = 1;
@@ -1325,6 +1382,7 @@
       }
 
       // Free flight.
+      if (b.curve) this.stepCurve(b, dt);
       b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
       if (b.z > 0 || b.vz > 0) b.vz -= BG * dt;
       if (b.z <= 0) {
@@ -1393,11 +1451,12 @@
         if (p.state === 'bin' || p.state === 'down' || p.state === 'punch' || p.state === 'celebrate') continue;
         if (p.noBallT > 0 || p.frozen > 0) continue;
         const gk = p.role === 'gk';
+        if (this.stars && !gk && b.shot && p.team !== b.lastTeam && this.isSpecial()) continue; // only a keeper stops a special
         const dive = p.state === 'dive';
         const dx = b.x - p.x;
         const dy = b.y - p.y;
         const d = hyp(dx, dy * 1.3);
-        const reach = (gk ? (dive ? 36 : 26) : 22) * (p.eff.giant > 0 ? 1.4 : 1);
+        const reach = (gk ? (dive ? 36 : 26) : 22) * (p.eff.giant > 0 ? 1.4 : 1) * (gk && p.eff.star > 0 ? 1.7 : 1);
         const zr = b.z - p.z;
         const top = gk ? (dive ? 62 : 98) : 80;
         if (d > reach || zr < -12 || zr > top) continue;
@@ -1414,6 +1473,11 @@
         if (gk) {
           if (b.lastTeam !== p.team && sp3 > 380) {
             this.stats[p.team].saves++;
+            this.fill(p.team, 'save');
+            if (this.stars && this.scorpion(p)) {
+              FS.Audio.sfx('save');
+              break;
+            }
             if (Math.random() < clamp(1.22 - sp3 / 1150, 0.2, 0.95)) {
               this.give(p);
               this.say('SAVE!', p.x, p.y, 100, '#ffffff', 30);
@@ -1437,7 +1501,10 @@
         else if (p.team === b.lastTeam) trap = sp3 < 780;
         else trap = sp3 < (p.state === 'slide' ? 700 : 600);
         if (trap) {
-          if (b.lastTeam !== p.team && b.lastKicker && sp3 > 300) this.stats[p.team].steals++;
+          if (b.lastTeam !== p.team && b.lastKicker && sp3 > 300) {
+            this.stats[p.team].steals++;
+            this.fill(p.team, 'steal');
+          }
           this.give(p);
           break;
         }
@@ -1617,6 +1684,7 @@
       f.loser = f.winner === f.a ? f.d : f.a;
       const w = f.winner;
       this.stats[w.team].fights++;
+      this.fill(w.team, 'fight');
       this.stats[w.team].yellow++;
       w.yellow++;
       // The bench holds two a side, so a team always keeps an outfield player.

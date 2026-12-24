@@ -8,7 +8,7 @@
 // run it headless.
 (function () {
   const FS = window.FS;
-  const VERSION = 5; // bump when the messages change
+  const VERSION = 6; // bump when the messages change
   const PREFIX = 'fight-soccer-v' + VERSION + '-';
   const SEND_EVERY = 1 / 30;
   // Keeping the two screens together. The guest reports the number of the last
@@ -111,14 +111,15 @@
         r2(p.stamina), p.yellow, r1(p.binT), r1(p.binMax), r2(p.charge), r2(p.frozen),
         r1(p.eff.turbo), r1(p.eff.giant), r1(p.eff.fuego), r1(p.eff.fist),
         p.trick, r2(p.trT), p.dizzy > 0 ? r1(p.dizzy) : 0,
-        p.charging ? r2(p.aim) : 0,
+        p.charging ? r2(p.aim) : 0, p.eff.star > 0 ? r1(p.eff.star) : 0, p.fooled > 0 ? r1(p.fooled) : 0,
       ]),
       b: [r1(b.x), r1(b.y), r1(b.z), Math.round(b.vx), b.fire ? 1 : 0, r2(b.chicken), r2(b.spin), idx(b.owner)],
       it: m.items.map((i) => [i.type, r1(i.x), r1(i.y), r1(i.z), r2(i.t)]),
       st: m.stats.map((q) => [q.shots, q.steals, q.fights, q.yellow, q.red, q.saves, q.skills]),
     };
     if (m.banner) s.bn = [m.banner.txt, m.banner.color, r2(m.banner.t), m.banner.dur, m.banner.team];
-    if (m.goalInfo) s.gi = [m.goalInfo.team, m.goalInfo.name, m.goalInfo.own ? 1 : 0];
+    if (m.goalInfo) s.gi = [m.goalInfo.team, m.goalInfo.name, m.goalInfo.own ? 1 : 0, m.goalInfo.star, m.goalInfo.len];
+    if (m.stars) s.mt = [r2(m.meter[0]), r2(m.meter[1])];
     if (f) {
       s.f = [
         idx(f.a), idx(f.d), r2(f.t), f.phase, r2(f.bar), idx(f.winner), idx(f.loser), f.red ? 1 : 0, f.binned ? 1 : 0,
@@ -264,6 +265,8 @@
       p.trT = a[19];
       p.dizzy = a[20];
       p.aim = a[21];
+      p.eff.star = a[22];
+      p.fooled = a[23];
     }
     // Your own marker follows your thumb at once, not a round trip later.
     const own = m.net && m.teams[m.net.side].ctrl;
@@ -281,8 +284,9 @@
       const q = s.st[t];
       m.stats[t] = { shots: q[0], steals: q[1], fights: q[2], yellow: q[3], red: q[4], saves: q[5], skills: q[6] };
     }
+    if (s.mt) m.meter = s.mt;
     m.banner = s.bn ? { txt: s.bn[0], color: s.bn[1], t: s.bn[2], dur: s.bn[3], team: s.bn[4] } : null;
-    m.goalInfo = s.gi ? { team: s.gi[0], name: s.gi[1], own: !!s.gi[2] } : null;
+    m.goalInfo = s.gi ? { team: s.gi[0], name: s.gi[1], own: !!s.gi[2], star: s.gi[3], len: s.gi[4] } : null;
     if (s.f) {
       const f = s.f;
       m.fight = {

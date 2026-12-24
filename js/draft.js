@@ -1,0 +1,278 @@
+'use strict';
+// Fight Soccer — the star draft: both teams pick from one pool, player 2 (the
+// joiner online, the CPU against one player) first. The host owns the draft; a
+// joiner sends the pick and draws what the host sends back.
+(function () {
+  const FS = window.FS;
+  const D = (FS.Draft = {});
+  // Who picks, in order. Second place gets two in a row, and so on back.
+  const ORDER = [1, 0, 0, 1, 1, 0, 0, 1];
+  const CLOCK = 15; // seconds a pick
+  const REVEAL = 1.1; // the picked card shows off before the next pick
+  const FINAL = 2.8; // both squads line up before kick-off
+  D.ORDER = ORDER;
+
+  D.fresh = function () {
+    return { turn: 0, squads: [[null, null, null, null], [null, null, null, null]], left: CLOCK, hold: 0, last: null, think: 1.4, sel: 4, t: 0 };
+  };
+  D.over = (d) => d.turn >= ORDER.length;
+  D.side = (d) => (D.over(d) ? -1 : ORDER[d.turn]);
+  D.owner = (d, i) => (d.squads[0].includes(i) ? 0 : d.squads[1].includes(i) ? 1 : -1);
+  const slotFor = (d, team, i) => FS.SQUAD.findIndex((pos, s) => pos === FS.STARS[i].pos && d.squads[team][s] === null);
+  D.can = function (d, i) {
+    const t = D.side(d);
+    return t >= 0 && d.hold <= 0 && !!FS.STARS[i] && D.owner(d, i) < 0 && slotFor(d, t, i) >= 0;
+  };
+  D.pick = function (d, i) {
+    if (!D.can(d, i)) return false;
+    const t = D.side(d);
+    d.squads[t][slotFor(d, t, i)] = i;
+    d.last = [t, i];
+    d.turn++;
+    d.left = CLOCK;
+    d.hold = D.over(d) ? FINAL : REVEAL;
+    d.think = FS.rand(0.9, 2);
+    return true;
+  };
+  D.any = function (d) {
+    return FS.pick(FS.STARS.map((s, i) => i).filter((i) => D.can(d, i)));
+  };
+  // Runs the clocks. cpu: the team the computer picks for, or -1.
+  // Returns true when someone was picked by the clock or the CPU.
+  D.step = function (d, dt, cpu) {
+    d.t += dt;
+    if (d.hold > 0) {
+      d.hold -= dt;
+      return false;
+    }
+    if (D.over(d)) return false;
+    if (D.side(d) === cpu) {
+      d.think -= dt;
+      return d.think <= 0 && D.pick(d, D.any(d));
+    }
+    d.left -= dt;
+    return d.left <= 0 && D.pick(d, D.any(d));
+  };
+  D.ready = (d) => D.over(d) && d.hold <= 0;
+
+  // What the joiner needs, and reading it back safely.
+  D.pack = (d) => ({ turn: d.turn, sq: d.squads, left: Math.ceil(d.left), hold: Math.round(d.hold * 100) / 100, last: d.last });
+  D.unpack = function (old, o) {
+    const ok = o && Number.isInteger(o.turn) && Array.isArray(o.sq) && o.sq.length === 2 && o.sq.every((s) => Array.isArray(s) && s.length === 4 && s.every((v) => v === null || !!FS.STARS[v]));
+    if (!ok) return old;
+    const d = old || D.fresh();
+    d.turn = FS.clamp(o.turn, 0, ORDER.length);
+    d.squads = o.sq;
+    d.left = +o.left || 0;
+    d.hold = +o.hold || 0;
+    d.last = Array.isArray(o.last) && FS.STARS[o.last[1]] ? o.last : null;
+    return d;
+  };
+
+  // ---------------------------------------------------------------- the screen
+  const COLS = 7;
+  const CARD = { x: 26, y: 98, w: 130, h: 212, gx: 8, gy: 10 };
+  const PICK = { x: 1000, y: 446, w: 254, h: 84 };
+  const BACK = { x: 318, y: 20, w: 100, h: 54 };
+  const TILES = FS.STARS.length + 1; // the last one is the mystery pick
+  const POS = { gk: ['KEEPER', '#ffb703'], def: ['DEFENDER', '#5cc8ff'], fwd: ['FORWARD', '#ff6b5a'] };
+  const box = (i) => [CARD.x + (i % COLS) * (CARD.w + CARD.gx), CARD.y + Math.floor(i / COLS) * (CARD.h + CARD.gy)];
+  const inside = (x, y, bx, by, w, h) => x >= bx && x <= bx + w && y >= by && y <= by + h;
+
+  // What a tap means: { back } to leave, { sel } to look at a card, { pick } to take one, or null.
+  D.hit = function (d, x, y) {
+    if (inside(x, y, BACK.x, BACK.y, BACK.w, BACK.h)) return { back: true };
+    if (inside(x, y, PICK.x, PICK.y, PICK.w, PICK.h)) return { pick: d.sel };
+    for (let i = 0; i < TILES; i++) {
+      const b = box(i);
+      if (inside(x, y, b[0], b[1], CARD.w, CARD.h)) return d.sel === i && i < TILES - 1 ? { pick: i } : { sel: i };
+    }
+    return null;
+  };
+  D.move = function (d, dx, dy) {
+    let i = d.sel + dx + dy * COLS;
+    if (i < 0) i += TILES;
+    if (i >= TILES) i -= TILES;
+    d.sel = i;
+  };
+  // The star a tile stands for: the mystery tile is a random free one.
+  D.star = (d, i) => (i === TILES - 1 ? D.any(d) : i);
+
+  function person(ctx, star, x, y, sc, def, pose, t) {
+    const R = FS.Render;
+    const gk = star.pos === 'gk';
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(sc, sc);
+    R.figure(ctx, { look: star, kit: R.kitOf({ role: gk ? 'gk' : '' }, def), pose, t, a: t * 6, seed: star.num, gk });
+    ctx.restore();
+  }
+  function lines(ctx, s, x, y, size, color, max, align) {
+    let line = '';
+    for (const w of s.split(' ')) {
+      if (line && (line + ' ' + w).length > max) {
+        FS.Render.txt(ctx, line, x, y, size, color, { stroke: false, align, font: 'Arial, sans-serif' });
+        y += size * 1.25;
+        line = w;
+      } else line = line ? line + ' ' + w : w;
+    }
+    FS.Render.txt(ctx, line, x, y, size, color, { stroke: false, align, font: 'Arial, sans-serif' });
+    return y + size * 1.25;
+  }
+
+  // o: { defs: the two crews, names: what to call the two sides, mine: the side(s)
+  // this device picks for, venue, touch }
+  D.draw = function (ctx, d, o) {
+    const R = FS.Render;
+    const txt = R.txt;
+    const rr = R.rr;
+    const t = d.t;
+    ctx.drawImage(FS.Venues.get(o.venue), 0, 0, FS.W, FS.H);
+    ctx.fillStyle = 'rgba(8,6,20,0.82)';
+    ctx.fillRect(0, 0, FS.W, FS.H);
+    const side = D.side(d);
+    const mine = side >= 0 && o.mine.includes(side);
+    txt(ctx, 'STAR DRAFT', 26, 48, 50, '#ffe600', { italic: true, align: 'left' });
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    rr(ctx, BACK.x, BACK.y, BACK.w, BACK.h, 10);
+    ctx.fill();
+    txt(ctx, '◀ BACK', BACK.x + BACK.w / 2, BACK.y + BACK.h / 2 + 1, 19, '#ffffff', { stroke: false });
+    if (side >= 0) {
+      const def = o.defs[side];
+      const c = R.ink(def.c1) === '#ffffff' ? def.c2 : def.c1;
+      txt(ctx, o.names[side] + (o.names[side] === 'YOU' ? ' PICK' : ' PICKS') + '  ·  ' + (d.turn + 1) + ' of ' + ORDER.length, 640, 34, 32, c, { italic: true });
+      txt(ctx, mine ? (o.touch ? 'Tap a star, then DRAFT' : 'Arrows or WASD to look, ENTER to draft') : 'Look around while you wait', 640, 68, 16, 'rgba(255,255,255,0.75)', { stroke: false, font: 'Arial, sans-serif' });
+      const left = Math.max(0, Math.ceil(d.left));
+      if (o.names[side] !== 'CPU') txt(ctx, String(left), 1230, 48, 54, left <= 5 ? '#ff5a3c' : '#ffffff', { italic: true });
+    } else {
+      txt(ctx, 'THE SQUADS ARE SET', 640, 48, 40, '#ffffff', { italic: true });
+    }
+
+    for (let i = 0; i < TILES; i++) {
+      const [x, y] = box(i);
+      const s = FS.STARS[i];
+      const own = s ? D.owner(d, i) : -1;
+      const free = s ? own < 0 && (side < 0 || slotFor(d, side, i) >= 0) : side >= 0;
+      const sel = d.sel === i;
+      const col = s ? POS[s.pos][1] : '#c79bff';
+      ctx.globalAlpha = free ? 1 : own >= 0 ? 0.75 : 0.35;
+      ctx.fillStyle = own >= 0 ? '#15151f' : '#23233a';
+      rr(ctx, x, y, CARD.w, CARD.h, 12);
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = col;
+      ctx.fillRect(x, y, CARD.w, 26);
+      const gr = ctx.createRadialGradient(x + CARD.w / 2, y + 110, 5, x + CARD.w / 2, y + 110, 80);
+      gr.addColorStop(0, 'rgba(255,255,255,0.22)');
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gr;
+      ctx.fillRect(x, y + 26, CARD.w, 160);
+      ctx.restore();
+      txt(ctx, s ? POS[s.pos][0] : 'MYSTERY', x + CARD.w / 2, y + 14, 16, '#111111', { stroke: false });
+      if (s) {
+        person(ctx, s, x + CARD.w / 2, y + 168, 1.45, o.defs[own >= 0 ? own : side >= 0 ? side : 0], sel && own < 0 ? 'cheer' : 'idle', t);
+        const long = s.n.length > 10;
+        txt(ctx, s.n.toUpperCase(), x + CARD.w / 2, y + 193, long ? 18 : 23, '#ffffff', { stroke: false });
+      } else {
+        txt(ctx, '?', x + CARD.w / 2, y + 112, 110, '#c79bff', { italic: true });
+        txt(ctx, 'ANYONE', x + CARD.w / 2, y + 193, 22, '#ffffff', { stroke: false });
+      }
+      if (own >= 0) {
+        const def = o.defs[own];
+        ctx.save();
+        ctx.translate(x + CARD.w / 2, y + 100);
+        ctx.rotate(-0.22);
+        ctx.fillStyle = def.c1;
+        rr(ctx, -62, -17, 124, 34, 6);
+        ctx.fill();
+        txt(ctx, o.names[own] === 'YOU' ? 'YOURS' : o.names[own], 0, 1, 22, R.ink(def.c1), { stroke: false });
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = sel ? 5 : 2;
+      ctx.strokeStyle = sel ? (Math.floor(t * 6) % 2 ? '#ffffff' : '#ffe600') : 'rgba(0,0,0,0.6)';
+      rr(ctx, x, y, CARD.w, CARD.h, 12);
+      ctx.stroke();
+    }
+
+    // The card being looked at.
+    ctx.fillStyle = 'rgba(10,10,18,0.92)';
+    rr(ctx, 1000, 98, 254, 338, 12);
+    ctx.fill();
+    const s = FS.STARS[d.sel];
+    if (s) {
+      txt(ctx, s.n.toUpperCase(), 1127, 126, s.n.length > 10 ? 27 : 34, '#ffe600', { italic: true });
+      txt(ctx, POS[s.pos][0] + '  ·  ' + s.num, 1127, 156, 16, POS[s.pos][1], { stroke: false });
+      txt(ctx, 'ALWAYS', 1016, 190, 17, '#6dfc9a', { stroke: false, align: 'left' });
+      const y = lines(ctx, s.perkT, 1016, 213, 18, '#ffffff', 25, 'left');
+      txt(ctx, s.sig.when === 'auto' ? '★ BY HIMSELF' : '★ STAR METER FULL', 1016, y + 14, 17, '#ffe94a', { stroke: false, align: 'left' });
+      txt(ctx, s.sig.name, 1016, y + 42, 27, '#ffffff', { italic: true, align: 'left', lw: 5 });
+      lines(ctx, s.sig.tip, 1016, y + 70, 18, 'rgba(255,255,255,0.88)', 25, 'left');
+    } else {
+      txt(ctx, 'MYSTERY', 1127, 126, 34, '#c79bff', { italic: true });
+      lines(ctx, 'A surprise star from whoever is left. Feeling lucky?', 1016, 200, 19, '#ffffff', 24, 'left');
+    }
+    const okay = mine && d.hold <= 0 && (d.sel === TILES - 1 || D.can(d, d.sel));
+    ctx.fillStyle = okay ? '#ffe600' : '#34344a';
+    rr(ctx, PICK.x, PICK.y, PICK.w, PICK.h, 14);
+    ctx.fill();
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    const word = okay ? 'DRAFT!' : side < 0 ? 'READY' : !mine ? 'WAIT...' : d.hold > 0 ? '...' : D.owner(d, d.sel) >= 0 ? 'TAKEN' : 'SPOT FILLED';
+    txt(ctx, word, PICK.x + PICK.w / 2, PICK.y + PICK.h / 2 + 1, okay ? 44 : 28, okay ? '#111111' : 'rgba(255,255,255,0.55)', { italic: true, stroke: false });
+
+    // Both squads so far.
+    for (let k = 0; k < 2; k++) {
+      const def = o.defs[k];
+      const x = k === 0 ? 26 : 652;
+      ctx.fillStyle = side === k ? 'rgba(255,230,0,0.22)' : 'rgba(10,10,18,0.9)';
+      rr(ctx, x, 546, 602, 160, 12);
+      ctx.fill();
+      ctx.strokeStyle = side === k ? '#ffe600' : 'rgba(255,255,255,0.2)';
+      ctx.lineWidth = side === k ? 4 : 2;
+      ctx.stroke();
+      ctx.fillStyle = def.c1;
+      rr(ctx, x + 10, 556, 132, 140, 9);
+      ctx.fill();
+      txt(ctx, o.names[k], x + 76, 606, 30, R.ink(def.c1), { stroke: false });
+      txt(ctx, def.name, x + 76, 646, 17, R.ink(def.c1), { stroke: false });
+      for (let q = 0; q < 4; q++) {
+        const cx = x + 204 + q * 113;
+        const st = FS.STARS[d.squads[k][q]];
+        if (st) {
+          person(ctx, st, cx, 668, 1.05, def, side < 0 ? 'cheer' : 'idle', t);
+          txt(ctx, st.n, cx, 688, 17, '#ffffff', { stroke: false });
+        } else {
+          ctx.strokeStyle = POS[FS.SQUAD[q]][1];
+          ctx.setLineDash([7, 6]);
+          ctx.lineWidth = 2.5;
+          rr(ctx, cx - 40, 562, 80, 104, 10);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          txt(ctx, POS[FS.SQUAD[q]][0], cx, 688, 14, POS[FS.SQUAD[q]][1], { stroke: false });
+        }
+      }
+    }
+
+    // The reveal: the new signing fills the screen for a moment.
+    if (d.last && d.hold > 0 && !D.over(d)) {
+      const st = FS.STARS[d.last[1]];
+      const def = o.defs[d.last[0]];
+      const u = FS.clamp((REVEAL - d.hold) / 0.3, 0, 1);
+      const x = FS.lerp(d.last[0] ? 1500 : -300, 0, FS.easeOutCubic(u));
+      ctx.save();
+      ctx.translate(x, 0);
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(-300, 210, 1880, 260);
+      ctx.fillStyle = def.c1;
+      ctx.fillRect(-300, 218, 1880, 244);
+      const ic = R.ink(def.c1);
+      person(ctx, st, 330, 446, 2.6, Object.assign({}, def, { c1: ic === '#111111' ? '#1b1b26' : '#ffffff', c2: def.c1 }), 'cheer', t);
+      txt(ctx, st.n.toUpperCase(), 780, 312, st.n.length > 9 ? 88 : 112, '#ffffff', { italic: true, lw: 14, stroke: '#111111' });
+      txt(ctx, '★ ' + st.sig.name + ' ★', 780, 398, 36, '#ffe94a', { italic: true, lw: 7, stroke: '#111111' });
+      ctx.restore();
+    }
+  };
+})();

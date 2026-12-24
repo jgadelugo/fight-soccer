@@ -182,6 +182,16 @@
       ctx.beginPath();
       ctx.arc(hx - 1.5, hy - 3.5, 16, 0, TAU);
       ctx.fill();
+    } else if (hair === 'curls') {
+      for (const [cx, cy, r] of [[-12, 4, 6], [-13, -5, 7], [-9, -13, 7], [-1, -16, 7], [7, -13, 5]]) {
+        ctx.beginPath();
+        ctx.arc(hx + cx, hy + cy, r, 0, TAU);
+        ctx.fill();
+      }
+    } else if (hair === 'tail' || hair === 'pony') {
+      ctx.beginPath();
+      ctx.ellipse(hx - 14, hy + (hair === 'pony' ? 2 : 6), 5, hair === 'pony' ? 12 : 15, 0.35, 0, TAU);
+      ctx.fill();
     } else if (hair === 'long') {
       rr(ctx, hx - 14, hy - 8, 11, 28, 5);
       ctx.fill();
@@ -206,7 +216,14 @@
     ctx.strokeStyle = 'rgba(0,0,0,0.5)';
     ctx.lineWidth = 1.2;
     ctx.stroke();
-    if (hair !== 'bald' && hair !== 'afro') {
+    if (hair === 'ring') {
+      // Thinning on top: hair round the back only.
+      ctx.fillStyle = hc;
+      ctx.beginPath();
+      ctx.arc(hx, hy, hr + 0.7, Math.PI * 0.75, Math.PI * 1.28);
+      ctx.closePath();
+      ctx.fill();
+    } else if (hair !== 'bald' && hair !== 'afro') {
       ctx.fillStyle = hc;
       ctx.beginPath();
       ctx.arc(hx, hy, hr + 0.7, Math.PI * 0.92, Math.PI * 1.86);
@@ -234,7 +251,29 @@
       ctx.closePath();
       ctx.fill();
     }
-    if (hair === 'band') {
+    if (hair === 'quiff') {
+      ctx.fillStyle = hc;
+      ctx.beginPath();
+      ctx.ellipse(hx + 3, hy - 11.5, 8.5, 4.5, -0.35, 0, TAU);
+      ctx.fill();
+    }
+    if (hair === 'cap') {
+      ctx.fillStyle = hc;
+      ctx.fillRect(hx + 2, hy - 6.5, 16, 3.5);
+    }
+    if (f.look.beard || f.look.stache) {
+      ctx.fillStyle = f.look.beard || hc;
+      if (f.look.beard) {
+        ctx.beginPath();
+        ctx.arc(hx, hy, hr + 0.4, Math.PI * 0.1, Math.PI * 0.6);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        rr(ctx, hx + 3, hy + 3, 9, 3, 1.5);
+        ctx.fill();
+      }
+    }
+    if (hair === 'band' || hair === 'tail') {
       ctx.strokeStyle = kit.c2 === kit.c1 ? '#ffffff' : kit.c2;
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -280,7 +319,7 @@
       case 'kick': return 'kick';
       case 'celebrate': return 'cheer';
     }
-    if (p.trick) return ['', 'flick', 'spin', 'feint', 'tuck'][p.trick];
+    if (p.trick) return ['', 'flick', 'spin', 'feint', 'tuck', 'cheer'][p.trick];
     if (p.z > 4) return 'jump';
     if (p.charging) return 'charge';
     if (m.ball.owner === p && p.role === 'gk') return 'hold';
@@ -315,6 +354,7 @@
       ctx.fillStyle = gr;
       ctx.fillRect(g.x - 60 * s, fy - 100 * s, 120 * s, 110 * s);
     }
+    if (m.stars) FS.StarFX.aura(ctx, p, g.x, fy, s);
     const pose = poseOf(p, m);
     ctx.save();
     ctx.translate(g.x, fy);
@@ -354,7 +394,7 @@
       ctx.lineTo(g.x - 2 * s, fy - 52 * s);
       ctx.stroke();
     }
-    if (p.state === 'down' || p.dizzy > 0) {
+    if (p.state === 'down' || p.dizzy > 0 || p.fooled > 0) {
       for (let i = 0; i < 3; i++) {
         const a = m.time * 6 + (i * TAU) / 3;
         txt(ctx, '★', g.x + Math.cos(a) * 16 * s, fy - 30 * s + Math.sin(a) * 5 * s, 14 * s, '#ffe94a', { lw: 2 });
@@ -376,7 +416,7 @@
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      txt(ctx, m.net && m.net.side === team.idx ? 'YOU' : 'P' + (team.human + 1), g.x, top - 24 + bobY, 13, c, { lw: 3 });
+      txt(ctx, (m.net && m.net.side === team.idx ? 'YOU' : 'P' + (team.human + 1)) + (m.stars ? ' · ' + p.name : ''), g.x, top - 24 + bobY, 13, c, { lw: 3 });
       top -= 34;
     }
     if (p.yellow > 0) {
@@ -412,8 +452,9 @@
     const S = FS.Match.SHOT;
     const k = clamp(p.charge / S.time, 0, 1);
     const fire = p.eff.fuego > 0;
-    const over = k > S.hi;
-    const sweet = k >= S.lo && !over;
+    const Z = m.zone(p);
+    const over = k > Z.hi;
+    const sweet = k >= Z.lo && !over;
     const chip = k < S.chip && !fire;
     const col = over ? '#ff3b3b' : sweet ? '#3dff7c' : chip ? '#7fe9ff' : '#ffe600';
 
@@ -466,9 +507,9 @@
       ctx.fillRect(x0 + w * from, y0, w * (Math.min(k, to) - from), h);
     };
     if (!fire) zone(0, S.chip, '#1d3c48', '#7fe9ff');
-    zone(fire ? 0 : S.chip, S.lo, '#4a4310', '#ffe600');
-    zone(S.lo, S.hi, '#14803a', '#3dff7c');
-    zone(S.hi, 1, '#8c1720', '#ff3b3b');
+    zone(fire ? 0 : S.chip, Z.lo, '#4a4310', '#ffe600');
+    zone(Z.lo, Z.hi, '#14803a', '#3dff7c');
+    zone(Z.hi, 1, '#8c1720', '#ff3b3b');
     ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = '#0a0a12';
     ctx.lineWidth = 1.5;
@@ -802,10 +843,12 @@
     if (m.ball.chicken > 0) chips.push({ s: '🐔 CHICKEN ' + Math.ceil(m.ball.chicken) + 's', x: x + 295, c: '#ffffff' });
     for (const c of chips) {
       ctx.fillStyle = 'rgba(10,10,18,0.8)';
-      rr(ctx, c.x - 78, y + 62, 156, 24, 8);
+      const cy = y + (m.stars ? 90 : 62); // below the star meters
+      rr(ctx, c.x - 78, cy, 156, 24, 8);
       ctx.fill();
-      txt(ctx, c.s, c.x, y + 75, 14, c.c, { stroke: false, font: FONT + ', ' + EMOJI });
+      txt(ctx, c.s, c.x, cy + 13, 14, c.c, { stroke: false, font: FONT + ', ' + EMOJI });
     }
+    if (m.stars && !opts.attract) FS.StarFX.meters(ctx, m);
     if (m.banner) {
       const bn = m.banner;
       const k = Math.min(1, bn.t / 0.2);
@@ -886,8 +929,10 @@
       ctx.fill();
       txt(ctx, m.venue.name, 640, 218, 28, '#ffffff', { stroke: false });
       txt(ctx, m.venue.sub + ' · ' + m.venue.surface, 640, 244, 14, 'rgba(255,255,255,0.75)', { stroke: false, font: 'Arial, sans-serif' });
+    } else if (m.phase === 'goal' && m.goalInfo.star) {
+      FS.StarFX.title(ctx, m);
     } else if (m.phase === 'goal') {
-      const t = 3.4 - m.phaseT;
+      const t = m.goalInfo.len - m.phaseT;
       const def = m.teams[m.goalInfo.team].def;
       const sc = FS.easeOutBack(Math.min(1, t / 0.35)) * (1 + Math.sin(t * 10) * 0.03);
       ctx.save();
@@ -1315,6 +1360,7 @@
     drawTexts(ctx, m);
     ctx.restore();
 
+    if (m.stars) FS.StarFX.show(ctx, m);
     if (!opts.attract) drawPhase(ctx, m);
     if (m.fight) drawFight(ctx, m);
     else drawHUD(ctx, m, opts);
