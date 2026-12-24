@@ -214,7 +214,9 @@
     if (Math.floor(app.t * 2) % 2 === 0) txt(ctx, touch() ? 'TAP TO PLAY' : 'PRESS  ENTER', 640, 568, 46, '#ffe600', { italic: true });
     button(ctx, 'draft', touch() ? '$ CASH DRAFT $' : '$ CASH DRAFT $  ·  C', '#ffe600', '#111111', 26);
     button(ctx, 'practice', touch() ? 'PRACTICE' : 'PRACTICE  ·  T', '#6dfc9a', '#111111', 26);
-    button(ctx, 'online', touch() ? 'PLAY A FRIEND ONLINE' : 'PLAY A FRIEND ONLINE  ·  O', '#5cc8ff', '#111111', 26);
+    // A page from the family server plays in its room instead of over the internet.
+    const online = document.body.dataset.room === '1' ? 'PLAY TOGETHER' : 'PLAY A FRIEND ONLINE';
+    button(ctx, 'online', touch() ? online : online + '  ·  O', '#5cc8ff', '#111111', 26);
     txt(ctx, 'live CPU match playing behind this screen  ·  M to mute', 640, 696, 14, 'rgba(255,255,255,0.55)', { stroke: false, font: SANS });
   };
 
@@ -655,6 +657,7 @@
       txt(ctx, r[0], 640, y, 18, 'rgba(255,255,255,0.75)', { stroke: false, font: SANS });
       txt(ctx, String(m.stats[tr][r[1]]), 865, y, 26, '#ffffff', { stroke: false });
     });
+    if (FS.Lobby && FS.Room.on) return FS.Lobby.result(ctx);
     const kb = !touch();
     button(ctx, 'rematch', app.asked ? 'ASKED' + '.'.repeat(1 + (Math.floor(app.t * 2) % 3)) : kb ? 'REMATCH · ENTER' : 'REMATCH', '#ffe600', '#111111');
     button(ctx, 'menu', kb ? 'MENU · ESC' : 'MENU', '#2a2a3a', '#ffffff');

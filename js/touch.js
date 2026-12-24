@@ -31,7 +31,8 @@
   function fightTap(e) {
     const a = FS.App;
     const f = a && a.match && a.match.fight;
-    if (!f || f.kind === 'moves' || (e.target && e.target.id === 'pauseBtn')) return;
+    // Behind the family room's own menu a tap is for the menu, not the fight.
+    if (!f || a.menu || f.kind === 'moves' || (e.target && e.target.id === 'pauseBtn')) return;
     T.edge.jump = true;
     T.at = FS.stamp(e);
   }

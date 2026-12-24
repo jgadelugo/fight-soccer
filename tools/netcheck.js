@@ -159,7 +159,7 @@ function netFight(delay, off, style, trick) {
     now = step * STEP;
     while (toHost.length && toHost[0][0] <= now) {
       const h = JSON.parse(toHost.shift()[1]);
-      host.netTap(h.x, h.at, h.mv);
+      host.netTap(1, h.x, h.at, h.mv);
     }
     // Hold the match once, in the middle of the first exchange.
     if (trick === 'pause' && !paused && f.phase === 'duel' && f.rt > 0.3) {

@@ -97,6 +97,9 @@ console.log('half time:');
     if (q.phase === 'break' && q.brk === 'ht') {
       if (at < 0) {
         at = q.clock;
+        // He may have served his time by now, or lost the yellow to a red.
+        if (sinner.state !== 'bin') q.bin(sinner, 10);
+        sinner.yellow = 1;
         binBefore = sinner.binT;
       }
       for (const p of q.players) p.stamina = 0.2; // so the refill shows

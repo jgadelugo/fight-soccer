@@ -148,7 +148,8 @@
   }
 
   // o: { defs: the two crews, names: what to call the two sides, mine: the side(s)
-  // this device picks for, venue, touch }
+  // this device picks for, venue, touch }. The family room also says who picks
+  // (title), whether that is the computer (noClock) and what BACK does, if anything.
   D.draw = function (ctx, d, o) {
     const R = FS.Render;
     const txt = R.txt;
@@ -160,17 +161,21 @@
     const side = D.side(d);
     const mine = side >= 0 && o.mine.includes(side);
     txt(ctx, d.cash ? 'CASH DRAFT' : 'STAR DRAFT', 26, 48, 50, '#ffe600', { italic: true, align: 'left' });
-    ctx.fillStyle = 'rgba(255,255,255,0.14)';
-    rr(ctx, BACK.x, BACK.y, BACK.w, BACK.h, 10);
-    ctx.fill();
-    txt(ctx, '◀ BACK', BACK.x + BACK.w / 2, BACK.y + BACK.h / 2 + 1, 19, '#ffffff', { stroke: false });
+    const back = o.back === undefined ? '◀ BACK' : o.back;
+    if (back) {
+      ctx.fillStyle = 'rgba(255,255,255,0.14)';
+      rr(ctx, BACK.x, BACK.y, BACK.w, BACK.h, 10);
+      ctx.fill();
+      txt(ctx, back, BACK.x + BACK.w / 2, BACK.y + BACK.h / 2 + 1, 19, '#ffffff', { stroke: false });
+    }
     if (side >= 0) {
       const def = o.defs[side];
       const c = R.ink(def.c1) === '#ffffff' ? def.c2 : def.c1;
-      txt(ctx, o.names[side] + (o.names[side] === 'YOU' ? ' PICK' : ' PICKS') + '  ·  ' + (d.turn + 1) + ' of ' + ORDER.length, 640, 34, 32, c, { italic: true });
+      const who = o.title || o.names[side] + (o.names[side] === 'YOU' ? ' PICK' : ' PICKS');
+      txt(ctx, who + '  ·  ' + (d.turn + 1) + ' of ' + ORDER.length, 640, 34, 32, c, { italic: true });
       txt(ctx, mine ? (o.touch ? 'Tap a star, then DRAFT' : 'Arrows or WASD to look, ENTER to draft') : 'Look around while you wait', 640, 68, 16, 'rgba(255,255,255,0.75)', { stroke: false, font: 'Arial, sans-serif' });
       const left = Math.max(0, Math.ceil(d.left));
-      if (o.names[side] !== 'CPU') txt(ctx, String(left), 1230, 48, 54, left <= 5 ? '#ff5a3c' : '#ffffff', { italic: true });
+      if (o.names[side] !== 'CPU' && !o.noClock) txt(ctx, String(left), 1230, 48, 54, left <= 5 ? '#ff5a3c' : '#ffffff', { italic: true });
     } else {
       txt(ctx, 'THE SQUADS ARE SET', 640, 48, 40, '#ffffff', { italic: true });
     }

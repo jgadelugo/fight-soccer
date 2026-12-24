@@ -1,0 +1,39 @@
+'use strict';
+// Limits wrong room codes. A tunnel can make strangers and family look alike, so
+// there is a limit for each address and one for everybody, and neither is built
+// so that someone else's guessing easily shuts a clean address out. The code has
+// ten digits, so even at the ceiling all week a guesser has about 1 chance in 1,600.
+const MINUTE = 60;
+const MEMORY = 600; // seconds an address's wrong guess is remembered
+const EACH = 5; // wrong codes a minute from one address
+const CROWD = 200; // past this many in all, only addresses with a clean record are heard
+const CEILING = 600; // past this many, nobody new is heard until the minute has passed
+const MOST_ADDRESSES = 4000;
+
+class CodeGate {
+  constructor() {
+    this.all = []; // times of wrong codes from outside the home network
+    this.by = new Map(); // address -> times
+  }
+
+  // May this address try a code now? Home network addresses answer only for themselves.
+  open(addr, home, now) {
+    const mine = (this.by.get(addr) || []).filter((t) => now - t < MEMORY);
+    if (mine.filter((t) => now - t < MINUTE).length >= EACH) return false;
+    if (home) return true;
+    this.all = this.all.filter((t) => now - t < MINUTE);
+    if (this.all.length >= CEILING) return false;
+    return this.all.length < CROWD || mine.length === 0;
+  }
+
+  wrong(addr, home, now) {
+    const mine = (this.by.get(addr) || []).filter((t) => now - t < MEMORY).slice(-EACH);
+    mine.push(now);
+    this.by.delete(addr);
+    this.by.set(addr, mine);
+    if (this.by.size > MOST_ADDRESSES) this.by.delete(this.by.keys().next().value);
+    if (!home) this.all.push(now);
+  }
+}
+
+module.exports = { CodeGate };

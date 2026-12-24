@@ -13,6 +13,8 @@
   const G = 1500; // gravity on players
   const BG = 1150; // gravity on the ball
   const BIN_TIME = 15; // seconds the fight loser sits out
+  const CALL = 2; // seconds a "pass to me" stays up
+  const CALL_GAP = 1.5; // and how often the computer answers one
   const RED_TIME = 25; // seconds for a second yellow
   const PUNCH_TIME = 0.36;
   // Skill moves (the SKILL button). 1-3 need the ball and beat slide tackles; 4 is a flip jump.
@@ -106,8 +108,15 @@
       this.fightStyle = o.fightStyle === 'moves' ? 'moves' : 'timing';
       this.wideZones = !!o.wideZones;
       const ids = o.teams || [0, 1];
-      const humans = o.humans || [null, null];
-      this.teams = [0, 1].map((i) => ({ idx: i, def: FS.TEAMS[ids[i]], human: humans[i], ctrl: null, ctrlAt: -1, chaser: null, swapAt: -9, swapSeen: [] }));
+      this.makeSeats(o);
+      const humans = this.seated ? [0, 1].map((t) => (this.seats.some((s) => s.team === t) ? t : null)) : o.humans || [null, null];
+      this.teams = [0, 1].map((i) => ({ idx: i, def: FS.TEAMS[ids[i]], human: humans[i], chaser: null, throwAt: -1, callPassAt: -9 }));
+      // teams[t].ctrl is short for the team's first seat's player.
+      for (const team of this.teams) {
+        const first = this.seats.find((s) => s.team === team.idx);
+        Object.defineProperty(team, 'ctrl', { enumerable: true, get: () => (first ? first.ctrl : null), set: (p) => first && (first.ctrl = p) });
+      }
+      this.votes = new Set(); // seats that have pressed to skip the replay or card
       // squads: two lists of drafted stars (indexes into FS.STARS), or nothing for the crews.
       this.stars = !!o.squads;
       if (this.stars) this.teams.forEach((t, i) => (t.def = FS.starTeam(t.def, o.squads[i])));
@@ -181,6 +190,84 @@
     // Fills a team's star meter. js/stars.js puts the real one here; the crews have none.
     fill() {}
 
+    // ------------------------------------------------------------ seats
+    // One seat for each person (server/PROTOCOL.md). The old `humans` option
+    // makes one for each human, on this device's own controls.
+    makeSeats(o) {
+      this.seated = !!o.seats;
+      const list = o.seats
+        ? o.seats.map((s) => ({ team: s.team, name: s.name, col: s.col, inp: s.inp || FS.Input.blank(), remote: !!s.remote }))
+        : (o.humans || [null, null]).map((n, t) => (n === null ? null : { team: t, name: 'P' + (n + 1), col: n, inp: FS.Input.p[n], remote: false })).filter(Boolean);
+      this.seats = list.map((s, i) => ({ i, team: s.team, name: s.name, col: s.col, ctrl: null, inp: s.inp, remote: s.remote, away: false, callT: 0, idleAt: -1, ctrlAt: -1, swapAt: -9, swapSeen: [] }));
+    }
+
+    teamSeats(t) {
+      return this.seats.filter((s) => s.team === t);
+    }
+
+    // The person at player p, or null when the computer has him.
+    seatOf(p) {
+      if (p) for (const s of this.seats) if (s.ctrl === p && !s.away) return s;
+      return null;
+    }
+
+    // The present seat on team t closest to player p. waiting: a seat with no
+    // player comes before everyone, longest wait first (true), or after everyone (false).
+    nearestSeat(t, p, waiting) {
+      let best = null;
+      let bd = Infinity;
+      for (const s of this.seats) {
+        if (s.team !== t || s.away) continue;
+        const d = s.ctrl ? hyp(s.ctrl.x - p.x, s.ctrl.y - p.y) : waiting ? -1 - this.waited(s) : 1e9;
+        if (d < bd) {
+          bd = d;
+          best = s;
+        }
+      }
+      return best;
+    }
+
+    // How long this seat has had nobody to play.
+    waited(s) {
+      return s.idleAt < 0 ? 0 : this.time - s.idleAt;
+    }
+
+    // Do this seat's fight taps arrive through netTap? In the two-player mode
+    // (no `seats` option) that is whoever is not on this device's side.
+    isRemote(s) {
+      const n = this.net;
+      if (s.remote) return true;
+      if (!n) return false;
+      return this.seated ? s.i !== n.seat : s.team !== n.side;
+    }
+
+    // The computer takes over for a seat, or gives back.
+    setAway(i, on) {
+      const s = this.seats[i];
+      if (!s || s.away === !!on) return;
+      s.away = !!on;
+      s.callT = 0;
+      s.idleAt = -1;
+      this.votes.delete(i);
+      if (s.ctrl && s.ctrl.state === 'bin') s.ctrl = null;
+      // A half-filled power bar changes hands badly: it would shoot by itself.
+      if (s.ctrl) s.ctrl.charging = false;
+      if (s.away) {
+        // He keeps his player, but anyone who needs one may take him.
+        const f = this.fight;
+        if (f) f.seats = f.seats.map((k) => (k === i ? null : k)); // the computer taps until he is back
+      } else {
+        if (this.pens) {
+          // In a shootout only the runner is played.
+          if (s.ctrl !== this.pens.p) s.ctrl = null;
+          // The runner stays with whoever's turn it is, even while they are away.
+          if (s.team === this.pens.team && !this.seats.some((k) => k.ctrl === this.pens.p)) this.setCtrl(s, this.pens.p);
+        }
+        s.ctrlAt = this.time;
+      }
+      this.fixCtrl();
+    }
+
     // ------------------------------------------------------------ helpers
     goal(side) {
       const P = FS.PITCH;
@@ -242,6 +329,7 @@
         p.trick = 0; p.dizzy = 0;
         p.dir = p.faceX = p.team === 0 ? 1 : -1; p.faceY = 0;
       }
+      for (const s of this.seats) s.callT = 0;
       const mine = this.players.filter((p) => p.team === team && p.state !== 'bin');
       const k = mine.find((p) => p.role === 'fwd') || mine.find((p) => p.role === 'def') || mine[0];
       k.x = W / 2 - (team === 0 ? 14 : -14);
@@ -346,6 +434,7 @@
           // The match waits while every screen plays the goal back (js/replay.js).
           this.phase = 'replay';
           this.phaseT = REPLAY.len;
+          this.votes.clear();
         } else this.afterGoal();
       } else if (this.phase === 'fulltime' && this.phaseT <= 0) {
         this.done = true;
@@ -367,13 +456,26 @@
     stepReplay(dt) {
       this.phaseT -= dt;
       if (this.phaseT < REPLAY.len - REPLAY.grace) {
-        for (const team of this.teams) {
-          if (team.human === null) continue;
-          const inp = FS.Input.p[team.human];
-          if (inp.shootP || inp.passP || inp.punchP || inp.jumpP) this.phaseT = 0;
-        }
+        if (this.skipPressed()) this.phaseT = 0;
       }
       if (this.phaseT <= 0) this.afterGoal();
+    }
+
+    // Has enough of the room pressed a button to skip? With one or two people any
+    // press does; with more, over half of those present must have pressed.
+    skipPressed() {
+      let here = 0;
+      let pressed = false;
+      for (const s of this.seats) {
+        if (s.away) continue;
+        here++;
+        const i = s.inp;
+        if (i.shootP || i.passP || i.punchP || i.jumpP) {
+          pressed = true;
+          this.votes.add(s.i);
+        }
+      }
+      return here <= 2 ? pressed : this.votes.size * 2 > here;
     }
 
     skipReplay() {
@@ -469,60 +571,78 @@
     // ------------------------------------------------------------ control
     fixCtrl() {
       if (this.pens) return; // only the runner is controlled
-      const b = this.ball;
-      for (const team of this.teams) {
-        if (team.human === null) continue;
-        if (b.owner && b.owner.team === team.idx && b.owner.role !== 'gk' && team.ctrl !== b.owner) this.setCtrl(team, b.owner);
-        if (!team.ctrl || team.ctrl.state === 'bin') this.pickCtrl(team.idx, null);
+      const o = this.ball.owner;
+      if (o) this.takeBall(o, null);
+      // Whoever has waited longest gets the first free player.
+      const need = this.seats.filter((s) => !s.away && (!s.ctrl || s.ctrl.state === 'bin'));
+      need.sort((a, c) => this.waited(c) - this.waited(a));
+      for (const s of need) {
+        this.pickCtrl(s, null);
+        if (!s.ctrl && s.idleAt < 0) s.idleAt = this.time;
       }
     }
 
-    setCtrl(team, p) {
-      if (team.ctrl && team.ctrl !== p) {
-        team.ctrl.charging = false;
-        team.ctrlAt = this.time; // the new player ignores this step's key presses
-      }
-      team.ctrl = p;
+    // A computer player got the ball: a person takes him over, `from` (who
+    // passed it) if he can. A player someone else has is never taken.
+    takeBall(p, from) {
+      if (this.pens || p.role === 'gk' || this.seatOf(p)) return;
+      const s = from && from.team === p.team && !from.away ? from : this.nearestSeat(p.team, p, true);
+      if (s) this.setCtrl(s, p);
     }
 
-    pickCtrl(t, exclude) {
+    setCtrl(seat, p) {
+      if (seat.ctrl === p) return;
+      if (seat.ctrl) seat.ctrl.charging = false;
+      for (const s of this.seats) if (s.ctrl === p) s.ctrl = null; // only an away seat can have him
+      seat.ctrl = p;
+      seat.idleAt = -1;
+      seat.ctrlAt = this.time; // the new player ignores this step's key presses
+    }
+
+    pickCtrl(seat, exclude) {
       const b = this.ball;
       let best = null;
       let bd = 1e9;
       for (const p of this.players) {
-        if (p.team !== t || p.role === 'gk' || p.state === 'bin' || p === exclude) continue;
+        if (p.team !== seat.team || p.role === 'gk' || p.state === 'bin' || p === exclude) continue;
+        if (p !== seat.ctrl && this.seatOf(p)) continue;
         const d = hyp(p.x - b.x, p.y - b.y) + (p.state === 'down' ? 200 : 0);
         if (d < bd) {
           bd = d;
           best = p;
         }
       }
-      if (best) this.setCtrl(this.teams[t], best);
-      else if (this.teams[t].ctrl && this.teams[t].ctrl.state === 'bin') this.teams[t].ctrl = null;
+      if (best) this.setCtrl(seat, best);
+      else if (seat.ctrl && seat.ctrl.state === 'bin') seat.ctrl = null; // wait for one
     }
 
     // The switch button: nearest team-mate to the ball first; keep pressing to
-    // walk through the rest of the team.
-    swapCtrl(t) {
-      const team = this.teams[t];
+    // walk through the rest of the team. With every one of them taken it calls
+    // for the ball instead.
+    swapCtrl(seat) {
+      const t = seat.team;
       const b = this.ball;
-      if (this.time - team.swapAt > 1.2 || !team.swapSeen.length) {
+      if (this.time - seat.swapAt > 1.2 || !seat.swapSeen.length) {
         // A fresh press: line the team up nearest-first, the current player last.
         const dist = (p) => hyp(p.x - b.x, p.y - b.y) + (p.state === 'down' ? 200 : 0);
-        team.swapSeen = this.players
-          .filter((p) => p.team === t && p.role !== 'gk' && p !== team.ctrl)
+        seat.swapSeen = this.players
+          .filter((p) => p.team === t && p.role !== 'gk' && p !== seat.ctrl)
           .sort((p, q) => dist(p) - dist(q));
-        if (team.ctrl) team.swapSeen.push(team.ctrl);
+        if (seat.ctrl) seat.swapSeen.push(seat.ctrl);
       }
-      team.swapAt = this.time;
+      seat.swapAt = this.time;
       let best = null;
-      for (let i = 0; i < team.swapSeen.length && !best; i++) {
-        const p = team.swapSeen.shift();
-        team.swapSeen.push(p);
-        if (p.state !== 'bin' && p !== team.ctrl) best = p;
+      for (let i = 0; i < seat.swapSeen.length && !best; i++) {
+        const p = seat.swapSeen.shift();
+        seat.swapSeen.push(p);
+        if (p.state !== 'bin' && p !== seat.ctrl && !this.seatOf(p)) best = p;
       }
-      if (!best) return;
-      this.setCtrl(team, best);
+      if (!best) {
+        if (this.teamSeats(t).length > 1) seat.callT = this.time + CALL;
+        return;
+      }
+      seat.callT = 0;
+      this.setCtrl(seat, best);
       this.puff('spark', best.x, best.y, 96, 6, '#ffffff');
       FS.Audio.sfx('menu');
     }
@@ -534,7 +654,7 @@
         let bd = 1e9;
         for (const p of this.players) {
           if (p.team !== team.idx || p.role === 'gk' || p.state === 'bin' || p.state === 'down' || p.frozen > 0) continue;
-          if (team.human !== null && team.ctrl === p) continue;
+          if (team.human !== null && this.seatOf(p)) continue;
           const d = hyp(p.x - b.x, p.y - b.y);
           if (d < bd) {
             bd = d;
@@ -542,17 +662,23 @@
           }
         }
         // A human's teammates only press when the human is out of the play.
-        if (team.human !== null && best && team.ctrl) {
-          const c = team.ctrl;
-          const cd = hyp(c.x - b.x, c.y - b.y);
+        if (team.human !== null && best) {
+          // The person nearest the ball who is on his feet.
+          let cd = Infinity;
+          for (const s of this.seats) {
+            const c = s.ctrl;
+            if (s.team !== team.idx || s.away || !c || c.state === 'down' || c.frozen > 0) continue;
+            cd = Math.min(cd, hyp(c.x - b.x, c.y - b.y));
+          }
           const loose = !b.owner;
-          if (!((loose && bd < cd - 40) || (!loose && cd > 230) || c.state === 'down' || c.frozen > 0)) best = null;
+          if (cd < Infinity && !((loose && bd < cd - 40) || (!loose && cd > 230))) best = null;
         }
         team.chaser = best;
       }
     }
 
-    controlHuman(p, inp, dt) {
+    controlHuman(p, seat, dt) {
+      let inp = seat.inp;
       if (this.pens) inp = Object.assign({}, inp, { passP: false, punchP: false }); // nobody to pass to or hit
       const b = this.ball;
       p.ix = inp.mx;
@@ -585,7 +711,7 @@
           }
         } else if (inp.passP) {
           const m = this.passTarget(p, inp.mx, inp.my);
-          if (m) this.pass(p, m);
+          if (m) this.pass(p, m, seat);
         } else if (inp.punchP && p.cdPunch <= 0) {
           this.startPunch(p);
         }
@@ -596,7 +722,8 @@
           else if (p.cdSlide <= 0 && p.z <= 0) this.startSlide(p, inp.mx, inp.my);
         } else if (inp.passP) {
           const o = b.owner;
-          if (!(o && o.team === p.team && o.role === 'gk')) this.swapCtrl(p.team); // else it is the keeper's throw
+          // Else it is the keeper's throw, or he has just made it for somebody.
+          if (!(o && o.team === p.team && o.role === 'gk') && this.teams[p.team].throwAt !== this.time) this.swapCtrl(seat);
         } else if (inp.punchP && p.cdPunch <= 0) {
           this.startPunch(p);
         }
@@ -823,7 +950,9 @@
         const dx = m.x - p.x;
         const dy = m.y - p.y;
         const d = hyp(dx, dy) || 1;
-        const s = hasDir ? ((dx * mx + dy * my) / d) * 320 - d * 0.25 : -d * 0.4 + dx * dir * 0.5;
+        let s = hasDir ? ((dx * mx + dy * my) / d) * 320 - d * 0.25 : -d * 0.4 + dx * dir * 0.5;
+        const q = hasDir ? null : this.seatOf(m);
+        if (q && q.callT > this.time) s += 1e6; // somebody is asking for it
         if (s > bs) {
           bs = s;
           best = m;
@@ -832,7 +961,9 @@
       return best;
     }
 
-    pass(p, m) {
+    // by: the seat that pressed PASS, when it is not the one holding p.
+    pass(p, m, by) {
+      const from = by || this.seatOf(p);
       const b = this.ball;
       const tx = clamp(m.x + m.vx * 0.3, 12, W - 12);
       const ty = clamp(m.y + m.vy * 0.3, 12, H - 12);
@@ -846,9 +977,9 @@
       b.vz = d > 330 ? 0.5 * this.gB * (d / sp) : 70;
       b.owner = null; b.shot = false; b.fire = false; b.passTo = m;
       b.lastTeam = p.team; b.lastKicker = p; b.kickId++;
+      b.passSeat = from ? from.i : null; b.passKick = b.kickId;
       p.noBallT = 0.3; p.state = 'kick'; p.st = 0.16; p.charging = false;
-      const team = this.teams[p.team];
-      if (team.human !== null && m.role !== 'gk') this.setCtrl(team, m);
+      this.takeBall(m, from);
       FS.Audio.sfx('pass');
     }
 
@@ -890,13 +1021,14 @@
       return best;
     }
 
-    keeperThrow(p, mx, my) {
+    keeperThrow(p, mx, my, by) {
       const dir = p.team === 0 ? 1 : -1;
       const best = this.throwTarget(p, mx || 0, my || 0);
       if (best) {
-        this.pass(p, best);
+        this.pass(p, best, by);
         // The same key press must not also switch player.
-        this.teams[p.team].ctrlAt = this.time;
+        for (const s of this.teamSeats(p.team)) if (!by || s === by) s.ctrlAt = this.time;
+        this.teams[p.team].throwAt = this.time;
         return;
       }
       // Nobody to throw to: punt it upfield.
@@ -1058,9 +1190,10 @@
         return;
       }
       if (this.phase === 'play' && p.state === 'free') {
-        if (team.human !== null && team.ctrl === p) {
+        const seat = team.human !== null ? this.seatOf(p) : null;
+        if (seat) {
           // Skip the step control changed on, or the pass key would instantly switch back.
-          if (team.ctrlAt !== this.time) this.controlHuman(p, FS.Input.p[team.human], dt);
+          if (seat.ctrlAt !== this.time) this.controlHuman(p, seat, dt);
         } else if (p.dummy) {
           // A practice dummy stands there and takes it, then walks back to its spot.
           if (p.spot) this.moveTo(p, p.spot[0], p.spot[1], false);
@@ -1381,6 +1514,38 @@
       }
     }
 
+    // A computer player with the ball gives it to a person who is asking, if the
+    // way is reasonably clear.
+    passToCaller(p) {
+      const team = this.teams[p.team];
+      if (team.human === null || this.time - team.callPassAt < CALL_GAP) return false;
+      let best = null;
+      let bs = 40; // no nearer than this to anyone, at him or on the way
+      for (const s of this.seats) {
+        const m = s.ctrl;
+        if (s.team !== p.team || s.away || s.callT <= this.time || !m || m === p || m.state !== 'free' || m.frozen > 0) continue;
+        const dx = m.x - p.x;
+        const dy = m.y - p.y;
+        const len = dx * dx + dy * dy || 1;
+        if (len > 700 * 700) continue;
+        let room = 1e9;
+        for (const o of this.players) {
+          if (o.team === p.team || o.state === 'bin' || o.state === 'down') continue;
+          const t = clamp(((o.x - p.x) * dx + (o.y - p.y) * dy) / len, 0.15, 1);
+          room = Math.min(room, hyp(p.x + dx * t - o.x, p.y + dy * t - o.y));
+        }
+        if (room > bs) {
+          bs = room;
+          best = s;
+        }
+      }
+      if (!best) return false;
+      team.callPassAt = this.time;
+      this.pass(p, best.ctrl);
+      best.callT = 0;
+      return true;
+    }
+
     // How full the CPU means to fill the bar: the sweet spot with time on the
     // ball, a snap shot under pressure. Bad timing can take it into the red.
     aiHold(D, nd) {
@@ -1408,11 +1573,20 @@
           if (p.holdT > KEEPER.cpuWait) this.keeperThrow(p);
           return;
         }
-        // A player points the stick and presses pass. A press left over from
-        // defending does not count.
-        const inp = FS.Input.p[human];
-        if (inp.passP && p.holdT > KEEPER.early) this.keeperThrow(p, inp.mx, inp.my);
-        else if (p.holdT > KEEPER.wait) this.keeperThrow(p);
+        // A player points the stick and presses pass, first come first served. A
+        // press left over from defending does not count.
+        let here = false;
+        for (const s of this.seats) {
+          if (s.team !== p.team || s.away) continue;
+          here = true;
+          if (s.inp.passP && p.holdT > KEEPER.early) {
+            this.keeperThrow(p, s.inp.mx, s.inp.my, s);
+            return;
+          }
+        }
+        // Nobody has: after a moment he answers anyone who is calling for it.
+        if (p.holdT > KEEPER.cpuWait && this.passToCaller(p)) return;
+        if (p.holdT > (here ? KEEPER.wait : KEEPER.cpuWait)) this.keeperThrow(p);
         return;
       }
       // Incoming shot: read it after a short reaction delay, then shuffle or dive.
@@ -1482,14 +1656,16 @@
     give(p) {
       const b = this.ball;
       if (b.passTo === p && b.lastKicker !== p) this.fill(p.team, 'pass');
+      const from = b.passKick === b.kickId && b.passSeat !== null ? this.seats[b.passSeat] : null;
       b.special = -1;
       b.mega = 0;
       b.owner = p; b.shot = false; b.fire = false; b.passTo = null;
       b.lastTeam = p.team; b.lastKicker = p; b.vz = 0;
       b.squirmT = rand(0.8, 1.5);
       p.holdT = 0; p.carryT = 0; p.ai.t = rand(0.1, 0.3);
-      const team = this.teams[p.team];
-      if (team.human !== null && p.role !== 'gk') this.setCtrl(team, p);
+      this.takeBall(p, from);
+      const s = this.seatOf(p);
+      if (s) s.callT = 0;
     }
 
     scoreGoal(side) {
@@ -1606,7 +1782,7 @@
     pracBall() {
       if (!this.prac || this.fight) return false;
       const team = this.teams[0];
-      if (!team.ctrl || team.ctrl.state === 'bin') this.pickCtrl(0, null);
+      if (this.seats.length && (!team.ctrl || team.ctrl.state === 'bin')) this.pickCtrl(this.teamSeats(0)[0], null);
       const p = team.ctrl;
       if (!p) return false;
       const b = this.ball;
@@ -1975,8 +2151,12 @@
       if (b.owner === p) b.owner = null;
       p.state = 'bin'; p.binT = secs; p.binMax = secs;
       p.charging = false; p.frozen = 0; p.vx = p.vy = p.vz = 0; p.z = 0;
-      const team = this.teams[p.team];
-      if (team.ctrl === p) this.pickCtrl(p.team, p);
+      for (const s of this.seats) {
+        if (s.ctrl !== p) continue;
+        s.callT = 0;
+        if (s.away) s.ctrl = null;
+        else this.pickCtrl(s, p);
+      }
     }
 
     unbin(p) {
@@ -2016,7 +2196,13 @@
       }
       a.dir = d.x >= a.x ? 1 : -1;
       d.dir = -a.dir;
-      this.fight = { kind: this.fightStyle, a, d, t: 0, phase: 'intro', bar: clamp(bar, 0.1, 0.9), winner: null, loser: null, red: false, binned: true, pops: [], redo: 0 };
+      // Who taps for each fighter, settled now: his own person, else the nearest
+      // one on the team, else the computer (null).
+      const seats = [a, d].map((p) => {
+        const s = this.seatOf(p) || this.nearestSeat(p.team, p, false);
+        return s ? s.i : null;
+      });
+      this.fight = { kind: this.fightStyle, a, d, seats, who: seats, t: 0, phase: 'intro', bar: clamp(bar, 0.1, 0.9), winner: null, loser: null, red: false, binned: true, pops: [], redo: 0 };
       this.fightCount++;
       this.flash = 1;
       this.shake = 12;
@@ -2098,6 +2284,7 @@
     // 'moves' style the tap also picks punch, block or dodge.
     duelRound(n) {
       const f = this.fight;
+      f.seats = f.who.map((k) => (k === null || this.seats[k].away ? null : k)); // back from a short absence: he fights on
       f.round = n;
       f.id = ++this.duelIds; // online, a tap says which exchange it is for
       f.rt = -DUEL.ready; // seconds into the sweep
@@ -2107,15 +2294,21 @@
       f.green = r4(DUEL.green[n] * (this.wideZones ? DUEL.wide : 1));
       f.gold = r4(DUEL.gold[n] * (this.wideZones ? DUEL.wide : 1));
       f.res = null;
-      f.sides = [f.a, f.d].map((p) => {
+      f.sides = [f.a, f.d].map((p, i) => {
         const s = { at: null, move: null, grade: 0, off: 0, out: false, plan: null, pick: null };
-        if (this.teams[p.team].human === null) {
-          const aim = this.attract ? DIFF.normal.aim : this.diff.aim;
-          s.plan = r4(clamp(f.mid + gauss() * aim, 0.04, f.sweep)); // judged as it is sent
-          if (f.kind === 'moves') s.pick = Math.random() < this.diff.habit ? favMove(p) : pick(MOVES);
-        }
+        if (f.seats[i] === null) this.duelPlan(s, p);
         return s;
       });
+    }
+
+    // When the computer will tap for this fighter, and with what. It also covers
+    // for a person who has gone away, at the normal level.
+    duelPlan(s, p) {
+      const f = this.fight;
+      const D = this.teams[p.team].human === null ? this.diff : DIFF.normal;
+      const aim = this.attract ? DIFF.normal.aim : D.aim;
+      s.plan = r4(clamp(f.mid + gauss() * aim, 0.04, f.sweep)); // judged as it is sent
+      if (f.kind === 'moves') s.pick = Math.random() < D.habit ? favMove(p) : pick(MOVES);
     }
 
     updateDuel(dt) {
@@ -2129,22 +2322,24 @@
       }
       f.sides.forEach((s, i) => {
         if (s.at !== null || s.out) return;
-        const team = this.teams[(i ? f.d : f.a).team];
-        if (team.human === null) {
+        const seat = f.seats[i] === null ? null : this.seats[f.seats[i]];
+        if (!seat) {
+          if (s.plan === null) this.duelPlan(s, i ? f.d : f.a); // he left in the middle of it
           if (f.rt >= s.plan) this.duelTap(s, s.plan, s.pick);
           return;
         }
-        if (this.net && team.idx !== this.net.side) return; // their device says when they tapped: netTap
+        if (this.isRemote(seat)) return; // their device says when they tapped: netTap
         if (f.rt > f.sweep + DUEL.late) {
           s.out = true;
           return;
         }
-        const inp = FS.Input.p[team.human];
+        const inp = seat.inp;
         if (!(inp.shootP || inp.passP || inp.punchP || inp.jumpP)) return;
         const raw = f.rt + (inp.lead || 0);
         if (raw < 0) return; // before the marker moves: no harm done
-        FS.Input.learnTap(team.human, raw - f.mid);
-        this.duelTap(s, r4(Math.max(0, raw - FS.Input.tapFix(team.human))), moveOf(inp));
+        const dev = FS.Input.p.indexOf(inp); // the tap timing is learned per local device
+        if (dev >= 0) FS.Input.learnTap(dev, raw - f.mid);
+        this.duelTap(s, r4(Math.max(0, raw - (dev >= 0 ? FS.Input.tapFix(dev) : 0))), moveOf(inp));
       });
       f.rt += dt;
       const end = f.sweep + DUEL.late;
@@ -2164,12 +2359,13 @@
       if (f && f.phase === 'duel' && !f.res && f.rt > -DUEL.ready) this.duelRound(f.round);
     }
 
-    // Online host: the other player's device says when they tapped, on its own
+    // Online host: a remote seat's device says when they tapped, on its own
     // clock (null: they never did). Anything old, repeated or odd is ignored.
-    netTap(id, at, move) {
+    netTap(seat, id, at, move) {
       const f = this.fight;
       if (!f || f.phase !== 'duel' || f.res || id !== f.id) return;
-      const i = [f.a, f.d].findIndex((p) => this.teams[p.team].idx !== this.net.side);
+      const i = Number.isInteger(seat) ? f.seats.indexOf(seat) : -1;
+      if (i < 0 || !this.isRemote(this.seats[seat])) return;
       const s = f.sides[i];
       if (s.at !== null || s.out) return;
       if (typeof at !== 'number' || !(at >= 0 && at <= f.sweep + DUEL.late + 0.15)) s.out = true;

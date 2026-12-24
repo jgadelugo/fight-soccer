@@ -70,8 +70,10 @@
   /* Labels follow the game: SHOOT/PASS with the ball, TACKLE/SWITCH without. */
   .tbtn i { font-style: normal; }
   body:not(.def) .tbtn .def, body.def .tbtn .att { display: none; }
+  /* A family match with no free team-mate to switch to: SWITCH becomes CALL. */
+  body:not(.def.call) .tbtn .call, body.def.call #bPass .def { display: none; }
   body.keep #bPass .att { display: block; }
-  body.keep #bPass .def { display: none; }
+  body.keep #bPass .def, body.keep #bPass .call { display: none; }
   .tbtn.down { opacity: 1; transform: scale(0.92); }
   /* While SHOOT is held with the ball: slide the thumb up or down to aim. */
   body:not(.def) #bShoot.down::before {
@@ -101,6 +103,25 @@
     #bPunch { width: calc(18 * var(--u)); height: calc(18 * var(--u)); right: calc(env(safe-area-inset-right) + 4 * var(--u)); bottom: calc(var(--b) + 23.5 * var(--u)); }
     #bJump { width: calc(18 * var(--u)); height: calc(18 * var(--u)); right: calc(env(safe-area-inset-right) + 22 * var(--u)); bottom: calc(var(--b) + 19 * var(--u)); }
   }
+  /* The family room's join form (js/lobby.js). At the top, so a phone keyboard
+     that takes half a sideways screen does not cover it. */
+  #join {
+    display: none; position: fixed; z-index: 8; left: 50%; top: calc(env(safe-area-inset-top) + 8px); transform: translateX(-50%);
+    width: min(620px, calc(100vw - 16px)); box-sizing: border-box; padding: 8px 12px 6px; border-radius: 12px;
+    background: #15121f; border: 3px solid #ffe600; box-shadow: 0 6px 30px rgba(0, 0, 0, 0.7); color: #fff; font: 16px/1.3 Arial, sans-serif;
+  }
+  #join .jt { font: italic 20px/1.2 Impact, 'Arial Black', sans-serif; color: #ffe600; margin-bottom: 4px; }
+  #join .jr { display: flex; gap: 8px; align-items: flex-end; }
+  #join label { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 11px; color: #c9c9d6; }
+  #join .jn { flex: 3; }
+  #join .jc { flex: 2; }
+  #join input, #join button { height: 48px; box-sizing: border-box; border-radius: 8px; font: 20px Arial, sans-serif; }
+  #join input { width: 100%; padding: 0 10px; border: 2px solid #5a5a78; background: #fff; color: #111; -webkit-user-select: text; user-select: text; touch-action: manipulation; }
+  #join input:focus { outline: 3px solid #5cc8ff; }
+  #join button { padding: 0 16px; border: 3px solid #111; font-family: Impact, 'Arial Black', sans-serif; touch-action: manipulation; cursor: pointer; }
+  #join .go { background: #ffe600; color: #111; }
+  #join .no { background: #2a2a3a; color: #fff; }
+  #join .jm { min-height: 18px; margin-top: 3px; font-size: 13px; color: #ff9a8a; }
   @media (orientation: portrait) {
     body.touch { align-items: flex-start; }
     body.touch #rotate {
@@ -118,7 +139,7 @@
   <div id="stick"><div id="knob"></div></div>
   <div class="tbtn" id="bPunch" data-k="punch"><span>🥊</span>PUNCH</div>
   <div class="tbtn" id="bJump" data-k="jump"><span>🌈</span><i class="sk">SKILL</i><i class="st">STAR!</i></div>
-  <div class="tbtn" id="bPass" data-k="pass"><i class="att">PASS</i><i class="def">SWITCH</i></div>
+  <div class="tbtn" id="bPass" data-k="pass"><i class="att">PASS</i><i class="def">SWITCH</i><i class="call">CALL</i></div>
   <div class="tbtn" id="bShoot" data-k="shoot"><span>⚽</span><i class="att">SHOOT</i><i class="def">TACKLE</i></div>
 </div>
 <div id="moves">

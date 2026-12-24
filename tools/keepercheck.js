@@ -91,7 +91,7 @@ function holding() {
     m.players[1 + i].y = q[1];
   });
   for (let i = 5; i < 8; i++) m.players[i].x = FS.PITCH.w - 100;
-  m.setCtrl(m.teams[0], m.players[1]);
+  m.setCtrl(m.seats[0], m.players[1]);
   m.give(m.players[0]);
   m.items = [];
   m.itemT = 99;

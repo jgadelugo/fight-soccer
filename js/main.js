@@ -7,13 +7,22 @@
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
   const STEP = 1 / 120;
+  // Served by the family server (server/server.js), which marks the page.
+  const ROOM = document.body.dataset.room === '1';
+  const inRoom = () => !!(FS.Room && FS.Room.on);
+  const trouble = () => inRoom() && N.stalled;
+  // The seat this device plays in a family match, or undefined when watching.
+  const mySeat = (m) => (m.room && m.net.seat >= 0 ? m.seats[m.net.seat] : undefined);
 
   const App = (FS.App = {
-    state: 'title', // title | setup | online | draft | match | result
+    state: 'title', // title | setup | online | room | draft | match | result
     t: 0,
     k: 1,
     match: null,
     paused: false,
+    menu: false, // family match: this screen's own menu is open
+    drafter: 0, // family draft: the id of the person picking, 0 for the computer
+    skip: false, // family match: a tap that asks to skip the replay or break card
     row: 0,
     // side: which goal this screen's player shoots at: 0 right, 1 left, 2 right and swap at half time.
     // It is this screen's own choice, so it is not part of cfg, which the other player is sent.
@@ -93,8 +102,10 @@
 
   // Back to the title screen. Also hangs up an online match.
   App.toTitle = function () {
+    if (inRoom()) FS.Room.leave();
     if (N.role) N.leave();
     if (App.cfg.mode === 2) App.cfg.mode = 0;
+    App.menu = false;
     App.state = 'title';
     App.t = 0;
     App.paused = false;
@@ -124,7 +135,7 @@
       ending: UI.ENDS[c.end].key,
     }));
     if (online) {
-      m.net = { side: N.side };
+      m.net = { side: N.side, seat: N.side };
       if (N.role === 'host') {
         N.watch(m);
         N.send({ t: 'start', c, seeds: m.players.map((p) => p.seed), squads });
@@ -166,6 +177,7 @@
   }
   // Who this device picks for, and what to call each side.
   App.draftView = function () {
+    if (inRoom()) return roomDraftView();
     const c = App.cfg;
     const net = c.mode === 2;
     return {
@@ -200,6 +212,13 @@
     FS.Audio.sfx('draft');
   }
   function draftBack() {
+    if (inRoom()) {
+      if (FS.Room.isCap()) {
+        FS.Audio.sfx('back');
+        FS.Room.send({ t: 'lobby' });
+      }
+      return;
+    }
     FS.Audio.sfx('back');
     if (isGuest()) {
       App.toTitle();
@@ -222,7 +241,7 @@
       return;
     }
     if (M.ok && App.t > 0.3) draftPick(d.sel);
-    if (App.cfg.mode === 2 && N.stalled) return; // the clock waits for the connection
+    if ((App.cfg.mode === 2 || inRoom()) && N.stalled) return; // the clock waits for the connection
     if (isGuest()) {
       d.t += dt;
       d.hold = Math.max(0, d.hold - dt);
@@ -319,7 +338,8 @@
   }
 
   // ------------------------------------------------------------------ setup screen
-  const isGuest = () => App.cfg.mode === 2 && N.role === 'guest';
+  // True when another machine runs the match: a two-player joiner, or the family room.
+  const isGuest = () => inRoom() || (App.cfg.mode === 2 && N.role === 'guest');
   function rowOk(i) {
     const c = App.cfg;
     if (c.mode === 2) return N.role === 'guest' ? i === 3 || UI.ROWS[i] === 'side' : i !== 0 && i !== 4;
@@ -410,6 +430,156 @@
     FS.Audio.sfx('ok');
   }
 
+  App.cycleSide = function () {
+    App.side = cycle(App.side, UI.SIDES.length, 1);
+    saveSetup();
+  };
+
+  // ------------------------------------------------------------------ family room
+  // The server runs the match and owns the lobby; this follows what it says.
+  function openRoom() {
+    const r = FS.Room;
+    if (!r) return; // its two files are still on the way
+    App.state = 'room';
+    App.t = 0;
+    App.paused = App.menu = false;
+    FS.Lobby.page = 'lobby';
+    FS.Lobby.renaming = false;
+    FS.Audio.sfx('ok');
+    if (!r.on && r.name && r.code && r.key) r.join(); // known here before
+  }
+  function toLobby() {
+    if (App.state === 'room') return;
+    App.state = 'room';
+    App.t = 0;
+    App.paused = App.menu = false;
+    FS.Lobby.page = 'lobby';
+    FS.Audio.music('rio');
+    FS.Audio.crowd(0.5);
+    if (FS.Touch && FS.Touch.reset) FS.Touch.reset();
+    if (!App.match.attract) newAttract();
+  }
+  function toResult() {
+    App.state = 'result';
+    App.t = 0;
+    App.paused = App.menu = false;
+    FS.Audio.music(null);
+  }
+  function roomMatch(msg) {
+    const c = msg.c;
+    const you = msg.seats[msg.you] ? msg.you : -1;
+    const side = you >= 0 ? msg.seats[you].team : 0;
+    FS.Input.solo = true;
+    const m = (App.match = new FS.Match({
+      venue: FS.VENUE_ORDER[c.venue],
+      teams: [c.t1, c.t2],
+      seats: msg.seats.map((q) => ({ team: q.team, name: q.name, col: q.col, remote: true })),
+      difficulty: UI.DIFFS[c.diff],
+      fightStyle: UI.FIGHTS[c.fight].style,
+      wideZones: UI.FIGHTS[c.fight].wide,
+      duration: UI.LENS[c.len],
+      squads: FS.squadsOk(msg.squads) ? msg.squads : undefined,
+      items: FS.ITEM_KEYS.filter((k, i) => c.items & (1 << i)),
+      replay: !!c.replay,
+      ending: UI.ENDS[c.end].key,
+    }));
+    m.room = true; // draw it by seats
+    m.net = { side, seat: you };
+    if (Array.isArray(msg.seeds)) m.players.forEach((p, i) => (p.seed = +msg.seeds[i] || 0));
+    N.side = side;
+    FS.Room.seen = 0;
+    const again = App.state === 'match';
+    App.state = 'match';
+    App.paused = !!(FS.Room.data && FS.Room.data.paused);
+    App.menu = false;
+    App.t = 0;
+    if (!again) FS.Audio.sfx('ok');
+    FS.Audio.music(m.venueKey);
+    FS.Audio.crowd(1);
+  }
+  const ours = () => !!(App.match && App.match.room);
+  function roomDraftView() {
+    const r = FS.Room;
+    const c = r.data.c;
+    const me = r.me();
+    const who = App.drafter;
+    const side = D.side(App.draft);
+    const picker = r.person(who);
+    const defs = [FS.TEAMS[c.t1], FS.TEAMS[c.t2]];
+    return {
+      defs,
+      mine: who === r.id && side >= 0 ? [side] : [],
+      names: [0, 1].map((t) => (me && me.team === t ? 'YOU' : defs[t].short)),
+      title: who === r.id ? 'YOUR PICK' : (picker ? picker.name : 'CPU') + ' PICKS',
+      noClock: !who,
+      back: r.isCap() ? '◀ LOBBY' : null,
+      venue: FS.VENUE_ORDER[c.venue],
+      touch: document.body.classList.contains('touch'),
+    };
+  }
+  function onRoom(msg) {
+    switch (msg.t) {
+      case 'room': {
+        if (msg.st === 'lobby') {
+          if (App.state !== 'room') toLobby();
+          break;
+        }
+        if (msg.st === 'result' && App.state === 'match' && ours()) toResult();
+        if (msg.st !== 'draft' && App.state === 'draft') toLobby();
+        break;
+      }
+      case 'start':
+        if (msg.c && Array.isArray(msg.seats)) roomMatch(msg);
+        break;
+      case 's':
+        if ((App.state === 'match' || App.state === 'result') && ours()) {
+          N.apply(App.match, msg);
+          FS.Room.seen = msg.n;
+          App.paused = App.state === 'match' && !!(msg.fl & 8);
+        }
+        break;
+      case 'draft': {
+        if (!FS.Room.data) break;
+        const was = App.state === 'draft' ? App.draft : null;
+        const turn = was ? was.turn : 0;
+        const d = D.unpack(was, msg.d);
+        if (!d) break;
+        App.drafter = msg.who;
+        if (!was) openDraft(d);
+        if (d.turn > turn) FS.Audio.sfx('draft');
+        break;
+      }
+      case 'no':
+        toLobby(); // the form, with the reason
+        break;
+    }
+  }
+  // A shared link ends in #1234567890. The code is kept and taken out of the address.
+  function takeCode() {
+    const link = /^#(\d{10})$/.exec(location.hash);
+    if (!link) return false;
+    history.replaceState(null, '', location.pathname + location.search);
+    if (FS.Room.on) return false;
+    FS.Room.code = link[1];
+    return true;
+  }
+  // The room's two files are asked for only on a page the family server sent.
+  function loadRoom() {
+    const load = (src, next) => {
+      const el = document.createElement('script');
+      el.src = src;
+      el.onload = next;
+      document.head.appendChild(el);
+    };
+    load('js/room.js', () => load('js/lobby.js', () => {
+      const r = FS.Room;
+      r.onMessage = onRoom;
+      // A link with a code, or a reload of somebody who was in the room.
+      if (takeCode() || (r.in && r.name && r.code && r.key)) openRoom();
+      window.addEventListener('hashchange', () => takeCode() && openRoom());
+    }));
+  }
+
   // ------------------------------------------------------------------ online screens
   function openOnline() {
     App.state = 'online';
@@ -454,6 +624,10 @@
     FS.Audio.sfx('menu');
   }
   function rematch() {
+    if (inRoom()) {
+      if (FS.Room.isCap()) FS.Room.send({ t: 'go' });
+      return;
+    }
     if (isGuest()) {
       if (!App.asked) {
         App.asked = true;
@@ -534,7 +708,7 @@
         }
         break;
       case 'h': // the other player's tap in a fight
-        if (N.role === 'host' && App.state === 'match' && App.match.net) App.match.netTap(msg.x, msg.at, msg.mv);
+        if (N.role === 'host' && App.state === 'match' && App.match.net) App.match.netTap(1, msg.x, msg.at, msg.mv);
         break;
       case 'pause':
         if (N.role === 'host') App.togglePause();
@@ -561,6 +735,14 @@
   App.togglePause = function () {
     if (App.state !== 'match' || App.match.done) return;
     FS.Audio.sfx('menu');
+    // In the family room only the captain pauses the match; others get a menu.
+    if (inRoom()) {
+      if (N.stalled) return;
+      if (FS.Room.isCap()) FS.Room.send({ t: 'pause' });
+      else if (!App.paused) App.menu = !App.menu;
+      if (FS.Touch && FS.Touch.reset) FS.Touch.reset();
+      return;
+    }
     if (isGuest()) {
       if (!N.stalled) N.send({ t: 'pause' }); // the host pauses for both
       return;
@@ -575,7 +757,8 @@
     switch (App.state) {
       case 'title':
         if (UI.hit('online', x, y)) {
-          openOnline();
+          if (ROOM) openRoom();
+          else openOnline();
           break;
         }
         if (UI.hit('draft', x, y)) {
@@ -625,6 +808,9 @@
         }
         break;
       }
+      case 'room':
+        FS.Lobby.tap(x, y);
+        break;
       case 'online':
         if (UI.hit('back', x, y)) onlineBack();
         else if (App.sub === 'menu') {
@@ -640,6 +826,11 @@
         }
         break;
       case 'match':
+        if (inRoom()) {
+          if (App.paused || App.menu || N.stalled) FS.Lobby.tap(x, y);
+          else App.skip = App.match.phase === 'replay' || App.match.phase === 'break';
+          break;
+        }
         if (!App.paused) {
           // Waiting for the connection: the only button is the way out.
           if (App.match.net && N.stalled && N.hold === 1 && UI.hit('leave', x, y)) App.toTitle();
@@ -653,7 +844,8 @@
         break;
       case 'result':
         if (App.t < 0.6) break;
-        if (UI.hit('rematch', x, y)) rematch();
+        if (inRoom()) FS.Lobby.tap(x, y);
+        else if (UI.hit('rematch', x, y)) rematch();
         else if (UI.hit('menu', x, y)) App.toTitle();
         break;
     }
@@ -677,7 +869,7 @@
   });
   window.addEventListener('keydown', (e) => {
     if (e.repeat) return;
-    if (App.state === 'title' && e.code === 'KeyO') openOnline();
+    if (App.state === 'title' && e.code === 'KeyO') ROOM ? openRoom() : openOnline();
     else if (App.state === 'title' && e.code === 'KeyC') openCash();
     else if (App.state === 'title' && e.code === 'KeyT') App.startPractice();
     else if (inPractice()) {
@@ -731,6 +923,9 @@
       case 'draft':
         draftStep(M, dt);
         break;
+      case 'room':
+        FS.Lobby.keys(M);
+        break;
       case 'online':
         if (M.back) {
           if (App.eatBack) App.eatBack = false;
@@ -762,6 +957,14 @@
           if (M.quit) App.toTitle();
           break;
         }
+        if (App.menu) {
+          if (M.quit) {
+            App.toTitle();
+            break;
+          }
+          const s = FS.Input.p[0];
+          s.shootP = s.passP = s.punchP = s.jumpP = false; // not a tap in a fight
+        }
         if (m.net && N.stalled && M.quit) {
           App.toTitle();
           break;
@@ -778,16 +981,17 @@
         }
         if (m.done) {
           if (m.net && N.role === 'host') N.hostFrame(0, m, false, true); // make sure the guest sees the end
-          App.state = 'result';
-          App.t = 0;
-          FS.Audio.music(null);
+          toResult();
         }
         break;
       }
       case 'result':
         if (App.t < 0.6) break;
-        if (M.back) App.toTitle();
-        else if (M.ok) rematch();
+        if (M.back) {
+          // In the room, back means the lobby, and only the captain can call it.
+          if (!inRoom()) App.toTitle();
+          else if (FS.Room.isCap()) FS.Room.send({ t: 'lobby' });
+        } else if (M.ok) rematch();
         break;
     }
   }
@@ -795,11 +999,15 @@
   let cls = '';
   let defCls = false;
   let keepCls = false;
+  let callCls = false;
   let fightCls = '';
+  // A computer team-mate that SWITCH could go to. With none, the button calls.
+  const freeMate = (m, team) => m.players.some((p) => p.team === team && p.role !== 'gk' && p.state !== 'bin' && !m.seatOf(p));
   function render() {
     // Tells the page's CSS when to show the touch buttons.
     const held = App.state === 'match' && !!App.match.net && N.stalled;
-    const want = App.state === 'match' ? (App.paused || App.match.done || held ? 'match' : 'match play') : '';
+    const watching = App.state === 'match' && !!App.match.room && App.match.net.seat < 0;
+    const want = App.state === 'match' ? (App.paused || App.menu || App.match.done || held || watching ? 'match' : 'match play') : '';
     if (want !== cls) {
       if (held && FS.Touch && FS.Touch.reset) FS.Touch.reset();
       const bl = document.body.classList;
@@ -808,25 +1016,35 @@
       bl.toggle('practice', want !== '' && !!App.match.prac);
       cls = want;
     }
-    const fk = want && App.match.fight ? App.match.fight.kind : '';
+    let fk = want && App.match.fight ? App.match.fight.kind : '';
+    // The move buttons are only for the two who fight.
+    const f = fk && App.match.room ? App.match.fight : null;
+    const fighting = !f || !!(f.seats && f.seats.includes(App.match.net.seat) && App.match.net.seat >= 0);
+    if (fk === 'moves' && (!fighting || App.menu)) fk = 'timing';
     if (fk !== fightCls) {
       document.body.classList.toggle('fight', fk !== '');
       document.body.classList.toggle('moves', fk === 'moves');
       fightCls = fk;
     }
+    let own = null; // the player this screen controls
     if (want) {
       // Touch button labels: SHOOT/PASS with the ball, TACKLE/SWITCH without.
       const m = App.match;
-      const mine = m.teams[m.net ? m.net.side : 0].ctrl;
-      const def = !mine || m.ball.owner !== mine;
+      const side = m.net ? m.net.side : 0;
+      const seat = mySeat(m);
+      own = m.room ? (seat && seat.ctrl) || null : m.teams[side].ctrl;
+      const def = !own || m.ball.owner !== own;
       // Your keeper has it: PASS is his throw.
       const o = m.ball.owner;
-      const keep = !!o && o.role === 'gk' && o.team === (m.net ? m.net.side : 0);
+      const keep = !!o && o.role === 'gk' && o.team === side;
+      const call = !!m.room && !freeMate(m, side);
       if (keep !== keepCls) document.body.classList.toggle('keep', (keepCls = keep));
       if (def !== defCls) document.body.classList.toggle('def', (defCls = def));
+      if (call !== callCls) document.body.classList.toggle('call', (callCls = call));
     }
-    FS.StarFX.button(want === 'match play' ? App.match : null, App.match.net ? App.match.net.side : 0);
+    FS.StarFX.button(want === 'match play' ? App.match : null, own);
     ctx.setTransform(App.k, 0, 0, App.k, 0, 0);
+    if (FS.Lobby) FS.Lobby.begin();
     switch (App.state) {
       case 'title':
         FS.Render.match(ctx, App.match, { attract: true });
@@ -839,12 +1057,21 @@
       case 'draft':
         D.draw(ctx, App.draft, App.draftView());
         if (N.status === 'connected' && N.stalled) UI.netNote(ctx, 'NO SIGNAL FROM YOUR FRIEND');
+        if (trouble()) UI.netNote(ctx, 'CONNECTION TROUBLE');
         break;
       case 'online':
         UI.online(ctx, App);
         break;
+      case 'room':
+        FS.Lobby.draw(ctx);
+        break;
       case 'match':
         if (!FS.Replay.draw(ctx, App.match)) FS.Render.match(ctx, App.match, {});
+        if (inRoom()) {
+          if (held) FS.Lobby.trouble(ctx);
+          else if (App.paused || App.menu) FS.Lobby.pause(ctx, App);
+          break;
+        }
         if (App.paused) UI.pause(ctx, App);
         else if (held) UI.waiting(ctx, App);
         else if (App.match.net && N.slow) UI.netNote(ctx, 'SLOW CONNECTION');
@@ -854,8 +1081,10 @@
         FS.Render.match(ctx, App.match, { attract: true });
         UI.result(ctx, App);
         if (N.status === 'connected' && N.stalled) UI.netNote(ctx, 'NO SIGNAL FROM YOUR FRIEND');
+        if (trouble()) UI.netNote(ctx, 'CONNECTION TROUBLE');
         break;
     }
+    if (FS.Lobby) FS.Lobby.sync();
   }
 
   // One drawn frame: read the controls, step the game, talk to the other player, draw.
@@ -878,13 +1107,23 @@
     // The clock time the match has been played up to.
     FS.Input.poll((now === undefined ? performance.now() : now) - (dt + acc) * 1000);
     N.tick(dt, App.state === 'match' && !!App.match.net && !App.match.done);
+    if (inRoom()) FS.Room.tick();
+    if (App.skip) {
+      FS.Input.p[0].jumpP = true;
+      App.skip = false;
+    }
     acc += dt;
     let first = true;
     while (acc >= STEP) {
       update(STEP);
       acc -= STEP;
       if (first) {
-        if (N.role === 'guest' && App.state === 'match') N.sendInput(FS.Input.p[0], dt);
+        if (N.role === 'guest' && App.state === 'match') {
+          const m = App.match;
+          // A watcher has nothing to say; behind a menu the controls are let go.
+          if (!m.room) N.sendInput(FS.Input.p[0], dt);
+          else if (m.net.seat >= 0) N.sendInput(App.menu || App.paused ? FS.Input.blank() : FS.Input.p[0], dt);
+        }
         FS.Input.clearEdges();
         first = false;
       }
@@ -919,6 +1158,7 @@
   App.tick = tick;
 
   App.toTitle();
+  if (ROOM) loadRoom();
   // A shared link (…?join=1234) goes straight to joining that match.
   const invite = /[?&]join=(\d{4})(?:&|$)/.exec(location.search);
   if (invite) {

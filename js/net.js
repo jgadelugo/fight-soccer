@@ -8,7 +8,7 @@
 // run it headless.
 (function () {
   const FS = window.FS;
-  const VERSION = 11; // bump when the messages change
+  const VERSION = 12; // bump when the messages change
   const PREFIX = 'fight-soccer-v' + VERSION + '-';
   const SEND_EVERY = 1 / 30;
   // Keeping the two screens together. The guest reports the number of the last
@@ -104,7 +104,7 @@
       bg: [r1(m.bigGoal[0]), r1(m.bigGoal[1])],
       w: m.winner,
       fx: [r1(m.shake), r2(m.flash), r2(m.excite)],
-      c: [idx(m.teams[0].ctrl), idx(m.teams[1].ctrl)],
+      c: m.seats.map((q) => idx(q.ctrl)), // the player each seat controls
       p: P.map((p) => [
         r1(p.x), r1(p.y), r1(p.z), p.dir, p.state, r2(p.st), r2(p.anim),
         (p.moving ? 1 : 0) | (p.tired ? 2 : 0) | (p.charging ? 4 : 0),
@@ -128,8 +128,17 @@
         f.kind, duelBits(f),
         f.pops.map((q) => [Math.round(q.x), Math.round(q.y), q.txt, r2(q.t), r2(q.rot), q.c]),
         f.free ? 1 : 0,
+        f.seats.map((k) => (k === null ? -1 : k)),
       ];
     }
+    let away = 0;
+    let calling = 0;
+    for (const q of m.seats) {
+      if (q.away) away |= 1 << q.i;
+      else if (q.callT > m.time) calling |= 1 << q.i;
+    }
+    if (away) s.aw = away;
+    if (calling) s.cl = calling;
     if (Net.hold) s.wa = [Net.hold, r1(Net.count)];
     if (Net.ev.length) {
       s.e = Net.ev;
@@ -150,6 +159,14 @@
     o._tx = x; o._ty = y; o._tz = z;
   }
 
+  // The seat this device plays, or null when it only watches. Without a seat
+  // number (the two-player mode) it is the seat on this device's side.
+  Net.ownSeat = function (m) {
+    const n = m.net;
+    if (!n) return null;
+    return (n.seat === undefined ? m.seats.find((q) => q.team === n.side) : m.seats[n.seat]) || null;
+  };
+
   // The guest runs each exchange on its own clock, from the moment it first sees
   // it, so the delay on the line never costs it a hit. m.duel keeps that clock and
   // the guest's own tap; m.fight is rebuilt with every snapshot.
@@ -165,12 +182,13 @@
     f.rt = L.rt;
     const r = d[7];
     f.res = r ? { t: r[0], side: r[1], why: r[2], ko: !!r[3] } : null;
+    const own = Net.ownSeat(m);
     f.sides = [f.a, f.d].map((p, i) => {
       const s = { at: null, move: null, grade: 0, off: 0, out: !!d[6][i] };
       if (r) {
         s.at = r[4][i][0];
         s.move = r[4][i][1];
-      } else if (m.net && p.team === m.net.side) {
+      } else if (own && f.seats[i] === own.i) {
         s.at = L.at;
         s.move = L.move;
         s.out = L.sent;
@@ -190,7 +208,9 @@
     const f = m.fight;
     const L = m.duel;
     if (!f || f.phase !== 'duel' || f.res || !L || L.id !== f.id || !m.net || Net.stalled) return;
-    if (!L.sent) {
+    const own = Net.ownSeat(m);
+    const mine = own ? f.seats.indexOf(own.i) : -1; // a watcher only sees the marker move
+    if (!L.sent && mine >= 0) {
       const inp = FS.Input.p[0];
       const raw = L.rt + (inp.lead || 0);
       const over = L.rt > f.sweep + FS.Match.DUEL.late;
@@ -202,7 +222,7 @@
           if (f.kind === 'moves') L.move = FS.Match.moveOf(inp);
           FS.Audio.sfx('whoosh');
         }
-        const s = f.sides[f.a.team === m.net.side ? 0 : 1];
+        const s = f.sides[mine];
         s.at = L.at;
         s.move = L.move;
         s.out = true;
@@ -235,8 +255,11 @@
     m.shake = s.fx[0];
     m.flash = s.fx[1];
     m.excite = s.fx[2];
-    m.teams[0].ctrl = at(s.c[0]);
-    m.teams[1].ctrl = at(s.c[1]);
+    for (const q of m.seats) {
+      q.ctrl = at(s.c[q.i]);
+      q.away = !!((s.aw || 0) & (1 << q.i));
+      q.callT = (s.cl || 0) & (1 << q.i) ? s.T + 1 : 0;
+    }
     for (let i = 0; i < P.length; i++) {
       const a = s.p[i];
       const p = P[i];
@@ -272,7 +295,8 @@
       p.fooled = a[23];
     }
     // Your own marker follows your thumb at once, not a round trip later.
-    const own = m.net && m.teams[m.net.side].ctrl;
+    const me = Net.ownSeat(m);
+    const own = me && me.ctrl;
     ownBar = own && own.charging ? own.charge : -1;
     if (ownBar >= 0 && FS.Input.p[0].aim !== null) own.aim = FS.Input.p[0].aim;
     const b = m.ball;
@@ -300,6 +324,7 @@
       m.fight = {
         a: at(f[0]), d: at(f[1]), t: f[2], phase: f[3], bar: f[4], winner: at(f[5]), loser: at(f[6]), red: !!f[7], binned: !!f[8], free: !!f[12],
         kind: f[9],
+        seats: f[13].map((k) => (k < 0 ? null : k)),
         pops: f[11].map((q) => ({ x: q[0], y: q[1], txt: q[2], t: q[3], rot: q[4], c: q[5] })),
       };
       if (f[10]) applyDuel(m, m.fight, f[10]);

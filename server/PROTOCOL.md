@@ -33,11 +33,11 @@ new FS.Match({ ..., seats: [{ team: 0, name: 'ANA', col: 0, remote: true }, ...]
 Rules:
 
 1. No two seats ever control the same player. Keepers are never controlled.
-2. SWITCH goes only to a free computer team-mate. With none free it is a **call**: `callT` is set, and a computer team-mate with the ball passes to the caller when it reasonably can (at most every 1.5 s or so); a person's no-direction pass prefers a caller.
+2. SWITCH goes only to a free computer team-mate. With none free it is a **call**: `callT` is set, shown over the caller, a person's no-direction pass prefers a caller, and the computer keeper throws to one when it reasonably can (at most every 1.5 s or so). Computer outfield players never need asking: rule 3 gives them to a person as soon as they have the ball.
 3. When a free computer player gets the ball: the seat that passed it follows it, otherwise the nearest present seat takes him over. A player another person controls is never taken.
-4. Sent to the bin: the seat takes a free computer team-mate, else waits with `ctrl = null` and gets the next free one.
+4. Sent to the bin: the seat takes a free computer team-mate, else waits with `ctrl = null`. The longest wait gets the next free one.
 5. Keeper's ball: the first person on the team to press PASS throws, in their own direction.
-6. Fights: the seat controlling the fighter fights. If the computer controls him but his team has present seats, the nearest one fights. The choice is fixed at the start (`fight.seats = [seatIndexOrNull, seatIndexOrNull]`). If that seat goes away, the computer finishes the fight.
+6. Fights: the seat controlling the fighter fights. If the computer controls him but his team has present seats, the nearest one fights. The choice is fixed at the start (`fight.seats = [seatIndexOrNull, seatIndexOrNull]`). If that seat goes away, the computer taps until the first exchange after they are back.
 7. Skipping a replay or a break card: any press with one or two present seats, more than half of the present seats otherwise.
 8. Shootout: team-mates take turns as the runner.
 9. With one seat on a team everything plays exactly as before.
@@ -66,7 +66,7 @@ The same snapshots as the two-player mode, with:
 
 | Message | When |
 | --- | --- |
-| `{t:'join', v, code, name, key}` | First message. `v`: `FS.ROOM_V`. `code`: 6 digits. `key`: what `hi` gave last time, or `''`: brings a person back to their own seat |
+| `{t:'join', v, code, name, key}` | First message. `v`: `FS.ROOM_V`. `code`: 10 digits. `key`: what `hi` gave last time, or `''`: brings a person back to their own seat |
 | `{t:'name', name}` | Rename, lobby only |
 | `{t:'team', team}` | 0, 1, or -1 to watch. Not during a match or draft |
 | `{t:'set', k, v}` | Captain: one setup choice. `k` is one of `venue t1 t2 diff len fight stars items replay end` |

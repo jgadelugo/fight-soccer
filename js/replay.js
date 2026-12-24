@@ -40,6 +40,7 @@
       }),
       ball: Object.assign({}, m.ball, { owner: P.indexOf(m.ball.owner) }),
       ctrl: m.teams.map((t) => P.indexOf(t.ctrl)),
+      seats: m.seats.map((s) => [P.indexOf(s.ctrl), s.away]),
       items: m.items.map(copy),
       parts: m.parts.map(copy),
       texts: m.texts.map(copy),
@@ -136,7 +137,10 @@
     const v = Object.create(m);
     v.players = players;
     v.ball = ball;
-    v.teams = m.teams.map((t, i) => Object.assign({}, t, { ctrl: a.ctrl[i] >= 0 ? players[a.ctrl[i]] : null }));
+    const at = (i) => (i >= 0 ? players[i] : null);
+    // defineProperty: on a team `ctrl` is only a window onto the first seat.
+    v.teams = m.teams.map((t, i) => Object.defineProperty(Object.assign({}, t), 'ctrl', { value: at(a.ctrl[i]), writable: true, enumerable: true }));
+    v.seats = m.seats.map((s, i) => Object.assign({}, s, { ctrl: at(a.seats[i][0]), away: a.seats[i][1], callT: 0 }));
     v.items = a.items;
     v.parts = a.parts;
     v.texts = a.texts;

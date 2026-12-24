@@ -180,7 +180,8 @@
       this.meter[t] = Math.min(1, this.meter[t] + FILL[what]);
       if (this.meter[t] >= 1) {
         FS.Audio.sfx('full');
-        const c = this.teams[t].ctrl;
+        const s = this.seats.find((q) => q.team === t && !q.away && q.ctrl);
+        const c = s && s.ctrl;
         if (c) this.say('★ STAR POWER!', c.x, c.y, 140, '#ffe94a', 32);
       }
     },
@@ -356,7 +357,7 @@
       }
       if (Math.random() < dt * 8 && (p.vx || p.vy)) this.puff('dust', p.x, p.y, 0, 2, '#d8d2c4'); // the ground shakes under him
       // Left to himself he goes straight for whoever has the ball.
-      if (this.phase !== 'play' || (team.human !== null && team.ctrl === p) || p.dummy) return;
+      if (this.phase !== 'play' || (team.human !== null && this.seatOf(p)) || p.dummy) return;
       const o = b.owner;
       if (o === p || (o && (o.team === p.team || o.role === 'gk'))) return;
       const tx = o ? o.x + o.vx * 0.15 : b.x;
@@ -479,7 +480,10 @@
         b.vy += bow;
         b.curve = { id: b.kickId, a: (-2 * bow) / t, steer: false };
       } else if (s.k === 'bend') {
-        b.curve = { id: b.kickId, a: 0, steer: true, side, o: side * 0.7 };
+        // Whoever kicked it steers it, wherever their control goes next.
+        const mine = this.teamSeats(p.team);
+        const by = this.seatOf(p) || (mine.length === 1 ? mine[0] : null);
+        b.curve = { id: b.kickId, a: 0, steer: true, side, o: side * 0.7, seat: by ? by.i : null };
       }
       this.markSpecial(p);
       p.noBallT = 0.5; p.state = 'kick'; p.st = 0.3; p.faceX = p.dir; p.faceY = 0;
@@ -523,9 +527,9 @@
       }
       // The stick slides the landing spot along the goal and the ball bends after it,
       // so a late change of mind leaves the keeper behind.
-      const human = this.teams[b.lastTeam].human;
+      const by = c.seat === null ? null : this.seats[c.seat];
       const g = this.goal(1 - b.lastTeam);
-      const my = human !== null ? FS.Input.p[human].my : c.side;
+      const my = by && !by.away ? by.inp.my : c.side;
       c.o = clamp(c.o + my * 5 * dt, -1, 1);
       const t = Math.max(0.06, (g.x - b.x) / b.vx);
       const want = (g.cy + c.o * (g.y1 - g.cy - 14) - b.y) / t;
