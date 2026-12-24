@@ -114,21 +114,28 @@ Every star is always good at one thing and has one special move. Passes, skill m
 
 Score with a special and the sky fills with fireworks.
 
-| Star | Position | Always | Special move |
-| --- | --- | --- | --- |
-| Black Spider | Keeper | Reads shots early | **EIGHT ARMS.** Now and then he grows a giant reach and saves everything near him |
-| El Loco | Keeper | Comes further off his line | **SCORPION!.** Now and then he heels a shot away and launches a counter-attack |
-| Il Capitano | Defender | Longer slide tackles | **THE WALL.** Without the ball: a homing tackle that cannot miss, and he keeps the ball |
-| Hombre Bala | Defender | Harder shots, quick feet | **BANANA ROCKET.** A wild shot that starts wide and bends into the corner |
-| O Rei | Forward | Deadly volleys and bicycle kicks | **THE KING'S KICK.** Flicks it up and hits a flaming bicycle kick |
-| El Diez | Forward | Rides slide tackles | **HAND OF GOD.** Punches it in over the keeper. Sometimes the ref sees it: yellow card |
-| La Pulga | Forward | The ball is glued to his feet | **SLALOM.** Glides past everyone for 2.6 seconds. Slide tackles miss him |
-| El Bicho | Forward | Jumps higher and hits it harder | **SKY HEADER.** A huge leap and a bullet header |
-| Dinho | Forward | Skill moves recharge fast | **NO-LOOK.** The whole other team runs the wrong way for 2.5 seconds |
-| Zizou | Forward | Bigger green zone, hard to tackle | **HEADBUTT.** Close to someone: starts a fight he has nearly won |
-| Kyky | Forward | The fastest man on the street | **JET MODE.** 2.5 seconds nobody can catch him |
-| A Rainha | Forward | Her chips fool keepers, quick skill moves | **SAMBA STORM.** Everyone near her gets dizzy, for a long time |
-| Becks | Forward | Faster, sharper passes | **BEND IT.** Shoots, then you steer the ball up or down in the air |
+Each star also has ratings out of 99, and they really change how he plays:
+
+- **SPD** running speed. **SHO** shot power and accuracy. **PAS** pass speed. **SKL** how soon the next skill move is ready. **STR** riding tackles, and a head start in fights.
+- Keepers have **REF** (how fast they react), **DIV** (how far they dive) and **THR** (throws).
+
+| Star | Position | Ratings | Always | Special move |
+| --- | --- | --- | --- | --- |
+| Black Spider | Keeper | 93 88 80 | Reads shots early | **EIGHT ARMS.** Now and then he grows a giant reach and saves everything near him |
+| El Loco | Keeper | 89 92 95 | Comes further off his line | **SCORPION!.** Now and then he heels a shot away and launches a counter-attack |
+| Il Capitano | Defender | 84 72 87 76 95 | Longer slide tackles | **THE WALL.** Without the ball: a homing tackle that cannot miss, and he keeps the ball |
+| Hombre Bala | Defender | 87 95 78 74 86 | The hardest shot in the draft | **BANANA ROCKET.** A wild shot that starts wide and bends into the corner |
+| O Rei | Forward | 88 92 84 91 78 | Deadly volleys and bicycle kicks | **THE KING'S KICK.** Flicks it up and hits a flaming bicycle kick |
+| El Diez | Forward | 84 88 88 95 80 | Rides slide tackles | **HAND OF GOD.** Punches it in over the keeper. Sometimes the ref sees it: yellow card |
+| La Pulga | Forward | 86 88 91 96 62 | The ball is glued to his feet | **SLALOM.** Glides past everyone for 2.6 seconds. Slide tackles miss him |
+| El Bicho | Forward | 89 93 78 84 88 | Jumps higher, reaches higher balls | **SKY HEADER.** A huge leap and a bullet header |
+| Dinho | Forward | 84 83 88 99 72 | Skill moves recharge fast | **NO-LOOK.** The whole other team runs the wrong way for 2.5 seconds |
+| Zizou | Forward | 85 90 90 93 90 | Bigger green zone on the power bar | **HEADBUTT.** Close to someone: starts a fight he has nearly won |
+| Kyky | Forward | 99 88 78 88 72 | The fastest man on the street | **JET MODE.** 2.5 seconds nobody can catch him |
+| A Rainha | Forward | 88 88 85 92 74 | Her chips fool keepers | **SAMBA STORM.** Everyone near her gets dizzy, for a long time |
+| Becks | Forward | 77 88 99 78 78 | The sharpest passes in the draft | **BEND IT.** Shoots, then you steer the ball up or down in the air |
+
+Ratings are in the order SPD SHO PAS SKL STR, or REF DIV THR for keepers.
 
 The names are nicknames on purpose: no real names, faces or badges. Stars live in `js/stars.js`.
 

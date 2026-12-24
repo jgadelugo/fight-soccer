@@ -11,6 +11,8 @@
   const W = FS.PITCH.w;
   const BG = 1150; // gravity on the ball, as in game.js
 
+  // stats: the ratings on the card, out of 99. rate() below turns them into perk
+  // numbers, so they really change how he plays.
   // perk numbers are read all over game.js; a missing one means "like anyone else".
   // sig.when: 'ball' he needs the ball, 'def' an opponent has it nearby,
   // 'near' an opponent is in reach, 'auto' a keeper does it by himself.
@@ -18,70 +20,105 @@
   FS.STARS = [
     {
       id: 'arana', n: 'Black Spider', num: 1, pos: 'gk', skin: 0, hair: 'cap', hc: '#15151c',
+      stats: { ref: 93, div: 88, thr: 80 },
       perk: { read: 0.18 }, perkT: 'Reads shots early',
       sig: { k: 'arms', name: 'EIGHT ARMS', tip: 'Now and then he grows a giant reach and saves everything near him', when: 'auto', time: 2, wait: 60 },
     },
     {
       id: 'loco', n: 'El Loco', num: 22, pos: 'gk', skin: 3, hair: 'curls', hc: '#17100a', stache: true,
+      stats: { ref: 89, div: 92, thr: 95 },
       perk: { out: 16, read: 0.06 }, perkT: 'Comes further off his line',
       sig: { k: 'scorpion', name: 'SCORPION!', tip: 'Now and then he heels a shot away and launches a counter-attack', when: 'auto', time: 1.6, wait: 45 },
     },
     {
       id: 'capitano', n: 'Il Capitano', num: 3, pos: 'def', skin: 0, hair: 'long', hc: '#2b1a0e',
+      stats: { spd: 84, sho: 72, pas: 87, skl: 76, str: 95 },
       perk: { slide: 1.25 }, perkT: 'Longer slide tackles',
       sig: { k: 'wall', name: 'THE WALL', tip: 'Without the ball: a homing tackle that cannot miss, and he keeps the ball', when: 'def', time: 0 },
     },
     {
       id: 'bala', n: 'Hombre Bala', num: 6, pos: 'def', skin: 3, hair: 'bald', hc: '#111111',
-      perk: { power: 1.15, speed: 1.04 }, perkT: 'Harder shots, quick feet',
+      stats: { spd: 87, sho: 95, pas: 78, skl: 74, str: 86 },
+      perk: { power: 1.05 }, perkT: 'The hardest shot in the draft',
       sig: { k: 'banana', name: 'BANANA ROCKET', tip: 'A wild shot that starts wide and bends into the corner', when: 'ball', time: 0, shot: true },
     },
     {
       id: 'rei', n: 'O Rei', num: 10, pos: 'fwd', skin: 5, hair: 'short', hc: '#120c06',
+      stats: { spd: 88, sho: 92, pas: 84, skl: 91, str: 78 },
       perk: { volley: 1.12 }, perkT: 'Deadly volleys and bicycle kicks',
       sig: { k: 'rei', name: "THE KING'S KICK", tip: 'Flicks it up and hits a flaming bicycle kick', when: 'ball', time: 0, shot: true, air: true },
     },
     {
       id: 'diez', n: 'El Diez', num: 10, pos: 'fwd', skin: 1, hair: 'curls', hc: '#17100a',
-      perk: { tough: 0.4 }, perkT: 'Rides slide tackles',
+      stats: { spd: 84, sho: 88, pas: 88, skl: 95, str: 80 },
+      perk: { tough: 0.25 }, perkT: 'Rides slide tackles',
       sig: { k: 'hand', name: 'HAND OF GOD', tip: 'Punches it in over the keeper. Sometimes the ref sees it: yellow card', when: 'ball', time: 0, shot: true, air: true },
     },
     {
       id: 'pulga', n: 'La Pulga', num: 10, pos: 'fwd', skin: 0, hair: 'short', hc: '#6b3f1d', beard: '#8a5426',
+      stats: { spd: 86, sho: 88, pas: 91, skl: 96, str: 62 },
       perk: { glue: 1 }, perkT: 'The ball is glued to his feet',
       sig: { k: 'slalom', name: 'SLALOM', tip: 'Glides past everyone for 2.6 seconds. Slide tackles miss him', when: 'ball', time: 2.6, boost: 1.25, reach: 74 },
     },
     {
       id: 'bicho', n: 'El Bicho', num: 7, pos: 'fwd', skin: 1, hair: 'quiff', hc: '#17100a',
-      perk: { leap: 1.2, power: 1.06, speed: 1.03 }, perkT: 'Jumps higher and hits it harder',
+      stats: { spd: 89, sho: 93, pas: 78, skl: 84, str: 88 },
+      perk: { leap: 1.2 }, perkT: 'Jumps higher, reaches higher balls',
       sig: { k: 'header', name: 'SKY HEADER', tip: 'A huge leap and a bullet header', when: 'ball', time: 0, shot: true, air: true },
     },
     {
       id: 'dinho', n: 'Dinho', num: 80, pos: 'fwd', skin: 3, hair: 'tail', hc: '#17100a',
-      perk: { quick: 0.35 }, perkT: 'Skill moves recharge fast',
+      stats: { spd: 84, sho: 83, pas: 88, skl: 99, str: 72 },
+      perk: { quick: 0.7 }, perkT: 'Skill moves recharge fast',
       sig: { k: 'nolook', name: 'NO-LOOK', tip: 'The whole other team runs the wrong way for 2.5 seconds', when: 'ball', time: 2.5, boost: 1.1 },
     },
     {
       id: 'zizou', n: 'Zizou', num: 5, pos: 'fwd', skin: 1, hair: 'ring', hc: '#2a1a0c',
-      perk: { sweet: 0.1, tough: 0.3, power: 1.08 }, perkT: 'Bigger green zone, hard to tackle',
+      stats: { spd: 85, sho: 90, pas: 90, skl: 93, str: 90 },
+      perk: { sweet: 0.1 }, perkT: 'Bigger green zone on the power bar',
       sig: { k: 'headbutt', name: 'HEADBUTT', tip: 'Close to someone: starts a fight he has nearly won', when: 'near', time: 0 },
     },
     {
       id: 'kyky', n: 'Kyky', num: 9, pos: 'fwd', skin: 4, hair: 'short', hc: '#0f0b08',
-      perk: { speed: 1.08 }, perkT: 'The fastest man on the street',
+      stats: { spd: 99, sho: 88, pas: 78, skl: 88, str: 72 },
+      perk: { speed: 1.01 }, perkT: 'The fastest man on the street',
       sig: { k: 'jet', name: 'JET MODE', tip: '2.5 seconds nobody can catch him', when: 'ball', time: 2.5, boost: 1.75 },
     },
     {
       id: 'rainha', n: 'A Rainha', num: 14, pos: 'fwd', skin: 3, hair: 'pony', hc: '#17100a',
-      perk: { chip: 0.25, quick: 0.7 }, perkT: 'Her chips fool keepers, quick skill moves',
+      stats: { spd: 88, sho: 88, pas: 85, skl: 92, str: 74 },
+      perk: { chip: 0.25 }, perkT: 'Her chips fool keepers',
       sig: { k: 'samba', name: 'SAMBA STORM', tip: 'Everyone near her gets dizzy, for a long time', when: 'ball', time: 2.6, boost: 1.12 },
     },
     {
       id: 'becks', n: 'Becks', num: 23, pos: 'fwd', skin: 0, hair: 'mohawk', hc: '#d9b45a',
-      perk: { pass: 1.2 }, perkT: 'Faster, sharper passes',
+      stats: { spd: 77, sho: 88, pas: 99, skl: 78, str: 78 },
+      perk: { pass: 1.03 }, perkT: 'The sharpest passes in the draft',
       sig: { k: 'bend', name: 'BEND IT', tip: 'Shoots, then you steer the ball up or down in the air', when: 'ball', time: 0, shot: true },
     },
   ];
+  // Ratings into numbers. 80 plays like a crew player (88 for a keeper).
+  function rate(s) {
+    const r = s.stats;
+    const k = s.perk;
+    const all = Object.values(r);
+    s.ovr = Math.round(all.reduce((a, v) => a + v, 0) / all.length);
+    if (s.pos === 'gk') {
+      s.ovr = Math.round(r.ref * 0.6 + r.div * 0.3 + r.thr * 0.1); // saving is the job
+      k.react = 1 - (r.ref - 88) * 0.02; // how long before he moves
+      k.dive = 1 + (r.div - 88) * 0.012;
+      k.pass = 1 + (r.thr - 80) * 0.008;
+      return;
+    }
+    k.speed = (k.speed || 1) * (1 + (r.spd - 80) * 0.004);
+    k.power = (k.power || 1) * (1 + (r.sho - 80) * 0.005);
+    k.aim = 1 - (r.sho - 80) * 0.02; // how far shots stray
+    k.pass = (k.pass || 1) * (1 + (r.pas - 80) * 0.008);
+    k.quick = (k.quick || 1) * (1 - (r.skl - 80) * 0.025); // rest between skill moves
+    k.tough = (k.tough || 0) + Math.max(0, r.str - 70) * 0.01; // chance to ride a tackle
+    k.brawn = (r.str - 80) * 0.005; // head start in a fight
+  }
+  FS.STARS.forEach(rate);
   // Squad slots, in the order game.js lines a team up.
   FS.SQUAD = ['gk', 'def', 'fwd', 'fwd'];
   // What fills the star meter (1 is full).
@@ -191,7 +228,7 @@
         p.x = clamp(o.x + (p.x < o.x ? -30 : 30), 8, W - 8);
         p.y = o.y;
         this.startFight(p, o);
-        this.fight.bar = 0.8;
+        this.fight.bar = 0.86;
       } else if (s.k === 'wall') {
         p.state = 'slide';
         p.st = 0.7;

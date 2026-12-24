@@ -76,6 +76,8 @@
   const BACK = { x: 318, y: 20, w: 100, h: 54 };
   const TILES = FS.STARS.length + 1; // the last one is the mystery pick
   const POS = { gk: ['KEEPER', '#ffb703'], def: ['DEFENDER', '#5cc8ff'], fwd: ['FORWARD', '#ff6b5a'] };
+  // Rating colours: green is elite, orange is a weak spot.
+  const heat = (v) => (v >= 90 ? '#6dfc9a' : v >= 80 ? '#ffffff' : '#ff9d5c');
   const box = (i) => [CARD.x + (i % COLS) * (CARD.w + CARD.gx), CARD.y + Math.floor(i / COLS) * (CARD.h + CARD.gy)];
   const inside = (x, y, bx, by, w, h) => x >= bx && x <= bx + w && y >= by && y <= by + h;
 
@@ -169,7 +171,10 @@
       ctx.fillStyle = gr;
       ctx.fillRect(x, y + 26, CARD.w, 160);
       ctx.restore();
-      txt(ctx, s ? POS[s.pos][0] : 'MYSTERY', x + CARD.w / 2, y + 14, 16, '#111111', { stroke: false });
+      if (s) {
+        txt(ctx, POS[s.pos][0], x + 10, y + 14, 16, '#111111', { stroke: false, align: 'left' });
+        txt(ctx, String(s.ovr), x + CARD.w - 22, y + 14, 21, '#111111', { stroke: false });
+      } else txt(ctx, 'MYSTERY', x + CARD.w / 2, y + 14, 16, '#111111', { stroke: false });
       if (s) {
         person(ctx, s, x + CARD.w / 2, y + 168, 1.45, o.defs[own >= 0 ? own : side >= 0 ? side : 0], sel && own < 0 ? 'cheer' : 'idle', t);
         const long = s.n.length > 10;
@@ -202,13 +207,19 @@
     ctx.fill();
     const s = FS.STARS[d.sel];
     if (s) {
-      txt(ctx, s.n.toUpperCase(), 1127, 126, s.n.length > 10 ? 27 : 34, '#ffe600', { italic: true });
-      txt(ctx, POS[s.pos][0] + '  ·  ' + s.num, 1127, 156, 16, POS[s.pos][1], { stroke: false });
-      txt(ctx, 'ALWAYS', 1016, 190, 17, '#6dfc9a', { stroke: false, align: 'left' });
-      const y = lines(ctx, s.perkT, 1016, 213, 18, '#ffffff', 25, 'left');
-      txt(ctx, s.sig.when === 'auto' ? '★ BY HIMSELF' : '★ STAR METER FULL', 1016, y + 14, 17, '#ffe94a', { stroke: false, align: 'left' });
-      txt(ctx, s.sig.name, 1016, y + 42, 27, '#ffffff', { italic: true, align: 'left', lw: 5 });
-      lines(ctx, s.sig.tip, 1016, y + 70, 18, 'rgba(255,255,255,0.88)', 25, 'left');
+      txt(ctx, s.n.toUpperCase(), 1127, 124, s.n.length > 10 ? 27 : 34, '#ffe600', { italic: true });
+      txt(ctx, POS[s.pos][0] + '  ·  ' + s.num, 1127, 150, 15, POS[s.pos][1], { stroke: false });
+      const cells = Object.keys(s.stats).map((k) => [k.toUpperCase(), s.stats[k]]);
+      cells.push(['OVERALL', s.ovr]);
+      cells.forEach((c, i) => {
+        const cx = 1046 + (i % 3) * 81;
+        const cy = 182 + Math.floor(i / 3) * 44;
+        txt(ctx, String(c[1]), cx, cy, 28, i === cells.length - 1 ? '#ffe600' : heat(c[1]), { stroke: false });
+        txt(ctx, c[0], cx, cy + 20, 13, 'rgba(255,255,255,0.7)', { stroke: false });
+      });
+      lines(ctx, s.perkT, 1016, 270, 17, '#6dfc9a', 27, 'left');
+      txt(ctx, '★ ' + s.sig.name, 1016, 318, 23, '#ffe94a', { italic: true, align: 'left', lw: 5 });
+      lines(ctx, s.sig.tip, 1016, 344, 17, 'rgba(255,255,255,0.88)', 27, 'left');
     } else {
       txt(ctx, 'MYSTERY', 1127, 126, 34, '#c79bff', { italic: true });
       lines(ctx, 'A surprise star from whoever is left. Feeling lucky?', 1016, 200, 19, '#ffffff', 24, 'left');

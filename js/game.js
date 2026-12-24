@@ -682,7 +682,7 @@
       } else {
         ty = this.aimY(p, aim);
       }
-      ty += rand(-1, 1) * err * (sweet || (strike && p.perk.volley) ? 0.4 : 1);
+      ty += rand(-1, 1) * err * (p.perk.aim || 1) * (sweet || (strike && p.perk.volley) ? 0.4 : 1);
       // Overcharged: over the bar from range, or past the post on the side aimed at.
       const high = over > 0 && Math.abs(g.x - p.x) > 200 && Math.random() < 0.5;
       if (over > 0 && !high) {
@@ -1348,7 +1348,7 @@
           if (p.ai.shotId !== b.kickId) {
             p.ai.shotId = b.kickId;
             const read = Math.random() < kd.read + (p.perk.read || 0) + (lob ? 0.35 - (b.lastKicker.perk.chip || 0) : 0); // sometimes he guesses right
-            p.ai.react = rand(kd.react[0], kd.react[1]) * (read ? 0.15 : 1);
+            p.ai.react = rand(kd.react[0], kd.react[1]) * (read ? 0.15 : 1) * (p.perk.react || 1);
             p.ai.caught = !read && Math.abs(p.x - g.x) > 44;
             p.ai.seen = 0;
             if (this.stars) this.keeperSignature(p);
@@ -1369,7 +1369,7 @@
             } else if (yC > g.y0 - 45 && yC < g.y1 + 45) {
               if (t < 0.32 && (Math.abs(dy) > 20 || zC > 75) && p.z <= 0) {
                 p.state = 'dive'; p.st = 0.5; p.vx = 0;
-                const reachV = kd.dive * (p.eff.star > 0 ? 1.8 : 1);
+                const reachV = kd.dive * (p.perk.dive || 1) * (p.eff.star > 0 ? 1.8 : 1);
                 p.vy = clamp(dy / Math.max(t, 0.1), -reachV, reachV);
                 p.vz = zC > 50 ? 400 : 170;
                 p.faceY = dy > 0 ? 1 : -1;
@@ -1920,6 +1920,7 @@
         d.eff.fist = 0;
       }
       if (a.eff.giant > 0) bar += 0.15;
+      bar += (a.perk.brawn || 0) - (d.perk.brawn || 0);
       for (const p of [a, d]) {
         p.vx = p.vy = 0;
         p.charging = false;
