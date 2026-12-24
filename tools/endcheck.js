@@ -87,6 +87,7 @@ console.log('half time:');
   let crates = -1;
   let binBefore = -1;
   let binAfter = -1;
+  let yellowAfter = -1;
   const sinner = m.players[5];
   let seq = run(m, () => false, (q) => {
     if (q.half === 1 && q.phase === 'play' && q.clock < 50 && sinner.state !== 'bin' && binBefore < 0) {
@@ -106,13 +107,14 @@ console.log('half time:');
       fresh = q.players.every((p) => p.stamina === 1);
       crates = q.items.length;
       binAfter = sinner.binT;
+      yellowAfter = sinner.yellow;
     }
   });
   check(count(seq, 'ht') === 1 && m.done, 'one break in a match, and the match still ends');
   check(at <= 45 && at > 45 - FS.Match.HALF.wait - 0.1, 'it comes at the middle of a 1:30 match: ' + at.toFixed(1) + ' left');
   check(kicker === 1 - kick0, 'the team that did not kick off the match kicks off the second half');
   check(fresh && crates === 0, 'everyone has their breath back and the crates are gone');
-  check(binBefore > 0 && near(binAfter, binBefore, 0.02) && sinner.yellow === 1, 'sin-bin time and yellow cards carry over: ' + binBefore.toFixed(1) + ' s before and after');
+  check(binBefore > 0 && near(binAfter, binBefore, 0.02) && yellowAfter === 1, 'sin-bin time and yellow cards carry over: ' + binBefore.toFixed(1) + ' s before and after');
 
   // A shot on its way holds the whistle; a goal from it counts, and the break follows.
   m = make({ ending: 'draw', humans: [null, null] });
