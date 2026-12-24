@@ -60,6 +60,15 @@
     return location.protocol !== 'file:' && !!(navigator.share || (navigator.clipboard && navigator.clipboard.writeText));
   };
   UI.ROW = { x: 60, y: 112, w: 560, h: 42, gap: 47 };
+  // The setup screen's switches: seven power-ups, then the replay.
+  UI.EXTRA = { x: 664, y: 370, w: 556, h: 98, cx: 676, cw: 60, gap: 6, rx: 1144, rw: 64 };
+  // Which switch a tap landed on: 0 to 6 a power-up, 7 the replay, -1 none.
+  UI.extraAt = function (x, y) {
+    const e = UI.EXTRA;
+    if (y < e.y || y > e.y + e.h || x < e.x || x > e.x + e.w) return -1;
+    if (x >= e.rx - e.gap) return FS.ITEM_KEYS.length;
+    return FS.clamp(Math.floor((x - e.cx + e.gap / 2) / (e.cw + e.gap)), 0, FS.ITEM_KEYS.length - 1);
+  };
   // The practice menu: one row a switch. The value is an index into v, and d is
   // what a normal match would have.
   UI.PRAC = [
@@ -270,24 +279,61 @@
         txt(ctx, '▶', 596 + w, y + 22, 22, '#111111', { stroke: false });
       }
     });
-    let hint = touch() ? 'Tap a row to change it (left side goes back), then KICK OFF' : 'W/S choose · A/D change · ENTER kick off · ESC back';
+    let hint = touch() ? 'Tap a row to change it (left side goes back), then KICK OFF' : 'W/S choose · A/D change · 1-8 power-ups and replay · ENTER kick off';
     if (guest) hint = 'Your friend is setting up the match. ' + (touch() ? 'Tap YOUR CREW' : 'Press A/D') + ' to change your crew.';
     else if (net) hint = 'Connected! Your friend sees this screen and picks their own crew.';
     txt(ctx, hint, 340, 502, 15, net ? '#6dfc9a' : 'rgba(255,255,255,0.8)', { stroke: false, font: SANS });
 
     // Street preview.
     ctx.fillStyle = '#ffffff';
-    rr(ctx, 664, 108, 556, 318, 12);
+    rr(ctx, 664, 108, 556, 250, 12);
     ctx.fill();
     ctx.save();
-    rr(ctx, 670, 114, 544, 306, 8);
+    rr(ctx, 670, 114, 544, 238, 8);
     ctx.clip();
-    ctx.drawImage(FS.Venues.get(vkey), 670, 114, 544, 306);
+    ctx.drawImage(FS.Venues.get(vkey), 0, 80, FS.W, 560, 670, 114, 544, 238);
     ctx.fillStyle = 'rgba(8,6,16,0.72)';
-    ctx.fillRect(670, 352, 544, 68);
+    ctx.fillRect(670, 288, 544, 64);
     ctx.restore();
-    txt(ctx, v.name + '  ·  ' + v.sub, 684, 374, 24, '#ffffff', { stroke: false, align: 'left' });
-    txt(ctx, v.blurb + '.  ' + v.surface + '.', 684, 402, 14, 'rgba(255,255,255,0.8)', { stroke: false, align: 'left', font: SANS });
+    txt(ctx, v.name + '  ·  ' + v.sub, 684, 308, 24, '#ffffff', { stroke: false, align: 'left' });
+    txt(ctx, v.blurb + '.  ' + v.surface + '.', 684, 334, 14, 'rgba(255,255,255,0.8)', { stroke: false, align: 'left', font: SANS });
+
+    // Which power-ups drop, and the replay.
+    const E = UI.EXTRA;
+    const kb = !touch() && !guest; // the keys only work for whoever sets the match up
+    ctx.fillStyle = 'rgba(10,10,18,0.88)';
+    rr(ctx, E.x, E.y, E.w, E.h, 12);
+    ctx.fill();
+    const count = FS.ITEM_KEYS.filter((k, i) => c.items & (1 << i)).length;
+    txt(ctx, count ? 'POWER-UPS  ·  ' + count + ' of ' + FS.ITEM_KEYS.length + ' drop' : 'POWER-UPS  ·  none drop', E.x + 14, E.y + 18, 17, '#ffe600', { stroke: false, align: 'left' });
+    txt(ctx, guest ? 'your friend chooses these' : kb ? 'keys 1 to 8 switch them' : 'tap to switch on or off', E.x + E.w - 14, E.y + 18, 13, 'rgba(255,255,255,0.6)', { stroke: false, align: 'right', font: SANS });
+    const chip = (x, w, on, icon, color, label) => {
+      const y = E.y + 34;
+      ctx.fillStyle = on ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.35)';
+      rr(ctx, x, y, w, 56, 10);
+      ctx.fill();
+      ctx.strokeStyle = on ? color : 'rgba(255,255,255,0.22)';
+      ctx.lineWidth = on ? 2.5 : 1.5;
+      ctx.stroke();
+      ctx.globalAlpha = on ? 1 : 0.45;
+      R.emoji(ctx, icon, x + w / 2, y + 22, 26);
+      ctx.globalAlpha = 1;
+      if (!on) {
+        ctx.strokeStyle = '#ff4b4b';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(x + w / 2 - 15, y + 7);
+        ctx.lineTo(x + w / 2 + 15, y + 37);
+        ctx.stroke();
+      }
+      txt(ctx, label, x + w / 2, y + 46, 11, on ? color : 'rgba(255,255,255,0.45)', { stroke: false });
+    };
+    FS.ITEM_KEYS.forEach((k, i) => {
+      const it = FS.ITEMS[k];
+      const on = !!(c.items & (1 << i));
+      chip(E.cx + i * (E.cw + E.gap), E.cw, on, it.icon, it.color, kb ? i + 1 + (on ? '' : ' OFF') : on ? 'ON' : 'OFF');
+    });
+    chip(E.rx, E.rw, !!c.replay, '🎬', '#ffffff', (kb ? '8 ' : '') + 'REPLAY');
 
     teamCard(ctx, FS.TEAMS[c.t1], 60, 524, 270, net ? (guest ? 'FRIEND' : 'YOU') : 'P1', R.PCOL[0], 1, app.t);
     txt(ctx, 'VS', 340 + 5, 612, 44, '#ffffff', { italic: true });
@@ -295,21 +341,20 @@
 
     // Rules crib.
     ctx.fillStyle = 'rgba(10,10,18,0.88)';
-    rr(ctx, 664, 444, 556, 256, 12);
+    rr(ctx, 664, 480, 556, 220, 12);
     ctx.fill();
-    txt(ctx, 'STREET RULES', 684, 470, 22, '#ffe600', { stroke: false, align: 'left' });
+    txt(ctx, 'STREET RULES', 684, 502, 20, '#ffe600', { stroke: false, align: 'left' });
     const rules = [
       ['🥊', fightTip(c)],
       ['⏱️', 'Loser sits in the SIN BIN for ' + FS.Match.BIN_TIME + 's. His team plays short.'],
       ['🟨', 'Winner gets a YELLOW. Two yellows = red = ' + FS.Match.RED_TIME + 's out.'],
       ['🧱', 'Cage football: walls are in play, there are no throw-ins.'],
-      ['🎁', 'Crates drop from the sky: fireball, freeze, chicken ball...'],
       ['⚽', touch() ? 'Hold SHOOT, slide to aim, let go in the green. Red misses.' : 'Hold shoot, up/down aims, let go in the green. Red misses.'],
       ['🌈', 'Skill moves beat slide tackles. A punch beats a skill move.'],
     ];
     rules.forEach((r, i) => {
-      R.emoji(ctx, r[0], 698, 500 + i * 29, 19);
-      txt(ctx, r[1], 724, 500 + i * 29, 16, '#ffffff', { stroke: false, align: 'left', font: SANS });
+      R.emoji(ctx, r[0], 698, 530 + i * 29, 19);
+      txt(ctx, r[1], 724, 530 + i * 29, 16, '#ffffff', { stroke: false, align: 'left', font: SANS });
     });
   };
 
