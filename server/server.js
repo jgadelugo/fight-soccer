@@ -15,6 +15,7 @@ const PORT = 4747;
 const MAX_CONNECTIONS = 200;
 const MAX_EACH = 30; // connections from one address, so one machine cannot take them all
 const MAX_SOCKETS = 40; // WebSockets: eight players and those still knocking
+const SOCKETS_EACH = 12; // of those, from one address: a whole family in one home fits
 const TICK_MS = 8;
 const ROOM_FILE = path.join(__dirname, 'room.json');
 
@@ -60,7 +61,7 @@ function sameOrigin(req) {
   return hosts.some((h) => typeof h === 'string' && h.toLowerCase().replace(port, '') === origin.host);
 }
 
-// o: { code, host, port, times, match, log, root, countLocal (tests: hold this PC to MAX_EACH too) }
+// o: { code, host, port, times, match, log, note, root, countLocal (tests: hold this PC to MAX_EACH too) }
 function createServer(o) {
   const room = new Room(o);
   const open = new Set();
@@ -85,6 +86,7 @@ function createServer(o) {
     if (n > MAX_EACH) socket.destroy();
   });
 
+  const sockets = new Map(); // address -> WebSockets open
   server.on('upgrade', (req, socket, head) => {
     socket.on('error', () => socket.destroy());
     const refuse = (status) => {
@@ -97,8 +99,13 @@ function createServer(o) {
       const answer = ws.handshake(req);
       if (!answer) return refuse('400 Bad Request');
       if (open.size >= MAX_SOCKETS) return refuse('503 Service Unavailable');
-      socket.write(answer);
+      // Through a tunnel too, one stranger cannot take every place. This PC itself may.
       const who = caller(req);
+      const n = sockets.get(who.addr) || 0;
+      if (n >= SOCKETS_EACH && !loopback(who.addr)) return refuse('503 Service Unavailable');
+      socket.write(answer);
+      sockets.set(who.addr, n + 1);
+      socket.once('close', () => (sockets.get(who.addr) > 1 ? sockets.set(who.addr, sockets.get(who.addr) - 1) : sockets.delete(who.addr)));
       let link = null;
       const conn = {
         addr: who.addr,
@@ -225,7 +232,8 @@ async function main() {
     process.exit(2);
   }
   const code = roomCode(a.newCode, ROOM_FILE);
-  const app = createServer({ code, host: a.lan ? '0.0.0.0' : '127.0.0.1', port: a.port });
+  const note = (s) => console.log(new Date().toLocaleString('sv') + '  ' + s);
+  const app = createServer({ code, host: a.lan ? '0.0.0.0' : '127.0.0.1', port: a.port, note });
   try {
     await app.listen();
   } catch (err) {

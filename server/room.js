@@ -35,12 +35,14 @@ const CHANGE = ['name', 'team', 'set', 'crew', 'go', 'lobby', 'pause'];
 const hash = (s) => crypto.createHash('sha256').update(s).digest('hex');
 
 class Room {
-  // o: { code, times, match: more Match options (tests), log(text) }
+  // o: { code, times, match: more Match options (tests), log(text): errors, note(text): who came and went }
   constructor(o) {
     this.code = o.code;
     this.times = Object.assign({}, TIMES, o.times);
     this.extra = o.match || null;
     this.log = o.log || ((s) => console.error(s));
+    this.note = o.note || (() => {});
+    this.guesses = { n: 0, from: new Set(), t: 0 }; // wrong codes since the last note
     this.gate = new CodeGate();
     this.conns = new Map(); // conn -> {opened, heard, sent, tokens, changes, at, who}
     this.people = new Map(); // id -> person, in the order they came
@@ -87,6 +89,7 @@ class Room {
     this.conns.delete(conn);
     const p = s.who;
     if (p && p.conn === conn) {
+      this.note(p.name + ' lost the line');
       p.conn = null;
       this.presence(p);
     }
@@ -172,15 +175,21 @@ class Room {
     if (!p) {
       // A key we gave out earlier gets past the limit, but still needs the code.
       const trusted = !!msg.key && this.known.has(hash(msg.key));
-      if (!trusted && !this.gate.open(conn.addr, conn.home, this.t)) return no('slow');
+      if (!trusted && !this.gate.open(conn.addr, conn.home, this.t)) {
+        this.guessed(conn);
+        return no('slow');
+      }
       const a = Buffer.from(hash(msg.code));
       if (!crypto.timingSafeEqual(a, Buffer.from(hash(this.code)))) {
         this.gate.wrong(conn.addr, conn.home, this.t);
+        this.guessed(conn);
         return no('code');
       }
       if (this.people.size >= PEOPLE && !this.makeRoom()) return no('full');
       p = this.add(msg.name);
+      this.note(p.name + ' joined from ' + conn.addr);
     } else {
+      this.note(p.name + ' is back, from ' + conn.addr);
       const old = p.conn;
       p.conn = null;
       if (old) this.drop(old, 4001); // the same person on a new line
@@ -202,6 +211,13 @@ class Room {
       this.send(conn, this.startFor(p));
       if (this.st === 'result') this.send(conn, this.final);
     }
+  }
+
+  // Guesses are noted once a minute, however many there are.
+  guessed(conn) {
+    const g = this.guesses;
+    if (!g.n++) g.t = this.t;
+    if (g.from.size < 1000) g.from.add(conn.addr);
   }
 
   add(name) {
@@ -243,6 +259,7 @@ class Room {
 
   // Leaving for good. keepKey: we are only tidying up, so their key still counts.
   remove(p, keepKey) {
+    this.note(p.name + (keepKey ? ' was gone too long' : ' left'));
     if (!keepKey) this.known.delete(hash(p.key));
     if (p.conn) {
       const s = this.conns.get(p.conn);
@@ -447,6 +464,11 @@ class Room {
   step(dt) {
     this.t += dt;
     const T = this.times;
+    const g = this.guesses;
+    if (g.n && this.t - g.t > 60) {
+      this.note('WRONG ROOM CODES: ' + g.n + ' in a minute, from ' + g.from.size + (g.from.size > 1 ? ' addresses, such as ' : ' address: ') + [...g.from].slice(0, 3).join(', '));
+      this.guesses = { n: 0, from: new Set(), t: 0 };
+    }
     for (const [conn, s] of this.conns) {
       if (!s.who) {
         if (this.t - s.opened > T.join) this.drop(conn, 1008);

@@ -416,6 +416,22 @@ async function crowd() {
   ok(held === 30, 'one address held ' + held + ' connections, wanted 30');
   for (const s of lines) s.destroy();
   await app.close();
+  // Through a tunnel: one stranger's sockets, and the family beside them.
+  const two = await server();
+  const greedy = Array.from({ length: 20 }, () => new WebSocket('ws://127.0.0.1:' + two.port + '/ws', { headers: { origin: 'http://127.0.0.1:' + two.port, 'x-forwarded-for': '203.0.113.9' } }));
+  for (const w of greedy) w.onerror = () => {};
+  await sleep(500);
+  const got = greedy.filter((w) => w.readyState === 1);
+  ok(got.length === 12, 'one address held ' + got.length + ' WebSockets, wanted 12');
+  const mum = await new Phone(two.port, { ip: '198.51.100.20' }).join('MUM');
+  ok(!!mum.msgs.hi, 'a stranger with many sockets kept the family out');
+  for (const w of got) w.close();
+  await sleep(400);
+  const late = await new Phone(two.port, { ip: '203.0.113.9' }).join('LATE');
+  ok(!!late.msgs.hi, 'closed sockets still counted');
+  mum.close();
+  late.close();
+  await two.app.close();
 }
 
 async function codes() {
@@ -453,7 +469,7 @@ async function codes() {
 }
 
 // The room on its own, with pretend connections and skipped time.
-function fake(room, name, key, home = false) {
+function fake(room, name, key, home = false, code = CODE) {
   const c = {
     addr: freshIp(), home, out: [], pending: 0, code: null,
     send(t) { this.out.push(JSON.parse(t)); },
@@ -463,7 +479,7 @@ function fake(room, name, key, home = false) {
     last(t) { return this.out.filter((m) => m.t === t).pop(); },
   };
   room.open(c);
-  c.say({ t: 'join', v: FS.ROOM_V, code: CODE, name, key: key || '' });
+  c.say({ t: 'join', v: FS.ROOM_V, code, name, key: key || '' });
   const hi = c.last('hi');
   if (hi) {
     c.id = hi.id;
@@ -563,6 +579,17 @@ function alone() {
     seat.inp.shoot = true;
     all[0].say({ t: 'pause' });
     ok(r.paused && !seat.ctrl.charging && !seat.inp.shoot, 'pausing left a shot wound up');
+  }
+  // Who came and went is noted; wrong codes once a minute, however many.
+  {
+    const notes = [];
+    const r = new Room({ code: CODE, log: (s) => logs.push(s), note: (s) => notes.push(s) });
+    const a = fake(r, 'ANA');
+    a.say({ t: 'bye' });
+    for (let i = 0; i < 9; i++) fake(r, 'BAD', '', false, '0000000000');
+    for (let i = 0; i < 130; i++) r.step(0.5);
+    ok(notes.length === 3 && /^ANA joined from/.test(notes[0]) && notes[1] === 'ANA left' && /^WRONG ROOM CODES: 9 in a minute/.test(notes[2]), 'notes: ' + notes.join(' | '));
+    ok(!notes.join().includes(CODE), 'the room code is in the log');
   }
   // A crowd at the door pushes out its own, not the one family phone waiting there.
   {
@@ -766,7 +793,7 @@ async function match() {
   who[0] = zero;
   bots[0] = play(zero);
 
-  await until(force, 'a second fight');
+  await until(force, 'a second fight', 30000); // the players may be in one of their own
   await until(() => room.st === 'result', 'full time', 120000);
   await until(() => who.every((p) => p.msgs.room.st === 'result' && p.msgs.s.fl & 4), 'everyone sees the result');
   const secs = (Date.now() - t0) / 1000;
