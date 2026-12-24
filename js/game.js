@@ -1648,7 +1648,7 @@
         const s = { at: null, move: null, grade: 0, off: 0, out: false, plan: null, pick: null };
         if (this.teams[p.team].human === null) {
           const aim = this.attract ? DIFF.normal.aim : this.diff.aim;
-          s.plan = clamp(f.mid + gauss() * aim, 0.04, f.sweep);
+          s.plan = r4(clamp(f.mid + gauss() * aim, 0.04, f.sweep)); // judged as it is sent
           if (f.kind === 'moves') s.pick = Math.random() < this.diff.habit ? favMove(p) : pick(MOVES);
         }
         return s;
