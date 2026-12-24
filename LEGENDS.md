@@ -2,7 +2,9 @@
 
 A Legend is a player you make yourself: looks, ratings, one thing he is always good at, and a power. Anyone can make one with a power from the lists. Beating a boss, or 5 wins in a row against the CPU on normal or hard, opens the power forge, where you type a power in your own words.
 
-The rule that keeps it fair: **a power is one word from each of a few fixed lists.** Typed words, the AI, a fused power, a link from a friend and a saved file all end up as the same small object, and `L.clean` / `L.cleanPower` in `js/legends.js` check every one. Nothing from outside ever brings its own numbers or code.
+**Legends only play in their own modes:** the Legends draft, the boss ladder, and practice from the Legends screens. Crew matches, the star draft and the cash draft never have one. So it does not matter much if a Legend is a bit too strong: everyone in the match has one.
+
+The rule that keeps it safe: **a power is one word from each of a few fixed lists.** Typed words, the AI, a fused power, a link from a friend and a saved file all end up as the same small object, and `L.clean` / `L.cleanPower` in `js/legends.js` check every one. Nothing from outside ever brings its own numbers or code.
 
 ## Files
 
