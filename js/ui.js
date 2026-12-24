@@ -667,6 +667,13 @@
       txt(ctx, String(m.stats[tr][r[1]]), 865, y, 26, '#ffffff', { stroke: false });
     });
     const kb = !touch();
+    const bm = FS.Ladder.after(m); // a boss match
+    if (bm) {
+      bm.draw(ctx, app.t); // over the figures: the prizes, or the boss gloating
+      button(ctx, 'rematch', bm.buttons[0].label + (kb ? ' · ENTER' : ''), '#ffe600', '#111111', 26);
+      button(ctx, 'menu', bm.buttons[1].label + (kb ? ' · ESC' : ''), '#2a2a3a', '#ffffff', 26);
+      return;
+    }
     button(ctx, 'rematch', app.asked ? 'ASKED' + '.'.repeat(1 + (Math.floor(app.t * 2) % 3)) : kb ? 'REMATCH · ENTER' : 'REMATCH', '#ffe600', '#111111');
     button(ctx, 'menu', kb ? 'MENU · ESC' : 'MENU', '#2a2a3a', '#ffffff');
   };

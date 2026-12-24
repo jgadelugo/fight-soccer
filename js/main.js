@@ -9,7 +9,8 @@
   const STEP = 1 / 120;
 
   const App = (FS.App = {
-    state: 'title', // title | setup | online | draft | match | result | legends
+    // title | setup | online | draft | match | result | legends (js/workshop.js) | ladder | fuse (js/ladder.js)
+    state: 'title',
     news: null, // what the last match against the CPU did for the run of wins
     t: 0,
     k: 1,
@@ -202,6 +203,7 @@
     App.foe = App.versus = App.codes = null;
     App.theirs = '';
     App.heard = [];
+    FS.Ladder.restore(); // a boss's rules never outlive his match
   }
   function tellCfg() {
     N.send({ t: 'cfg', c: App.cfg, l: App.cfg.stars === 3 ? lineup().map(L.toCode) : undefined });
@@ -703,6 +705,10 @@
   // A tap or click at (x, y) in the game's 1280x720 space.
   App.tap = function (x, y) {
     switch (App.state) {
+      case 'ladder':
+      case 'fuse':
+        FS.Ladder.tap(x, y);
+        break;
       case 'title':
         if (UI.hit('legends', x, y)) {
           FS.Workshop.open();
@@ -789,11 +795,13 @@
       case 'legends':
         FS.Workshop.tap(x, y);
         break;
-      case 'result':
+      case 'result': {
         if (App.t < 0.6 || FS.Workshop.tapResult(x, y)) break;
-        if (UI.hit('rematch', x, y)) rematch();
-        else if (UI.hit('menu', x, y)) App.toTitle();
+        const a = FS.Ladder.after(App.match); // a boss match has its own two buttons
+        if (UI.hit('rematch', x, y)) a ? a.buttons[0].go() : rematch();
+        else if (UI.hit('menu', x, y)) a ? a.buttons[1].go() : App.toTitle();
         break;
+      }
     }
   };
   const spot = (e) => {
@@ -850,6 +858,10 @@
     if (M.mute) FS.Audio.toggleMute();
     FS.Workshop.poll(); // a Legend sent in a link waits for a good moment
     switch (App.state) {
+      case 'ladder':
+      case 'fuse':
+        FS.Ladder.update(M);
+        break;
       case 'title':
         App.match.update(dt);
         if (App.match.done) newAttract();
@@ -925,15 +937,18 @@
           App.state = 'result';
           App.t = 0;
           App.news = FS.Workshop.count(m, m.boss, false);
+          FS.Ladder.ended(m); // boss prizes, and your own setup back
           FS.Audio.music(null);
         }
         break;
       }
-      case 'result':
+      case 'result': {
         if (FS.Workshop.stepResult(M) || App.t < 0.6) break;
-        if (M.back) App.toTitle();
-        else if (M.ok) rematch();
+        const a = FS.Ladder.after(App.match);
+        if (M.back) a ? a.buttons[1].go() : App.toTitle();
+        else if (M.ok) a ? a.buttons[0].go() : rematch();
         break;
+      }
     }
   }
 
@@ -973,6 +988,10 @@
     FS.StarFX.button(want === 'match play' ? App.match : null, App.match.net ? App.match.net.side : 0);
     ctx.setTransform(App.k, 0, 0, App.k, 0, 0);
     switch (App.state) {
+      case 'ladder':
+      case 'fuse':
+        FS.Ladder.draw(ctx);
+        break;
       case 'title':
         FS.Render.match(ctx, App.match, { attract: true });
         UI.title(ctx, App);

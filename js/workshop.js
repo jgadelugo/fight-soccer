@@ -115,7 +115,8 @@
   const S = {
     view: 'home', // home | make | offer | broken
     step: 0, // LOOK, RATINGS, POWER, DONE
-    tab: 'lists', // the power step: lists | forge
+    tab: 'lists', // the power step: lists | mine | forge
+    page: 0, // of your own powers
     d: null, // the Legend being made
     was: '', // as he was when opened, to know if anything changed
     idx: -1, // which saved one he is, -1 a new one
@@ -566,7 +567,7 @@
   W.ladder = function () {
     sfx('ok');
     blur();
-    FS.Ladder.open(App);
+    FS.Ladder.open(() => W.open());
   };
 
   function card(ctx, b, l, mine) {
@@ -787,16 +788,15 @@
 
   function powerItems(out, d) {
     const w = d.power;
-    if (FS.Forge && FS.Forge.ideas) {
-      [['lists', 'PICK FROM LISTS'], ['forge', (L.store.forge ? '⚒ ' : '🔒 ') + 'TYPE YOUR OWN']].forEach((t, i) => {
-        out.push(item('tab' + i, 404 + i * 430, 96, 422, 52, t[1], () => {
-          S.tab = t[0];
-          blur();
-          sfx('menu');
-        }, { sel: S.tab === t[0] }));
-      });
-      if (S.tab === 'forge') return forgeItems(out, d);
-    }
+    [['lists', 'PICK FROM LISTS'], ['mine', 'MY POWERS'], ['forge', (L.store.forge ? '⚒ ' : '🔒 ') + 'TYPE YOUR OWN']].forEach((t, i) => {
+      out.push(item('tab' + i, 404 + i * 287, 96, 278, 52, t[1], () => {
+        S.tab = t[0];
+        blur();
+        sfx('menu');
+      }, { sel: S.tab === t[0] }));
+    });
+    if (S.tab === 'forge') return forgeItems(out, d);
+    if (S.tab === 'mine') return mineItems(out, d);
     const chips = (id, keys, table, cur, patch, per, width, y, off) => {
       keys.forEach((k, i) => {
         const no = off && off(k);
@@ -831,6 +831,55 @@
       sfx('menu');
       setPower({ color: c });
     })));
+  }
+
+  // Powers won from bosses, forged or fused: any Legend can have them.
+  const PER = 15;
+  const same = (a, b) => ['name', 'act', 'fx', 'size', 'cost'].every((k) => a[k] === b[k]);
+  function mineItems(out, d) {
+    const all = L.store.powers;
+    const pages = Math.max(1, Math.ceil(all.length / PER));
+    S.page = Math.min(S.page, pages - 1);
+    all.slice(S.page * PER, (S.page + 1) * PER).forEach((w, i) => {
+      out.push(item('mine' + i, 404 + (i % 3) * 288, 160 + Math.floor(i / 3) * 95, 276, 86, '', () => {
+        sfx('menu');
+        setPower(w);
+      }, { draw: (ctx, b) => mineCard(ctx, b, w, same(w, d.power)) }));
+    });
+    if (pages > 1) {
+      const turn = (v) => {
+        S.page = (S.page + v + pages) % pages;
+        sfx('menu');
+      };
+      out.push(item('page-', 404, 642, 62, 62, '◀', () => turn(-1)));
+      out.push(item('page+', 536, 642, 62, 62, '▶', () => turn(1)));
+    }
+    out.push(item('fuse', 612, 642, 412, 62, '⚡ FUSE TWO POWERS', () => {
+      blur();
+      FS.Ladder.fuse((w) => {
+        App.state = 'legends';
+        S.openedAt = S.t;
+        S.page = 0; // the new one is first
+        if (w) setPower(w, () => toast(w.name + ' is his power now'));
+      });
+    }, { fill: '#6b2f8a', size: 27 }));
+  }
+  function mineCard(ctx, b, w, on) {
+    box(ctx, b.x, b.y, b.w, b.h, on ? '#33335a' : '#1d1d30', on ? '#ffe600' : 'rgba(255,255,255,0.25)', on ? 5 : 2);
+    R().emoji(ctx, w.icon, b.x + 40, b.y + 44, 40);
+    line(ctx, w.name, b.x + 76, b.y + 24, 20, w.color, b.w - 86, { align: 'left', italic: true });
+    line(ctx, L.ACTS[w.act].name + ' · ' + L.FX[w.fx].name, b.x + 76, b.y + 47, 15, '#ffffff', b.w - 86, { align: 'left', font: SANS });
+    line(ctx, L.powerPts(w) + ' points' + (w.by ? ' · from ' + w.by : ''), b.x + 76, b.y + 68, 15, 'rgba(255,255,255,0.7)', b.w - 86, { align: 'left', font: SANS });
+  }
+  function mineBg(ctx) {
+    const n = L.store.powers.length;
+    const pages = Math.ceil(n / PER);
+    if (pages > 1) line(ctx, S.page + 1 + '/' + pages, 501, 674, 22, '#ffffff', 60);
+    if (n) return;
+    panel(ctx, 404, 162, 852, 466);
+    R().emoji(ctx, '🎁', 830, 270, 90);
+    line(ctx, 'NO POWERS KEPT YET', 830, 372, 40, '#ffe600', 800, { italic: true });
+    line(ctx, 'Beat a boss and you get his. Ones you forge or fuse are kept here too.', 830, 424, 21, '#ffffff', 800, { font: SANS });
   }
 
   function forgeItems(out, d) {
@@ -929,7 +978,8 @@
       });
       line(ctx, 'ALWAYS GOOD AT:  ' + L.PERKS[d.perk].tip, 404, 502, 18, '#6dfc9a', 850, { align: 'left', font: SANS });
     } else if (S.step === 2) {
-      if (S.tab === 'forge' && FS.Forge) forgeBg(ctx);
+      if (S.tab === 'forge') forgeBg(ctx);
+      else if (S.tab === 'mine') mineBg(ctx);
       else [['MOVE', 206], ['IT DOES', 288], ['SIZE', 344], ['THE CATCH', 426], ['NAME', 510], ['ICON', 567], ['COLOUR', 622]].forEach((r) => label(r[0], r[1]));
     } else {
       const w = d.power;
@@ -1339,7 +1389,7 @@
       line(ctx, 'Type any power you like and give it to your Legend.', 640, 432, 27, '#ffffff', 900, { font: SANS });
       line(ctx, n.boss ? 'You beat a boss.' : L.NEED + ' wins in a row. Unstoppable.', 640, 478, 22, 'rgba(255,255,255,0.75)', 900, { font: SANS });
       paint(ctx, item('show', 0, 0, 0, 0, 'SHOW ME', null, Object.assign(rr(RES.show), { sel: !touch() && choice === 0, fill: '#ffe600', fg: '#111111', size: 32 })));
-      paint(ctx, item('later', 0, 0, 0, 0, 'LATER', null, Object.assign(rr(RES.later), { sel: !touch() && choice === 1, size: 30 })));
+      paint(ctx, item('later', 0, 0, 0, 0, n.boss ? 'MY PRIZES' : 'LATER', null, Object.assign(rr(RES.later), { sel: !touch() && choice === 1, size: 30 })));
       return;
     }
     if (n.forge) {
