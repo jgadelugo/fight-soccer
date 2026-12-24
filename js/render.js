@@ -172,7 +172,13 @@
     ctx.lineWidth = 1.2;
     ctx.stroke();
 
-    // head
+    // head (practice has a big-heads switch: it grows from the chin)
+    if (f.big) {
+      ctx.save();
+      ctx.translate(1.5, -59.5);
+      ctx.scale(1.9, 1.9);
+      ctx.translate(-1.5, 59.5);
+    }
     const hx = 1.5;
     const hy = -71;
     const hr = 11.5;
@@ -260,6 +266,7 @@
       ctx.arc(hx + 6, hy + 5, 2.6, 0, TAU);
       ctx.fill();
     }
+    if (f.big) ctx.restore();
     arm(ctx, 5, hb, skin, kit.c1, f.gk);
     ctx.restore();
   }
@@ -339,7 +346,7 @@
       ctx.scale(Math.abs(c) < 0.12 ? (c < 0 ? -0.12 : 0.12) : c, 1);
     }
     const el = FS.Match.PUNCH_TIME - p.st;
-    figure(ctx, { look: p.look, kit: kitOf(p, def), pose, a: p.anim, t: m.time, seed: p.seed, gk: p.role === 'gk', ext: el > 0.08 && el < 0.27, angry: pose === 'punch' });
+    figure(ctx, { look: p.look, kit: kitOf(p, def), pose, a: p.anim, t: m.time, seed: p.seed, gk: p.role === 'gk', ext: el > 0.08 && el < 0.27, angry: pose === 'punch', big: !!(m.prac && m.prac.heads) });
     ctx.restore();
 
     if (p.frozen > 0) {
@@ -474,6 +481,41 @@
     ctx.lineWidth = 1.5;
     ctx.fillRect(x0 + w * k - 2.5, y0 - 5, 5, h + 10);
     ctx.strokeRect(x0 + w * k - 2.5, y0 - 5, 5, h + 10);
+  }
+
+  // Practice: the gold strip to shoot through, standing on their goal line.
+  function drawTarget(ctx, m) {
+    const tg = m.prac.tgt;
+    const g = m.goal(1);
+    const grow = FS.easeOutBack(clamp((m.time - tg.t) / 0.3, 0, 1));
+    const r = tg.r * grow;
+    const q = [pr(g.x, tg.y - r, 0), pr(g.x, tg.y + r, 0), pr(g.x, tg.y + r, g.h), pr(g.x, tg.y - r, g.h)];
+    const pulse = 0.5 + 0.5 * Math.sin(m.time * 6);
+    // A gold lane on the ground leads up to it, so it reads from across the pitch.
+    const lane = [pr(g.x - 70, tg.y - r, 0), pr(g.x, tg.y - r, 0), pr(g.x, tg.y + r, 0), pr(g.x - 70, tg.y + r, 0)];
+    const fade = ctx.createLinearGradient(lane[0].x, 0, lane[1].x, 0);
+    fade.addColorStop(0, 'rgba(255,214,10,0)');
+    fade.addColorStop(1, 'rgba(255,214,10,' + (0.45 + pulse * 0.3).toFixed(2) + ')');
+    ctx.beginPath();
+    ctx.moveTo(lane[0].x, lane[0].y);
+    for (let i = 1; i < 4; i++) ctx.lineTo(lane[i].x, lane[i].y);
+    ctx.closePath();
+    ctx.fillStyle = fade;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(q[0].x, q[0].y);
+    for (let i = 1; i < 4; i++) ctx.lineTo(q[i].x, q[i].y);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255,214,10,' + (0.32 + pulse * 0.3).toFixed(2) + ')';
+    ctx.fill();
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.strokeStyle = '#ffd60a';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    const c = pr(g.x, tg.y, g.h + 26 + pulse * 6);
+    emoji(ctx, '🎯', c.x, c.y, 30);
   }
 
   function drawBall(ctx, m) {
@@ -787,7 +829,10 @@
     block(b, x + 404, m.teams[1].human);
     txt(ctx, String(m.score[0]), x + 222, y + 31, 40, '#ffffff', { stroke: false });
     txt(ctx, String(m.score[1]), x + 368, y + 31, 40, '#ffffff', { stroke: false });
-    if (m.golden) {
+    if (m.prac) {
+      txt(ctx, 'PRACTICE', x + 295, y + 22, 19, '#6dfc9a', { stroke: false });
+      txt(ctx, m.prac.slow ? 'slow motion' : 'no clock', x + 295, y + 42, 13, 'rgba(255,255,255,0.7)', { stroke: false, font: 'Arial, sans-serif' });
+    } else if (m.golden) {
       txt(ctx, 'GOLDEN', x + 295, y + 20, 17, '#ffd60a', { stroke: false });
       txt(ctx, 'GOAL', x + 295, y + 40, 17, '#ffd60a', { stroke: false });
     } else {
@@ -815,21 +860,53 @@
     }
     if (opts.attract) return;
     const touch = FS.Touch && FS.Touch.on;
+    if (m.prac) drawPractice(ctx, m);
     // On a phone the thumbs cover the bottom corners, so the bins move up.
-    drawBins(ctx, m, touch ? 74 : 660);
+    else drawBins(ctx, m, touch ? 74 : 660);
     if (touch) return;
     // Controls reminder.
     ctx.fillStyle = 'rgba(10,10,18,0.6)';
     rr(ctx, 300, 664, 680, 46, 10);
     ctx.fill();
     const two = m.teams[1].human !== null && !m.net;
-    if (two) {
+    if (m.prac) {
+      txt(ctx, 'WASD move · J shoot (hold) / slide tackle · K pass / switch player · L PUNCH · SPACE skill move · SHIFT sprint', 640, 678, 13, '#ffffff', { stroke: false, font: 'Arial, sans-serif' });
+      txt(ctx, 'PRACTICE:  R new ball · F start a fight · 1-7 power-ups · T slow motion · P practice menu', 640, 697, 12.5, '#6dfc9a', { stroke: false, font: 'Arial, sans-serif' });
+    } else if (two) {
       txt(ctx, 'P1  WASD move · J shoot/slide · K pass/switch · L punch · SPACE skill · L-SHIFT sprint · charging: W/S aim', 640, 678, 12.5, PCOL[0], { stroke: false, font: 'Arial, sans-serif' });
       txt(ctx, 'P2  ARROWS move · , shoot/slide · . pass/switch · / punch · R-SHIFT skill · ENTER sprint · charging: ↑/↓ aim', 640, 697, 12.5, PCOL[1], { stroke: false, font: 'Arial, sans-serif' });
     } else {
       txt(ctx, 'WASD move · J shoot (hold) / slide tackle · K pass / switch player · L PUNCH · SPACE skill move · SHIFT sprint', 640, 678, 13, '#ffffff', { stroke: false, font: 'Arial, sans-serif' });
       txt(ctx, 'Charging a shot: W/S aim · let go in the GREEN · red misses · a short tap chips        P pause · M mute', 640, 697, 12, 'rgba(255,255,255,0.6)', { stroke: false, font: 'Arial, sans-serif' });
     }
+  }
+
+  // Practice: what the last shot was, the target count and which switches are on.
+  function drawPractice(ctx, m) {
+    const pr2 = m.prac;
+    const lines = [];
+    const s = pr2.last;
+    if (s) {
+      const kind = s.fire ? 'FUEGO' : s.strike ? 'VOLLEY' : s.over ? 'TOO MUCH' : s.sweet ? 'GREEN ZONE' : s.chip ? 'CHIP' : 'OK';
+      const col = s.over ? '#ff5a3c' : s.sweet || s.fire ? '#6dfc9a' : s.chip ? '#7fe9ff' : '#ffe600';
+      lines.push([(s.strike ? 'LAST SHOT  ' : 'LAST SHOT  ' + Math.round(s.power * 100) + '%  ') + kind + '  ·  ' + s.speed + ' km/h', col]);
+    } else {
+      lines.push(['LAST SHOT  —', 'rgba(255,255,255,0.6)']);
+    }
+    if (pr2.tgt) lines.push(['TARGETS ' + pr2.hits + '  ·  STREAK ' + pr2.streak + '  ·  BEST ' + pr2.best, '#ffd60a']);
+    const on = [];
+    if (pr2.ret) on.push('BALL COMES BACK');
+    if (pr2.stamina) on.push('ENDLESS STAMINA');
+    if (pr2.moon) on.push('MOON');
+    if (pr2.heads) on.push('BIG HEADS');
+    if (on.length) lines.push([on.join(' · '), 'rgba(255,255,255,0.75)']);
+    const w = 326;
+    const x = 1280 - 14 - w;
+    const y = 10;
+    ctx.fillStyle = 'rgba(10,10,18,0.82)';
+    rr(ctx, x, y, w, 12 + lines.length * 22, 10);
+    ctx.fill();
+    lines.forEach((l, i) => txt(ctx, l[0], x + w / 2, y + 18 + i * 22, 14.5, l[1], { stroke: false }));
   }
 
   function drawBins(ctx, m, by) {
@@ -887,18 +964,19 @@
       txt(ctx, m.venue.name, 640, 218, 28, '#ffffff', { stroke: false });
       txt(ctx, m.venue.sub + ' · ' + m.venue.surface, 640, 244, 14, 'rgba(255,255,255,0.75)', { stroke: false, font: 'Arial, sans-serif' });
     } else if (m.phase === 'goal') {
-      const t = 3.4 - m.phaseT;
+      const t = (m.prac ? 1.5 : 3.4) - m.phaseT;
       const def = m.teams[m.goalInfo.team].def;
       const sc = FS.easeOutBack(Math.min(1, t / 0.35)) * (1 + Math.sin(t * 10) * 0.03);
       ctx.save();
-      ctx.translate(640, 330);
+      // Practice scores a lot of goals: a smaller shout, higher up.
+      ctx.translate(640, m.prac ? 250 : 330);
       ctx.rotate(-0.05);
-      ctx.scale(sc, sc);
+      ctx.scale(sc * (m.prac ? 0.5 : 1), sc * (m.prac ? 0.5 : 1));
       const str = m.goalInfo.own ? 'OWN GOAL!' : 'GOOOOOL!';
       txt(ctx, str, 6, 8, 150, '#111111', { italic: true, stroke: false });
       txt(ctx, str, 0, 0, 150, def.c1, { italic: true, lw: 16, stroke: def.c2 === def.c1 ? '#111111' : ink(def.c1) === '#111111' ? '#111111' : def.c2 });
       ctx.restore();
-      if (t > 0.5) txt(ctx, (m.goalInfo.own ? 'gift from ' : '') + m.goalInfo.name + '  ·  ' + def.full, 640, 440, 30, '#ffffff', { italic: true });
+      if (t > 0.5 && !m.prac) txt(ctx, (m.goalInfo.own ? 'gift from ' : '') + m.goalInfo.name + '  ·  ' + def.full, 640, 440, 30, '#ffffff', { italic: true });
     } else if (m.phase === 'fulltime') {
       ctx.fillStyle = 'rgba(8,6,16,0.5)';
       ctx.fillRect(0, 0, FS.W, FS.H);
@@ -931,7 +1009,7 @@
     ctx.translate(x, y);
     if (rot) ctx.rotate(rot);
     ctx.scale(sc * dir, sc);
-    figure(ctx, { look: p.look, kit: kitOf(p, m.teams[p.team].def), pose, t: m.time, seed: p.seed, gk: false, angry: pose !== 'cheer', ext });
+    figure(ctx, { look: p.look, kit: kitOf(p, m.teams[p.team].def), pose, t: m.time, seed: p.seed, gk: false, angry: pose !== 'cheer', ext, big: !!(m.prac && m.prac.heads) });
     ctx.restore();
   }
   function tugBar(ctx, f, ta, td, by) {
@@ -1096,7 +1174,7 @@
     }
 
     // Top strip: who is winning.
-    txt(ctx, 'LOSER SITS ' + FS.Match.BIN_TIME + 's  ·  WINNER GETS A YELLOW', 640, 24, 20, '#ffffff', { stroke: false });
+    txt(ctx, m.prac ? 'PRACTICE FIGHT  ·  NOBODY SITS OUT' : 'LOSER SITS ' + FS.Match.BIN_TIME + 's  ·  WINNER GETS A YELLOW', 640, 24, 20, m.prac ? '#6dfc9a' : '#ffffff', { stroke: false });
     tugBar(ctx, f, ta, td, 62);
     for (let i = 0; i < DU.sweep.length; i++) {
       ctx.fillStyle = i <= f.round ? '#ffe600' : 'rgba(255,255,255,0.3)';
@@ -1287,7 +1365,7 @@
     if (f.t > 0.45) {
       const line1 = f.red && f.t > redAt ? '2nd YELLOW = RED!  ' + w.name + ' sits ' + FS.Match.RED_TIME + 's too' : 'YELLOW CARD  →  ' + w.name;
       txt(ctx, line1, 640, 632, 34, f.red && f.t > redAt ? '#ff5a5a' : '#ffe100', { italic: true });
-      const line2 = f.binned ? l.name + '  →  ' + FS.Match.BIN_TIME + 's IN THE SIN BIN' : l.name + ' is out cold (bench is full)';
+      const line2 = f.binned ? l.name + '  →  ' + FS.Match.BIN_TIME + 's IN THE SIN BIN' : m.prac ? l.name + ' is out cold. No sin bin in practice.' : l.name + ' is out cold (bench is full)';
       txt(ctx, line2, 640, 676, 26, '#ffffff', { italic: true });
     }
   }
@@ -1301,6 +1379,7 @@
     drawCrowd(ctx, m);
     drawGoal(ctx, m, 0, false);
     drawGoal(ctx, m, 1, false);
+    if (m.prac && m.prac.tgt && !opts.attract) drawTarget(ctx, m);
 
     const list = [];
     for (const p of m.players) if (p.state !== 'bin') list.push({ y: p.y, f: () => drawPlayer(ctx, p, m) });

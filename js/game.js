@@ -126,7 +126,15 @@
       this.done = false;
       this.winner = -1;
       this.first = true;
-      this.kickoff(Math.random() < 0.5 ? 0 : 1, true);
+      // Practice: no clock, and a set of switches for trying things out. Each
+      // switch is a number, an index into the choices the practice menu shows.
+      this.prac = o.practice
+        ? Object.assign({ opp: 1, keeper: 0, targets: 0, ret: 0, stamina: 0, slow: 0, moon: 0, heads: 0, hits: 0, streak: 0, best: 0, tgt: null, last: null, idle: 0 }, o.practice)
+        : null;
+      this.gB = BG; // gravity on the ball and on players: practice can turn it down
+      this.gP = G;
+      this.kickoff(this.prac ? 0 : Math.random() < 0.5 ? 0 : 1, true);
+      if (this.prac) this.pracApply();
     }
 
     makePlayer(t, s) {
@@ -210,8 +218,9 @@
       k.y = H / 2;
       this.give(k);
       this.phase = 'kickoff';
-      this.first = !!first;
-      this.phaseT = first ? 3.3 : 1.3;
+      this.first = !!first && !this.prac;
+      this.phaseT = this.prac ? 0.7 : first ? 3.3 : 1.3;
+      if (this.prac) this.pracPlace();
       this.fixCtrl();
     }
 
@@ -229,6 +238,7 @@
 
     // ------------------------------------------------------------ main step
     update(dt) {
+      if (this.prac && this.prac.slow) dt *= 0.5;
       this.time += dt;
       this.stepFx(dt);
       if (this.fight) {
@@ -251,7 +261,8 @@
         return;
       }
       if (this.phase === 'play') {
-        if (!this.golden) {
+        if (this.prac) this.pracStep(dt);
+        else if (!this.golden) {
           this.clock -= dt;
           if (this.clock <= 0) {
             this.clock = 0;
@@ -277,7 +288,8 @@
       this.stepBall(dt);
       this.fixCtrl();
       if (this.phase === 'goal' && this.phaseT <= 0) {
-        if (this.golden || this.clock <= 0) this.endMatch();
+        if (this.prac) this.pracAfterGoal();
+        else if (this.golden || this.clock <= 0) this.endMatch();
         else this.kickoff(1 - this.goalInfo.team, false);
       } else if (this.phase === 'fulltime' && this.phaseT <= 0) {
         this.done = true;
@@ -614,7 +626,8 @@
       }
       b.vx = (dx / d) * sp;
       b.vy = (dy / d) * sp;
-      b.vz = clamp((hT - b.z + 0.5 * BG * t * t) / t, -250, chip || high ? 900 : 640);
+      b.vz = clamp((hT - b.z + 0.5 * this.gB * t * t) / t, -250, chip || high ? 900 : 640);
+      if (this.prac && this.teams[p.team].human !== null) this.prac.last = { power, over: over > 0, sweet, chip, strike: !!strike, fire, speed: Math.round(sp / 10) };
       b.owner = null; b.shot = true; b.fire = fire; b.passTo = null;
       b.lastTeam = p.team; b.lastKicker = p; b.kickId++;
       if (chip) b.lob = b.kickId;
@@ -664,7 +677,7 @@
       b.vx = (dx / d) * sp;
       b.vy = (dy / d) * sp;
       b.z = Math.max(b.z, 0);
-      b.vz = d > 330 ? 0.5 * BG * (d / sp) : 70;
+      b.vz = d > 330 ? 0.5 * this.gB * (d / sp) : 70;
       b.owner = null; b.shot = false; b.fire = false; b.passTo = m;
       b.lastTeam = p.team; b.lastKicker = p; b.kickId++;
       p.noBallT = 0.3; p.state = 'kick'; p.st = 0.16; p.charging = false;
@@ -795,6 +808,10 @@
       const team = this.teams[p.team];
       let sp = p.role === 'gk' ? 185 : p.role === 'def' ? 200 : 212;
       if (team.human === null && !this.attract) sp *= this.diff.speed;
+      if (this.prac && this.prac.stamina && team.human !== null) {
+        p.stamina = 1;
+        p.tired = false;
+      }
       if (p.eff.turbo > 0) {
         sp *= 1.45;
       } else if (p.sprint && !p.tired && (p.ix || p.iy)) {
@@ -841,6 +858,9 @@
         if (team.human !== null && team.ctrl === p) {
           // Skip the step control changed on, or the pass key would instantly switch back.
           if (team.ctrlAt !== this.time) this.controlHuman(p, FS.Input.p[team.human], dt);
+        } else if (p.dummy) {
+          // A practice dummy stands there and takes it, then walks back to its spot.
+          if (p.spot) this.moveTo(p, p.spot[0], p.spot[1], false);
         } else if (p.role === 'gk') this.aiKeeper(p, dt);
         else this.aiOutfield(p, dt);
       }
@@ -921,7 +941,7 @@
     fall(p, dt) {
       if (p.z > 0 || p.vz > 0) {
         p.z += p.vz * dt;
-        p.vz -= G * dt;
+        p.vz -= this.gP * dt;
         if (p.z <= 0) {
           p.z = 0;
           p.vz = 0;
@@ -1173,7 +1193,7 @@
           p.ai.seen += dt;
           if (p.ai.seen >= p.ai.react) {
             const yC = b.y + b.vy * t;
-            const zC = Math.max(0, b.z + b.vz * t - 0.5 * BG * t * t);
+            const zC = Math.max(0, b.z + b.vz * t - 0.5 * this.gB * t * t);
             const dy = yC - p.y;
             if (lob && p.ai.caught) {
               // Chipped while off his line: all he can do is watch it drop.
@@ -1233,7 +1253,7 @@
       const k = b.lastKicker;
       this.goalInfo = { team, name: k ? k.name : '', own: !!k && k.team !== team };
       this.phase = 'goal';
-      this.phaseT = 3.4;
+      this.phaseT = this.prac ? 1.5 : 3.4;
       this.slow = 0.5;
       this.shake = 14;
       this.excite = 1;
@@ -1250,6 +1270,164 @@
       }
       FS.Audio.sfx('goal');
       FS.Audio.sfx('whistle');
+      if (this.prac) this.pracGoal(side);
+    }
+
+    // ------------------------------------------------------------ practice
+    // Applies the practice switches: who is on the pitch, how hard they play,
+    // gravity, the target. Called at the start and whenever a switch changes.
+    pracApply() {
+      const pr = this.prac;
+      if (pr.opp < 3) {
+        this.diffKey = ['easy', 'normal', 'hard'][pr.opp];
+        this.diff = DIFF[this.diffKey];
+      }
+      this.gB = BG * (pr.moon ? 0.35 : 1);
+      this.gP = G * (pr.moon ? 0.3 : 1);
+      for (const p of this.players) {
+        if (p.team !== 1) continue;
+        const gk = p.role === 'gk';
+        const away = gk ? !!pr.keeper : pr.opp === 4;
+        if (away && !p.away) {
+          p.away = true;
+          this.bin(p, 1e9); // off the pitch until the switch brings them back
+        } else if (!away && p.away) {
+          p.away = false;
+          const h = this.homePos(p);
+          p.state = 'free'; p.binT = 0;
+          p.x = h.x; p.y = h.y; p.z = 0; p.vx = p.vy = p.vz = 0; p.noBallT = 0.3;
+          this.puff('dust', p.x, p.y, 0, 6, this.venue.dust);
+        }
+        p.dummy = !gk && pr.opp === 3;
+      }
+      this.pracPlace();
+      const o = this.ball.owner;
+      if (o && o.dummy) this.pracBall();
+      if (!pr.targets) pr.tgt = null;
+      else if (!pr.tgt) this.pracTarget();
+      this.fixCtrl();
+    }
+
+    // Dummies stand in a slalom line down the middle of their half.
+    pracPlace() {
+      const spots = [[0.6, 0.5], [0.71, 0.27], [0.82, 0.66]];
+      let n = 0;
+      for (const p of this.players) {
+        if (!p.dummy) continue;
+        const s = spots[n++ % 3];
+        p.spot = [s[0] * W, s[1] * H];
+        if (p.state === 'bin') continue;
+        p.x = p.spot[0]; p.y = p.spot[1]; p.vx = p.vy = 0;
+        p.dir = p.faceX = -1; p.faceY = 0;
+      }
+    }
+
+    // A new gold strip somewhere along their goal line, not where the last one was.
+    pracTarget() {
+      const pr = this.prac;
+      const P = FS.PITCH;
+      const old = pr.tgt ? pr.tgt.y : -99;
+      let y = old;
+      for (let i = 0; i < 20 && Math.abs(y - old) < 32; i++) y = rand(P.goalY0 + 24, P.goalY1 - 24);
+      pr.tgt = { y, r: 14, t: this.time };
+    }
+
+    pracStep(dt) {
+      const pr = this.prac;
+      const b = this.ball;
+      if (!pr.ret) return;
+      // The ball comes back: soon after their keeper or a defender has it, a
+      // little later when it is rolling around loose.
+      pr.idle = b.owner && b.owner.team === 0 ? 0 : pr.idle + dt;
+      if (pr.idle > (b.owner ? 0.8 : 2.4)) this.pracBall();
+    }
+
+    // The ball straight back to the player's feet.
+    pracBall() {
+      if (!this.prac || this.fight) return false;
+      const team = this.teams[0];
+      if (!team.ctrl || team.ctrl.state === 'bin') this.pickCtrl(0, null);
+      const p = team.ctrl;
+      if (!p) return false;
+      const b = this.ball;
+      for (const q of this.players) {
+        q.charging = false;
+        if (q.state === 'celebrate') q.state = 'free';
+      }
+      p.state = 'free'; p.st = 0; p.frozen = 0; p.dizzy = 0; p.trick = 0; p.noBallT = 0;
+      b.inNet = null; b.z = 0; b.vx = b.vy = b.vz = 0;
+      this.give(p);
+      b.x = p.x; b.y = p.y;
+      if (this.phase !== 'play') this.phase = 'play';
+      this.prac.idle = 0;
+      this.puff('spark', p.x, p.y, 10, 8, '#ffe94a');
+      return true;
+    }
+
+    // A fight right now, against whoever is closest.
+    pracFight() {
+      if (!this.prac || this.fight || this.phase === 'goal' || this.phase === 'fulltime') return false;
+      this.phase = 'play';
+      const a = this.teams[0].ctrl;
+      if (!a || a.state === 'bin') return false;
+      let d = null;
+      let bd = 1e9;
+      for (const o of this.players) {
+        if (o.team !== 1) continue;
+        const far = hyp(o.x - a.x, o.y - a.y) + (o.state === 'bin' ? 9000 : 0) + (o.role === 'gk' ? 3000 : 0);
+        if (far < bd) {
+          bd = far;
+          d = o;
+        }
+      }
+      this.startFight(a, d);
+      if (d.away) d.state = 'bin'; // they only came out for the fight
+      return true;
+    }
+
+    // Any power-up, any time.
+    pracItem(type) {
+      const p = this.teams[0].ctrl;
+      if (!this.prac || this.fight || !p || p.state === 'bin' || !FS.ITEMS[type]) return false;
+      this.applyItem(type, p);
+      return true;
+    }
+
+    // A goal in their net: did it go in through the gold strip?
+    pracGoal(side) {
+      const pr = this.prac;
+      if (side !== 1 || !pr.tgt) return;
+      const hit = Math.abs(this.ball.y - pr.tgt.y) <= pr.tgt.r;
+      if (hit) {
+        pr.hits++;
+        pr.streak++;
+        pr.best = Math.max(pr.best, pr.streak);
+        this.say(pr.streak > 1 ? 'TARGET!  x' + pr.streak : 'TARGET!', W - 70, pr.tgt.y, 130, '#ffd60a', 42);
+        this.puff('confetti', W, pr.tgt.y, 50, 36, '#ffd60a');
+        FS.Audio.sfx('item');
+        this.pracTarget();
+      } else {
+        if (pr.streak > 1) this.say('STREAK OVER', W - 70, pr.tgt.y, 130, '#ffffff', 26);
+        pr.streak = 0;
+      }
+    }
+
+    pracAfterGoal() {
+      if (!this.prac.ret) {
+        this.kickoff(0, false);
+        return;
+      }
+      // The ball comes back where the player stands, but not right on the goal line.
+      if (!this.pracBall()) {
+        this.kickoff(0, false);
+        return;
+      }
+      const p = this.teams[0].ctrl;
+      if (p.x > W - 230) {
+        p.x = W - 340;
+        this.ball.x = p.x;
+        this.puff('dust', p.x, p.y, 0, 6, this.venue.dust);
+      }
     }
 
     stepBall(dt) {
@@ -1262,7 +1440,7 @@
         const g = this.goal(b.inNet);
         const out = b.inNet === 0 ? -1 : 1;
         b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-        b.vz -= BG * dt;
+        b.vz -= this.gB * dt;
         if (b.z < 0) {
           b.z = 0;
           b.vz *= -0.3;
@@ -1326,7 +1504,7 @@
 
       // Free flight.
       b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-      if (b.z > 0 || b.vz > 0) b.vz -= BG * dt;
+      if (b.z > 0 || b.vz > 0) b.vz -= this.gB * dt;
       if (b.z <= 0) {
         b.z = 0;
         if (b.vz < -110) {
@@ -1391,7 +1569,7 @@
       const sp3 = hyp(sp, b.vz);
       for (const p of this.players) {
         if (p.state === 'bin' || p.state === 'down' || p.state === 'punch' || p.state === 'celebrate') continue;
-        if (p.noBallT > 0 || p.frozen > 0) continue;
+        if (p.noBallT > 0 || p.frozen > 0 || p.dummy) continue;
         const gk = p.role === 'gk';
         const dive = p.state === 'dive';
         const dx = b.x - p.x;
@@ -1622,6 +1800,12 @@
       // The bench holds two a side, so a team always keeps an outfield player.
       f.binned = this.benchCount(f.loser.team) < 2;
       f.red = w.yellow >= 2 && this.benchCount(w.team) + (f.binned && f.loser.team === w.team ? 1 : 0) < 2;
+      if (this.prac) {
+        // Practice: nobody sits out, so the next fight can start straight away.
+        f.binned = false;
+        f.red = false;
+        w.yellow = Math.min(w.yellow, 1);
+      }
       if (f.red) this.stats[w.team].red++;
       f.phase = 'outro';
       f.t = 0;

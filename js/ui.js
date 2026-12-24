@@ -27,7 +27,14 @@
     mute: [770, 560, 210, 64],
     rematch: [360, 622, 270, 66],
     menu: [650, 622, 270, 66],
-    online: [420, 616, 440, 54],
+    online: [655, 616, 410, 54],
+    practice: [215, 616, 410, 54],
+    pBall: [664, 300, 270, 64],
+    pFight: [950, 300, 270, 64],
+    pPlay: [170, 566, 220, 64],
+    pHelp: [410, 566, 220, 64],
+    pMute: [650, 566, 220, 64],
+    pQuit: [890, 566, 220, 64],
     host: [190, 250, 420, 200],
     join: [670, 250, 420, 200],
     share: [440, 492, 400, 62],
@@ -51,6 +58,39 @@
     return location.protocol !== 'file:' && !!(navigator.share || (navigator.clipboard && navigator.clipboard.writeText));
   };
   UI.ROW = { x: 60, y: 112, w: 560, h: 46, gap: 53 };
+  // The practice menu: one row a switch. The value is an index into v, and d is
+  // what a normal match would have.
+  UI.PRAC = [
+    { k: 'opp', name: 'OPPONENTS', d: 1, v: ['CPU  ·  EASY', 'CPU  ·  NORMAL', 'CPU  ·  HARD', 'DUMMIES  ·  stand still', 'NONE'] },
+    { k: 'keeper', name: 'THEIR KEEPER', d: 0, v: ['IN GOAL', 'GONE  ·  empty net'] },
+    { k: 'targets', name: 'TARGET', d: 0, v: ['OFF', 'ON  ·  score through the gold'] },
+    { k: 'ret', name: 'BALL', d: 0, v: ['NORMAL', 'COMES BACK TO YOU'] },
+    { k: 'fight', name: 'FIGHTS', d: 0, v: UI.FIGHTS.map((f) => f.name) },
+    { k: 'stamina', name: 'STAMINA', d: 0, v: ['NORMAL', 'ENDLESS'] },
+    { k: 'slow', name: 'SPEED', d: 0, v: ['NORMAL', 'SLOW MOTION'] },
+    { k: 'moon', name: 'GRAVITY', d: 0, v: ['EARTH', 'MOON'] },
+    { k: 'heads', name: 'HEADS', d: 0, v: ['NORMAL', 'BIG HEADS'] },
+  ];
+  UI.PROW = { x: 60, y: 88, w: 560, h: 42, gap: 48 };
+  // The power-up buttons on the practice menu: four, then three centred under them.
+  UI.itemRect = function (i) {
+    const row = i < 4 ? 0 : 1;
+    const col = i < 4 ? i : i - 4;
+    return [664 + (row ? 71 : 0) + col * 142, 118 + row * 86, 130, 76];
+  };
+  // What a tap on the practice menu landed on: a row (and which way to turn it) or a power-up.
+  UI.pracAt = function (x, y) {
+    const r = UI.PROW;
+    for (let i = 0; i < UI.PRAC.length; i++) {
+      const ry = r.y + i * r.gap;
+      if (x >= r.x && x <= r.x + r.w && y >= ry - 3 && y <= ry + r.h + 3) return { row: i, dir: x < r.x + r.w * 0.42 ? -1 : 1 };
+    }
+    for (let i = 0; i < FS.ITEM_KEYS.length; i++) {
+      const b = UI.itemRect(i);
+      if (x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3]) return { item: FS.ITEM_KEYS[i] };
+    }
+    return null;
+  };
   UI.hit = function (name, x, y) {
     const b = UI.BTN[name];
     return x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3];
@@ -152,6 +192,7 @@
     txt(ctx, 'SKILL.  PUNCH.  DIVE.  SCORE.', 640, 455, 34, '#ffffff', { italic: true });
     txt(ctx, 'Street soccer where the loser of every fight goes to the sin bin', 640, 498, 18, 'rgba(255,255,255,0.85)', { stroke: false, font: SANS });
     if (Math.floor(app.t * 2) % 2 === 0) txt(ctx, touch() ? 'TAP TO PLAY' : 'PRESS  ENTER', 640, 568, 46, '#ffe600', { italic: true });
+    button(ctx, 'practice', touch() ? 'PRACTICE' : 'PRACTICE  ·  T', '#6dfc9a', '#111111', 26);
     button(ctx, 'online', touch() ? 'PLAY A FRIEND ONLINE' : 'PLAY A FRIEND ONLINE  ·  O', '#5cc8ff', '#111111', 26);
     txt(ctx, 'live CPU match playing behind this screen  ·  M to mute', 640, 696, 14, 'rgba(255,255,255,0.55)', { stroke: false, font: SANS });
   };
@@ -409,9 +450,75 @@
     return (tap ? 'Pick' : 'pick punch, pass key = block or shoot key = dodge,') + (tap ? ' PUNCH, BLOCK or DODGE as' : ' as') + ' the marker hits the gold.';
   }
 
+  // Practice: the pause screen is the practice menu.
+  UI.practice = function (ctx, app) {
+    const m = app.match;
+    const pr = m.prac;
+    const kb = !touch();
+    dim(ctx, 0.93);
+    txt(ctx, 'PRACTICE', 640, 44, 56, '#6dfc9a', { italic: true });
+    const r0 = UI.PROW;
+    UI.PRAC.forEach((r, i) => {
+      const y = r0.y + i * r0.gap;
+      const sel = kb && app.prow === i;
+      ctx.fillStyle = sel ? 'rgba(255,230,0,0.95)' : 'rgba(10,10,18,0.9)';
+      rr(ctx, r0.x, y, r0.w, r0.h, 10);
+      ctx.fill();
+      const val = app.prac[r.k];
+      const changed = val !== r.d;
+      txt(ctx, r.name, r0.x + 22, y + 22, 18, sel ? '#7a1016' : 'rgba(255,255,255,0.55)', { stroke: false, align: 'left' });
+      txt(ctx, r.v[val], r0.x + 356, y + 22, 21, sel ? '#111111' : changed ? '#6dfc9a' : '#ffffff', { stroke: false });
+      if (sel || !kb) {
+        const w = sel ? Math.sin(app.t * 8) * 3 : 0;
+        const col = sel ? '#111111' : 'rgba(255,255,255,0.4)';
+        txt(ctx, '◀', r0.x + 172 - w, y + 22, 20, col, { stroke: false });
+        txt(ctx, '▶', r0.x + 540 + w, y + 22, 20, col, { stroke: false });
+      }
+    });
+
+    txt(ctx, kb ? 'POWER-UPS  ·  keys 1 to 7, also while you play' : 'POWER-UPS  ·  tap one to get it', 664, 100, 17, 'rgba(255,255,255,0.75)', { stroke: false, align: 'left' });
+    FS.ITEM_KEYS.forEach((k, i) => {
+      const b = UI.itemRect(i);
+      const it = FS.ITEMS[k];
+      const got = app.gave && app.gave.k === k && app.t - app.gave.t < 0.7;
+      ctx.fillStyle = got ? it.color : 'rgba(10,10,18,0.9)';
+      rr(ctx, b[0], b[1], b[2], b[3], 12);
+      ctx.fill();
+      ctx.strokeStyle = it.color;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      R.emoji(ctx, it.icon, b[0] + b[2] / 2, b[1] + 29, 30);
+      txt(ctx, (kb ? i + 1 + '   ' : '') + it.name, b[0] + b[2] / 2, b[1] + 60, 14, got ? '#111111' : it.color, { stroke: false });
+    });
+    button(ctx, 'pBall', kb ? 'NEW BALL  ·  R' : 'NEW BALL', '#ffe600', '#111111', 26);
+    button(ctx, 'pFight', kb ? 'FIGHT NOW  ·  F' : 'FIGHT NOW', '#ff5a4a', '#111111', 26);
+
+    ctx.fillStyle = 'rgba(10,10,18,0.9)';
+    rr(ctx, 664, 386, 556, 128, 12);
+    ctx.fill();
+    const info = [
+      pr.targets ? ['TARGET   hits ' + pr.hits + '  ·  streak ' + pr.streak + '  ·  best ' + pr.best, '#ffd60a'] : ['Turn TARGET on and score through the gold strip. Best streak: ' + pr.best, '#ffd60a'],
+      ['No clock, no sin bin. The top right corner shows how your last shot went.', '#ffffff'],
+      ['NEW BALL puts the ball back at your feet.', '#ffffff'],
+      ['FIGHT NOW starts a fight. Punching a dummy does too.', '#ffffff'],
+    ];
+    info.forEach((l, i) => txt(ctx, l[0], 684, 408 + i * 28, 17, l[1], { stroke: false, align: 'left', font: SANS }));
+
+    button(ctx, 'pPlay', kb ? 'PLAY  ·  P' : 'PLAY ▶', '#6dfc9a', '#111111');
+    button(ctx, 'pHelp', 'CONTROLS', '#2a2a3a', '#ffffff');
+    button(ctx, 'pMute', FS.Audio.muted ? 'SOUND ON' : 'MUTE', '#2a2a3a', '#ffffff');
+    button(ctx, 'pQuit', kb ? 'QUIT  ·  Q' : 'QUIT', '#2a2a3a', '#ffffff');
+    const hint = kb
+      ? 'W/S choose  ·  A/D change  ·  ENTER play.     While you play:  R new ball  ·  F fight  ·  1-7 power-ups  ·  T slow motion'
+      : 'Tap a row to change it (the left side goes back). While you play, the II button brings this menu back.';
+    txt(ctx, hint, 640, 664, 16, 'rgba(255,255,255,0.8)', { stroke: false, font: SANS });
+  };
+
   UI.pause = function (ctx, app) {
+    const prac = !!app.match.prac;
+    if (prac && !app.help) return UI.practice(ctx, app);
     dim(ctx, 0.78);
-    txt(ctx, 'PAUSED', 640, 110, 90, '#ffe600', { italic: true });
+    txt(ctx, prac ? 'CONTROLS' : 'PAUSED', 640, 110, 90, '#ffe600', { italic: true });
     if (touch()) {
       const tips = [
         ['Left thumb', 'Move. Push all the way to sprint.'],
@@ -436,7 +543,8 @@
       txt(ctx, 'In a fight: ' + fightHelp(app.match, false), 640, 500, 18, 'rgba(255,255,255,0.8)', { stroke: false, font: SANS });
     }
     const kb = !touch();
-    button(ctx, 'resume', kb ? 'RESUME · P' : 'RESUME', '#ffe600', '#111111');
+    if (prac) button(ctx, 'resume', '◀ PRACTICE', '#6dfc9a', '#111111');
+    else button(ctx, 'resume', kb ? 'RESUME · P' : 'RESUME', '#ffe600', '#111111');
     button(ctx, 'quit', kb ? 'QUIT · Q' : 'QUIT', '#2a2a3a', '#ffffff');
     button(ctx, 'mute', (FS.Audio.muted ? 'SOUND ON' : 'MUTE') + (kb ? ' · M' : ''), '#2a2a3a', '#ffffff');
   };

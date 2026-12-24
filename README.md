@@ -23,6 +23,26 @@ Arcade street soccer where you can also jump, punch and dive. Land a punch and t
 
 `P` pauses, `M` mutes, `Q` quits to the menu from the pause screen.
 
+## Practice
+
+**PRACTICE** on the title screen (or `T`) is a match with no clock, no sin bin and no full time, for trying things out. It opens on the practice menu, and the pause button brings that menu back. Your choices and your best target streak are remembered on that device.
+
+| Switch | Choices |
+| --- | --- |
+| Opponents | CPU easy, normal or hard, dummies that stand still, or nobody |
+| Their keeper | In goal, or gone for an empty net |
+| Target | A gold strip in their goal. Score through it to build a streak; it moves after every hit |
+| Ball | Normal, or it comes back to your feet after every shot |
+| Fights | The same four styles as a match |
+| Stamina | Normal or endless |
+| Speed | Normal or slow motion, fights included |
+| Gravity | Earth or moon |
+| Heads | Normal or big |
+
+The menu also hands out any power-up, puts the ball back at your feet (**NEW BALL**) and starts a fight on the spot (**FIGHT NOW**). Punching a dummy starts one too. After every shot the top right corner shows its power, whether it was in the green, and its speed.
+
+While you play, on a keyboard: `R` new ball, `F` fight, `1` to `7` power-ups, `T` slow motion. On a phone there are NEW and FIGHT buttons beside the pause button.
+
 ## On a phone
 
 The game has touch controls: a thumb stick appears wherever your left thumb lands (push it all the way to sprint), and SHOOT, PASS, PUNCH and SKILL sit under your right thumb. When your team does not have the ball, SHOOT becomes TACKLE and PASS becomes SWITCH.
@@ -128,6 +148,7 @@ js/main.js        screen flow and the game loop
 tools/smoke.js    plays CPU-vs-CPU matches with no browser, as a sanity check
 tools/shotcheck.js  one shooter against one keeper: how often each kind of shot scores
 tools/netcheck.js sends a whole match through the online snapshot code with no browser
+tools/practicecheck.js  tries every practice switch with no browser
 DESIGN.md         the brainstorm: ideas, what is in, what could come next
 ```
 
