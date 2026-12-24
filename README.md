@@ -16,12 +16,32 @@ Arcade street soccer where you can also jump, punch and dive. Land a punch and t
 | Shoot: hold to charge, let go to shoot | J | , | X |
 | Aim while charging | W / S | Up / Down | Stick / d-pad up or down |
 | Without the ball: slide tackle. Ball in the air: volley or bicycle kick | J | , | X |
-| Pass. Without the ball: switch player | K | . | Y |
+| Pass, and your keeper's throw. Without the ball: switch player | K | . | Y |
 | **Punch** (starts a fight) | L | / | B |
 | **Skill move**. Without the ball: flip jump | Space | Right Shift | A |
 | Sprint | Left Shift | Enter | RB / RT |
 
 `P` pauses, `M` mutes, `Q` quits to the menu from the pause screen.
+
+## Practice
+
+**PRACTICE** on the title screen (or `T`) is a match with no clock, no sin bin and no full time, for trying things out. It opens on the practice menu, and the pause button brings that menu back. Your choices and your best target streak are remembered on that device.
+
+| Switch | Choices |
+| --- | --- |
+| Opponents | CPU easy, normal or hard, dummies that stand still, or nobody |
+| Their keeper | In goal, or gone for an empty net |
+| Target | A gold strip in their goal. Score through it to build a streak; it moves after every hit |
+| Ball | Normal, or it comes back to your feet after every shot |
+| Fights | The same four styles as a match |
+| Stamina | Normal or endless |
+| Speed | Normal or slow motion, fights included |
+| Gravity | Earth or moon |
+| Heads | Normal or big |
+
+The menu also hands out any power-up, puts the ball back at your feet (**NEW BALL**) and starts a fight on the spot (**FIGHT NOW**). Punching a dummy starts one too. After every shot the top right corner shows its power, whether it was in the green, and its speed.
+
+While you play, on a keyboard: `R` new ball, `F` fight, `1` to `7` power-ups, `T` slow motion. On a phone there are NEW and FIGHT buttons beside the pause button.
 
 ## On a phone
 
@@ -123,7 +143,7 @@ The names are nicknames on purpose: no real names, faces or badges. Stars live i
 - **Sin bin.** The loser sits out 15 seconds and his team plays a man down.
 - **Cards.** The winner gets a yellow. A second yellow is a red: 25 seconds in the bin for him too.
 - **Cage.** Walls are in play. No throw-ins, no corners, no offside.
-- **Keepers** cannot be punched or tackled.
+- **Keepers** cannot be punched or tackled. While yours holds the ball, the other team is kept out of the ring around him and cannot touch the throw until it leaves the ring. Point the stick at a team-mate and press PASS to throw; after 2 seconds he throws it himself. Rebounds and loose balls are still anyone's.
 - **Tied at full time?** Golden goal.
 
 ## Power-ups
@@ -160,8 +180,10 @@ js/render.js      players, ball, HUD, fight cutscene
 js/ui.js          title, setup, pause, full-time screens
 js/main.js        screen flow and the game loop
 tools/smoke.js    plays CPU-vs-CPU matches with no browser, as a sanity check
+tools/keepercheck.js  keeper throws: how often they are stolen, and that you can aim them
 tools/shotcheck.js  one shooter against one keeper: how often each kind of shot scores
 tools/netcheck.js sends a whole match through the online snapshot code with no browser
+tools/practicecheck.js  tries every practice switch with no browser
 tools/starcheck.js  CPU matches between random star squads: how often each star wins
 DESIGN.md         the brainstorm: ideas, what is in, what could come next
 ```

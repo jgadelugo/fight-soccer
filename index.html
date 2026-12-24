@@ -34,6 +34,17 @@
   #mBlock { right: calc(env(safe-area-inset-right) + 2vmin); bottom: calc(env(safe-area-inset-bottom) + 33vmin); background: #5cc8ff; }
   #mPunch { right: calc(env(safe-area-inset-right) + 2vmin); bottom: calc(env(safe-area-inset-bottom) + 3vmin); background: #ff5a4a; }
   body.touch.match #pauseBtn { display: flex; }
+  /* Practice: new ball and a fight, next to the pause button. */
+  #pracBtns { display: none; position: fixed; gap: 1.5vmin; left: calc(env(safe-area-inset-left) + 14vmin); top: calc(env(safe-area-inset-top) + 1.5vmin); }
+  body.touch.play.practice #pracBtns { display: flex; }
+  body.fight #pracBtns { visibility: hidden; }
+  .qbtn {
+    width: 11vmin; height: 11vmin; border-radius: 2.5vmin; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(10, 10, 18, 0.7); border: 0.5vmin solid rgba(255, 255, 255, 0.5); color: #fff;
+    font: 2.3vmin/1 Impact, 'Arial Black', sans-serif; letter-spacing: 0.03em; box-sizing: border-box;
+  }
+  .qbtn span { font-size: 5vmin; line-height: 1.15; }
+  .qbtn.down { background: rgba(255, 230, 0, 0.8); color: #111; }
   #stickZone { position: fixed; left: 0; bottom: 0; width: 48vw; height: 82vh; }
   #stick {
     display: none; position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none;
@@ -55,6 +66,8 @@
   /* Labels follow the game: SHOOT/PASS with the ball, TACKLE/SWITCH without. */
   .tbtn i { font-style: normal; }
   body:not(.def) .tbtn .def, body.def .tbtn .att { display: none; }
+  body.keep #bPass .att { display: block; }
+  body.keep #bPass .def { display: none; }
   .tbtn.down { opacity: 1; transform: scale(0.92); }
   /* While SHOOT is held with the ball: slide the thumb up or down to aim. */
   body:not(.def) #bShoot.down::before {
@@ -101,6 +114,10 @@
   <div class="tbtn" id="mPunch" data-k="punch"><span>🥊</span>PUNCH</div>
 </div>
 <div id="pauseBtn">II</div>
+<div id="pracBtns">
+  <div class="qbtn" data-act="ball"><span>⚽</span>NEW</div>
+  <div class="qbtn" data-act="fight"><span>🥊</span>FIGHT</div>
+</div>
 <div id="err"></div>
 <!-- Plain scripts in order, so the game runs by double-clicking this file. No build step. -->
 <script src="js/core.js"></script>

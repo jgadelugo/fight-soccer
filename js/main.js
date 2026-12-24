@@ -25,7 +25,32 @@
     copied: -9,
     asked: false, // the guest has asked for a rematch
     eatBack: false,
+    prow: 0, // practice menu: the row the keyboard is on
+    help: false, // practice menu: showing the controls instead
+    gave: null, // practice menu: the power-up just handed out
   });
+
+  // Practice switches and the best target streak, remembered between visits.
+  const PKEY = 'fightsoccer.practice';
+  function loadPrac() {
+    let o = {};
+    try {
+      o = JSON.parse(localStorage.getItem(PKEY)) || {};
+    } catch (e) {
+      o = {};
+    }
+    const p = { best: Math.max(0, Math.floor(+o.best) || 0) };
+    for (const r of UI.PRAC) p[r.k] = Number.isInteger(o[r.k]) && o[r.k] >= 0 && o[r.k] < r.v.length ? o[r.k] : r.d;
+    return p;
+  }
+  function savePrac() {
+    try {
+      localStorage.setItem(PKEY, JSON.stringify(App.prac));
+    } catch (e) {
+      // private browsing: the switches just reset next time
+    }
+  }
+  App.prac = loadPrac();
 
   function fit() {
     const dpr = window.devicePixelRatio || 1;
@@ -184,6 +209,87 @@
     if (D.step(d, dt, App.cfg.mode === 0 ? 1 : -1)) FS.Audio.sfx('draft');
     tellDraft();
     if (D.ready(d)) App.startMatch(null, d.squads);
+  }
+
+  // Practice: one player against the CPU with no clock. It opens on the practice menu.
+  App.startPractice = function () {
+    const c = App.cfg;
+    const p = App.prac;
+    c.mode = 0;
+    FS.Input.solo = true;
+    const practice = { best: p.best };
+    for (const r of UI.PRAC) if (r.k !== 'fight') practice[r.k] = p[r.k];
+    const m = (App.match = new FS.Match({
+      venue: FS.VENUE_ORDER[c.venue],
+      teams: [c.t1, c.t2],
+      humans: [0, null],
+      fightStyle: UI.FIGHTS[p.fight].style,
+      wideZones: UI.FIGHTS[p.fight].wide,
+      practice,
+    }));
+    App.state = 'match';
+    App.paused = true;
+    App.help = false;
+    App.prow = 0;
+    App.gave = null;
+    App.t = 0;
+    FS.Audio.sfx('ok');
+    FS.Audio.music(m.venueKey);
+    FS.Audio.crowd(0.6);
+  };
+  const inPractice = () => App.state === 'match' && !!App.match.prac;
+  // Turns one practice switch a step forward or back.
+  function pracSet(i, dir) {
+    const r = UI.PRAC[i];
+    const m = App.match;
+    const v = cycle(App.prac[r.k], r.v.length, dir);
+    App.prac[r.k] = v;
+    if (r.k === 'fight') {
+      m.fightStyle = UI.FIGHTS[v].style;
+      m.wideZones = UI.FIGHTS[v].wide;
+    } else {
+      m.prac[r.k] = v;
+      m.pracApply();
+    }
+    savePrac();
+    FS.Audio.sfx('menu');
+  }
+  // The quick practice actions: keys while playing, the menu, the phone buttons.
+  App.practiceAct = function (what) {
+    if (!inPractice()) return;
+    const m = App.match;
+    if (what === 'ball') {
+      if (m.pracBall()) FS.Audio.sfx('pass');
+    } else if (what === 'fight') {
+      if (m.pracFight() && App.paused) App.togglePause();
+    } else if (what === 'slow') {
+      pracSet(UI.PRAC.findIndex((r) => r.k === 'slow'), 1);
+    } else if (m.pracItem(what)) {
+      App.gave = { k: what, t: App.t };
+    }
+  };
+  function pracTap(x, y) {
+    if (App.help) {
+      if (UI.hit('resume', x, y)) App.help = false;
+      else if (UI.hit('quit', x, y)) App.toTitle();
+      else if (UI.hit('mute', x, y)) FS.Audio.toggleMute();
+      return;
+    }
+    const hit = UI.pracAt(x, y);
+    if (hit && hit.item) App.practiceAct(hit.item);
+    else if (hit) {
+      App.prow = hit.row;
+      pracSet(hit.row, hit.dir);
+    } else if (UI.hit('pBall', x, y)) {
+      App.practiceAct('ball');
+      App.togglePause();
+    } else if (UI.hit('pFight', x, y)) App.practiceAct('fight');
+    else if (UI.hit('pPlay', x, y)) App.togglePause();
+    else if (UI.hit('pHelp', x, y)) {
+      App.help = true;
+      FS.Audio.sfx('menu');
+    } else if (UI.hit('pMute', x, y)) FS.Audio.toggleMute();
+    else if (UI.hit('pQuit', x, y)) App.toTitle();
   }
 
   function cycle(v, n, d) {
@@ -398,6 +504,7 @@
       return;
     }
     App.paused = !App.paused;
+    App.help = false;
     if (FS.Touch && FS.Touch.reset) FS.Touch.reset();
   };
 
@@ -407,6 +514,10 @@
       case 'title':
         if (UI.hit('online', x, y)) {
           openOnline();
+          break;
+        }
+        if (UI.hit('practice', x, y)) {
+          App.startPractice();
           break;
         }
         App.state = 'setup';
@@ -463,7 +574,8 @@
           if (App.match.net && N.stalled && N.hold === 1 && UI.hit('leave', x, y)) App.toTitle();
           break;
         }
-        if (UI.hit('resume', x, y)) App.togglePause();
+        if (App.match.prac) pracTap(x, y);
+        else if (UI.hit('resume', x, y)) App.togglePause();
         else if (UI.hit('quit', x, y)) App.toTitle();
         else if (UI.hit('mute', x, y)) FS.Audio.toggleMute();
         break;
@@ -494,7 +606,14 @@
   window.addEventListener('keydown', (e) => {
     if (e.repeat) return;
     if (App.state === 'title' && e.code === 'KeyO') openOnline();
-    else if (App.state === 'online') {
+    else if (App.state === 'title' && e.code === 'KeyT') App.startPractice();
+    else if (inPractice()) {
+      const d = /^(?:Digit|Numpad)([1-7])$/.exec(e.code);
+      if (d) App.practiceAct(FS.ITEM_KEYS[d[1] - 1]);
+      else if (e.code === 'KeyR') App.practiceAct('ball');
+      else if (e.code === 'KeyF') App.practiceAct('fight');
+      else if (e.code === 'KeyT') App.practiceAct('slow');
+    } else if (App.state === 'online') {
       const d = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
       if (App.sub === 'menu') {
         if (d && d[1] === '1') hostNow();
@@ -547,8 +666,23 @@
       case 'match': {
         const m = App.match;
         if (M.pause) App.togglePause();
+        if (m.prac && m.prac.best > App.prac.best) {
+          App.prac.best = m.prac.best;
+          savePrac();
+        }
         if (App.paused) {
           if (!isGuest()) m.duelRestart();
+          if (m.prac && App.help) {
+            if (M.ok) App.help = false;
+          } else if (m.prac) {
+            const n = UI.PRAC.length;
+            if (M.up || M.down) {
+              App.prow = cycle(App.prow, n, M.up ? -1 : 1);
+              FS.Audio.sfx('menu');
+            }
+            if (M.left || M.right) pracSet(App.prow, M.left ? -1 : 1);
+            if (M.ok) App.togglePause();
+          }
           if (M.quit) App.toTitle();
           break;
         }
@@ -584,6 +718,7 @@
 
   let cls = '';
   let defCls = false;
+  let keepCls = false;
   let fightCls = '';
   function render() {
     // Tells the page's CSS when to show the touch buttons.
@@ -594,6 +729,7 @@
       const bl = document.body.classList;
       bl.toggle('match', want !== '');
       bl.toggle('play', want === 'match play');
+      bl.toggle('practice', want !== '' && !!App.match.prac);
       cls = want;
     }
     const fk = want && App.match.fight ? App.match.fight.kind : '';
@@ -607,6 +743,10 @@
       const m = App.match;
       const mine = m.teams[m.net ? m.net.side : 0].ctrl;
       const def = !mine || m.ball.owner !== mine;
+      // Your keeper has it: PASS is his throw.
+      const o = m.ball.owner;
+      const keep = !!o && o.role === 'gk' && o.team === (m.net ? m.net.side : 0);
+      if (keep !== keepCls) document.body.classList.toggle('keep', (keepCls = keep));
       if (def !== defCls) document.body.classList.toggle('def', (defCls = def));
     }
     FS.StarFX.button(want === 'match play' ? App.match : null, App.match.net ? App.match.net.side : 0);
