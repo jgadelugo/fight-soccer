@@ -426,6 +426,7 @@
       if (s.list.length >= L.MAX) {
         // Hold on to him while they make room.
         go('home');
+        S.back = null; // deleting one moves the others, so not back into the creator
         S.offer = l;
         S.waiting = true;
         return toast('Shelf full. Delete one and he moves in.');
@@ -1309,6 +1310,19 @@
     if (a && a.classList && a.classList.contains('lgfield')) a.blur();
   }
   // Puts every input where its box is on the canvas, and hides the rest.
+  // The end of a tap on the canvas must not land in a typing box that has just
+  // appeared under the finger, so the boxes ignore it until a moment after.
+  let held = false;
+  let freeAt = 0;
+  window.addEventListener('pointerdown', (e) => {
+    if (e.target === canvas) held = true;
+  }, true);
+  for (const k of ['pointerup', 'pointercancel']) {
+    window.addEventListener(k, () => {
+      if (held) freeAt = performance.now() + 300;
+      held = false;
+    }, true);
+  }
   function place() {
     const list = App.state === 'legends' && !S.modal && !S.quiz ? items() : [];
     const r = canvas.getBoundingClientRect();
@@ -1333,6 +1347,7 @@
       } else {
         st = 'left:' + (r.left + (b.x + 4) * k) + 'px;top:' + (r.top + (b.y + 4) * k) + 'px;width:' + (b.w - 8) * k + 'px;height:' + (b.h - 8) * k + 'px;font-size:' + Math.max(12, 26 * k) + 'px';
       }
+      if (!on && (held || performance.now() < freeAt)) st += ';pointer-events:none';
       if (on && touch()) el.classList.add('up');
       else el.classList.remove('up');
       if (o.st !== st) el.style.cssText = o.st = st;

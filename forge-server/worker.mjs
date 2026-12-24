@@ -103,7 +103,12 @@ export function powers(answer) {
 
 const hex = async (s) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))), (b) => b.toString(16).padStart(2, '0')).join('');
 // One home's IPv6 addresses share their first half.
-const home = (ip) => (ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip);
+const home = (ip) => {
+  if (!ip.includes(':')) return ip;
+  const [a, b] = ip.toLowerCase().split('::').map((s) => (s ? s.split(':') : []));
+  if (b) while (a.length + b.length < 8) a.push('0'); // :: stands for a run of zeros
+  return a.concat(b || []).slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':');
+};
 const number = (v, d) => (/^\d+$/.test(String(v)) ? Number(v) : d);
 
 export default {

@@ -115,7 +115,10 @@
 
   // Leaving a match by choice. Against the CPU, leaving while behind is a loss.
   App.quitMatch = function () {
-    FS.Workshop.count(App.match, App.match.boss, true);
+    const m = App.match;
+    if (m.phase === 'fulltime') m.done = true; // it was over: a boss still pays up
+    FS.Workshop.count(m, m.boss, true);
+    FS.Ladder.ended(m);
     App.toTitle();
   };
 
@@ -225,14 +228,15 @@
     noLegends();
     App.cfg.mode = 0;
     App.cfg.stars = 3;
-    App.versus = { rival, boss: (o && o.boss) || '', back: o && o.back };
-    App.kick();
+    App.kick(false, { rival, boss: (o && o.boss) || '', back: o && o.back });
   };
 
   let told = ''; // the last draft state sent to the guest
   // Kick-off from the setup screen or a rematch: with a draft first if it is on.
-  // again: a rematch, so the same rival comes back.
-  App.kick = function (again) {
+  // again: a rematch, so the same rival comes back. versus: a chosen rival; any
+  // other kick-off forgets the last one, so a boss is only met on his ladder.
+  App.kick = function (again, versus) {
+    if (!again) App.versus = versus || null;
     if (!App.cfg.stars) {
       App.startMatch();
       return;

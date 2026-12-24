@@ -375,6 +375,45 @@ d.key('Escape');
 ok(got.pop() === null, 'leaving did not hand back null');
 ok(d.FS.App.state !== 'fuse', 'stuck on the fusion screen');
 
+// A boss is only met on his ladder, and pays up even if you leave at the whistle.
+{
+  const g = device();
+  const { App: A, Legends: Z, Workshop: S, Ladder: Q } = g.FS;
+  const toMatch = () => {
+    for (let i = 0; i < 3000 && A.state === 'draft'; i++) {
+      if (g.FS.Draft.side(A.draft) === 0 && A.draft.hold <= 0) g.FS.Draft.pick(A.draft, g.FS.Draft.any(A.draft));
+      g.frames(1);
+    }
+  };
+  Z.store.list = [Z.fresh()];
+  S.open();
+  S.ladder();
+  Q.fight('salsa');
+  toMatch();
+  A.match.score = [0, 1];
+  A.match.endMatch();
+  A.match.done = true;
+  g.frames(40);
+  Q.after(A.match).buttons[1].go(); // LADDER
+  g.key('Escape');
+  A.cfg.mode = 0;
+  A.cfg.stars = 3;
+  A.cfg.diff = 0;
+  A.state = 'setup';
+  A.kick();
+  ok(g.FS.starAt(101).n !== 'Capt. Salsa', 'the boss turned up in an ordinary Legends draft');
+  toMatch();
+  ok(A.match.boss === '', 'an ordinary match counts as a boss match');
+  A.toTitle();
+  Q.fight('salsa');
+  toMatch();
+  A.match.score = [2, 0];
+  A.match.endMatch();
+  g.frames(5);
+  A.quitMatch();
+  ok(A.state === 'title' && Z.hasAcc('patch') && Z.store.powers.length === 1 && Z.store.beaten.length === 1, 'leaving at the final whistle lost the prizes');
+}
+
 // From the creator: the ladder and back, a won power given to a Legend, and a fused one.
 {
   const g = device();

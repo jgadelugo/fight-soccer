@@ -266,7 +266,7 @@ async function server() {
   ok('IPv6 addresses of one home count together', await (async () => {
     day();
     const s = [];
-    for (let i = 0; i < 5; i++) s.push((await send({ text: 'v ' + i }, { ip: '2001:db8:1:2::' + i })).status);
+    for (let i = 0; i < 5; i++) s.push((await send({ text: 'v ' + i }, { ip: i % 2 ? '2001:db8::' + i : '2001:0db8:0:0:' + i + '::1' })).status);
     return s.join() === '200,200,200,200,429';
   })());
   day();
