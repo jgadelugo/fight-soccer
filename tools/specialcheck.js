@@ -49,6 +49,7 @@ console.log('the cards:');
   const g = FS.STARS[id('migue')];
   check(o && o.pos === 'def' && o.num === 3 && o.hair === 'mane', 'Oscar Alba: defender, number 3, the big hair');
   check(g && g.pos === 'fwd' && g.num === 21, 'Migueldinho: forward, number 21');
+  check(o && g && o.price === g.price, 'they cost the same ($' + o.price + ')');
   check(new Set(FS.STARS.map((s) => s.id)).size === FS.STARS.length, 'no two stars share an id');
   const order = FS.STARS.map((s) => ['gk', 'def', 'fwd'].indexOf(s.pos));
   check(order.every((v, i) => !i || v >= order[i - 1]), 'keepers, then defenders, then forwards');

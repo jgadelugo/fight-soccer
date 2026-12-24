@@ -145,8 +145,7 @@ Each star also has ratings out of 99, and they really change how he plays:
 | Kyky | Forward | $28 | 99 91 79 89 74 | The fastest man on the street | **JET MODE.** 2.5 seconds nobody can catch him |
 | A Rainha | Forward | $20 | 85 86 83 90 72 | Her chips fool keepers | **SAMBA STORM.** Everyone near her gets dizzy, for a long time |
 | Becks | Forward | $16 | 75 86 97 76 76 | The sharpest passes in the draft | **BEND IT.** Shoots, then you steer the ball up or down in the air |
-
-| Migueldinho | Forward | $34 | 90 97 86 92 84 | Lucky 21: one green shot in five catches fire | **TRUENO 21.** A growing lightning ball. It zaps everyone near it and can carry the keeper into the net |
+| Migueldinho | Forward | $28 | 90 97 86 92 84 | Lucky 21: one green shot in five catches fire | **TRUENO 21.** A growing lightning ball. It zaps everyone near it and can carry the keeper into the net |
 
 Ratings are in the order SPD SHO PAS SKL STR, or REF DIV THR for keepers.
 
