@@ -939,7 +939,9 @@
       b.lastTeam = p.team; b.lastKicker = p; b.kickId++;
       if (chip) b.lob = b.kickId;
       if (p.eff.star > 0) {
-        this.markSpecial(p); // scored in the middle of a special
+        // Scored in the middle of a special. An Oscarzilla is no surprise: the
+        // keeper sees him coming, and it is only an ordinary shot.
+        if (p.sig.k !== 'zilla') this.markSpecial(p);
         this.starStrike(p);
       }
       p.noBallT = 0.35; p.state = 'kick'; p.st = 0.22; p.charging = false; p.charge = 0;
@@ -1748,7 +1750,7 @@
       const k = q ? q.p : b.lastKicker;
       this.goalInfo = { team, name: k ? k.name : '', own: !!k && k.team !== team };
       // Scored with a star's special move: the big show.
-      const star = this.stars && !q && k && k.team === team && (this.isSpecial() || (b.owner === k && k.eff.star > 0));
+      const star = this.stars && !q && k && k.team === team && (this.isSpecial() || (k.eff.star > 0 && (b.owner === k || k.sig.k === 'zilla')));
       this.fill(team, 'goal');
       this.fill(side, 'against');
       this.goalInfo.star = star ? k.sig.name : '';

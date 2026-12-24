@@ -22,20 +22,20 @@
   FS.STARS = [
     {
       id: 'arana', n: 'Black Spider', num: 1, pos: 'gk', skin: 0, hair: 'cap', hc: '#15151c',
-      stats: { ref: 96, div: 93, thr: 82 }, price: 24,
-      perk: { read: 0.18 }, perkT: 'Reads shots early',
+      stats: { ref: 94, div: 90, thr: 82 }, price: 18,
+      perk: { read: 0.09 }, perkT: 'Reads shots early',
       sig: { k: 'arms', name: 'EIGHT ARMS', tip: 'Now and then he grows a giant reach and saves everything near him', when: 'auto', time: 2, wait: 60 },
     },
     {
       id: 'loco', n: 'El Loco', num: 22, pos: 'gk', skin: 3, hair: 'curls', hc: '#17100a', stache: true,
-      stats: { ref: 91, div: 89, thr: 95 }, price: 18,
-      perk: { out: 16, read: 0.06 }, perkT: 'Comes further off his line',
+      stats: { ref: 93, div: 91, thr: 95 }, price: 18,
+      perk: { out: 16, read: 0.1 }, perkT: 'Comes further off his line',
       sig: { k: 'scorpion', name: 'SCORPION!', tip: 'Now and then he heels a shot away and launches a counter-attack', when: 'auto', time: 1.6, wait: 45 },
     },
     {
       id: 'dibu', n: 'Dibu', num: 23, pos: 'gk', skin: 1, hair: 'short', hc: '#2a1a0c', beard: '#3a2414',
-      stats: { ref: 87, div: 86, thr: 84 }, price: 16,
-      perk: { calm: 1 }, perkT: 'Special shots never surprise him',
+      stats: { ref: 92, div: 90, thr: 84 }, price: 18,
+      perk: { calm: 1, read: 0.04 }, perkT: 'Special shots never surprise him',
       sig: { k: 'mind', name: 'MIND GAMES', tip: 'Now and then he dances on his line and the other team runs the wrong way', when: 'auto', time: 1.2, wait: 55 },
     },
     {
@@ -62,7 +62,7 @@
       id: 'oscar', n: 'Oscar Alba', num: 3, pos: 'def', skin: 2, hair: 'mane', hc: '#2a1a0e',
       stats: { spd: 93, sho: 78, pas: 90, skl: 86, str: 90 }, price: 28,
       perk: { lungs: 0.3 }, perkT: 'Runs all day: sprints three times as long',
-      sig: { k: 'zilla', name: 'OSCARZILLA', tip: 'He and his hair grow huge for 6 seconds. Anyone he touches goes flying and loses the ball', when: 'any', time: 6, boost: 1.22 },
+      sig: { k: 'zilla', name: 'OSCARZILLA', tip: 'Huge for 5 seconds: anyone he touches goes flying. Then he shrinks, dizzy, and drops the ball', when: 'any', time: 5, boost: 1.12 },
     },
     {
       id: 'juancho', n: 'Juancho', num: 4, pos: 'def', skin: 2, hair: 'short', hc: '#17100a', beard: '#17100a',
@@ -183,6 +183,8 @@
   FS.SQUAD = ['gk', 'def', 'fwd', 'fwd'];
   // What fills the star meter (1 is full).
   const FILL = { pass: 0.03, skill: 0.08, steal: 0.025, save: 0.03, fight: 0.14, goal: 0.06, against: 0.12, time: 0.0025 };
+  // OSCARZILLA: how long he is dizzy once he has shrunk back.
+  const HANGOVER = 2.2;
   // NIGHTMARE: how long the keeper is frozen with fear.
   const SPOOK = 2.5;
   // ENERGY RUSH: how fast time runs for everybody else.
@@ -356,6 +358,7 @@
       }
       if (p.eff.star > 0) {
         p.eff.star -= dt;
+        if (p.eff.star <= 0 && p.sig.k === 'zilla') this.shrink(p);
         if (Math.random() < dt * 30) this.puff('spark', p.x, p.y, rand(10, 70), 1, '#ffe94a');
         if (p.sig.reach && this.ball.owner === p) {
           for (const o of this.players) {
@@ -394,6 +397,23 @@
       p.faceX = dx / d;
       p.faceY = dy / d;
       p.dir = dx > 0 ? 1 : -1;
+    },
+
+    // The price of being that big: he comes back dizzy and lets go of the ball.
+    shrink(p) {
+      const b = this.ball;
+      p.eff.giant = 0;
+      if (this.phase !== 'play') return;
+      p.dizzy = HANGOVER;
+      p.charging = false;
+      if (b.owner === p) {
+        b.owner = null;
+        b.vx = p.vx * 0.5;
+        b.vy = p.vy * 0.5;
+        p.noBallT = 0.8;
+      }
+      this.say('SO DIZZY...', p.x, p.y, 110, '#ffffff', 30);
+      FS.Audio.sfx('whoosh');
     },
 
     // Oscarzilla on the loose: whoever he reaches goes flying, and if that one
@@ -742,7 +762,8 @@
     // side). gone: a bit for each copy that has been popped. shot: three balls on
     // their way, { id, x0, d: [[place, how far off the real one, where it ends up]] }.
     startTriple(p) {
-      const r = FS.pick([0, 1, 2].filter((j) => p.y - j * TRIPLE.gap >= 8 && p.y + (2 - j) * TRIPLE.gap <= FS.PITCH.h - 8)); // room for all three
+      const y = clamp(p.y, 8, FS.PITCH.h - 8); // a bump can leave her a hair outside
+      const r = FS.pick([0, 1, 2].filter((j) => y - j * TRIPLE.gap >= 8 && y + (2 - j) * TRIPLE.gap <= FS.PITCH.h - 8)); // room for all three
       this.trip = { p, r, gone: 0, shot: null };
       const copies = [0, 1, 2].filter((j) => j !== r);
       for (const o of this.players) o.ai.lure = Math.random() < 0.67 ? FS.pick(copies) : -1;

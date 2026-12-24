@@ -278,6 +278,20 @@ console.log('TRIPLE CHIPI:');
   check(m.score[0] - one <= 1 && !m.trip, 'only the real one counts, and the copies are gone');
 }
 
+{
+  // Anywhere on the pitch, and a little outside it, where a bump can leave her.
+  const { m, f } = match('oscar', 'chipi');
+  let wrong = 0;
+  for (let y = -30; y <= FS.PITCH.h + 30; y += 0.5) {
+    f.y = y;
+    m.startTriple(f);
+    f.eff.star = 1;
+    const c = m.clones();
+    if (c.length !== 2 || !c.every((v) => Number.isFinite(v.x + v.y))) wrong++;
+  }
+  check(!wrong, 'it works right on the lines too' + (wrong ? ' (' + wrong + ' places do not)' : ''));
+}
+
 console.log('on the other screen:');
 {
   const { m, d, f, k } = match('juancho', 'chipi');

@@ -161,13 +161,13 @@ Each star also has ratings out of 99, and they really change how he plays:
 
 | Star | Position | Price | Ratings | Always | Special move |
 | --- | --- | --- | --- | --- | --- |
-| Black Spider | Keeper | $24 | 96 93 82 | Reads shots early | **EIGHT ARMS.** Now and then he grows a giant reach and saves everything near him |
-| El Loco | Keeper | $18 | 91 89 95 | Comes further off his line | **SCORPION!.** Now and then he heels a shot away and launches a counter-attack |
-| Dibu | Keeper | $16 | 87 86 84 | Special shots never surprise him | **MIND GAMES.** Now and then he dances on his line and the other team runs the wrong way |
+| Black Spider | Keeper | $18 | 94 90 82 | Reads shots early | **EIGHT ARMS.** Now and then he grows a giant reach and saves everything near him |
+| El Loco | Keeper | $18 | 93 91 95 | Comes further off his line | **SCORPION!.** Now and then he heels a shot away and launches a counter-attack |
+| Dibu | Keeper | $18 | 92 90 84 | Special shots never surprise him | **MIND GAMES.** Now and then he dances on his line and the other team runs the wrong way |
 | Il Capitano | Defender | $24 | 86 74 88 78 95 | Longer slide tackles | **THE WALL.** Without the ball: a homing tackle that cannot miss, and he keeps the ball |
 | Hombre Bala | Defender | $20 | 87 95 78 74 86 | The hardest shot in the draft | **BANANA ROCKET.** A wild shot that starts wide and bends into the corner |
 | Tarzán | Defender | $14 | 82 66 76 66 97 | Starts every fight well ahead | **JUNGLE ROAR.** Without the ball: a roar that knocks over everyone near him |
-| Oscar Alba | Defender | $28 | 93 78 90 86 90 | Runs all day: sprints three times as long | **OSCARZILLA.** Any time, with or without the ball: he and his hair grow huge for 6 seconds. Anyone he touches goes flying and loses the ball |
+| Oscar Alba | Defender | $28 | 93 78 90 86 90 | Runs all day: sprints three times as long | **OSCARZILLA.** Any time, with or without the ball: he and his hair grow huge for 5 seconds. Anyone he touches goes flying and loses the ball. But his shot is an ordinary one, and when he shrinks back he is dizzy for 2 seconds and drops the ball |
 | Juancho | Defender | $28 | 84 79 80 74 94 | Rides slide tackles | **NIGHTMARE.** Any time: terrifies the other keeper, who freezes with fear for 2.5 seconds |
 | Caroloca | Defender | $28 | 94 80 85 88 74 | Sprints twice as long | **ENERGY RUSH.** Any time: she speeds up and everybody else, the ball too, goes into slow motion for 3 seconds. Her own shot ends it |
 | O Rei | Forward | $36 | 92 95 88 94 82 | Deadly volleys and bicycle kicks | **THE KING'S KICK.** Flicks it up and hits a flaming bicycle kick |
