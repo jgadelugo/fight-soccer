@@ -99,6 +99,182 @@
     ctx.fill();
   }
 
+  // ------------------------------------------------- things a Legend wears
+  // Behind him: drawn before the body.
+  function cape(ctx, f, color) {
+    const run = f.pose === 'run' || f.pose === 'slide' || f.pose === 'dive' || f.pose === 'jump';
+    const wave = Math.sin(run ? f.a || 0 : (f.t || 0) * 2.5) * (run ? 5 : 1.8);
+    const tx = run ? -37 : -22;
+    const ty = run ? -30 : -9;
+    ctx.fillStyle = color;
+    ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(2, -60);
+    ctx.quadraticCurveTo(-18, -56, tx + wave * 0.4, ty - 9 + wave);
+    ctx.quadraticCurveTo(tx + 8, ty + 5, tx + 15 - wave, ty + 2);
+    ctx.quadraticCurveTo(-7, -30, -2, -46);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  function wings(ctx, f, color) {
+    const flap = Math.sin((f.t || 0) * (f.pose === 'run' || f.pose === 'jump' ? 14 : 5) + (f.seed || 0)) * 0.2;
+    // The far one first, a bit higher and darker.
+    for (const [turn, sc, shade] of [[0.5, 0.85, 0.3], [0, 1, 0]]) {
+      ctx.save();
+      ctx.translate(-6, -52);
+      ctx.rotate(turn + flap);
+      ctx.scale(sc, sc);
+      ctx.beginPath();
+      ctx.moveTo(0, -3);
+      ctx.quadraticCurveTo(-12, -30, -36, -28);
+      ctx.quadraticCurveTo(-29, -21, -34, -15);
+      ctx.quadraticCurveTo(-25, -13, -28, -5);
+      ctx.quadraticCurveTo(-18, -5, -19, 3);
+      ctx.quadraticCurveTo(-9, 2, 0, 7);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      if (shade) {
+        ctx.fillStyle = 'rgba(0,0,0,' + shade + ')';
+        ctx.fill();
+      }
+      ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+  // Over the shirt.
+  function chain(ctx, color) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(-5, -59.5);
+    ctx.quadraticCurveTo(-1, -46, 3, -46);
+    ctx.quadraticCurveTo(7, -46, 9, -59.5);
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(3, -44, 4.2, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  function clasp(ctx, color) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-8, -58);
+    ctx.lineTo(7, -59);
+    ctx.stroke();
+  }
+  // How far the hair reaches above the middle of the head, so hats sit on top of it.
+  function crownTop(f) {
+    const h = f.look.hair;
+    if (h === 'mane') return 3 + 17 * (1 + (f.mane || 0) * 1.3);
+    return { afro: 18, curls: 21, mohawk: 19, quiff: 15, bun: 13 }[h] || 11.5;
+  }
+  function headwear(ctx, f, acc, color, hx, hy, hr, skin) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(0,0,0,0.65)';
+    ctx.lineWidth = 1.3;
+    if (acc === 'shades') {
+      ctx.fillStyle = '#111114';
+      rr(ctx, hx + 0.5, hy - 4, 12.5, 6.5, 2.5);
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(hx + 0.5, hy - 2.5);
+      ctx.lineTo(hx - 8, hy - 1);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      ctx.fillRect(hx + 7.5, hy - 2.8, 3, 1.4);
+    } else if (acc === 'mask') {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(hx, hy, hr + 0.8, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      // Eye and mouth holes, and the stripe down the middle.
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(hx + 6, hy - 0.8, 4.6, 3.3, -0.25, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = f.look.beard || skin;
+      ctx.beginPath();
+      ctx.ellipse(hx + 6.5, hy + 6.2, 4, 2.6, -0.2, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#111111';
+      ctx.beginPath();
+      ctx.arc(hx + 7, hy - 0.6, 1.7, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = color === '#ffffff' ? '#d4202a' : '#ffffff';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(hx + 2, hy + 1, hr - 1, Math.PI * 1.05, Math.PI * 1.72);
+      ctx.stroke();
+    } else if (acc === 'patch') {
+      ctx.strokeStyle = '#16161a';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(hx - 10, hy - 6);
+      ctx.lineTo(hx + 11.3, hy + 1.5);
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.ellipse(hx + 5.8, hy - 0.4, 4.2, 3.8, 0.3, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+    } else if (acc === 'crown') {
+      const y = hy - crownTop(f) + 3.5;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(hx - 9, y);
+      ctx.lineTo(hx - 11, y - 11);
+      ctx.lineTo(hx - 5, y - 5.5);
+      ctx.lineTo(hx, y - 14);
+      ctx.lineTo(hx + 5, y - 5.5);
+      ctx.lineTo(hx + 11, y - 11);
+      ctx.lineTo(hx + 9, y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = color === '#ff4b4b' ? '#7fe9ff' : '#ff4b4b';
+      ctx.beginPath();
+      ctx.arc(hx, y - 3, 1.9, 0, TAU);
+      ctx.fill();
+    } else if (acc === 'horns') {
+      const y = hy - Math.min(crownTop(f), 17) + 4.5;
+      ctx.fillStyle = color;
+      for (const [x, d] of [[hx - 5, -1], [hx + 5, 1]]) {
+        ctx.beginPath();
+        ctx.moveTo(x - 3.5, y);
+        ctx.quadraticCurveTo(x + d * 2 - 2, y - 11, x + d * 8, y - 14);
+        ctx.quadraticCurveTo(x + d * 6, y - 6, x + 3.5, y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    } else if (acc === 'halo') {
+      const y = hy - crownTop(f) - 6 + Math.sin((f.t || 0) * 3 + (f.seed || 0)) * 1.5;
+      for (const [w, c] of [[6.5, 'rgba(0,0,0,0.45)'], [4, color], [1.2, 'rgba(255,255,255,0.8)']]) {
+        ctx.strokeStyle = c;
+        ctx.lineWidth = w;
+        ctx.beginPath();
+        ctx.ellipse(hx - 1, y, 12, 3.8, -0.08, 0, TAU);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   // Draws one player in local space: feet at the origin, facing +x, about 83 units tall.
   function figure(ctx, f) {
     const skin = FS.SKIN[f.look.skin];
@@ -147,6 +323,10 @@
     ctx.lineJoin = 'round';
     ctx.translate(0, bob);
     if (lean) ctx.rotate(lean);
+    const acc = f.look.acc;
+    const ac = f.look.ac || '#ffd60a';
+    if (acc === 'cape') cape(ctx, f, ac);
+    else if (acc === 'wings') wings(ctx, f, ac);
     arm(ctx, -5, ha, skin, kit.c1, f.gk);
     leg(ctx, -3, fa, skin, kit.socks);
     leg(ctx, 3, fb, skin, kit.socks);
@@ -171,6 +351,8 @@
     ctx.strokeStyle = 'rgba(0,0,0,0.45)';
     ctx.lineWidth = 1.2;
     ctx.stroke();
+    if (acc === 'chain') chain(ctx, ac);
+    else if (acc === 'cape') clasp(ctx, ac);
 
     // head (practice has a big-heads switch: it grows from the chin)
     if (f.big) {
@@ -331,6 +513,7 @@
       ctx.arc(hx + 6, hy + 5, 2.6, 0, TAU);
       ctx.fill();
     }
+    if (acc && acc !== 'none') headwear(ctx, f, acc, ac, hx, hy, hr, skin);
     if (f.big) ctx.restore();
     arm(ctx, 5, hb, skin, kit.c1, f.gk);
     ctx.restore();

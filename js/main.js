@@ -9,7 +9,8 @@
   const STEP = 1 / 120;
 
   const App = (FS.App = {
-    state: 'title', // title | setup | online | draft | match | result
+    state: 'title', // title | setup | online | draft | match | result | legends
+    news: null, // what the last match against the CPU did for the run of wins
     t: 0,
     k: 1,
     match: null,
@@ -108,6 +109,13 @@
     newAttract();
     FS.Audio.music('rio');
     FS.Audio.crowd(0.5);
+    FS.Workshop.left(); // a Legend try-out goes back to his screen instead
+  };
+
+  // Leaving a match by choice. Against the CPU, leaving while behind is a loss.
+  App.quitMatch = function () {
+    FS.Workshop.count(App.match, App.match.boss, true);
+    App.toTitle();
   };
 
   // seeds: only on the guest, the host's player seeds so both draw the same idle poses.
@@ -333,7 +341,8 @@
   }
 
   // Practice: one player against the CPU with no clock. It opens on the practice menu.
-  App.startPractice = function () {
+  // o: only to try a Legend out: { squads, slot } with him in team 0, controlled and on the ball.
+  App.startPractice = function (o) {
     const c = App.cfg;
     const p = App.prac;
     c.mode = 0;
@@ -346,10 +355,15 @@
       humans: [0, null],
       fightStyle: UI.FIGHTS[p.fight].style,
       wideZones: UI.FIGHTS[p.fight].wide,
-      practice,
+      practice: o ? Object.assign(practice, { power: 1 }) : practice,
+      squads: o && o.squads,
     }));
+    if (o) {
+      m.setCtrl(m.teams[0], m.players[o.slot]);
+      m.pracBall();
+    }
     App.state = 'match';
-    App.paused = true;
+    App.paused = !o; // trying a Legend goes straight to playing
     App.help = false;
     App.prow = 0;
     App.gave = null;
@@ -690,6 +704,10 @@
   App.tap = function (x, y) {
     switch (App.state) {
       case 'title':
+        if (UI.hit('legends', x, y)) {
+          FS.Workshop.open();
+          break;
+        }
         if (UI.hit('online', x, y)) {
           openOnline();
           break;
@@ -765,11 +783,14 @@
         }
         if (App.match.prac) pracTap(x, y);
         else if (UI.hit('resume', x, y)) App.togglePause();
-        else if (UI.hit('quit', x, y)) App.toTitle();
+        else if (UI.hit('quit', x, y)) App.quitMatch();
         else if (UI.hit('mute', x, y)) FS.Audio.toggleMute();
         break;
+      case 'legends':
+        FS.Workshop.tap(x, y);
+        break;
       case 'result':
-        if (App.t < 0.6) break;
+        if (App.t < 0.6 || FS.Workshop.tapResult(x, y)) break;
         if (UI.hit('rematch', x, y)) rematch();
         else if (UI.hit('menu', x, y)) App.toTitle();
         break;
@@ -785,6 +806,7 @@
   });
   // Sharing needs a real click (a touch only counts once the finger lifts).
   canvas.addEventListener('click', (e) => {
+    if (App.state === 'legends') FS.Workshop.click(...spot(e));
     if (App.state !== 'online' || App.sub !== 'host' || !N.code) return;
     const p = spot(e);
     if (!UI.hit('share', p[0], p[1]) || !UI.canShare()) return;
@@ -796,6 +818,7 @@
     if (e.repeat) return;
     if (App.state === 'title' && e.code === 'KeyO') openOnline();
     else if (App.state === 'title' && e.code === 'KeyC') openCash();
+    else if (App.state === 'title' && e.code === 'KeyL') FS.Workshop.open();
     else if (App.state === 'title' && e.code === 'KeyT') App.startPractice();
     else if (inPractice()) {
       const d = /^(?:Digit|Numpad)([1-7])$/.exec(e.code);
@@ -825,6 +848,7 @@
     const M = FS.Input.menu;
     App.t += dt;
     if (M.mute) FS.Audio.toggleMute();
+    FS.Workshop.poll(); // a Legend sent in a link waits for a good moment
     switch (App.state) {
       case 'title':
         App.match.update(dt);
@@ -847,6 +871,9 @@
         break;
       case 'draft':
         draftStep(M, dt);
+        break;
+      case 'legends':
+        FS.Workshop.step(M, dt);
         break;
       case 'online':
         if (M.back) {
@@ -876,7 +903,7 @@
             if (M.left || M.right) pracSet(App.prow, M.left ? -1 : 1);
             if (M.ok) App.togglePause();
           }
-          if (M.quit) App.toTitle();
+          if (M.quit) App.quitMatch();
           break;
         }
         if (m.net && N.stalled && M.quit) {
@@ -897,12 +924,13 @@
           if (m.net && N.role === 'host') N.hostFrame(0, m, false, true); // make sure the guest sees the end
           App.state = 'result';
           App.t = 0;
+          App.news = FS.Workshop.count(m, m.boss, false);
           FS.Audio.music(null);
         }
         break;
       }
       case 'result':
-        if (App.t < 0.6) break;
+        if (FS.Workshop.stepResult(M) || App.t < 0.6) break;
         if (M.back) App.toTitle();
         else if (M.ok) rematch();
         break;
@@ -960,6 +988,9 @@
       case 'online':
         UI.online(ctx, App);
         break;
+      case 'legends':
+        FS.Workshop.draw(ctx);
+        break;
       case 'match':
         if (!FS.Replay.draw(ctx, App.match)) FS.Render.match(ctx, App.match, {});
         if (App.paused) UI.pause(ctx, App);
@@ -970,9 +1001,11 @@
       case 'result':
         FS.Render.match(ctx, App.match, { attract: true });
         UI.result(ctx, App);
+        FS.Workshop.drawResult(ctx);
         if (N.status === 'connected' && N.stalled) UI.netNote(ctx, 'NO SIGNAL FROM YOUR FRIEND');
         break;
     }
+    FS.Workshop.sync(); // the typing boxes follow the canvas
   }
 
   // One drawn frame: read the controls, step the game, talk to the other player, draw.
@@ -1036,6 +1069,7 @@
   App.fit = fit;
   App.tick = tick;
 
+  FS.Workshop.init(App);
   App.toTitle();
   // A shared link (…?join=1234) goes straight to joining that match.
   const invite = /[?&]join=(\d{4})(?:&|$)/.exec(location.search);
