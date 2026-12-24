@@ -1475,6 +1475,7 @@
     drawTexts(ctx, m);
     if (!opts.attract) drawThrowMark(ctx, m);
     ctx.restore();
+    if (opts.replay) return; // the replay draws only the pitch, then its own frame
 
     if (m.stars) FS.StarFX.show(ctx, m);
     if (!opts.attract) drawPhase(ctx, m);

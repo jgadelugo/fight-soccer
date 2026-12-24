@@ -152,10 +152,13 @@ The names are nicknames on purpose: no real names, faces or badges. Stars live i
 - **Cage.** Walls are in play. No throw-ins, no corners, no offside.
 - **Keepers** cannot be punched or tackled. While yours holds the ball, the other team is kept out of the ring around him and cannot touch the throw until it leaves the ring. Point the stick at a team-mate and press PASS to throw; after 2 seconds he throws it himself. Rebounds and loose balls are still anyone's.
 - **Tied at full time?** Golden goal.
+- **Instant replay.** After every goal the build-up plays back, then the goal itself in slow motion with a close-up. Any button, or a tap, skips it. The 🎬 switch on the setup screen (key `8`) turns replays off. Practice has none.
 
 ## Power-ups
 
 Crates parachute onto the pitch. Run over one to use it.
+
+You choose which ones drop. On the setup screen, under the street picture, tap a power-up to switch it off or back on (keys `1` to `7`). Switch them all off for a match with no crates. Online, the host chooses and the joiner sees the choice. The choice is remembered on that device.
 
 | | | |
 | --- | --- | --- |
@@ -184,6 +187,7 @@ js/net.js         online play: connecting, snapshots from the host, controls fro
 js/vendor/        PeerJS 1.5.5 (MIT), loaded only when you open the online screen
 js/venues.js      the three painted backdrops
 js/render.js      players, ball, HUD, fight cutscene
+js/replay.js      instant replay: records the last few seconds, plays a goal back
 js/ui.js          title, setup, pause, full-time screens
 js/main.js        screen flow and the game loop
 tools/smoke.js    plays CPU-vs-CPU matches with no browser, as a sanity check
@@ -191,6 +195,7 @@ tools/keepercheck.js  keeper throws: how often they are stolen, and that you can
 tools/shotcheck.js  one shooter against one keeper: how often each kind of shot scores
 tools/netcheck.js sends a whole match through the online snapshot code with no browser
 tools/practicecheck.js  tries every practice switch with no browser
+tools/replaycheck.js  the power-up choice and the replay after a goal, with no browser
 tools/starcheck.js  CPU matches between random star squads: how often each star wins
 DESIGN.md         the brainstorm: ideas, what is in, what could come next
 ```

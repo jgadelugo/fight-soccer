@@ -76,6 +76,9 @@
   // away from him, and cannot touch his throw until it is out of there (or `cover`
   // seconds have passed). wait: how long a player has to pick a throw.
   const KEEPER = { zone: 150, push: 260, cover: 0.8, wait: 2, cpuWait: 0.75, early: 0.25 };
+  // Instant replay after a goal: how far back it starts, where the slow motion
+  // begins and ends around the goal, how slow, and how long the whole thing runs.
+  const REPLAY = { lead: 2.8, slowLead: 0.7, tail: 0.6, speed: 0.5, len: 5, grace: 0.5 };
 
   // CPU tuning. react/dive are for the keeper, the rest for outfield players.
   // hold: how badly it times the power bar. read: how often the keeper guesses early.
@@ -120,6 +123,8 @@
       this.stats = [0, 1].map(() => ({ shots: 0, steals: 0, fights: 0, yellow: 0, red: 0, saves: 0, skills: 0 }));
       this.items = [];
       this.itemT = 5;
+      // items: which power-ups may drop this match (all of them unless told).
+      this.itemKeys = Array.isArray(o.items) ? o.items.filter((k) => !!FS.ITEMS[k]) : FS.ITEM_KEYS;
       this.bigGoal = [0, 0]; // per goal side: 0 = left goal, 1 = right goal
       this.parts = [];
       this.texts = [];
@@ -142,6 +147,7 @@
       this.prac = o.practice
         ? Object.assign({ opp: 1, keeper: 0, targets: 0, ret: 0, stamina: 0, slow: 0, moon: 0, heads: 0, hits: 0, streak: 0, best: 0, tgt: null, last: null, idle: 0 }, o.practice)
         : null;
+      this.replays = !!o.replay && !this.prac && !this.attract; // a replay after every goal
       this.gB = BG; // gravity on the ball and on players: practice can turn it down
       this.gP = G;
       this.kickoff(this.prac ? 0 : Math.random() < 0.5 ? 0 : 1, true);
@@ -259,6 +265,10 @@
         this.updateFight(dt);
         return;
       }
+      if (this.phase === 'replay') {
+        this.stepReplay(dt);
+        return;
+      }
       if (this.slow > 0) {
         this.slow -= dt;
         dt *= 0.35;
@@ -305,11 +315,36 @@
       this.fixCtrl();
       if (this.phase === 'goal' && this.phaseT <= 0) {
         if (this.prac) this.pracAfterGoal();
-        else if (this.golden || this.clock <= 0) this.endMatch();
-        else this.kickoff(1 - this.goalInfo.team, false);
+        else if (this.replays) {
+          // The match waits while every screen plays the goal back (js/replay.js).
+          this.phase = 'replay';
+          this.phaseT = REPLAY.len;
+        } else this.afterGoal();
       } else if (this.phase === 'fulltime' && this.phaseT <= 0) {
         this.done = true;
       }
+    }
+
+    afterGoal() {
+      if (this.golden || this.clock <= 0) this.endMatch();
+      else this.kickoff(1 - this.goalInfo.team, false);
+    }
+
+    // The replay is only pictures: nothing moves here. Any button skips it.
+    stepReplay(dt) {
+      this.phaseT -= dt;
+      if (this.phaseT < REPLAY.len - REPLAY.grace) {
+        for (const team of this.teams) {
+          if (team.human === null) continue;
+          const inp = FS.Input.p[team.human];
+          if (inp.shootP || inp.passP || inp.punchP || inp.jumpP) this.phaseT = 0;
+        }
+      }
+      if (this.phaseT <= 0) this.afterGoal();
+    }
+
+    skipReplay() {
+      if (this.phase === 'replay' && this.phaseT < REPLAY.len - REPLAY.grace) this.phaseT = 0;
     }
 
     // The space around a keeper who has the ball: move the other team out of it.
@@ -1829,7 +1864,7 @@
       this.itemT -= dt;
       if (this.itemT <= 0) {
         this.itemT = rand(7, 11);
-        if (this.items.length < 2) this.items.push({ type: pick(FS.ITEM_KEYS), x: rand(170, W - 170), y: rand(70, H - 70), z: 430, t: 0 });
+        if (this.items.length < 2 && this.itemKeys.length) this.items.push({ type: pick(this.itemKeys), x: rand(170, W - 170), y: rand(70, H - 70), z: 430, t: 0 });
       }
       for (let i = this.items.length - 1; i >= 0; i--) {
         const it = this.items[i];
@@ -2114,6 +2149,7 @@
 
   Match.DUEL = DUEL;
   Match.KEEPER = KEEPER;
+  Match.REPLAY = REPLAY;
   Match.BEATS = BEATS;
   Match.favMove = favMove;
   Match.duelJudge = duelJudge;

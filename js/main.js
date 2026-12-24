@@ -17,7 +17,9 @@
     row: 0,
     // mode: 0 against the CPU, 1 two players on one keyboard, 2 online
     // fight: index into UI.FIGHTS. stars: 1 for a star draft before kick-off
-    cfg: { mode: 0, venue: 0, t1: 0, t2: 1, diff: 1, len: 1, fight: 0, stars: 0 },
+    // items: one bit a power-up in FS.ITEM_KEYS order, set when it may drop.
+    // replay: 1 for an instant replay after every goal
+    cfg: { mode: 0, venue: 0, t1: 0, t2: 1, diff: 1, len: 1, fight: 0, stars: 0, items: (1 << FS.ITEM_KEYS.length) - 1, replay: 1 },
     draft: null, // the star draft being played, see js/draft.js
     sub: 'menu', // online screen: menu | host | join | msg
     entry: '', // code being typed on the join screen
@@ -51,6 +53,17 @@
     }
   }
   App.prac = loadPrac();
+
+  // Which power-ups drop and whether goals get a replay, remembered between visits.
+  const SKEY = 'fightsoccer.setup';
+  const ALL_ITEMS = (1 << FS.ITEM_KEYS.length) - 1;
+  try {
+    const o = JSON.parse(localStorage.getItem(SKEY)) || {};
+    if (Number.isInteger(o.items) && o.items >= 0 && o.items <= ALL_ITEMS) App.cfg.items = o.items;
+    if (o.replay === 0 || o.replay === 1) App.cfg.replay = o.replay;
+  } catch (e) {
+    // nothing saved, or private browsing
+  }
 
   function fit() {
     const dpr = window.devicePixelRatio || 1;
@@ -100,6 +113,8 @@
       wideZones: UI.FIGHTS[c.fight].wide,
       duration: UI.LENS[c.len],
       squads,
+      items: FS.ITEM_KEYS.filter((k, i) => c.items & (1 << i)),
+      replay: !!c.replay,
     }));
     if (online) {
       m.net = { side: N.side };
@@ -350,6 +365,20 @@
     stepRow(UI.ROWS[App.row], d);
     if (App.cfg.mode === 2) N.send({ t: 'cfg', c: App.cfg });
   }
+  // The switches under the street picture: power-ups 0 to 6, the replay is 7.
+  function extra(i) {
+    if (isGuest()) return; // the host owns the setup
+    const c = App.cfg;
+    if (i === FS.ITEM_KEYS.length) c.replay = 1 - c.replay;
+    else c.items ^= 1 << i;
+    FS.Audio.sfx('menu');
+    try {
+      localStorage.setItem(SKEY, JSON.stringify({ items: c.items, replay: c.replay }));
+    } catch (e) {
+      // private browsing: it just resets next time
+    }
+    if (c.mode === 2) N.send({ t: 'cfg', c });
+  }
 
   // ------------------------------------------------------------------ online screens
   function openOnline() {
@@ -416,6 +445,8 @@
     c.len = int(o.len, UI.LENS.length, c.len);
     c.fight = int(o.fight, UI.FIGHTS.length, c.fight);
     c.stars = int(o.stars, 2, c.stars);
+    c.items = int(o.items, ALL_ITEMS + 1, c.items);
+    c.replay = int(o.replay, 2, c.replay);
   }
 
   // Messages and events from the other player.
@@ -535,6 +566,11 @@
           App.toTitle();
           break;
         }
+        const ex = UI.extraAt(x, y);
+        if (ex >= 0) {
+          extra(ex);
+          break;
+        }
         const r = UI.ROW;
         const i = Math.floor((y - r.y) / r.gap);
         if (x < r.x || x > r.x + r.w || i < 0 || i >= UI.ROWS.length || y - r.y - i * r.gap > r.h) break;
@@ -572,6 +608,7 @@
         if (!App.paused) {
           // Waiting for the connection: the only button is the way out.
           if (App.match.net && N.stalled && N.hold === 1 && UI.hit('leave', x, y)) App.toTitle();
+          else if (!isGuest() && !(App.match.net && N.stalled)) App.match.skipReplay(); // a tap anywhere skips a replay
           break;
         }
         if (App.match.prac) pracTap(x, y);
@@ -613,6 +650,9 @@
       else if (e.code === 'KeyR') App.practiceAct('ball');
       else if (e.code === 'KeyF') App.practiceAct('fight');
       else if (e.code === 'KeyT') App.practiceAct('slow');
+    } else if (App.state === 'setup') {
+      const d = /^(?:Digit|Numpad)([1-8])$/.exec(e.code);
+      if (d) extra(d[1] - 1);
     } else if (App.state === 'online') {
       const d = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
       if (App.sub === 'menu') {
@@ -768,7 +808,7 @@
         UI.online(ctx, App);
         break;
       case 'match':
-        FS.Render.match(ctx, App.match, {});
+        if (!FS.Replay.draw(ctx, App.match)) FS.Render.match(ctx, App.match, {});
         if (App.paused) UI.pause(ctx, App);
         else if (held) UI.waiting(ctx, App);
         else if (App.match.net && N.slow) UI.netNote(ctx, 'SLOW CONNECTION');
@@ -800,6 +840,7 @@
       }
     }
     if (N.role === 'host' && N.status === 'connected' && App.state === 'match') N.hostFrame(dt, App.match, App.paused);
+    if (App.state === 'match' && !App.paused && !(App.match.net && N.stalled)) FS.Replay.tick(App.match, dt);
     FS.Audio.tick();
     render();
   }
