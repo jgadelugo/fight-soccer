@@ -78,6 +78,11 @@
   // away from him, and cannot touch his throw until it is out of there (or `cover`
   // seconds have passed). wait: how long a player has to pick a throw.
   const KEEPER = { zone: 150, push: 260, cover: 0.8, wait: 2, cpuWait: 0.75, early: 0.25 };
+  // A pass on its way. reach: how close the ball has to come to the team-mate it is
+  // meant for (anyone else needs 22). steer: how much the stick bends his run to it.
+  // time: seconds before it counts as a loose ball. roll: seconds a ball he
+  // stretched for takes to reach his feet.
+  const PASS = { reach: 34, steer: 0.35, time: 1.6, roll: 0.12 };
   // Instant replay after a goal: how far back it starts, where the slow motion
   // begins and ends around the goal, how slow, and how long the whole thing runs.
   // Half time: how long a shot on its way may hold the whistle up.
@@ -125,7 +130,7 @@
       this.players = [];
       for (let t = 0; t < 2; t++) for (let s = 0; s < 4; s++) this.players.push(this.makePlayer(t, s));
       this.ball = {
-        x: W / 2, y: H / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: null, lastTeam: 0, lastKicker: null, passTo: null,
+        x: W / 2, y: H / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: null, lastTeam: 0, lastKicker: null, passTo: null, passAt: -9, rollT: 0, rollX: 0, rollY: 0,
         shot: false, fire: false, chicken: 0, chT: 0, squirmT: 1, spin: 0, kickId: 0, lob: -1, special: -1, specialName: '', curve: null, mega: 0, inNet: null,
       };
       this.duration = o.duration || 150;
@@ -685,10 +690,7 @@
       p.ix = inp.mx;
       p.iy = inp.my;
       p.sprint = inp.sprint;
-      // Thumb off the stick: he runs onto his own keeper's throw by himself.
-      if (b.passTo === p && !b.owner && b.lastKicker && b.lastKicker.role === 'gk' && Math.abs(inp.mx) + Math.abs(inp.my) < 0.2) {
-        this.moveTo(p, b.x + b.vx * 0.15, b.y + b.vy * 0.15, false);
-      }
+      if (this.passFor(p)) this.meetPass(p, inp.mx, inp.my);
       if (inp.jumpP && !(this.stars && this.signature(p, inp.mx, inp.my))) this.startTrick(p, inp.mx, inp.my);
       if (p.trick && p.trick !== TRICK.FLIP) return; // busy showing off
       if (b.owner === p) {
@@ -976,12 +978,44 @@
       b.vy = (dy / d) * sp;
       b.z = Math.max(b.z, 0);
       b.vz = d > 330 ? 0.5 * this.gB * (d / sp) : 70;
-      b.owner = null; b.shot = false; b.fire = false; b.passTo = m;
+      b.owner = null; b.shot = false; b.fire = false; b.passTo = m; b.passAt = this.time;
       b.lastTeam = p.team; b.lastKicker = p; b.kickId++;
       b.passSeat = from ? from.i : null; b.passKick = b.kickId;
       p.noBallT = 0.3; p.state = 'kick'; p.st = 0.16; p.charging = false;
       this.takeBall(m, from);
       FS.Audio.sfx('pass');
+    }
+
+    // Is a pass on its way to this player? Not for ever: a pass that got away is
+    // a loose ball like any other.
+    passFor(p) {
+      const b = this.ball;
+      return b.passTo === p && !b.owner && this.time - b.passAt < PASS.time;
+    }
+
+    // The player gets control of the receiver as the ball is kicked, often with a
+    // thumb still pushing the way he passed. So the receiver goes to meet the ball
+    // himself and the stick only bends his run, until the ball is at his feet.
+    meetPass(p, mx, my) {
+      const b = this.ball;
+      const sp = this.speedOf(p, 0);
+      let x = b.x;
+      let y = b.y;
+      // The first place on the ball's way that he can get to in time, low enough to trap.
+      for (let t = 0; t <= 1.2; t += 0.05) {
+        x = clamp(b.x + b.vx * t, 5, W - 5);
+        y = clamp(b.y + b.vy * t, 5, H - 5);
+        const z = b.z + b.vz * t - 0.5 * this.gB * t * t;
+        if (z < 70 && hyp(x - p.x, y - p.y) < sp * t + PASS.reach * 0.5) break;
+      }
+      const sprint = p.sprint;
+      p.ix = p.iy = 0;
+      this.moveTo(p, x, y, sprint);
+      const ix = p.ix + mx * PASS.steer;
+      const iy = p.iy + my * PASS.steer;
+      const l = Math.max(1, hyp(ix, iy));
+      p.ix = ix / l;
+      p.iy = iy / l;
     }
 
     // Who the keeper would throw to: the team-mate the stick points at, or the one
@@ -1660,6 +1694,7 @@
       const from = b.passKick === b.kickId && b.passSeat !== null ? this.seats[b.passSeat] : null;
       b.special = -1;
       b.mega = 0;
+      b.rollT = 0;
       b.owner = p; b.shot = false; b.fire = false; b.passTo = null;
       b.lastTeam = p.team; b.lastKicker = p; b.vz = 0;
       b.squirmT = rand(0.8, 1.5);
@@ -1910,6 +1945,12 @@
         b.x = o.x + o.faceX * reach;
         b.y = o.y + o.faceY * 10 + 2;
         b.z = o.z + (o.role === 'gk' ? 36 : 0);
+        if (b.rollT > 0) {
+          b.rollT -= dt;
+          const k = clamp(b.rollT / PASS.roll, 0, 1);
+          b.x += (o.x + b.rollX - b.x) * k;
+          b.y += (o.y + b.rollY - b.y) * k;
+        }
         if (o.trick && o.trick !== TRICK.FLIP) this.trickBall(o, b);
         b.vx = o.vx; b.vy = o.vy; b.vz = 0;
         if (this.phase !== 'play') return;
@@ -2015,8 +2056,9 @@
         const dive = p.state === 'dive';
         const dx = b.x - p.x;
         const dy = b.y - p.y;
-        const d = hyp(dx, dy * 1.3);
-        const reach = (gk ? (dive ? 36 : 26) : 22) * (p.eff.giant > 0 ? 1.4 : 1) * (gk && p.eff.star > 0 ? 1.7 : 1);
+        const mine = !gk && this.passFor(p); // the pass is meant for him: he stretches for it
+        const d = hyp(dx, mine ? dy : dy * 1.3);
+        const reach = (gk ? (dive ? 36 : 26) : mine ? PASS.reach : 22) * (p.eff.giant > 0 ? 1.4 : 1) * (gk && p.eff.star > 0 ? 1.7 : 1);
         const zr = b.z - p.z;
         const top = gk ? (dive ? 62 : 98) : 80;
         if (d > reach || zr < -12 || zr > top) continue;
@@ -2067,6 +2109,12 @@
             this.fill(p.team, 'steal');
           }
           this.give(p);
+          if (mine) {
+            // He took it at a stretch: it rolls to his feet instead of jumping there.
+            b.rollT = PASS.roll;
+            b.rollX = b.x - p.x;
+            b.rollY = b.y - p.y;
+          }
           break;
         }
         // Too hot to handle: it cannons off the body.
@@ -2082,6 +2130,7 @@
         b.vy *= 0.6;
         b.vz = Math.max(b.vz, 160);
         b.shot = false;
+        b.passAt = -9; // it is anyone's now
         p.noBallT = 0.25;
         this.say('BLOCK!', p.x, p.y, 80, '#ffffff', 26);
         FS.Audio.sfx('bounce');

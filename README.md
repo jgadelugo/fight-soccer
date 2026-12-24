@@ -129,6 +129,8 @@ Every move is a short burst that a slide tackle cannot stop, and it leaves any d
 
 Without the ball the same button is a flip jump: it hops slide tackles and sets up a bicycle kick.
 
+**Passing:** you control the team-mate you passed to as soon as the ball is kicked. He goes to meet it and stretches for it by himself, so you can keep the stick where it was; pushing it only bends his run until the ball reaches him. A defender standing in the way still cuts the pass out.
+
 **Switching player:** when you are defending, the pass button switches you to the team-mate nearest the ball. Press it again straight away to go round the rest of your team.
 
 ## Star draft
@@ -175,8 +177,7 @@ Each star also has ratings out of 99, and they really change how he plays:
 | Kyky | Forward | $28 | 99 91 79 89 74 | The fastest man on the street | **JET MODE.** 2.5 seconds nobody can catch him |
 | A Rainha | Forward | $20 | 85 86 83 90 72 | Her chips fool keepers | **SAMBA STORM.** Everyone near her gets dizzy, for a long time |
 | Becks | Forward | $16 | 75 86 97 76 76 | The sharpest passes in the draft | **BEND IT.** Shoots, then you steer the ball up or down in the air |
-
-| Migueldinho | Forward | $34 | 90 97 86 92 84 | Lucky 21: one green shot in five catches fire | **TRUENO 21.** A growing lightning ball. It zaps everyone near it and can carry the keeper into the net |
+| Migueldinho | Forward | $28 | 90 97 86 92 84 | Lucky 21: one green shot in five catches fire | **TRUENO 21.** A growing lightning ball. It zaps everyone near it and can carry the keeper into the net |
 
 Ratings are in the order SPD SHO PAS SKL STR, or REF DIV THR for keepers.
 
@@ -245,6 +246,7 @@ server/           the family server: `server.js` starts it, `rooms.js` starts an
 play-server.cmd   double-click to start the family server
 tools/smoke.js    plays CPU-vs-CPU matches with no browser, as a sanity check
 tools/keepercheck.js  keeper throws: how often they are stolen, and that you can aim them
+tools/passcheck.js  whether passes reach the team-mate, whatever your thumb is doing
 tools/shotcheck.js  one shooter against one keeper: how often each kind of shot scores
 tools/netcheck.js sends a whole match through the online snapshot code with no browser
 tools/practicecheck.js  tries every practice switch with no browser
@@ -270,6 +272,6 @@ Plays six full CPU matches headless and prints the scores, fights and cards, the
 
 ## Tuning
 
-Most feel lives in a few numbers at the top of `js/game.js`: `BIN_TIME`, `RED_TIME`, `SHOT` (the power bar: fill time, chip, sweet spot) and the `DIFF` table (CPU reactions, tackling, how often it punches, how well it times its hits). The fight is the `DUEL` table just above it: speeds, zone sizes and how far each hit moves the bar. Surface feel per street (`friction`, `bounce`, `grip`) is in `js/data.js`.
+Most feel lives in a few numbers at the top of `js/game.js`: `BIN_TIME`, `RED_TIME`, `SHOT` (the power bar: fill time, chip, sweet spot), `PASS` (how far a team-mate stretches for a pass, and how much the stick bends his run) and the `DIFF` table (CPU reactions, tackling, how often it punches, how well it times its hits). The fight is the `DUEL` table just above it: speeds, zone sizes and how far each hit moves the bar. Surface feel per street (`friction`, `bounce`, `grip`) is in `js/data.js`.
 
 The size of the pitch is `FS.PITCH` at the top of `js/core.js` (1250 by 568; it started at 1100 by 500). The pitch always fills the same part of the screen, so a bigger one draws the players a little smaller. Keep the goal in the middle of the goal line, and bump `VERSION` in `js/net.js` when you change it, so two online players never have different pitches.

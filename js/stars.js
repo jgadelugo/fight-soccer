@@ -56,7 +56,7 @@
       perk: { brawn: 0.08 }, perkT: 'Starts every fight well ahead',
       sig: { k: 'roar', name: 'JUNGLE ROAR', tip: 'Without the ball: a roar that knocks over everyone near him', when: 'def', time: 0 },
     },
-    // Oscar Alba and Migueldinho are priced so that one team can buy both in a
+    // Oscar Alba and Migueldinho cost the same, so that one team can buy both in a
     // cash draft and still fill its other two places.
     {
       id: 'oscar', n: 'Oscar Alba', num: 3, pos: 'def', skin: 2, hair: 'mane', hc: '#2a1a0e',
@@ -120,7 +120,7 @@
     },
     {
       id: 'migue', n: 'Migueldinho', num: 21, pos: 'fwd', skin: 2, hair: 'band', hc: '#17100a',
-      stats: { spd: 90, sho: 97, pas: 86, skl: 92, str: 84 }, price: 34,
+      stats: { spd: 90, sho: 97, pas: 86, skl: 92, str: 84 }, price: 28,
       perk: { lucky: 0.21 }, perkT: 'Lucky 21: one green shot in five catches fire',
       sig: { k: 'trueno', name: 'TRUENO 21', tip: 'A growing lightning ball. It zaps everyone near it and can carry the keeper into the net', when: 'ball', time: 0, shot: true },
     },
@@ -566,7 +566,7 @@
       b.vx = (best.x - b.x) / t;
       b.vy = (best.y - b.y) / t;
       b.vz = (0.5 * BG * t * t - b.z) / t;
-      b.shot = false; b.fire = false; b.owner = null; b.passTo = best;
+      b.shot = false; b.fire = false; b.owner = null; b.passTo = best; b.passAt = this.time;
       b.lastTeam = p.team; b.lastKicker = p; b.kickId++;
       p.noBallT = 0.6; p.state = 'dive'; p.st = 0.4; p.vz = 260;
       this.say('OLÉ!', p.x, p.y, 110, '#ffffff', 34);
