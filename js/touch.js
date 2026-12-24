@@ -173,6 +173,18 @@
     if (FS.App) FS.App.togglePause();
   }, { passive: false });
 
+  // Practice: the two small buttons beside pause.
+  document.querySelectorAll('#pracBtns [data-act]').forEach((el) => {
+    el.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      el.classList.add('down');
+      if (FS.App) FS.App.practiceAct(el.dataset.act);
+    }, { passive: false });
+    const up = () => el.classList.remove('down');
+    el.addEventListener('touchend', up);
+    el.addEventListener('touchcancel', up);
+  });
+
   // Letting go of everything when the page is hidden avoids a stuck stick.
   T.reset = function () {
     release();
