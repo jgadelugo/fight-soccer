@@ -27,12 +27,58 @@
   // by itself.
   const SHOT = { time: 1.1, chip: 0.25, lo: 0.7, hi: 0.88, post: 10, slide: 2.8, late: 0.3 };
 
+  // The fight duel, in seconds: three exchanges, each with a faster marker and
+  // less time to hit. green/gold are how far either side of the middle still counts.
+  const DUEL = {
+    intro: 0.7, ready: 0.3, reveal: 0.5, outro: 1.6, late: 0.12, wait: 2.5,
+    sweep: [1, 0.83, 0.67], green: [0.09, 0.075, 0.06], gold: [0.03, 0.025, 0.02],
+    mid: [0.48, 0.74], // where along the sweep the middle can be
+    wide: 1.6, // the easy-zones option
+    push: { hit: 0.2, gold: 0.28, closer: 0.08 },
+  };
+  const MOVES = ['punch', 'block', 'dodge'];
+  const BEATS = { punch: 'dodge', block: 'punch', dodge: 'block' };
+  const favMove = (p) => MOVES[p.num % 3]; // CPU fighters have a habit you can learn
+  const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(FS.TAU * Math.random());
+
+  const r4 = (v) => Math.round(v * 1e4) / 1e4;
+  const moveOf = (inp) => (inp.passP ? 'block' : inp.shootP ? 'dodge' : 'punch');
+  // off: seconds from the middle of the zone. 0 miss, 1 hit, 2 gold.
+  function duelGrade(f, off) {
+    const e = Math.abs(off);
+    return e <= f.gold ? 2 : e <= f.green ? 1 : 0;
+  }
+
+  // Who wins an exchange. a, d: { grade: 0 miss | 1 hit | 2 gold, off, move }.
+  // Returns side (0 = a, 1 = d, -1 = nobody), how far the bar moves, and why.
+  function duelJudge(a, d, kind) {
+    const S = [a, d];
+    const P = DUEL.push;
+    const none = { side: -1, push: 0, why: 'miss', ko: false };
+    if (!a.grade && !d.grade) return none;
+    // Only one landed: it scores whatever the moves were. Gold ends the fight.
+    if (!a.grade || !d.grade) {
+      const side = a.grade ? 0 : 1;
+      return { side, push: P.hit, why: 'open', ko: S[side].grade === 2 };
+    }
+    if (kind === 'moves' && a.move !== d.move) {
+      const side = BEATS[a.move] === d.move ? 0 : 1;
+      return { side, push: S[side].grade === 2 ? P.gold : P.hit, why: 'move', ko: false };
+    }
+    if (a.grade !== d.grade) return { side: a.grade > d.grade ? 0 : 1, push: P.gold, why: 'gold', ko: false };
+    const gap = Math.abs(d.off) - Math.abs(a.off);
+    if (gap === 0) return Object.assign(none, { why: 'even' });
+    return { side: gap > 0 ? 0 : 1, push: P.closer, why: 'closer', ko: false };
+  }
+
   // CPU tuning. react/dive are for the keeper, the rest for outfield players.
   // hold: how badly it times the power bar. read: how often the keeper guesses early.
+  // aim: how far off its duel taps are, in seconds; habit: how often it goes for
+  // its favourite move.
   const DIFF = {
-    easy: { react: [0.22, 0.42], dive: 250, err: 38, hold: 0.17, read: 0.15, dec: 0.4, tackle: 0.8, punch: 0.1, mash: 3.8, speed: 0.92, shootR: 370 },
-    normal: { react: [0.15, 0.36], dive: 290, err: 22, hold: 0.12, read: 0.2, dec: 0.27, tackle: 1.2, punch: 0.2, mash: 5.2, speed: 1, shootR: 430 },
-    hard: { react: [0.09, 0.25], dive: 325, err: 13, hold: 0.08, read: 0.32, dec: 0.18, tackle: 2.1, punch: 0.3, mash: 6.6, speed: 1.05, shootR: 470 },
+    easy: { react: [0.22, 0.42], dive: 250, err: 38, hold: 0.17, read: 0.15, dec: 0.4, tackle: 0.8, punch: 0.1, aim: 0.11, habit: 0.6, speed: 0.92, shootR: 370 },
+    normal: { react: [0.15, 0.36], dive: 290, err: 22, hold: 0.12, read: 0.2, dec: 0.27, tackle: 1.2, punch: 0.2, aim: 0.07, habit: 0.45, speed: 1, shootR: 430 },
+    hard: { react: [0.09, 0.25], dive: 325, err: 13, hold: 0.08, read: 0.32, dec: 0.18, tackle: 2.1, punch: 0.3, aim: 0.045, habit: 0.2, speed: 1.05, shootR: 470 },
   };
   const HOME = { gk: [0.03, 0.5], def: [0.25, 0.5], fwdA: [0.41, 0.22], fwdB: [0.41, 0.78] };
   const SLOTS = ['gk', 'def', 'fwdA', 'fwdB'];
@@ -46,6 +92,8 @@
       this.diffKey = o.difficulty || 'normal';
       this.diff = DIFF[this.diffKey];
       this.attract = !!o.attract;
+      this.fightStyle = o.fightStyle === 'moves' ? 'moves' : 'timing';
+      this.wideZones = !!o.wideZones;
       const ids = o.teams || [0, 1];
       const humans = o.humans || [null, null];
       this.teams = [0, 1].map((i) => ({ idx: i, def: FS.TEAMS[ids[i]], human: humans[i], ctrl: null, ctrlAt: -1, chaser: null, swapAt: -9, swapSeen: [] }));
@@ -73,6 +121,7 @@
       this.excite = 0;
       this.fight = null;
       this.fightCount = 0;
+      this.duelIds = 0;
       this.goalInfo = null;
       this.done = false;
       this.winner = -1;
@@ -1498,7 +1547,7 @@
         b.owner = null;
         b.vx = rand(-80, 80); b.vy = rand(-80, 80); b.vz = 200;
       }
-      let bar = 0.56; // the puncher gets a small head start
+      let bar = 0.52; // the puncher gets a small head start
       if (a.eff.fist > 0) {
         bar += 0.3;
         a.eff.fist = 0;
@@ -1515,7 +1564,7 @@
       }
       a.dir = d.x >= a.x ? 1 : -1;
       d.dir = -a.dir;
-      this.fight = { a, d, t: 0, phase: 'intro', bar: clamp(bar, 0.1, 0.9), winner: null, loser: null, red: false, binned: true, pops: [], popT: 0, mash: [0, 0] };
+      this.fight = { kind: this.fightStyle, a, d, t: 0, phase: 'intro', bar: clamp(bar, 0.1, 0.9), winner: null, loser: null, red: false, binned: true, pops: [], redo: 0 };
       this.fightCount++;
       this.flash = 1;
       this.shake = 12;
@@ -1528,61 +1577,23 @@
     updateFight(dt) {
       const f = this.fight;
       f.t += dt;
-      f.mash[0] = Math.max(0, f.mash[0] - dt * 5);
-      f.mash[1] = Math.max(0, f.mash[1] - dt * 5);
       for (let i = f.pops.length - 1; i >= 0; i--) {
         f.pops[i].t += dt;
         if (f.pops[i].t > 0.55) f.pops.splice(i, 1);
       }
       if (f.phase === 'intro') {
-        if (f.t > 0.95) {
-          f.phase = 'brawl';
+        if (f.t > DUEL.intro) {
+          f.phase = 'duel';
           f.t = 0;
+          this.duelRound(0);
         }
         return;
       }
-      if (f.phase === 'brawl') {
-        const sides = [[f.a, 1, 0], [f.d, -1, 1]];
-        for (const [p, sgn, idx] of sides) {
-          const team = this.teams[p.team];
-          if (team.human !== null) {
-            const inp = FS.Input.p[team.human];
-            if (inp.shootP || inp.passP || inp.punchP || inp.jumpP) {
-              f.bar += sgn * 0.042;
-              f.mash[idx] = 1;
-            }
-          } else {
-            const cps = this.attract ? 5.5 : this.diff.mash;
-            f.bar += sgn * 0.042 * cps * dt * rand(0.4, 1.6);
-          }
-        }
-        f.popT -= dt;
-        if (f.popT <= 0) {
-          f.popT = rand(0.18, 0.32);
-          f.pops.push({ x: 640 + rand(-190, 190), y: 380 + rand(-130, 110), txt: pick(POW), t: 0, rot: rand(-0.4, 0.4), c: pick(['#ffe94a', '#ff5a3c', '#ffffff', '#7cff6b']) });
-          this.shake = Math.max(this.shake, 5);
-          FS.Audio.sfx('punch');
-        }
-        if (f.t > 3.4 || f.bar <= 0.03 || f.bar >= 0.97) {
-          f.winner = f.bar >= 0.5 ? f.a : f.d;
-          f.loser = f.winner === f.a ? f.d : f.a;
-          const w = f.winner;
-          this.stats[w.team].fights++;
-          this.stats[w.team].yellow++;
-          w.yellow++;
-          // The bench holds two a side, so a team always keeps an outfield player.
-          f.binned = this.benchCount(f.loser.team) < 2;
-          f.red = w.yellow >= 2 && this.benchCount(w.team) + (f.binned && f.loser.team === w.team ? 1 : 0) < 2;
-          if (f.red) this.stats[w.team].red++;
-          f.phase = 'outro';
-          f.t = 0;
-          this.shake = 14;
-          FS.Audio.sfx('ko');
-          FS.Audio.sfx('card');
-        }
+      if (f.phase === 'duel') {
+        this.updateDuel(dt);
         return;
       }
-      if (f.t > 2.3) {
+      if (f.t > DUEL.outro) {
         const w = f.winner;
         const l = f.loser;
         if (f.binned) this.bin(l, BIN_TIME);
@@ -1598,8 +1609,144 @@
         this.fixCtrl();
       }
     }
+
+    // The bar has settled it: winner, loser, cards.
+    decideFight() {
+      const f = this.fight;
+      f.winner = f.bar >= 0.5 ? f.a : f.d;
+      f.loser = f.winner === f.a ? f.d : f.a;
+      const w = f.winner;
+      this.stats[w.team].fights++;
+      this.stats[w.team].yellow++;
+      w.yellow++;
+      // The bench holds two a side, so a team always keeps an outfield player.
+      f.binned = this.benchCount(f.loser.team) < 2;
+      f.red = w.yellow >= 2 && this.benchCount(w.team) + (f.binned && f.loser.team === w.team ? 1 : 0) < 2;
+      if (f.red) this.stats[w.team].red++;
+      f.phase = 'outro';
+      f.t = 0;
+      this.shake = 14;
+      FS.Audio.sfx('ko');
+      FS.Audio.sfx('card');
+    }
+
+    // ---- the duel: up to three exchanges. A marker sweeps along a bar and each
+    // side gets one tap; the closer to the gold, the harder the hit. With the
+    // 'moves' style the tap also picks punch, block or dodge.
+    duelRound(n) {
+      const f = this.fight;
+      f.round = n;
+      f.id = ++this.duelIds; // online, a tap says which exchange it is for
+      f.rt = -DUEL.ready; // seconds into the sweep
+      f.sweep = DUEL.sweep[n];
+      // Rounded, so both devices online judge with exactly the same numbers.
+      f.mid = r4(f.sweep * rand(DUEL.mid[0], DUEL.mid[1])); // never in the same place
+      f.green = r4(DUEL.green[n] * (this.wideZones ? DUEL.wide : 1));
+      f.gold = r4(DUEL.gold[n] * (this.wideZones ? DUEL.wide : 1));
+      f.res = null;
+      f.sides = [f.a, f.d].map((p) => {
+        const s = { at: null, move: null, grade: 0, off: 0, out: false, plan: null, pick: null };
+        if (this.teams[p.team].human === null) {
+          const aim = this.attract ? DIFF.normal.aim : this.diff.aim;
+          s.plan = clamp(f.mid + gauss() * aim, 0.04, f.sweep);
+          if (f.kind === 'moves') s.pick = Math.random() < this.diff.habit ? favMove(p) : pick(MOVES);
+        }
+        return s;
+      });
+    }
+
+    updateDuel(dt) {
+      const f = this.fight;
+      if (f.res) {
+        f.res.t += dt;
+        if (f.res.t < DUEL.reveal) return;
+        if (f.round >= DUEL.sweep.length - 1 || f.bar <= 0.03 || f.bar >= 0.97) this.decideFight();
+        else this.duelRound(f.round + 1);
+        return;
+      }
+      f.sides.forEach((s, i) => {
+        if (s.at !== null || s.out) return;
+        const team = this.teams[(i ? f.d : f.a).team];
+        if (team.human === null) {
+          if (f.rt >= s.plan) this.duelTap(s, s.plan, s.pick);
+          return;
+        }
+        if (this.net && team.idx !== this.net.side) return; // their device says when they tapped: netTap
+        if (f.rt > f.sweep + DUEL.late) {
+          s.out = true;
+          return;
+        }
+        const inp = FS.Input.p[team.human];
+        if (!(inp.shootP || inp.passP || inp.punchP || inp.jumpP)) return;
+        const raw = f.rt + (inp.lead || 0);
+        if (raw < 0) return; // before the marker moves: no harm done
+        FS.Input.learnTap(team.human, raw - f.mid);
+        this.duelTap(s, r4(Math.max(0, raw - FS.Input.tapFix(team.human))), moveOf(inp));
+      });
+      f.rt += dt;
+      const end = f.sweep + DUEL.late;
+      if (f.sides.every((s) => s.at !== null || s.out)) this.duelResolve();
+      else if (f.rt > end + (this.net ? DUEL.wait : 0.05)) {
+        // Online the other device always answers, even with "no tap". If that never
+        // comes, play the exchange again once, then let it count as a miss.
+        if (this.net && !f.redo++) this.duelRound(f.round);
+        else this.duelResolve();
+      }
+    }
+
+    // Paused or waiting for the connection in the middle of an exchange: that
+    // exchange starts over, so nobody gets a long look at the marker.
+    duelRestart() {
+      const f = this.fight;
+      if (f && f.phase === 'duel' && !f.res && f.rt > -DUEL.ready) this.duelRound(f.round);
+    }
+
+    // Online host: the other player's device says when they tapped, on its own
+    // clock (null: they never did). Anything old, repeated or odd is ignored.
+    netTap(id, at, move) {
+      const f = this.fight;
+      if (!f || f.phase !== 'duel' || f.res || id !== f.id) return;
+      const i = [f.a, f.d].findIndex((p) => this.teams[p.team].idx !== this.net.side);
+      const s = f.sides[i];
+      if (s.at !== null || s.out) return;
+      if (typeof at !== 'number' || !(at >= 0 && at <= f.sweep + DUEL.late + 0.15)) s.out = true;
+      else this.duelTap(s, at, MOVES.includes(move) ? move : 'punch');
+    }
+
+    duelTap(s, at, move) {
+      const f = this.fight;
+      s.at = at;
+      s.off = at - f.mid;
+      s.grade = duelGrade(f, s.off);
+      if (f.kind === 'moves') s.move = move;
+      FS.Audio.sfx('whoosh');
+    }
+
+    duelResolve() {
+      const f = this.fight;
+      const [A, D] = f.sides;
+      const w = duelJudge(A, D, f.kind);
+      const r = (f.res = { t: 0, side: w.side, why: w.why, ko: w.ko });
+      if (r.side < 0) {
+        FS.Audio.sfx('whoosh');
+        return;
+      }
+      const sgn = r.side === 0 ? 1 : -1;
+      f.bar = r.ko ? (r.side === 0 ? 1 : 0) : clamp(f.bar + sgn * w.push, 0, 1);
+      const gold = f.sides[r.side].grade === 2;
+      f.pops.push({ x: r.side === 0 ? 740 : 540, y: 300, txt: pick(POW), t: 0, rot: rand(-0.3, 0.3), c: gold ? '#ffe94a' : '#ffffff' });
+      this.shake = Math.max(this.shake, gold ? 14 : 7);
+      if (gold) this.flash = Math.max(this.flash, 0.4);
+      FS.Audio.sfx('punch');
+    }
   }
 
+  Match.DUEL = DUEL;
+  Match.BEATS = BEATS;
+  Match.favMove = favMove;
+  Match.duelJudge = duelJudge;
+  Match.duelGrade = duelGrade;
+  Match.moveOf = moveOf;
   Match.BIN_TIME = BIN_TIME;
   Match.RED_TIME = RED_TIME;
   Match.PUNCH_TIME = PUNCH_TIME;

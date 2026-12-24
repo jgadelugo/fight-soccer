@@ -42,8 +42,15 @@
   };
 
   // ---------------------------------------------------------------- input
+  FS.now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  // When an input event really happened, which is a little before the game sees it.
+  FS.stamp = function (e) {
+    const now = FS.now();
+    return e && e.timeStamp > now - 1000 && e.timeStamp <= now ? e.timeStamp : now;
+  };
   const down = new Set();
   const edge = new Set();
+  const edgeAt = {}; // when each key went down, for judging taps in a fight
   const PREVENT = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash', 'Enter', 'Tab', 'Backspace']);
 
   window.addEventListener('keydown', (e) => {
@@ -51,6 +58,7 @@
     if (e.repeat) return;
     down.add(e.code);
     edge.add(e.code);
+    edgeAt[e.code] = FS.stamp(e);
     if (FS.Audio) FS.Audio.unlock();
   });
   window.addEventListener('keyup', (e) => down.delete(e.code));
@@ -71,7 +79,7 @@
   // a thumb or an analog stick says so; null means the up/down keys slide it.
   // seen: only for an online joiner, how full their screen showed the power bar.
   function blank() {
-    return { aim: null, seen: undefined, mx: 0, my: 0, shoot: false, pass: false, punch: false, jump: false, sprint: false, shootP: false, passP: false, punchP: false, jumpP: false };
+    return { aim: null, seen: undefined, mx: 0, my: 0, shoot: false, pass: false, punch: false, jump: false, sprint: false, shootP: false, passP: false, punchP: false, jumpP: false, tapAt: 0, lead: 0, src: 'key' };
   }
   const any = (codes, set) => codes.some((c) => set.has(c));
   const padPrev = [{}, {}];
@@ -100,10 +108,54 @@
     hasPad: [false, false],
   });
 
-  // Called once per rendered frame. "P" flags are press edges and pile up
+  // ---- tap timing. Screens and touch panels run late, each by its own amount,
+  // so the game learns how late every device's taps are and takes that off.
+  const FIX_START = { touch: 0.045, key: 0.02, pad: 0.025 };
+  const FIX_MIN = -0.02;
+  const FIX_MAX = 0.13;
+  const FIX_KEY = 'fightSoccerTapFix';
+  let fixes = null;
+  const fixName = (i) => Input.p[i].src + i;
+  function loadFixes() {
+    if (fixes) return fixes;
+    fixes = {};
+    try {
+      const o = JSON.parse(window.localStorage.getItem(FIX_KEY)) || {};
+      for (const k in o) if (Number.isFinite(o[k])) fixes[k] = FS.clamp(o[k], FIX_MIN, FIX_MAX);
+    } catch (err) {
+      // no storage here: start fresh each time
+    }
+    return fixes;
+  }
+  // Seconds to take off this player's taps.
+  Input.tapFix = function (i) {
+    const v = loadFixes()[fixName(i)];
+    return v === undefined ? FIX_START[Input.p[i].src] : v;
+  };
+  // off: how late the uncorrected tap was against the middle of the zone.
+  Input.learnTap = function (i, off) {
+    if (Math.abs(off) > 0.18) return; // a wild tap says nothing about the device
+    const v = Input.tapFix(i);
+    fixes[fixName(i)] = FS.clamp(v + (off - v) * 0.12, FIX_MIN, FIX_MAX);
+    try {
+      window.localStorage.setItem(FIX_KEY, JSON.stringify(fixes));
+    } catch (err) {
+      // not saved: fine
+    }
+  };
+
+  // Called once per rendered frame. simAt: the clock time the match has been
+  // played up to, so a tap can be placed exactly between two steps. "P" flags are press edges and pile up
   // until the simulation consumes them with clearEdges().
-  Input.poll = function () {
+  Input.poll = function (simAt) {
     const M = Input.menu;
+    // Remember the first press the match has not seen yet.
+    const pressed = (s, at, src) => {
+      if (s.tapAt) return;
+      s.tapAt = at;
+      s.src = src;
+      s.lead = simAt === undefined ? 0 : FS.clamp((at - simAt) / 1000, 0, 0.12);
+    };
     for (let i = 0; i < 2; i++) {
       const m = MAPS[i];
       const s = Input.p[i];
@@ -142,6 +194,7 @@
       s.passP = s.passP || any(m.pass, edge);
       s.punchP = s.punchP || any(m.punch, edge);
       s.jumpP = s.jumpP || any(m.jump, edge);
+      for (const k of ['shoot', 'pass', 'punch', 'jump']) for (const c of m[k]) if (edge.has(c)) pressed(s, edgeAt[c], 'key');
 
       const pad = readPad(i);
       Input.hasPad[i] = !!pad;
@@ -154,7 +207,10 @@
         for (const k of ['shoot', 'pass', 'punch', 'jump']) {
           if (pad[k]) {
             s[k] = true;
-            if (!prev[k]) s[k + 'P'] = true;
+            if (!prev[k]) {
+              s[k + 'P'] = true;
+              pressed(s, FS.now(), 'pad');
+            }
           }
         }
         if (pad.sprint) s.sprint = true;
@@ -194,6 +250,7 @@
           if (T.edge[k]) {
             s[k + 'P'] = true;
             T.edge[k] = false;
+            pressed(s, T.at || FS.now(), 'touch');
           }
         }
       }
@@ -218,7 +275,10 @@
   };
 
   Input.clearEdges = function () {
-    for (const s of Input.p) s.shootP = s.passP = s.punchP = s.jumpP = false;
+    for (const s of Input.p) {
+      s.shootP = s.passP = s.punchP = s.jumpP = false;
+      s.tapAt = s.lead = 0;
+    }
     const M = Input.menu;
     for (const k in M) M[k] = false;
   };

@@ -27,7 +27,7 @@ Arcade street soccer where you can also jump, punch and dive. Land a punch and t
 
 The game has touch controls: a thumb stick appears wherever your left thumb lands (push it all the way to sprint), and SHOOT, PASS, PUNCH and SKILL sit under your right thumb. When your team does not have the ball, SHOOT becomes TACKLE and PASS becomes SWITCH.
 
-To aim a shot, hold SHOOT and slide that same thumb up or down, then lift it. The thumb can slide off the button, and the stick keeps moving your player, so you can run one way and shoot the other. Menus are tappable, and in a fight you tap anywhere to mash. Hold the phone sideways.
+To aim a shot, hold SHOOT and slide that same thumb up or down, then lift it. The thumb can slide off the button, and the stick keeps moving your player, so you can run one way and shoot the other. Menus are tappable, and in a fight you tap anywhere to hit, or use the big DODGE, BLOCK and PUNCH buttons. Hold the phone sideways.
 
 Open the online link above in Safari or Chrome, then use **Share → Add to Home Screen**: it then opens full screen with its own icon, like an app. It needs an internet connection each time it starts. On one phone it is you against the CPU; to play a friend, see the next section.
 
@@ -83,7 +83,12 @@ Without the ball the same button is a flip jump: it hops slide tackles and sets 
 
 ## Street rules
 
-- **Fights.** A punch that lands starts a fight. Mash your action keys to drag the bar your way. The puncher starts slightly ahead.
+- **Fights.** A punch that lands starts a fight: up to three quick exchanges. A marker sweeps along a bar and you get one press each time. Green is a hit, the gold star is a big one, and if both land the closer one wins. Each exchange is faster. Gold against a miss is a knockout. The puncher starts slightly ahead.
+- **Pick the fights you want** on the setup screen (FIGHTS):
+  - *Timing*: any action key, just hit the gold.
+  - *Block & Dodge*: your press also picks a move. Block beats punch, dodge beats block, punch beats dodge. PUNCH punches, PASS blocks, SHOOT dodges. CPU fighters have a favourite move.
+  - Both come with *easy zones*, which are wider.
+  - Online, the host picks. Each player's taps are timed on their own device, so a slow connection does not make you miss.
 - **Sin bin.** The loser sits out 15 seconds and his team plays a man down.
 - **Cards.** The winner gets a yellow. A second yellow is a red: 25 seconds in the bin for him too.
 - **Cage.** Walls are in play. No throw-ins, no corners, no offside.
@@ -134,8 +139,8 @@ All art and sound are generated in code. There are no image or audio files.
 node tools/smoke.js 6
 ```
 
-Plays six full CPU matches headless and prints the scores, fights and cards. It fails if the simulation crashes or produces bad numbers. It does not test drawing or input; for those, open the game.
+Plays six full CPU matches headless and prints the scores, fights and cards, then thousands of fights on their own to show who wins at each level. It fails if the simulation crashes or produces bad numbers. It does not test drawing or input; for those, open the game.
 
 ## Tuning
 
-Most feel lives in a few numbers at the top of `js/game.js`: `BIN_TIME`, `RED_TIME`, `SHOT` (the power bar: fill time, chip, sweet spot) and the `DIFF` table (CPU reactions, tackling, how often it punches, how fast it mashes). Surface feel per street (`friction`, `bounce`, `grip`) is in `js/data.js`.
+Most feel lives in a few numbers at the top of `js/game.js`: `BIN_TIME`, `RED_TIME`, `SHOT` (the power bar: fill time, chip, sweet spot) and the `DIFF` table (CPU reactions, tackling, how often it punches, how well it times its hits). The fight is the `DUEL` table just above it: speeds, zone sizes and how far each hit moves the bar. Surface feel per street (`friction`, `bounce`, `grip`) is in `js/data.js`.

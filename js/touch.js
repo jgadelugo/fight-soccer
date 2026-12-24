@@ -11,6 +11,7 @@
     aim: null, // the shooting thumb: -1 slid up, 1 slid down, null before the first shot
     held: { shoot: false, pass: false, punch: false, jump: false },
     edge: { shoot: false, pass: false, punch: false, jump: false },
+    at: 0, // when the last press happened
   });
   const root = document.getElementById('touch');
   if (!root) return;
@@ -25,13 +26,17 @@
     }
     if (FS.Audio) FS.Audio.unlock();
   }
-  // In a fight every tap anywhere counts as a mash.
-  function mash() {
+  // In a fight a tap anywhere counts, except on the pause button. When the tap
+  // also picks a move, only the three move buttons count.
+  function fightTap(e) {
     const a = FS.App;
-    if (a && a.match && a.match.fight) T.edge.jump = true;
+    const f = a && a.match && a.match.fight;
+    if (!f || f.kind === 'moves' || (e.target && e.target.id === 'pauseBtn')) return;
+    T.edge.jump = true;
+    T.at = FS.stamp(e);
   }
   if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) wake();
-  window.addEventListener('touchstart', () => { wake(); mash(); }, { passive: true, capture: true });
+  window.addEventListener('touchstart', (e) => { wake(); fightTap(e); }, { passive: true, capture: true });
   window.addEventListener('touchend', () => FS.Audio && FS.Audio.unlock(), { passive: true, capture: true });
 
   // ---------------------------------------------------------------- stick
@@ -94,13 +99,15 @@
   let shotId = null; // the finger that owns SHOOT
   let shotY = 0;
   let shotEl = null;
-  root.querySelectorAll('[data-k]').forEach((el) => {
+  const buttons = document.querySelectorAll('#touch [data-k], #moves [data-k]');
+  buttons.forEach((el) => {
     const k = el.dataset.k;
-    if (k === 'shoot') return shootButton(el);
+    if (el.id === 'bShoot') return shootButton(el); // DODGE is the shoot key too, but an ordinary button
     el.addEventListener('touchstart', (e) => {
       e.preventDefault();
       T.held[k] = true;
       T.edge[k] = true;
+      T.at = FS.stamp(e);
       el.classList.add('down');
     }, { passive: false });
     const up = (e) => {
@@ -144,6 +151,7 @@
       shotY = t.clientY;
       T.aim = 0;
       T.held.shoot = T.edge.shoot = true;
+      T.at = FS.stamp(e);
       el.classList.add('down');
     }, { passive: false });
     el.addEventListener('touchmove', (e) => {
@@ -170,7 +178,7 @@
     release();
     endShot();
     for (const k in T.held) T.held[k] = false;
-    root.querySelectorAll('.down').forEach((el) => el.classList.remove('down'));
+    buttons.forEach((el) => el.classList.remove('down'));
   };
   document.addEventListener('visibilitychange', () => document.hidden && T.reset());
 })();

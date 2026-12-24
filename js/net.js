@@ -8,7 +8,7 @@
 // run it headless.
 (function () {
   const FS = window.FS;
-  const VERSION = 4; // bump when the messages change
+  const VERSION = 5; // bump when the messages change
   const PREFIX = 'fight-soccer-v' + VERSION + '-';
   const SEND_EVERY = 1 / 30;
   // Keeping the two screens together. The guest reports the number of the last
@@ -26,6 +26,7 @@
   const KEYS = ['shoot', 'pass', 'punch', 'jump'];
   const r1 = (v) => Math.round(v * 10) / 10;
   const r2 = (v) => Math.round(v * 100) / 100;
+  const r4 = (v) => Math.round(v * 1e4) / 1e4;
 
   const Net = (FS.Net = {
     role: null, // 'host' | 'guest' | null
@@ -74,6 +75,17 @@
     }
   };
 
+  // The exchange being played. Until it is settled the guest only learns that the
+  // host has tapped, not when or what.
+  function duelBits(f) {
+    if (f.phase !== 'duel') return 0;
+    const S = f.sides;
+    const r = f.res;
+    const d = [f.id, f.round, f.sweep, f.mid, f.green, f.gold, S.map((s) => (s.at !== null || s.out ? 1 : 0))];
+    if (r) d.push([r2(r.t), r.side, r.why, r.ko ? 1 : 0, S.map((s) => [s.at === null ? null : r4(s.at), s.move])]);
+    return d;
+  }
+
   let seq = 0;
   Net.encode = function (m, paused) {
     const P = m.players;
@@ -110,7 +122,7 @@
     if (f) {
       s.f = [
         idx(f.a), idx(f.d), r2(f.t), f.phase, r2(f.bar), idx(f.winner), idx(f.loser), f.red ? 1 : 0, f.binned ? 1 : 0,
-        r2(f.mash[0]), r2(f.mash[1]),
+        f.kind, duelBits(f),
         f.pops.map((q) => [Math.round(q.x), Math.round(q.y), q.txt, r2(q.t), r2(q.rot), q.c]),
       ];
     }
@@ -132,6 +144,70 @@
     }
     o._fx = o.x; o._fy = o.y; o._fz = o.z;
     o._tx = x; o._ty = y; o._tz = z;
+  }
+
+  // The guest runs each exchange on its own clock, from the moment it first sees
+  // it, so the delay on the line never costs it a hit. m.duel keeps that clock and
+  // the guest's own tap; m.fight is rebuilt with every snapshot.
+  function applyDuel(m, f, d) {
+    let L = m.duel;
+    if (!L || L.id !== d[0]) L = m.duel = { id: d[0], rt: -FS.Match.DUEL.ready, sent: false, at: null, move: null };
+    f.id = d[0];
+    f.round = d[1];
+    f.sweep = d[2];
+    f.mid = d[3];
+    f.green = d[4];
+    f.gold = d[5];
+    f.rt = L.rt;
+    const r = d[7];
+    f.res = r ? { t: r[0], side: r[1], why: r[2], ko: !!r[3] } : null;
+    f.sides = [f.a, f.d].map((p, i) => {
+      const s = { at: null, move: null, grade: 0, off: 0, out: !!d[6][i] };
+      if (r) {
+        s.at = r[4][i][0];
+        s.move = r[4][i][1];
+      } else if (m.net && p.team === m.net.side) {
+        s.at = L.at;
+        s.move = L.move;
+        s.out = L.sent;
+      }
+      return grade(f, s);
+    });
+  }
+  function grade(f, s) {
+    if (s.at === null) return s;
+    s.off = s.at - f.mid;
+    s.grade = FS.Match.duelGrade(f, s.off);
+    return s;
+  }
+
+  // Guest, every step of an exchange: move the marker, and send the tap.
+  function stepDuel(m, dt) {
+    const f = m.fight;
+    const L = m.duel;
+    if (!f || f.phase !== 'duel' || f.res || !L || L.id !== f.id || !m.net || Net.stalled) return;
+    if (!L.sent) {
+      const inp = FS.Input.p[0];
+      const raw = L.rt + (inp.lead || 0);
+      const over = L.rt > f.sweep + FS.Match.DUEL.late;
+      if (over || (raw >= 0 && (inp.shootP || inp.passP || inp.punchP || inp.jumpP))) {
+        L.sent = true;
+        if (!over) {
+          FS.Input.learnTap(0, raw - f.mid);
+          L.at = r4(Math.max(0, raw - FS.Input.tapFix(0)));
+          if (f.kind === 'moves') L.move = FS.Match.moveOf(inp);
+          FS.Audio.sfx('whoosh');
+        }
+        const s = f.sides[f.a.team === m.net.side ? 0 : 1];
+        s.at = L.at;
+        s.move = L.move;
+        s.out = true;
+        grade(f, s);
+        Net.send({ t: 'h', x: L.id, at: L.at, mv: L.move });
+      }
+    }
+    L.rt += dt;
+    f.rt = L.rt;
   }
 
   // Copies a host snapshot onto the guest's stand-in match.
@@ -211,9 +287,10 @@
       const f = s.f;
       m.fight = {
         a: at(f[0]), d: at(f[1]), t: f[2], phase: f[3], bar: f[4], winner: at(f[5]), loser: at(f[6]), red: !!f[7], binned: !!f[8],
-        mash: [f[9], f[10]], popT: 0,
+        kind: f[9],
         pops: f[11].map((q) => ({ x: q[0], y: q[1], txt: q[2], t: q[3], rot: q[4], c: q[5] })),
       };
+      if (f[10]) applyDuel(m, m.fight, f[10]);
     } else {
       m.fight = null;
     }
@@ -243,10 +320,12 @@
     }
     glide(m.ball);
     m.stepFx(dt);
+    stepDuel(m, dt);
     if (lerpT > 0.25) return; // nothing new from the host: hold still
     m.time += dt;
     if (m.fight) {
       m.fight.t += dt;
+      if (m.fight.res) m.fight.res.t += dt;
       for (const q of m.fight.pops) q.t += dt;
     }
   };

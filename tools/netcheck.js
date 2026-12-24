@@ -2,6 +2,8 @@
 // Headless check of online play's snapshots: a "host" match plays CPU vs CPU,
 // every snapshot goes through JSON to a "guest" stand-in match, and the two are
 // compared. Fails if they drift apart, a snapshot is too big, or anything throws.
+// Then a pretend guest fights the host over a slow line: the same tap must score
+// the same at any delay, and lost, late or repeated messages must do no harm.
 //   node tools/netcheck.js [matches]
 const path = require('path');
 
@@ -36,6 +38,7 @@ for (let i = 0; i < N; i++) {
   const opts = { venue: FS.VENUE_ORDER[i % 3], teams: [i % 6, (i + 2) % 6], attract: true, duration: 90 };
   const host = new FS.Match(opts);
   const guest = new FS.Match(opts);
+  host.net = guest.net = { side: 0 }; // online fights, as in a real match
   Net.watch(host);
   let heard = 0;
   let steps = 0;
@@ -78,6 +81,13 @@ for (let i = 0; i < N; i++) {
     if (host.phase !== guest.phase) fail('phase');
     if (host.score.join() !== guest.score.join()) fail('score');
     if (!!host.fight !== !!guest.fight) fail('fight on/off');
+    if (host.fight && host.fight.phase === 'duel') {
+      const a = host.fight;
+      const b = guest.fight;
+      if (a.id !== b.id || a.mid !== b.mid || a.gold !== b.gold || !!a.res !== !!b.res) fail('exchange differs');
+      if (a.res) a.sides.forEach((q, k) => q.grade !== b.sides[k].grade && fail('grade: host ' + q.grade + ', guest ' + b.sides[k].grade));
+      else if (b.sides[0].at !== null || b.sides[1].move) fail('a tap leaked to the guest before the reveal');
+    }
     if (host.fight && host.players.indexOf(host.fight.a) !== guest.players.indexOf(guest.fight.a)) fail('fighter');
     if (host.items.length !== guest.items.length) fail('items');
     near(host.clock, guest.clock, 0.06, 'clock');
@@ -98,5 +108,102 @@ console.log('snapshots: ' + snaps + ', average ' + avg + ' bytes, biggest ' + bi
 if (biggest > 12000) fail('a snapshot is over 12 KB');
 if (charges === 0) fail('nobody was ever seen charging a shot');
 if (sounds === 0) fail('no sounds were relayed');
+
+// ---- a guest fighting over a slow line
+FS.Input.tapFix = () => 0;
+FS.Input.learnTap = () => {};
+const inp = FS.Input.p[0]; // host and guest share this process, so it is set before each one steps
+const press = (key) => {
+  inp.shootP = inp.passP = inp.punchP = inp.jumpP = false;
+  if (key) inp[key] = true;
+};
+// delay: seconds each way. off: how far from the middle the guest taps, or null
+// for never. trick: what goes wrong on the way.
+function netFight(delay, off, style, trick) {
+  const opts = { venue: 'rio', teams: [0, 1], humans: [0, 1], fightStyle: style };
+  const host = new FS.Match(opts);
+  const guest = new FS.Match(opts);
+  host.net = { side: 0 };
+  guest.net = { side: 1 };
+  const toGuest = [];
+  const toHost = [];
+  let now = 0;
+  let sent = 0;
+  Net.send = (msg) => {
+    if (msg.t !== 'h') return;
+    sent++;
+    if (trick === 'lost') return;
+    const wire = JSON.stringify(msg);
+    toHost.push([now + delay, wire]);
+    if (trick === 'twice') toHost.push([now + delay + 0.2, wire], [now + delay + 0.9, JSON.stringify({ t: 'h', x: msg.x, at: 0.01, mv: 'dodge' })]);
+  };
+  Net.stalled = false;
+  host.phase = 'play';
+  host.startFight(host.players[2], host.players[6]);
+  const f = host.fight;
+  const got = [];
+  let res = null;
+  let held = 0;
+  let paused = false;
+  let first = 0;
+  let tapped = 0;
+  for (let step = 0; host.fight && step < 120 * 60; step++) {
+    now = step * STEP;
+    while (toHost.length && toHost[0][0] <= now) {
+      const h = JSON.parse(toHost.shift()[1]);
+      host.netTap(h.x, h.at, h.mv);
+    }
+    // Hold the match once, in the middle of the first exchange.
+    if (trick === 'pause' && !paused && f.phase === 'duel' && f.rt > 0.3) {
+      paused = true;
+      first = f.id;
+      held = 1;
+    }
+    Net.stalled = held > 0;
+    press(null);
+    if (held > 0) {
+      held -= STEP;
+      host.duelRestart();
+    } else {
+      if (f.phase === 'duel' && !f.res && f.rt >= f.mid + 0.05) press('punchP'); // the host: a plain hit
+      host.update(STEP);
+    }
+    if (f.res && f.res !== res) {
+      res = f.res;
+      got.push({ id: f.id, grade: f.sides[1].grade, off: f.sides[1].at === null ? null : f.sides[1].off, move: f.sides[1].move });
+    }
+    if (step % 4 === 0) toGuest.push([now + delay, JSON.stringify(Net.encode(host, false))]);
+    while (toGuest.length && toGuest[0][0] <= now) Net.apply(guest, JSON.parse(toGuest.shift()[1]));
+    const g = guest.fight;
+    const go = off !== null && g && g.phase === 'duel' && !g.res && guest.duel.id !== tapped && g.rt >= g.mid + off - 1e-9;
+    press(go ? 'passP' : null);
+    if (go) tapped = guest.duel.id;
+    Net.mirror(guest, STEP);
+    press(null);
+  }
+  Net.stalled = false;
+  if (host.fight) fail('online fight never ended (' + trick + ', ' + delay + ' s)');
+  return { got, sent, first, bar: f.bar };
+}
+for (const style of ['timing', 'moves']) {
+  for (const delay of [0, 0.05, 0.15, 0.4, 0.8]) {
+    const tag = style + ' at ' + delay * 2000 + ' ms there and back: ';
+    for (const [off, grade] of [[0, 2], [0.045, 1], [-0.045, 1], [0.2, 0], [null, 0]]) {
+      for (const trick of ['', 'twice']) {
+        for (const q of netFight(delay, off, style, trick).got) {
+          if (q.grade !== grade) fail(tag + 'a tap ' + off + ' s from the middle scored ' + q.grade + ', not ' + grade);
+          if (off !== null && Math.abs(q.off - off) > 0.009) fail(tag + 'tap landed at ' + q.off + ', not ' + off);
+          if (off !== null && style === 'moves' && q.move !== 'block') fail(tag + 'move was ' + q.move);
+        }
+      }
+    }
+  }
+  const p = netFight(0.1, 0, style, 'pause');
+  if (!p.got.length || p.got[0].id === p.first) fail(style + ': a pause did not start the exchange over');
+  if (p.got.some((q) => q.grade !== 2)) fail(style + ': a tap after the pause was judged wrong');
+  const l = netFight(0.1, 0, style, 'lost');
+  if (l.got.some((q) => q.grade)) fail(style + ': a lost tap scored');
+}
+console.log('online fights: same score for the same tap from 0 to 1600 ms of delay; repeats, losses and pauses checked');
 console.log(bad ? 'FAILED (' + bad + ' problems)' : 'OK');
 process.exit(bad ? 1 : 0);

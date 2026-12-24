@@ -23,8 +23,16 @@
   #err { display: none; position: fixed; left: 12px; right: 12px; bottom: 12px; padding: 10px 14px; background: #7a1016; color: #fff; font: 14px/1.4 Consolas, monospace; border-radius: 8px; z-index: 9; }
 
   /* Touch controls: only on a touch screen, only while a match is being played. */
-  #touch, #pauseBtn, #rotate { display: none; }
+  #touch, #moves, #pauseBtn, #rotate { display: none; }
   body.touch.play #touch { display: block; }
+  /* A fight needs the whole screen, or its own three buttons when a tap picks a move. */
+  body.fight #touch { visibility: hidden; }
+  body.touch.play.moves #moves { display: block; }
+  #moves .tbtn { width: 27vmin; height: 27vmin; opacity: 0.9; font-size: 4.2vmin; }
+  #moves .tbtn.down { opacity: 1; }
+  #mDodge { left: calc(env(safe-area-inset-left) + 2vmin); bottom: calc(env(safe-area-inset-bottom) + 3vmin); background: #6dfc9a; }
+  #mBlock { right: calc(env(safe-area-inset-right) + 2vmin); bottom: calc(env(safe-area-inset-bottom) + 33vmin); background: #5cc8ff; }
+  #mPunch { right: calc(env(safe-area-inset-right) + 2vmin); bottom: calc(env(safe-area-inset-bottom) + 3vmin); background: #ff5a4a; }
   body.touch.match #pauseBtn { display: flex; }
   #stickZone { position: fixed; left: 0; bottom: 0; width: 48vw; height: 82vh; }
   #stick {
@@ -82,6 +90,11 @@
   <div class="tbtn" id="bJump" data-k="jump"><span>🌈</span>SKILL</div>
   <div class="tbtn" id="bPass" data-k="pass"><i class="att">PASS</i><i class="def">SWITCH</i></div>
   <div class="tbtn" id="bShoot" data-k="shoot"><span>⚽</span><i class="att">SHOOT</i><i class="def">TACKLE</i></div>
+</div>
+<div id="moves">
+  <div class="tbtn" id="mDodge" data-k="shoot"><span>💨</span>DODGE</div>
+  <div class="tbtn" id="mBlock" data-k="pass"><span>🛡️</span>BLOCK</div>
+  <div class="tbtn" id="mPunch" data-k="punch"><span>🥊</span>PUNCH</div>
 </div>
 <div id="pauseBtn">II</div>
 <div id="err"></div>
