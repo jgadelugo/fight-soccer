@@ -107,7 +107,12 @@
     return { x, y, aim, shoot: b(2), pass: b(3), punch: b(1), jump: b(0), sprint: b(5) || b(7), start: b(9) };
   }
 
+  // One colour for each person in a family match (server/PROTOCOL.md). The first two are the old player 1 and 2.
+  FS.SEAT_COLS = ['#ffe600', '#19e6ff', '#ff5ad1', '#7cff4f', '#ff8a1f', '#b18cff', '#ffffff', '#ff4b4b'];
+  FS.ROOM_V = 1; // bump when the messages in server/PROTOCOL.md change
+
   const Input = (FS.Input = {
+    blank,
     p: [blank(), blank()],
     solo: true, // one human: arrow keys also move player 1
     remote: null, // online host: player 2's controls arrive over the network (js/net.js)
