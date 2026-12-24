@@ -1,0 +1,22 @@
+name = "fight-soccer-forge"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+
+# Settings the owner may change. The API key is a secret and is never written here.
+[vars]
+MODEL = "claude-haiku-5-5"
+ALLOWED_ORIGINS = "https://jgadelugo.github.io"
+PER_ADDRESS = "30"
+DAILY_TOTAL = "200"
+
+[[durable_objects.bindings]]
+name = "COUNTER"
+class_name = "Counter"
+
+[exports.Counter]
+type = "durable-object"
+storage = "sqlite"
+
+# No request logs, so nothing a player types is kept.
+[observability]
+enabled = false

@@ -1,9 +1,11 @@
 'use strict';
 // Typed descriptions with the act and effect a person would expect, for
 // tools/forgecheck.js. FIRST was written before js/forge.js and used to tune it.
-// LATER was written only after tuning was finished and is scored on its own, so
-// its number says how the forge does with words it was not tuned on. Do not tune
-// to LATER; add new phrases to a new list instead.
+// LATER was written after a first round of tuning, scored 18 of 44 (act and
+// effect both right), and was then used to tune a second round. FINAL was written
+// after all tuning was finished: it is scored on its own and its number says how
+// the forge does with words it was not tuned on. Do not tune to FINAL; add new
+// phrases to a new list instead.
 module.exports.FIRST = [
   ['grandma throws her chancla', 'throw', 'knock'],
   ['I turn into a giant chicken', 'grow', 'knock'],
@@ -137,4 +139,50 @@ module.exports.LATER = [
   ['dinosaur roar', 'blast', 'knock'],
   ['slow motion for them', 'wave', 'freeze'],
   ['I ride a shopping cart into them', 'dash', 'knock'],
+];
+module.exports.FINAL = [
+  ['my aunt throws flip flops', 'throw', 'knock'],
+  ['I kick a frozen ball at them', 'shot', 'freeze'],
+  ['lawnmower that chases them', 'dash', 'knock'],
+  ['my goldfish splashes water everywhere', 'blast', 'push'],
+  ['the dog barks and everybody runs away', 'wave', 'push'],
+  ['a meatball meteor', 'throw', 'knock'],
+  ['I sprint like a squirrel', 'dash', 'push'],
+  ['yell so loud the whole team gets dizzy', 'wave', 'dizzy'],
+  ['mi papá ronca y todos se duermen', 'wave', 'freeze'],
+  ['lanzo huevos podridos', 'throw', 'dizzy'],
+  ['remate de cabeza que tumba al portero', 'shot', 'knock'],
+  ['me hago enorme como una montaña', 'grow', 'knock'],
+  ['un estornudo gigante', 'blast', 'push'],
+  ['electric shock all around me', 'blast', 'freeze'],
+  ['I shrink them with a ray', 'throw', 'fool'],
+  ['noodle arms steal from far away', 'pull', 'push'],
+  ['a shot that turns into three balls', 'shot', 'fool'],
+  ['jump so high they lose me', 'dash', 'fool'],
+  ['slime on the whole field', 'wave', 'freeze'],
+  ['hairspray cloud in their faces', 'blast', 'dizzy'],
+  ['my baby brother throws his bottle', 'throw', 'knock'],
+  ['roller skates and elbows out', 'dash', 'knock'],
+  ['trompo que marea a los defensas', 'dash', 'dizzy'],
+  ['quito el balón con mi lengua de rana', 'pull', 'push'],
+  ['globos de agua', 'throw', 'push'],
+  ['abuela regaña a todo el equipo', 'wave', 'freeze'],
+  ['mega punch', 'blast', 'knock'],
+  ['soy un tren que no para', 'dash', 'knock'],
+  ['ball of fire from my left foot', 'shot', 'knock'],
+  ['sweaty armpit attack', 'blast', 'dizzy'],
+  ['I point the other way and they all look', 'wave', 'fool'],
+  ['rain of frogs', 'wave', 'dizzy'],
+  ['my shadow takes the ball', 'pull', 'push'],
+  ['cañón de confeti', 'blast', 'dizzy'],
+  ['big butt bump', 'blast', 'push'],
+  ['a whale falls from the sky', 'wave', 'knock'],
+  ['puppy eyes so they stop', 'blast', 'freeze'],
+  ['ninja star shoes', 'throw', 'knock'],
+  ['grow wings and fly over them', 'dash', 'fool'],
+  ['wrestling slam', 'dash', 'knock'],
+  ['mi loro grita groserías', 'blast', 'dizzy'],
+  ['the earth opens up', 'wave', 'knock'],
+  ['chewing gum on their boots', 'throw', 'freeze'],
+  ['tiro con rayo congelante', 'shot', 'freeze'],
 ];

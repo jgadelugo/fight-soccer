@@ -43,27 +43,29 @@
   const best = (scores) => Object.keys(scores).sort((a, b) => scores[b] - scores[a])[0] || '';
 
   const ACT_WORDS = rules([
-    ['shot', 3.2, 'shoot* shot kick* strike volley* golazo gol goal score* disparo* dispar* tiro patad* patear pateo remat* chut* canonazo chilena penalty penalti free_kick tiro_libre into_the_net'],
-    ['throw', 4, 'laser*'],
-    ['throw', 3, 'throw* toss* hurl* launch* fling* chuck* lanz* tiro_mi tira tiran tirar arroj* avient* avent*'],
-    ['blast', 3, 'explo* boom* blast* burst* bomb nuke* fart* burp* sneez* scream* shout* roar* yell* stomp* cry cries crying breath* clap* slam pedo* eructo* estornud* grit* rugid* bomba* llor* aplaus*'],
-    ['blast', 3.6, 'near_me around_me cerca_de_mi all_around hypnoti* hipnoti* dance* dancing baila* bailo mirada stare* glare*'],
-    ['dash', 3, 'run running runs sprint* dash* race* racing zoom* fly flying flies teleport* skate* surf* ride riding rush* charge* dribbl* corro corre* correr rapid* veloz velocidad vuelo volar teletransport* patin* esquiv* regate* gambet* spin spinning giro i_spin'],
-    ['dash', 1.8, 'fast quick speed lightning turbo nitro'],
-    ['grow', 3, 'grow* giant titan huge_me monster_mode transform* hulk crec* crezco'],
+    ['shot', 3.2, 'shoot* shot kick* strike volley* golazo gol goal score* disparo* dispar* tiro patad* patear pateo remat* chut* canonazo chilena penalty penalti free_kick tiro_libre into_the_net header cabezazo tijera* overhead'],
+    ['throw', 4, 'laser* from_the_sky del_cielo army ejercito a_hundred a_thousand a_million cien mil_*'],
+    ['throw', 3, 'throw* toss* hurl* launch* fling* chuck* lanz* tiro_mi tira tiran tirar arroj* avient* avent* rain_down drop* spray* squirt* paint* pinto'],
+    ['blast', 3, 'explo* boom* blast* burst* bomb nuke* fart* burp* sneez* scream* shout* roar* yell* stomp* cry cries crying breath* clap* slam land lands landing sing sings singing sang whistl* snor* hug hugs hugging says said curse* spell flop* bounce* pedo* eructo* estornud* grit* rugid* rug* bomba* llor* aplaus* canto canta* silb* ronc* escup* abraz* maldicion hechiz* dice'],
+    ['blast', 3.6, 'near_me around_me cerca_de_mi all_around hypnoti* hipnoti* dance* dancing baila* bailo mirada stare* glare* under_their under_them a_sus_pies'],
+    ['dash', 3, 'run running runs sprint* dash* race* racing zoom* fly flying flies teleport* skate* surf* ride riding rush* charge* dribbl* slide* sliding jump* leap* bike bicycle wheelchair scooter cart car motorcycle moto patinete bici bicicleta carro coche between_their_legs entre_sus_piernas corro corre* correr rapid* veloz velocidad vuelo volar teletransport* patin* esquiv* regate* gambet* desliz* salto salta* spin spinning giro i_spin'],
+    ['dash', 1.8, 'fast quick speed lightning turbo nitro invisible'],
+    ['grow', 3, 'grow* titan huge_me monster_mode transform* hulk crec* crezco'],
+    ['grow', 1.6, 'giant gigant*'],
     ['grow', 4.5, 'turn_into turns_into i_turn become* becoming convierto convierte converti* me_vuelvo me_hago_grande me_hago_gigante transformo as_tall_as tan_alto'],
-    ['wave', 4.5, 'whole_team other_team entire_team all_of_them el_otro_equipo todo_el_equipo equipo_rival stop_time time_stop* freeze_time slow_time tiempo_congelado congelar_el_tiempo paro_el_tiempo detengo_el_tiempo'],
+    ['wave', 4.5, 'whole_team other_team entire_team all_of_them them_all puts_them_all el_otro_equipo todo_el_equipo equipo_rival a_todos_ellos stop_time time_stop* freeze_time slow_time slow_motion camara_lenta tiempo_congelado congelar_el_tiempo paro_el_tiempo detengo_el_tiempo so_does_everyone'],
     ['wave', 2.4, 'everyone everybody every_one todos todo_el_mundo'],
-    ['wave', 3.2, 'tsunami wave tornado* hurricane* storm blizzard earthquake* quake stampede* flood avalanche rain raining lluvia tormenta terremoto* ola huracan* estampida* avalancha diluvio time tiempo'],
-    ['pull', 3.8, 'steal* stole magnet* vacuum* suck* snatch* grab* lasso* lazo rob robs robbing roba* robo quita* quito atrae* atraig* jala* iman imanes aspirador* yoyo comes_back come_to_me comes_to_me to_me fetch* pull* take_the_ball takes_the_ball agarr* atrap*'],
+    ['wave', 3.2, 'tsunami wave tornado* hurricane* storm sandstorm blizzard earthquake* quake stampede* flood avalanche rain raining the_floor the_ground the_whole_pitch el_piso el_suelo toda_la_cancha tembl* tiembl* lluvia tormenta terremoto* ola huracan* estampida* avalancha diluvio time tiempo'],
+    ['pull', 3.8, 'steal* stole magnet* vacuum* suck* snatch* grab* lasso* lazo rope cuerda rob robs robbing roba* robo quita* quito atrae* atraig* jala* iman imanes aspirador* yoyo comes_back come_to_me comes_to_me to_me to_my_foot a_mi_pie flies_to fetch* reach* take_the_ball takes_the_ball agarr* atrap*'],
+    ['pull', 1.5, 'pull*'],
   ]);
 
   const FX_WORDS = rules([
-    ['knock', 3, 'knock* hit hits hitting smash* slam* punch* bonk* flatten* tackle* crush* whack* slap* bowl* trip trips tripping slip slips slipping fall falls falling down bite* scratch* kick_them golpe* pega* aplast* derrib* tumb* caen caer cachetad* punetaz* chanclaz* muerd* aranar aranan resbal* elbow codazo*'],
-    ['freeze', 3.2, 'freez* frozen froze ice icy snow* statue* stone petrif* paraly* stuck stick sticky glue* web asleep sleep* trap trapped stop stops cannot_move cant_move congel* hielo helad* nieve estatua* piedra* paraliz* pegad* pegamento dormid* dormir duerm* quieto* inmovil* atrapad*'],
-    ['dizzy', 3.2, 'dizzy dizzi* stink* stinky smell* apest* peste huele* fart* pedo* laugh* tickle* cosquill* risa reir* mareo marea* mareo_a woozy sick vomit* spin spinning swirl* dazed aturd* atont*'],
-    ['fool', 3.2, 'fool* trick* wrong_way wrong_direction confus* distract* invisible illusion* clone* hypnoti* fake* decoy* disguise* ghost* scare* teleport* bend curve* swerve* engan* confund* distra* hipnoti* disfraz* truco* asust* fantasma* equivocad*'],
-    ['push', 3.2, 'push* shove* blow blows blowing blew wind windy away repel* bounce* rebot* splash* water sneez* empuj* sopl* viento* lejos agua aparta*'],
+    ['knock', 3, 'knock* hit hits hitting smash* slam* punch* bonk* flatten* tackle* crush* whack* bowl* trip trips tripping slip slips slipping fall falls falling down bite* scratch* kick_them shake* shaking crash* into_them pulls_their_hair pull_their_hair golpe* pega* aplast* derrib* tumb* caen caer cachetad* punetaz* chanclaz* muerd* aranar aranan arana_a les_arana resbal* choca* tembl* tiembl* elbow codazo*'],
+    ['freeze', 3.2, 'freez* frozen froze ice icy snow* statue* stone petrif* paraly* stuck stick sticky glue* gum web asleep sleep* snor* trap trapped stop stops cannot_move cant_move not_move no_move slow_motion congel* hielo helad* nieve estatua* piedra* paraliz* pegad* pegamento chicle dormid* dormir duerm* ronc* quieto* inmovil* atrapad* no_los_deja no_se_mueven camara_lenta'],
+    ['dizzy', 3.2, 'dizzy dizzi* stink* stinky smell* apest* peste huele* fart* pedo* laugh* tickle* cosquill* risa reir* mareo marea* mareo_a woozy sick vomit* spin spinning swirl* dazed wobbl* jelly_legs garlic onion sing_so covers_their_ears ajo cebolla aturd* atont*'],
+    ['fool', 3.2, 'fool* trick* wrong_way wrong_direction confus* distract* invisible illusion* clone* hypnoti* fake* decoy* disguise* ghost* scare* teleport* bend curve* swerve* between_their_legs engan* confund* distra* hipnoti* disfraz* truco* asust* fantasma* equivocad* efecto entre_sus_piernas'],
+    ['push', 3.2, 'push* shove* slap_them slaps_them them_away blow blows blowing blew wind windy away repel* rebot* splash* water sneez* empuj* sopl* viento* lejos agua aparta*'],
   ]);
 
   // Things people type about. Each nudges the act and effect, and gives the power
@@ -258,7 +260,7 @@
   const usable = (w) => w.low.length >= 2 && w.show.length <= 14 && !bad(w.low);
 
   F.device = function (text, by) {
-    text = String(text == null ? '' : text).slice(0, F.MAX_TEXT);
+    text = (typeof text === 'string' ? text : '').slice(0, F.MAX_TEXT);
     const s = flat(text).replace(/[^a-z]+/g, ' ').trim();
     const words = typed(text);
     const es = /[ñ¿¡áéíóú]/i.test(text) || count(SPANISH, s) > 0;
@@ -279,7 +281,11 @@
     }
 
     const things = THINGS.filter((t) => count(t.re, main)).sort((a, b) => b.rank - a.rank);
-    const acts = score(ACT_WORDS, main);
+    // Turning invisible is a trick, not turning into something.
+    const acting = main.replace(/\b(?:turn|turns|become|becomes|me vuelvo|me hago) invisible\b/, 'invisible');
+    const acts = score(ACT_WORDS, acting);
+    // Pulling and reaching mean stealing when the ball is in it.
+    if (acts.pull && /\b(?:ball|balon|pelota)\b/.test(main)) acts.pull += 2;
     const fxs = score(FX_WORDS, main);
     for (const t of things) {
       const k = 0.4 + t.rank / 10;
@@ -317,12 +323,16 @@
       { act, fx: size === 3 ? (fx === 'knock' ? 'freeze' : 'knock') : fx, size: 3, cost: price },
       { act: TWIST_ACT[act], fx: second, size: size === 2 ? 1 : 2, cost: cheat ? 'tired' : 'none' },
     ];
+    const used = [];
     return plans.map((p, i) => {
       const w = word ? word.show : '';
       // The second one takes the next template, so two close powers do not share a name.
       const plain = PLAIN[es ? 'es' : 'en'][p.act];
       // The second shares the first one's act: it gets a MEGA so the two differ.
-      const name = w ? nameFor(w, p.act, es, i === 1 ? h + 1 : h) : i === 1 ? ('MEGA ' + plain).slice(0, 18) : plain;
+      let name = w ? nameFor(w, p.act, es, h) : i === 1 ? ('MEGA ' + plain).slice(0, 18) : plain;
+      for (let k = 1; w && used.includes(name) && k < 3; k++) name = nameFor(w, p.act, es, h + k);
+      if (used.includes(name)) name = ('MEGA ' + w).slice(0, 18);
+      used.push(name);
       return L.cleanPower(
         Object.assign(p, {
           name,
@@ -362,14 +372,15 @@
         no(new Error('slow'));
       }, F.TIMEOUT);
     });
-    const call = fetch(F.URL, {
+    // Inside a then, so a fetch that throws at once still ends the timer.
+    const call = Promise.resolve().then(() => fetch(F.URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text }),
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
       signal: stop ? stop.signal : undefined,
-    }).then((r) => {
+    })).then((r) => {
       if (!r.ok) throw new Error('status');
       return r.json();
     });
@@ -379,7 +390,7 @@
   }
 
   F.ideas = function (text, by) {
-    const t = String(text == null ? '' : text).slice(0, F.MAX_TEXT).trim();
+    const t = (typeof text === 'string' ? text : '').slice(0, F.MAX_TEXT).trim();
     const local = () => ({ list: F.device(t, by), from: 'device' });
     if (!F.URL || !t || bad(t)) return Promise.resolve().then(local);
     return Promise.resolve()
@@ -452,7 +463,7 @@
   const OLD = matcher('old elderly grandma grandpa granny grandad viejo vieja anciano* abuel*');
 
   F.lookWords = function (text) {
-    const s = flat(String(text == null ? '' : text).slice(0, F.MAX_TEXT)).replace(/[^a-z]+/g, ' ').trim();
+    const s = flat((typeof text === 'string' ? text : '').slice(0, F.MAX_TEXT)).replace(/[^a-z]+/g, ' ').trim();
     const words = s.split(' ');
     const out = {};
     const es = count(SPANISH, s) > 0 || count(HAIRNOUN, s.replace(/hair(?:do)?/g, '')) > 0;
