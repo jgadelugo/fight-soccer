@@ -316,6 +316,16 @@
         let nx = dx / d + out * 0.6;
         let ny = dy / d;
         if (dx * out < 0) ny += (dy < 0 ? -1 : 1) * 0.8;
+        // Pinned against the cage: slide along it, and out of a corner up the pitch.
+        const wallY = (p.y <= 9 && ny < 0) || (p.y >= H - 9 && ny > 0);
+        const wallX = (p.x <= 9 && nx < 0) || (p.x >= W - 9 && nx > 0);
+        if (wallY) {
+          nx = out;
+          ny = 0;
+        } else if (wallX) {
+          nx = 0;
+          ny = dy < 0 ? -1 : 1;
+        }
         const n = hyp(nx, ny) || 1;
         nx /= n;
         ny /= n;
@@ -456,6 +466,10 @@
       p.ix = inp.mx;
       p.iy = inp.my;
       p.sprint = inp.sprint;
+      // Thumb off the stick: he runs onto his own keeper's throw by himself.
+      if (b.passTo === p && !b.owner && b.lastKicker && b.lastKicker.role === 'gk' && Math.abs(inp.mx) + Math.abs(inp.my) < 0.2) {
+        this.moveTo(p, b.x + b.vx * 0.15, b.y + b.vy * 0.15, false);
+      }
       if (inp.jumpP) this.startTrick(p, inp.mx, inp.my);
       if (p.trick && p.trick !== TRICK.FLIP) return; // busy showing off
       if (b.owner === p) {
