@@ -47,7 +47,7 @@ const clear = (m, keep) => m.players.forEach((p, i) => {
 
 console.log('the cards:');
 const five = ['juancho', 'caroloca', 'josedelu', 'magic', 'chipi'].map((k) => FS.STARS[id(k)]);
-check(five.every((s) => s && s.sig && s.price >= 14 && s.price <= 36), five.map((s) => s.n + ' $' + s.price).join(', '));
+check(five.every((s) => s && s.sig && s.price === FS.STARS[id('oscar')].price && s.price === FS.STARS[id('migue')].price), 'all five cost the same as Oscar Alba and Migueldinho ($' + five[0].price + ')');
 {
   const { m, d } = match('juancho', 'chipi');
   m.meter[0] = 0.9;

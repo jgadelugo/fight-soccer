@@ -66,13 +66,13 @@
     },
     {
       id: 'juancho', n: 'Juancho', num: 4, pos: 'def', skin: 2, hair: 'short', hc: '#17100a', beard: '#17100a',
-      stats: { spd: 84, sho: 79, pas: 80, skl: 74, str: 94 }, price: 20,
+      stats: { spd: 84, sho: 79, pas: 80, skl: 74, str: 94 }, price: 28,
       perk: { tough: 0.1 }, perkT: 'Rides slide tackles',
       sig: { k: 'spook', name: 'NIGHTMARE', tip: 'Terrifies the other keeper, who freezes with fear for 2.5 seconds. Shoot!', when: 'any', time: 0 },
     },
     {
       id: 'caroloca', n: 'Caroloca', num: 11, pos: 'def', skin: 1, hair: 'long', hc: '#7a3b1d',
-      stats: { spd: 94, sho: 80, pas: 85, skl: 88, str: 74 }, price: 24,
+      stats: { spd: 94, sho: 80, pas: 85, skl: 88, str: 74 }, price: 28,
       perk: { lungs: 0.5 }, perkT: 'Sprints twice as long',
       sig: { k: 'warp', name: 'ENERGY RUSH', tip: 'She speeds up, everybody else is in slow motion for 3 seconds. Her shot ends it', when: 'any', time: 3, boost: 1.35 },
     },
@@ -132,19 +132,19 @@
     },
     {
       id: 'josedelu', n: 'Josedelu', num: 9, pos: 'fwd', skin: 1, hair: 'quiff', hc: '#2a1a0c', beard: '#3a2414',
-      stats: { spd: 82, sho: 94, pas: 78, skl: 80, str: 88 }, price: 24,
+      stats: { spd: 82, sho: 94, pas: 78, skl: 80, str: 88 }, price: 28,
       perk: { volley: 1.12 }, perkT: 'Deadly volleys and bicycle kicks',
       sig: { k: 'onetime', name: 'ONE-TIMER', tip: 'Hits the next ball first time: nearly always a goal. Small risk of a torn ACL: 15 seconds out', when: 'any', time: 5, boost: 1.15 },
     },
     {
       id: 'magic', n: 'Magic Juan', num: 8, pos: 'fwd', skin: 2, hair: 'tophat', hc: '#17100a',
-      stats: { spd: 83, sho: 90, pas: 90, skl: 95, str: 72 }, price: 26,
+      stats: { spd: 83, sho: 90, pas: 90, skl: 95, str: 72 }, price: 28,
       perk: { sweet: 0.1 }, perkT: 'Bigger green zone on the power bar',
       sig: { k: 'magic', name: 'HOCUS POCUS', tip: 'First person: tap to aim, tap for power. Get both right and it is a goal', when: 'ball', time: 0 },
     },
     {
       id: 'chipi', n: 'Chipi', num: 12, pos: 'fwd', skin: 1, hair: 'buns', hc: '#2b1a0e',
-      stats: { spd: 93, sho: 83, pas: 84, skl: 93, str: 66 }, price: 22,
+      stats: { spd: 93, sho: 83, pas: 84, skl: 93, str: 66 }, price: 28,
       perk: { quick: 0.75 }, perkT: 'Skill moves recharge fast',
       sig: { k: 'triple', name: 'TRIPLE CHIPI', tip: 'Two copies of her run out, each with a ball. Which one is real? When she shoots, all three do', when: 'ball', time: 5, boost: 1.15 },
     },
