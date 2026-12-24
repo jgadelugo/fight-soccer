@@ -112,6 +112,9 @@
       this.stars = !!o.squads;
       if (this.stars) this.teams.forEach((t, i) => (t.def = FS.starTeam(t.def, o.squads[i])));
       this.meter = [0, 0]; // star meter, per team
+      this.throws = []; // things a Legend has thrown, rings and his shot: js/powers.js
+      this.rings = [];
+      this.shotBy = null;
       this.players = [];
       for (let t = 0; t < 2; t++) for (let s = 0; s < 4; s++) this.players.push(this.makePlayer(t, s));
       this.ball = {
@@ -234,6 +237,7 @@
       const b = this.ball;
       b.x = W / 2; b.y = H / 2; b.z = 0; b.vx = b.vy = b.vz = 0;
       b.owner = null; b.passTo = null; b.shot = false; b.fire = false; b.inNet = null; b.mega = 0;
+      if (this.stars && FS.Powers) FS.Powers.reset(this);
       for (const p of this.players) {
         if (p.state === 'bin') continue;
         const h = this.homePos(p);
@@ -335,6 +339,7 @@
       this.stepGuard(dt);
       this.collide();
       this.stepBall(dt);
+      if (this.stars && this.stepPowers) this.stepPowers(dt);
       this.fixCtrl();
       if (this.pens && this.phase === 'play') this.penStep(dt);
       else if (this.phase === 'break') this.stepBreak();
@@ -448,6 +453,7 @@
         t.z += dt * 34;
         if (t.t > t.dur) this.texts.splice(i, 1);
       }
+      for (let i = this.rings.length - 1; i >= 0; i--) if ((this.rings[i].t += dt) > this.rings[i].dur) this.rings.splice(i, 1);
       for (let i = this.parts.length - 1; i >= 0; i--) {
         const p = this.parts[i];
         p.t += dt;
@@ -1026,6 +1032,7 @@
       if (this.ball.owner === p && !p.perk.glue) sp *= 0.9;
       sp *= p.perk.speed || 1;
       if (p.eff.star > 0) sp *= p.sig.boost || 1;
+      if (p.slowT > 0) sp *= 0.6;
       if (p.charging) sp *= 0.7;
       if (p.trick && p.trick !== TRICK.FLIP) sp *= 1.6;
       if (p.dizzy > 0) sp *= 0.3;
@@ -1178,7 +1185,7 @@
             // A giant flattens whoever he runs into.
             const big = a.eff.giant > 0 ? a : c.eff.giant > 0 ? c : null;
             const small = big === a ? c : a;
-            if (big && small.eff.giant <= 0 && small.role !== 'gk' && small.frozen <= 0 && hyp(big.vx, big.vy) > 80) {
+            if (big && !big.powRun && small.eff.giant <= 0 && small.role !== 'gk' && small.frozen <= 0 && hyp(big.vx, big.vy) > 80) {
               this.knock(small, 1, big.vx * 0.8, big.vy * 0.8);
               this.say('SPLAT!', small.x, small.y, 60, '#7cff6b', 28);
               FS.Audio.sfx('tackle');
@@ -1507,7 +1514,7 @@
       const k = q ? q.p : b.lastKicker;
       this.goalInfo = { team, name: k ? k.name : '', own: !!k && k.team !== team };
       // Scored with a star's special move: the big show.
-      const star = this.stars && !q && k && k.team === team && (this.isSpecial() || (b.owner === k && k.eff.star > 0));
+      const star = this.stars && !q && k && k.team === team && (this.isSpecial() || (b.owner === k && k.eff.star > 0) || (!!FS.Powers && FS.Powers.goal(this, k)));
       this.fill(team, 'goal');
       this.fill(side, 'against');
       this.goalInfo.star = star ? k.sig.name : '';
@@ -1595,6 +1602,7 @@
     pracStep(dt) {
       const pr = this.prac;
       const b = this.ball;
+      if (pr.power && this.stars) this.meter[0] = 1; // try a power again and again
       if (!pr.ret) return;
       // The ball comes back: soon after their keeper or a defender has it, a
       // little later when it is rolling around loose.

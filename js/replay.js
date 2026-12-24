@@ -42,6 +42,9 @@
       ctrl: m.teams.map((t) => P.indexOf(t.ctrl)),
       items: m.items.map(copy),
       parts: m.parts.map(copy),
+      throws: m.throws.map(copy),
+      rings: m.rings.map(copy),
+      shotBy: P.indexOf(m.shotBy),
       texts: m.texts.map(copy),
       bigGoal: m.bigGoal.slice(),
     };
@@ -139,6 +142,9 @@
     v.teams = m.teams.map((t, i) => Object.assign({}, t, { ctrl: a.ctrl[i] >= 0 ? players[a.ctrl[i]] : null }));
     v.items = a.items;
     v.parts = a.parts;
+    v.throws = a.throws.map((t) => Object.assign({}, t, { x: t.x + t.vx * (b.tape - a.tape) * k, y: t.y + t.vy * (b.tape - a.tape) * k }));
+    v.rings = a.rings;
+    v.shotBy = a.shotBy >= 0 ? players[a.shotBy] : null;
     v.texts = a.texts;
     v.bigGoal = a.bigGoal;
     v.time = a.time + (b.time - a.time) * k;
