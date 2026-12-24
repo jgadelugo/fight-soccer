@@ -50,6 +50,15 @@
   FX.aura = function (ctx, p, x, y, s) {
     if (p.eff.star <= 0 && p.trick !== 5) return;
     const gr = ctx.createRadialGradient(x, y - 40 * s, 6, x, y - 40 * s, 72 * s);
+    // A Legend glows in his power's colour.
+    if (p.sig.w) {
+      gr.addColorStop(0, p.sig.w.color + 'd0');
+      gr.addColorStop(0.55, p.sig.w.color + '66');
+      gr.addColorStop(1, p.sig.w.color + '00');
+      ctx.fillStyle = gr;
+      ctx.fillRect(x - 75 * s, y - 115 * s, 150 * s, 150 * s);
+      return;
+    }
     gr.addColorStop(0, 'rgba(255,240,130,0.75)');
     gr.addColorStop(0.5, 'rgba(255,190,40,0.35)');
     gr.addColorStop(1, 'rgba(255,160,20,0)');

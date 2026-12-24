@@ -8,7 +8,7 @@
 // run it headless.
 (function () {
   const FS = window.FS;
-  const VERSION = 11; // bump when the messages change
+  const VERSION = 12; // bump when the messages change
   const PREFIX = 'fight-soccer-v' + VERSION + '-';
   const SEND_EVERY = 1 / 30;
   // Keeping the two screens together. The guest reports the number of the last
@@ -57,6 +57,7 @@
     Net.ev = [];
     const say = m.say;
     const puff = m.puff;
+    const ring = m.ring;
     m.say = function (txt, x, y, z, color, size) {
       note(['t', txt, r1(x), r1(y), r1(z || 0), color, size]);
       return say.call(m, txt, x, y, z, color, size);
@@ -65,6 +66,12 @@
       note(['p', kind, r1(x), r1(y), r1(z), n, color]);
       return puff.call(m, kind, x, y, z, n, color);
     };
+    if (ring) {
+      m.ring = function (k, x, y, x2, y2, r, c) {
+        note(['r', k, r1(x), r1(y), r1(x2), r1(y2), r, c]);
+        return ring.call(m, k, x, y, x2, y2, r, c);
+      };
+    }
     if (!hooked && FS.Audio && FS.Audio.sfx) {
       hooked = true;
       const sfx = FS.Audio.sfx;
@@ -130,6 +137,9 @@
         f.free ? 1 : 0,
       ];
     }
+    // A Legend's thrown things and his shot.
+    if (m.throws.length) s.th = m.throws.map((t) => [r1(t.x), r1(t.y), r1(t.z), Math.round(t.vx), Math.round(t.vy), t.icon, t.color, t.big]);
+    if (m.shotBy) s.sh = idx(m.shotBy);
     if (Net.hold) s.wa = [Net.hold, r1(Net.count)];
     if (Net.ev.length) {
       s.e = Net.ev;
@@ -283,6 +293,8 @@
     b.spin = s.b[6];
     b.owner = at(s.b[7]);
     b.mega = s.b[8] || 0;
+    m.throws = s.th ? s.th.map((t) => ({ x: t[0], y: t[1], z: t[2], vx: t[3], vy: t[4], icon: t[5], color: t[6], big: t[7] })) : [];
+    m.shotBy = s.sh === undefined ? null : at(s.sh);
     m.items = s.it.map((i) => ({ type: i[0], x: i[1], y: i[2], z: i[3], t: i[4] }));
     for (let t = 0; t < 2; t++) {
       const q = s.st[t];
@@ -311,6 +323,7 @@
         if (e[0] === 'a') FS.Audio.sfx(e[1]);
         else if (e[0] === 't') m.say(e[1], e[2], e[3], e[4], e[5], e[6]);
         else if (e[0] === 'p') m.puff(e[1], e[2], e[3], e[4], e[5], e[6]);
+        else if (e[0] === 'r' && m.ring) m.ring(e[1], e[2], e[3], e[4], e[5], e[6], e[7]);
       }
     }
   };
@@ -335,6 +348,10 @@
     stepDuel(m, dt);
     if (lerpT > 0.25) return; // nothing new from the host: hold still
     m.time += dt;
+    for (const t of m.throws) {
+      t.x += t.vx * dt;
+      t.y += t.vy * dt;
+    }
     if (m.fight) {
       m.fight.t += dt;
       if (m.fight.res) m.fight.res.t += dt;

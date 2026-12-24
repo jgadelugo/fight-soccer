@@ -365,9 +365,15 @@
     if (!p.sig || p.sig.k !== 'zilla' || p.eff.star <= 0) return 0;
     return FS.easeOutBack(clamp((p.sig.time - p.eff.star) / 0.5, 0, 1)) * clamp(p.eff.star / 0.5, 0, 1);
   }
+  // The Legend power a player is running right now (DASH or GROW), or null.
+  const running = (p) => (p.sig && p.sig.k === 'legend' && p.eff.star > 0 && !p.sig.shot ? p.sig.w : null);
   const sizeOf = (p) => {
     const z = zillaOf(p);
-    return z > 0 ? 1 + 0.75 * z : p.eff.giant > 0 ? 1.5 : 1;
+    if (z > 0) return 1 + 0.75 * z;
+    const w = running(p);
+    // A Legend's GROW swells up and shrinks back, bigger for a bigger size.
+    if (w && w.act === 'grow') return 1 + [0, 0.5, 0.75, 1.05][w.size] * FS.easeOutBack(clamp((p.sig.time - p.eff.star) / 0.4, 0, 1)) * clamp(p.eff.star / 0.3, 0, 1);
+    return p.eff.giant > 0 ? 1.5 : 1;
   };
 
   function drawPlayer(ctx, p, m) {
@@ -479,6 +485,10 @@
     if (p.eff.turbo > 0) icons += '⚡';
     if (p.eff.giant > 0) icons += '💪';
     if (p.eff.fist > 0) icons += '🥊';
+    const w = running(p);
+    if (w) emoji(ctx, w.icon, g.x, top - (icons ? 30 : 12), 28);
+    // Sent the wrong way: say so over his head.
+    if (p.fooled > 0 && p.state !== 'down') txt(ctx, '⇄', g.x, top - 6, 30, '#ffffff', { lw: 5 });
     if (icons) emoji(ctx, icons, g.x, top - 8, 16);
     if (p.charging) return; // drawShot puts the power bar on top of everything
     if (ctrl && p.stamina < 0.98 && p.eff.turbo <= 0) {
@@ -875,6 +885,92 @@
       ctx.arc(c.x, y - 19, 5, 0, TAU);
       ctx.fill();
     }
+  }
+
+  // ------------------------------------------------------------ Legend powers
+  // A circle on the ground of the pitch.
+  function circle(ctx, x, y, r) {
+    ctx.beginPath();
+    for (let i = 0; i <= 40; i++) {
+      const g = pr(x + Math.cos((i / 40) * TAU) * r, y + Math.sin((i / 40) * TAU) * r, 0);
+      if (i) ctx.lineTo(g.x, g.y);
+      else ctx.moveTo(g.x, g.y);
+    }
+  }
+  function drawRings(ctx, m) {
+    for (const q of m.rings) {
+      const k = clamp(q.t / q.dur, 0, 1);
+      ctx.save();
+      ctx.strokeStyle = ctx.fillStyle = q.c;
+      ctx.lineJoin = ctx.lineCap = 'round';
+      if (q.k === 'beam') {
+        // The magnet: a jumping line from him to whoever had the ball.
+        const a = pr(q.x, q.y, 45);
+        const b = pr(q.x2, q.y2, 30);
+        const rnd = FS.rng(Math.floor(m.time * 24) + 11);
+        ctx.globalAlpha = 1 - k * k;
+        for (const [wide, col] of [[16, q.c], [5, '#ffffff']]) {
+          ctx.lineWidth = wide;
+          ctx.strokeStyle = col;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          for (let i = 1; i < 7; i++) ctx.lineTo(a.x + (b.x - a.x) * (i / 7) + (rnd() - 0.5) * 30, a.y + (b.y - a.y) * (i / 7) + (rnd() - 0.5) * 30);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+      } else {
+        const wave = q.k === 'wave';
+        const r = q.r * FS.easeOutCubic(clamp(k * (wave ? 1 : 1.8), 0, 1));
+        circle(ctx, q.x, q.y, r);
+        ctx.globalAlpha = (1 - k) * 0.3;
+        ctx.fill();
+        ctx.globalAlpha = 1 - k * k;
+        ctx.lineWidth = wave ? 22 : 12;
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        if (wave) {
+          circle(ctx, q.x, q.y, r * 0.72);
+          ctx.strokeStyle = q.c;
+          ctx.lineWidth = 12;
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  // Something thrown: the power's icon, spinning, on a trail of its colour.
+  function drawThrow(ctx, m, t) {
+    const g = pr(t.x, t.y, 0);
+    const y = g.y - t.z * g.s;
+    const tail = pr(t.x - t.vx * 0.13, t.y - t.vy * 0.13, 0);
+    const size = (30 + t.big * 6) * g.s;
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath();
+    ctx.ellipse(g.x, g.y, size * 0.45, size * 0.18, 0, 0, TAU);
+    ctx.fill();
+    ctx.save();
+    ctx.strokeStyle = ctx.fillStyle = t.color;
+    ctx.lineCap = 'round';
+    for (const [wide, far, alpha] of [[0.9, 0.55, 0.45], [0.45, 1, 0.8]]) {
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = size * wide;
+      ctx.beginPath();
+      ctx.moveTo(g.x, y);
+      ctx.lineTo(g.x + (tail.x - g.x) * far, y + (tail.y - g.y) * far);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    ctx.arc(g.x, y, size * 0.68, 0, TAU);
+    ctx.fill();
+    ctx.translate(g.x, y);
+    ctx.rotate(m.time * 11);
+    ctx.globalAlpha = 1;
+    emoji(ctx, t.icon, 0, 0, size);
+    ctx.restore();
   }
 
   // ------------------------------------------------------------ effects
@@ -1629,12 +1725,16 @@
     drawGoal(ctx, m, 0, false);
     drawGoal(ctx, m, 1, false);
     drawKeeperZone(ctx, m);
+    drawRings(ctx, m);
     if (m.prac && m.prac.tgt && !opts.attract) drawTarget(ctx, m);
 
     const list = [];
     for (const p of m.players) if (p.state !== 'bin') list.push({ y: p.y, f: () => drawPlayer(ctx, p, m) });
     for (const it of m.items) list.push({ y: it.y, f: () => drawItem(ctx, it, m) });
     list.push({ y: m.ball.y + 1, f: () => drawBall(ctx, m) });
+    for (const t of m.throws) list.push({ y: t.y + 2, f: () => drawThrow(ctx, m, t) });
+    // A Legend's SUPER SHOT carries his icon.
+    if (m.shotBy) list.push({ y: m.ball.y + 2, f: () => drawThrow(ctx, m, { x: m.ball.x, y: m.ball.y, z: m.ball.z + 8, vx: m.ball.vx, vy: m.ball.vy, big: m.shotBy.sig.w.size + 1, icon: m.shotBy.sig.w.icon, color: m.shotBy.sig.w.color }) });
     list.push({ y: m.goal(0).y1, f: () => drawGoal(ctx, m, 0, true) });
     list.push({ y: m.goal(1).y1, f: () => drawGoal(ctx, m, 1, true) });
     list.sort((a, b) => a.y - b.y);

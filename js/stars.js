@@ -196,6 +196,7 @@
 
     // The nearest opponent a signature could use, or null.
     sigTarget(p) {
+      if (p.sig.k === 'legend') return FS.Powers.target(this, p);
       const b = this.ball;
       if (p.sig.when === 'def') {
         const o = b.owner;
@@ -218,6 +219,8 @@
     canSignature(p) {
       if (!this.stars || !p || !p.sig || this.phase !== 'play' || this.fight || this.meter[p.team] < 1) return false;
       if (p.state !== 'free' || p.trick || p.z > 0 || p.dizzy > 0 || p.frozen > 0) return false;
+      // A Legend's power: not in a shootout, and not on top of itself.
+      if (p.sig.k === 'legend' && (this.pens || p.eff.star > 0)) return false;
       if (p.sig.when === 'any') return true;
       if (p.sig.when === 'ball') return this.ball.owner === p;
       return p.sig.when !== 'auto' && !!this.sigTarget(p);
@@ -237,6 +240,11 @@
       p.stamina = 1;
       p.tired = false;
       FS.Audio.sfx('star');
+      if (s.k === 'legend') {
+        this.banner.txt = s.w.icon + ' ' + p.name.toUpperCase() + ': ' + s.name + ' ' + s.w.icon;
+        this.banner.color = s.w.color;
+        FS.Powers.shout(this, p);
+      }
       if (s.shot) {
         // Wind up first; stepWindup takes the shot.
         p.trick = Match.TRICK.SPECIAL;
@@ -247,7 +255,9 @@
         return true;
       }
       p.eff.star = s.time;
-      if (s.k === 'nolook') {
+      if (s.k === 'legend') {
+        FS.Powers.use(this, p);
+      } else if (s.k === 'nolook') {
         for (const o of this.players) if (o.team !== p.team && o.state !== 'bin') o.fooled = s.time;
       } else if (s.k === 'samba') {
         for (const o of this.players) {
@@ -290,7 +300,7 @@
     stepStar(p, dt) {
       if (p.eff.star > 0) {
         p.eff.star -= dt;
-        if (Math.random() < dt * 30) this.puff('spark', p.x, p.y, rand(10, 70), 1, '#ffe94a');
+        if (Math.random() < dt * 30) this.puff('spark', p.x, p.y, rand(10, 70), 1, p.sig.w ? p.sig.w.color : '#ffe94a');
         if (p.sig.reach && this.ball.owner === p) {
           for (const o of this.players) {
             if (o.team === p.team || o.role === 'gk' || o.state !== 'free' || o.dizzy > 0 || hyp(o.x - p.x, o.y - p.y) > p.sig.reach) continue;
@@ -301,6 +311,8 @@
         }
       }
       if (p.sig.k === 'zilla' && p.eff.star > 0) this.stepZilla(p, dt);
+      if (p.sig.k === 'legend' && p.eff.star > 0) FS.Powers.run(this, p);
+      if (p.shoveT > 0) FS.Powers.shove(p, dt);
       if (p.fooled > 0) p.fooled -= dt;
       const o = p.homing;
       if (!o) return;
@@ -415,6 +427,7 @@
       p.ix = p.iy = 0;
       p.dir = p.team === 0 ? 1 : -1;
       if (p.sig.k === 'trueno') this.puff('spark', this.ball.x + rand(-40, 40), this.ball.y + rand(-20, 20), this.ball.z + rand(0, 60), 1, '#7fe9ff');
+      else if (p.sig.w) this.puff('spark', this.ball.x + rand(-20, 20), this.ball.y, this.ball.z + rand(0, 40), 2, p.sig.w.color);
       else this.puff('fire', this.ball.x, this.ball.y, this.ball.z, 1, '#ffd24a');
       if (p.trT >= WINDUP) {
         p.trick = 0;
@@ -458,6 +471,11 @@
         ty = g.cy + side * hw * 0.65;
         hT = 34;
       } else if (s.k === 'banana') sp = 1250;
+      else if (s.k === 'legend') {
+        sp = FS.Powers.shotSpeed(p);
+        ty = g.cy + side * hw * rand(0.25, 0.85); // not always tight in the corner
+        hT = rand(14, 40);
+      }
       else if (s.k === 'header') sp = 1280;
       else if (s.k === 'trueno') {
         sp = 1200;
@@ -483,6 +501,7 @@
         b.curve = { id: b.kickId, a: 0, steer: true, side, o: side * 0.7 };
       }
       this.markSpecial(p);
+      if (s.k === 'legend') FS.Powers.shot(this, p);
       p.noBallT = 0.5; p.state = 'kick'; p.st = 0.3; p.faceX = p.dir; p.faceY = 0;
       this.stats[p.team].shots++;
       this.shake = 10;
@@ -573,6 +592,7 @@
     // The CPU spends its meter when the moment suits the move.
     aiSignature(p, dt) {
       if (this.meter[p.team] < 1 || Math.random() > 2.5 * dt || !this.canSignature(p)) return false;
+      if (p.sig.k === 'legend') return FS.Powers.ai(this, p) && this.signature(p, 0, 0);
       const g = this.goal(1 - p.team);
       const dG = hyp(g.x - p.x, g.cy - p.y);
       if (p.sig.shot ? dG > 430 || dG < 90 : p.sig.when === 'ball' && dG > 620) return false;

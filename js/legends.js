@@ -84,26 +84,29 @@
   L.statPts = (stats) => L.STATS.reduce((a, k) => a + stats[k], 0);
   // Points not spent yet. Never below zero for a checked Legend.
   L.left = (l) => L.BUDGET - L.statPts(l.stats) - L.powerPts(l.power);
-  // What he costs in a cash draft: about what a star with the same total costs.
-  L.price = (l) => clamp(Math.round(28 - L.left(l) * 0.35), 10, 34);
 
   // The power in one plain sentence. Always written here, never by the AI, so
   // what a player reads is what the match does.
-  const WHO = { knock: 'knocks down', freeze: 'freezes', dizzy: 'makes dizzy', fool: 'sends the wrong way', push: 'shoves away' };
+  // [the verb, what follows whoever it is done to]
+  const DOES = { knock: ['knock', ' down', 'knocks'], freeze: ['freeze', '', 'freezes'], dizzy: ['make', ' dizzy', 'makes'], fool: ['send', ' the wrong way', 'sends'], push: ['shove', ' away', 'shoves'] };
+  const to = (f, who, many) => DOES[f][many ? 0 : 2] + ' ' + who + DOES[f][1];
   const ACT_T = {
-    shot: (f, s) => ['A strong shot', 'A super shot', 'A monster shot'][s - 1] + ' that ' + f + ' anyone in its path',
-    throw: (f, s) => 'Throws ' + ['something', 'something fast', 'three things'][s - 1] + ' that ' + (s === 3 ? { 'knocks down': 'knock down', freezes: 'freeze', 'makes dizzy': 'dizzy', 'sends the wrong way': 'fool', 'shoves away': 'shove away' }[f] : f) + ' whoever it hits',
-    blast: (f, s) => 'A ' + ['small', 'big', 'giant'][s - 1] + ' blast that ' + f + ' everyone near him',
-    dash: (f, s) => ['A quick', 'A long', 'An endless'][s - 1] + ' burst of speed that ' + f + ' anyone he touches',
-    grow: (f, s) => 'Grows ' + ['big', 'huge', 'gigantic'][s - 1] + ' and ' + f + ' anyone he touches',
-    wave: (f, s) => 'Hits the whole other team and ' + f + ' them for ' + ['a blink', 'a moment', 'a good while'][s - 1],
-    pull: (f, s) => 'Pulls the ball to him from ' + ['near', 'far', 'very far'][s - 1] + ' and ' + f + ' whoever had it',
+    shot: (f, s) => ['A strong shot', 'A super shot', 'A monster shot'][s - 1] + ' that ' + to(f, 'anyone in its path'),
+    throw: (f, s) => (s === 3 ? 'Throws three things that ' + to(f, 'whoever they hit', true) : 'Throws ' + ['something', 'something fast'][s - 1] + ' that ' + to(f, 'whoever it hits')),
+    blast: (f, s) => 'A ' + ['small', 'big', 'giant'][s - 1] + ' blast that ' + to(f, 'everyone near him'),
+    dash: (f, s) => ['A quick', 'A long', 'An endless'][s - 1] + ' burst of speed that ' + to(f, 'anyone he touches'),
+    grow: (f, s) => 'Grows ' + ['big', 'huge', 'gigantic'][s - 1] + ' and ' + to(f, 'anyone he touches'),
+    wave: (f, s) => to(f, 'the whole other team') + (f === 'push' ? ['', ', hard', ', right across the pitch'][s - 1] : ' for ' + ['a blink', 'a moment', 'a good while'][s - 1]),
+    pull: (f, s) => 'Pulls the ball to him from ' + ['nearby', 'far off', 'very far off'][s - 1] + ' and ' + to(f, 'whoever had it'),
   };
   const COST_T = {
     none: '', tired: 'Leaves him out of breath.', slow: 'He is slow for a while after.', dizzy: 'Leaves him dizzy.',
     card: 'The ref may show him a yellow.', miss: 'If it does not go in, he is dizzy.',
   };
-  L.describe = (w) => (ACT_T[w.act](WHO[w.fx], w.size) + '. ' + COST_T[w.cost]).trim();
+  L.describe = (w) => {
+    const t = ACT_T[w.act](w.fx, w.size);
+    return (t[0].toUpperCase() + t.slice(1) + '. ' + COST_T[w.cost]).trim();
+  };
 
   // ---------------------------------------------------------------- checking one
   const HEX = /^#[0-9a-f]{6}$/i;
@@ -210,7 +213,7 @@
     const w = l.power;
     const act = L.ACTS[w.act];
     const s = Object.assign({}, l.look, {
-      id: 'legend', legend: true, n: l.n, num: l.num, pos: l.pos, stats: Object.assign({}, l.stats), price: L.price(l),
+      id: 'legend', legend: true, n: l.n, num: l.num, pos: l.pos, stats: Object.assign({}, l.stats),
       perk: Object.assign({}, L.PERKS[l.perk].p), perkT: L.PERKS[l.perk].tip,
       sig: Object.assign({ k: 'legend', w, name: w.name, tip: L.describe(w), when: act.when, time: 0 }, FS.Powers ? FS.Powers.sig(w) : null),
     });

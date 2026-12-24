@@ -39,6 +39,7 @@
       this.brk = kind;
       this.phaseT = ET.card[kind];
       this.banner = null;
+      if (this.stars && FS.Powers) FS.Powers.reset(this);
       for (const p of this.players) p.charging = false;
       FS.Audio.sfx('whistle');
     },
