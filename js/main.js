@@ -16,7 +16,8 @@
     paused: false,
     row: 0,
     // mode: 0 against the CPU, 1 two players on one keyboard, 2 online
-    cfg: { mode: 0, venue: 0, t1: 0, t2: 1, diff: 1, len: 1 },
+    // fight: index into UI.FIGHTS
+    cfg: { mode: 0, venue: 0, t1: 0, t2: 1, diff: 1, len: 1, fight: 0 },
     sub: 'menu', // online screen: menu | host | join | msg
     entry: '', // code being typed on the join screen
     msg: '',
@@ -68,6 +69,8 @@
       teams: [c.t1, c.t2],
       humans: [0, c.mode === 0 ? null : 1],
       difficulty: UI.DIFFS[c.diff],
+      fightStyle: UI.FIGHTS[c.fight].style,
+      wideZones: UI.FIGHTS[c.fight].wide,
       duration: UI.LENS[c.len],
     }));
     if (online) {
@@ -95,7 +98,7 @@
   const isGuest = () => App.cfg.mode === 2 && N.role === 'guest';
   function rowOk(i) {
     const c = App.cfg;
-    if (c.mode === 2) return N.role === 'guest' ? i === 3 : i !== 0 && i !== 4;
+    if (c.mode === 2) return N.role === 'guest' ? i === 3 : i !== 0 && i !== 4 && i !== 6;
     return !(i === 4 && c.mode === 1);
   }
   function moveRow(d) {
@@ -129,6 +132,7 @@
         break;
       case 'diff': c.diff = cycle(c.diff, 3, d); break;
       case 'len': c.len = cycle(c.len, UI.LENS.length, d); break;
+      case 'fight': c.fight = cycle(c.fight, UI.FIGHTS.length, d); break;
     }
   }
 
@@ -443,6 +447,7 @@
 
   let cls = '';
   let defCls = false;
+  let fightCls = '';
   function render() {
     // Tells the page's CSS when to show the touch buttons.
     const held = App.state === 'match' && !!App.match.net && N.stalled;
@@ -453,6 +458,12 @@
       bl.toggle('match', want !== '');
       bl.toggle('play', want === 'match play');
       cls = want;
+    }
+    const fk = want && App.match.fight ? App.match.fight.kind || 'mash' : '';
+    if (fk !== fightCls) {
+      document.body.classList.toggle('fight', fk !== '');
+      document.body.classList.toggle('moves', fk === 'moves');
+      fightCls = fk;
     }
     if (want) {
       // Touch button labels: SHOOT/PASS with the ball, TACKLE/SWITCH without.
@@ -491,8 +502,9 @@
 
   // One drawn frame: read the controls, step the game, talk to the other player, draw.
   let acc = 0;
-  function tick(dt) {
-    FS.Input.poll();
+  function tick(dt, now) {
+    // The clock time the match has been played up to.
+    FS.Input.poll((now === undefined ? performance.now() : now) - (dt + acc) * 1000);
     N.tick(dt, App.state === 'match' && !!App.match.net && !App.match.done);
     acc += dt;
     let first = true;
@@ -518,7 +530,7 @@
     let dt = (now - last) / 1000;
     last = now;
     if (dt > 0.1) dt = 0.1;
-    tick(dt);
+    tick(dt, now);
   }
 
   window.addEventListener('error', (e) => {

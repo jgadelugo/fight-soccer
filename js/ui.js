@@ -10,7 +10,13 @@
 
   UI.LENS = [90, 150, 240];
   UI.DIFFS = ['easy', 'normal', 'hard'];
-  UI.ROWS = ['mode', 'venue', 't1', 't2', 'diff', 'len'];
+  UI.ROWS = ['mode', 'venue', 't1', 't2', 'diff', 'len', 'fight'];
+  UI.FIGHTS = [
+    { style: 'timing', wide: false, name: 'TIMING' },
+    { style: 'moves', wide: false, name: 'BLOCK & DODGE' },
+    { style: 'timing', wide: true, name: 'TIMING  ·  easy zones' },
+    { style: 'moves', wide: true, name: 'BLOCK & DODGE  ·  easy' },
+  ];
 
   // Tap / click targets, in the game's 1280x720 space.
   UI.BTN = {
@@ -44,7 +50,7 @@
   UI.canShare = function () {
     return location.protocol !== 'file:' && !!(navigator.share || (navigator.clipboard && navigator.clipboard.writeText));
   };
-  UI.ROW = { x: 60, y: 112, w: 560, h: 52, gap: 62 };
+  UI.ROW = { x: 60, y: 112, w: 560, h: 46, gap: 53 };
   UI.hit = function (name, x, y) {
     const b = UI.BTN[name];
     return x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3];
@@ -174,6 +180,13 @@
     }
   }
 
+  // One line on how to win a fight in the style picked.
+  function fightTip(c, net) {
+    if (net) return 'Land a punch and it becomes a FIGHT. Tap fast to win it.';
+    if (UI.FIGHTS[c.fight].style === 'timing') return 'Land a punch to start a FIGHT. Stop the marker on the gold.';
+    return 'FIGHT: block beats punch, dodge beats block, punch beats dodge.';
+  }
+
   UI.setup = function (ctx, app) {
     const c = app.cfg;
     const vkey = FS.VENUE_ORDER[c.venue];
@@ -195,21 +208,22 @@
       [net ? (guest ? 'YOUR CREW' : 'THEIR CREW') : two ? 'P2 CREW' : 'CPU CREW', FS.TEAMS[c.t2].full],
       ['CPU LEVEL', two ? '—' : UI.DIFFS[c.diff].toUpperCase()],
       ['LENGTH', Math.floor(UI.LENS[c.len] / 60) + ':' + String(UI.LENS[c.len] % 60).padStart(2, '0')],
+      ['FIGHTS', net ? 'TAPPING  ·  online for now' : UI.FIGHTS[c.fight].name],
     ];
     rows.forEach((r, i) => {
-      const y = 112 + i * 62;
+      const y = UI.ROW.y + i * UI.ROW.gap;
       const sel = app.row === i;
-      const off = (i === 4 && two) || (net && i === 0) || (guest && i !== 3);
+      const off = (i === 4 && two) || (net && (i === 0 || i === 6)) || (guest && i !== 3);
       ctx.fillStyle = sel ? 'rgba(255,230,0,0.95)' : 'rgba(10,10,18,0.85)';
-      rr(ctx, 60, y, 560, 52, 10);
+      rr(ctx, 60, y, 560, UI.ROW.h, 10);
       ctx.fill();
       const fg = sel ? '#111111' : off ? 'rgba(255,255,255,0.3)' : '#ffffff';
-      txt(ctx, r[0], 82, y + 27, 20, sel ? '#7a1016' : 'rgba(255,255,255,0.55)', { stroke: false, align: 'left' });
-      txt(ctx, r[1], 390, y + 27, 24, fg, { stroke: false });
+      txt(ctx, r[0], 82, y + 24, 20, sel ? '#7a1016' : 'rgba(255,255,255,0.55)', { stroke: false, align: 'left' });
+      txt(ctx, r[1], 390, y + 24, 24, fg, { stroke: false });
       if (sel) {
         const w = Math.sin(app.t * 8) * 3;
-        txt(ctx, '◀', 210 - w, y + 27, 22, '#111111', { stroke: false });
-        txt(ctx, '▶', 596 + w, y + 27, 22, '#111111', { stroke: false });
+        txt(ctx, '◀', 210 - w, y + 24, 22, '#111111', { stroke: false });
+        txt(ctx, '▶', 596 + w, y + 24, 22, '#111111', { stroke: false });
       }
     });
     let hint = touch() ? 'Tap a row to change it (left side goes back), then KICK OFF' : 'W/S choose · A/D change · ENTER kick off · ESC back';
@@ -241,7 +255,7 @@
     ctx.fill();
     txt(ctx, 'STREET RULES', 684, 470, 22, '#ffe600', { stroke: false, align: 'left' });
     const rules = [
-      ['🥊', 'Land a punch and it becomes a FIGHT. Mash to win it.'],
+      ['🥊', fightTip(c, net)],
       ['⏱️', 'Loser sits in the SIN BIN for ' + FS.Match.BIN_TIME + 's. His team plays short.'],
       ['🟨', 'Winner gets a YELLOW. Two yellows = red = ' + FS.Match.RED_TIME + 's out.'],
       ['🧱', 'Cage football: walls are in play, there are no throw-ins.'],
@@ -390,6 +404,12 @@
     });
   }
 
+  function fightHelp(m, tap) {
+    if (m.net) return tap ? 'Tap anywhere as fast as you can.' : 'mash any of your action keys';
+    if (m.fightStyle === 'timing') return (tap ? 'Tap anywhere' : 'press any action key') + ' when the marker is on the gold. One try each time.';
+    return (tap ? 'Pick' : 'pick punch, pass key = block or shoot key = dodge,') + (tap ? ' PUNCH, BLOCK or DODGE as' : ' as') + ' the marker hits the gold.';
+  }
+
   UI.pause = function (ctx, app) {
     dim(ctx, 0.78);
     txt(ctx, 'PAUSED', 640, 110, 90, '#ffe600', { italic: true });
@@ -400,7 +420,7 @@
         ['PASS', 'Pass. Defending it becomes SWITCH: tap again to go round your team.'],
         ['PUNCH', 'Starts a fight. Loser sits out, winner gets a yellow.'],
         ['SKILL', 'Rainbow flick. Stick up or down: roulette. Thumb off the stick: elastico. No ball: flip jump.'],
-        ['In a fight', 'Tap anywhere as fast as you can.'],
+        ['In a fight', fightHelp(app.match, true)],
       ];
       tips.forEach((r, i) => {
         const yy = 210 + i * 50;
@@ -413,7 +433,7 @@
       });
     } else {
       controls(ctx, 210, app.match.teams[1].human !== null && !app.match.net);
-      txt(ctx, 'In a fight: mash any of your action keys', 640, 500, 18, 'rgba(255,255,255,0.8)', { stroke: false, font: SANS });
+      txt(ctx, 'In a fight: ' + fightHelp(app.match, false), 640, 500, 18, 'rgba(255,255,255,0.8)', { stroke: false, font: SANS });
     }
     const kb = !touch();
     button(ctx, 'resume', kb ? 'RESUME · P' : 'RESUME', '#ffe600', '#111111');

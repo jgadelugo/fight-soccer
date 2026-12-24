@@ -35,6 +35,7 @@ for (let i = 0; i < N; i++) {
   const opts = { venue: FS.VENUE_ORDER[i % 3], teams: [i % 6, (i + 2) % 6], attract: true, duration: 90 };
   const host = new FS.Match(opts);
   const guest = new FS.Match(opts);
+  host.net = guest.net = { side: 0 }; // online fights, as in a real match
   Net.watch(host);
   let heard = 0;
   let steps = 0;

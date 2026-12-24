@@ -10,6 +10,7 @@
     sprint: false,
     held: { shoot: false, pass: false, punch: false, jump: false },
     edge: { shoot: false, pass: false, punch: false, jump: false },
+    at: 0, // when the last press happened
   });
   const root = document.getElementById('touch');
   if (!root) return;
@@ -24,13 +25,17 @@
     }
     if (FS.Audio) FS.Audio.unlock();
   }
-  // In a fight every tap anywhere counts as a mash.
-  function mash() {
+  // In a fight a tap anywhere counts, except on the pause button. When the tap
+  // also picks a move, only the three move buttons count.
+  function fightTap(e) {
     const a = FS.App;
-    if (a && a.match && a.match.fight) T.edge.jump = true;
+    const f = a && a.match && a.match.fight;
+    if (!f || f.kind === 'moves' || (e.target && e.target.id === 'pauseBtn')) return;
+    T.edge.jump = true;
+    T.at = FS.stamp(e);
   }
   if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) wake();
-  window.addEventListener('touchstart', () => { wake(); mash(); }, { passive: true, capture: true });
+  window.addEventListener('touchstart', (e) => { wake(); fightTap(e); }, { passive: true, capture: true });
   window.addEventListener('touchend', () => FS.Audio && FS.Audio.unlock(), { passive: true, capture: true });
 
   // ---------------------------------------------------------------- stick
@@ -90,12 +95,14 @@
   zone.addEventListener('touchcancel', end);
 
   // ---------------------------------------------------------------- buttons
-  root.querySelectorAll('[data-k]').forEach((el) => {
+  const buttons = document.querySelectorAll('#touch [data-k], #moves [data-k]');
+  buttons.forEach((el) => {
     const k = el.dataset.k;
     el.addEventListener('touchstart', (e) => {
       e.preventDefault();
       T.held[k] = true;
       T.edge[k] = true;
+      T.at = FS.stamp(e);
       el.classList.add('down');
     }, { passive: false });
     const up = (e) => {
@@ -117,7 +124,7 @@
   T.reset = function () {
     release();
     for (const k in T.held) T.held[k] = false;
-    root.querySelectorAll('.down').forEach((el) => el.classList.remove('down'));
+    buttons.forEach((el) => el.classList.remove('down'));
   };
   document.addEventListener('visibilitychange', () => document.hidden && T.reset());
 })();
