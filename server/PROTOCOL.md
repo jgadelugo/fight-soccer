@@ -77,7 +77,7 @@ The same snapshots as the two-player mode, with:
 | `{t:'dpick', i, n}` | Draft pick by the person whose turn it is |
 | `{t:'i', d, a}` | Controls, the same shape as in `Net.sendInput` |
 | `{t:'h', x, at, mv}` | Fight tap, as in `stepDuel` |
-| `{t:'k', a}` | At least every 0.4 s: still here, and the last snapshot drawn |
+| `{t:'k', a, p}` | At least every 0.4 s: still here, and the last snapshot drawn. `p`: a number to send back at once, to time the line |
 | `{t:'away'}` | The page was hidden. Any later message means they are back |
 | `{t:'bye'}` | Leaving for good: gives up the seat |
 
@@ -91,7 +91,7 @@ The same snapshots as the two-player mode, with:
 | `{t:'start', c, seats, you, seeds, squads}` | A match begins, or you came back to one. `seats`: `[{id, team, name, col}]`. `you`: your seat index or -1. `squads` only after a draft |
 | `{t:'s', ...}` | Snapshot, 30 a second |
 | `{t:'draft', d, who}` | `d`: `D.pack`. `who`: the id of the person picking, or 0 when the computer picks |
-| `{t:'k'}` | At least every second when nothing else is sent |
+| `{t:'k'}` | At least every second when nothing else is sent. With `p`: the answer to that number |
 
 ### Behaviour
 

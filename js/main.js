@@ -375,7 +375,7 @@
         c.t2 = cycle(c.t2, nT, d);
         if (c.t2 === c.t1) c.t2 = cycle(c.t2, nT, d);
         break;
-      case 'diff': c.diff = cycle(c.diff, 3, d); break;
+      case 'diff': c.diff = cycle(c.diff, UI.DIFFS.length, d); break;
       case 'len': c.len = cycle(c.len, UI.LENS.length, d); break;
       case 'end':
         c.end = cycle(c.end, UI.ENDS.length, d);

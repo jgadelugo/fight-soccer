@@ -26,7 +26,7 @@ const MOST = 0.25; // seconds made up at once after a stall, never more
 // The setup's choices. js/ui.js needs a browser, so these are copies;
 // tools/roomcheck.js fails if they drift apart.
 const LENS = [90, 150, 240];
-const DIFFS = ['easy', 'normal', 'hard'];
+const DIFFS = ['easy', 'normal', 'hard', 'beginner'];
 const PLAYERS = 3; // street crews, star draft, cash draft
 const FIGHTS = [
   { style: 'timing', wide: false },

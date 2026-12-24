@@ -128,14 +128,14 @@ for (const style of ['timing', 'moves']) {
   need(e.puncher > 40 && e.puncher < 65, style + ': the puncher should win about half, not ' + e.puncher + '%');
   need(e.longest < 8, style + ': a fight ran ' + e.longest.toFixed(1) + 's');
   const wins = {};
-  for (const difficulty of ['easy', 'normal', 'hard']) {
+  for (const difficulty of ['beginner', 'easy', 'normal', 'hard']) {
     const run = (sd, p) => fights(F, { humans: [0, null], difficulty, fightStyle: style }, sd, p).win;
     wins[difficulty] = run(0.05, true);
     const mash = run(null, true);
-    console.log(`  ${difficulty.padEnd(6)} decent player wins ${wins[difficulty]}% (${run(0.05, false)}% when punched)   hammering the button wins ${mash}%`);
+    console.log(`  ${difficulty.padEnd(8)} decent player wins ${wins[difficulty]}% (${run(0.05, false)}% when punched)   hammering the button wins ${mash}%`);
     need(mash < 45, style + ' ' + difficulty + ': hammering the button wins ' + mash + '%');
   }
-  need(wins.easy > wins.normal && wins.normal > wins.hard, style + ': difficulty levels are out of order');
+  need(wins.beginner > wins.easy && wins.easy > wins.normal && wins.normal > wins.hard, style + ': difficulty levels are out of order');
 }
 if (bad) {
   console.error('FAILED');

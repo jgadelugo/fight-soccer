@@ -51,6 +51,9 @@
   let timer = null;
   let heard = 0; // clock time of the last message
   let beatAt = 0;
+  let ping = 0; // the number waiting for its answer, 0 when none is
+  let pings = 0;
+  let pingAt = 0;
   let lastTick = 0;
   let retryAt = 0;
   let joined = false; // this attempt has been let in
@@ -184,6 +187,10 @@
         Room.data = msg;
         break;
       case 'k':
+        if (msg.p === ping) { // our own number back: how long a round trip takes
+          ping = 0;
+          N.rtt = FS.clamp(N.rtt + ((now() - pingAt) / 1000 - N.rtt) * 0.25, 0.01, 0.5);
+        }
         return;
     }
     if (Room.onMessage) Room.onMessage(msg);
@@ -242,7 +249,9 @@
       if (quiet > DEAD) lost();
       else if (!document.hidden && t - beatAt > BEAT * 1000) { // hidden: we said 'away'
         beatAt = t;
-        Room.send({ t: 'k' });
+        pingAt = t;
+        ping = ++pings;
+        Room.send({ t: 'k', p: ping });
       }
     }
     Room.trouble = Room.status === 'lost' || (Room.status === 'in' && quiet > QUIET);

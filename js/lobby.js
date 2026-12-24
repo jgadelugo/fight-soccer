@@ -177,7 +177,7 @@
     ['STREET', (c) => FS.VENUES[FS.VENUE_ORDER[c.venue]].name, (c) => step(c, 'venue', FS.VENUE_ORDER.length)],
     ['LEFT CREW', (c) => FS.TEAMS[c.t1].name, (c) => step(c, 't1', FS.TEAMS.length, c.t2)],
     ['RIGHT CREW', (c) => FS.TEAMS[c.t2].name, (c) => step(c, 't2', FS.TEAMS.length, c.t1)],
-    ['CPU LEVEL', (c) => UI.DIFFS[c.diff].toUpperCase(), (c) => step(c, 'diff', 3)],
+    ['CPU LEVEL', (c) => UI.DIFFS[c.diff].toUpperCase(), (c) => step(c, 'diff', UI.DIFFS.length)],
     ['LENGTH', (c) => mmss(UI.LENS[c.len]), (c) => step(c, 'len', UI.LENS.length)],
     ['IF TIED', (c) => UI.ENDS[c.end].name, (c) => step(c, 'end', UI.ENDS.length)],
     ['FIGHTS', (c) => UI.FIGHTS[c.fight].name, (c) => step(c, 'fight', UI.FIGHTS.length)],

@@ -77,7 +77,7 @@ function matches(name, opts, limit) {
   check(longest < 1, name + ': an opponent stayed in the keeper\'s space for ' + longest.toFixed(1) + ' s');
 }
 matches('CPU v CPU', { attract: true }, 10);
-for (const difficulty of ['easy', 'normal', 'hard']) matches('idle v ' + difficulty, { humans: [0, null], difficulty }, 20);
+for (const difficulty of ['beginner', 'easy', 'normal', 'hard']) matches('idle v ' + difficulty, { humans: [0, null], difficulty }, 20);
 
 // ---- aiming it
 function holding() {

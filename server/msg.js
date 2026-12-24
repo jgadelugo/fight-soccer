@@ -57,7 +57,7 @@ const READ = {
     const mv = o.mv === undefined ? null : o.mv;
     return int(o.x, 0, Number.MAX_SAFE_INTEGER) && (o.at === null || num(o.at)) && (mv === null || MOVES.includes(mv)) && { x: o.x, at: o.at, mv };
   },
-  k: (o) => (o.a === undefined || int(o.a, 0, Number.MAX_SAFE_INTEGER)) && {},
+  k: (o) => (o.a === undefined || int(o.a, 0, Number.MAX_SAFE_INTEGER)) && (o.p === undefined || int(o.p, 0, 1e9)) && { p: o.p },
 };
 
 // The checked message, or null for anything not valid.

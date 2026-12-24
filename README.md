@@ -246,6 +246,7 @@ tools/specialcheck.js  Oscar Alba's and Migueldinho's special moves, with no bro
 tools/endcheck.js  half time, and how a tied match ends, with no browser
 tools/seatcheck.js  several people a team: who controls whom, bins, fights, shootouts, snapshots
 tools/roomcheck.js  the family server with real connections, bad data and strangers (about 90 seconds)
+tools/lagcheck.js  the family room on a slow line: your own player answers at once and ends up where the server has him
 DESIGN.md         the brainstorm: ideas, what is in, what could come next
 ```
 

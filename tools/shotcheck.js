@@ -71,13 +71,13 @@ const KINDS = [
   ['sweet, corner', mid, 1],
   ['overcharged', 0.96, 0.7],
 ];
-for (const diff of ['easy', 'normal', 'hard']) {
+for (const diff of ['beginner', 'easy', 'normal', 'hard']) {
   console.log(diff + ' keeper        goals/saves from 150      250      350      450');
   for (const [name, power, aim] of KINDS) {
     const r = [150, 250, 350, 450].map((d) => shots(d, 230, power, aim, diff));
     console.log('  ' + name.padEnd(18) + r.map((q) => pc(q.goals) + '/' + pc(q.saves)).join('  '));
     if (name === 'overcharged') check(r.every((q) => q.goals === 0), 'an overcharged shot went in');
-    if (name === 'sweet, corner') check(r.every((q) => q.goals < 0.95), 'a corner shot is a sure goal');
+    if (name === 'sweet, corner' && diff !== 'beginner') check(r.every((q) => q.goals < 0.95), 'a corner shot is a sure goal');
     if (name.startsWith('chip')) check(r[1].goals > 0.15 && r[1].goals < 0.7 && r[3].goals < 0.2, 'chips should beat a keeper who is out, and not one at home');
   }
 }

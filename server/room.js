@@ -318,6 +318,9 @@ class Room {
       case 'i':
         if (this.st === 'match' && p.seat >= 0 && !this.held()) this.inMatch(() => this.sim.input(p.seat, msg.d));
         break;
+      case 'k':
+        if (msg.p !== undefined && p.conn) this.send(p.conn, '{"t":"k","p":' + msg.p + '}');
+        break;
       case 'h':
         if (this.st === 'match' && p.seat >= 0 && !this.held()) this.inMatch(() => this.sim.tap(p.seat, msg.x, msg.at, msg.mv));
         break;

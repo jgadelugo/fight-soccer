@@ -9,7 +9,7 @@
   const SANS = 'Arial, "Helvetica Neue", sans-serif';
 
   UI.LENS = [90, 150, 240];
-  UI.DIFFS = ['easy', 'normal', 'hard'];
+  UI.DIFFS = ['easy', 'normal', 'hard', 'beginner']; // the number is what is saved and sent: add at the end
   UI.PLAYERS = ['STREET CREWS', '★ STAR DRAFT ★', '$ CASH DRAFT $'];
   UI.ROWS = ['mode', 'venue', 't1', 't2', 'diff', 'len', 'end', 'fight', 'stars', 'side'];
   // Which goal you shoot at on this screen. Each screen picks its own: online, both players can shoot right.

@@ -89,6 +89,7 @@
   // aim: how far off its duel taps are, in seconds; habit: how often it goes for
   // its favourite move.
   const DIFF = {
+    beginner: { react: [0.45, 0.8], dive: 175, err: 70, hold: 0.3, read: 0.04, dec: 0.85, tackle: 0.2, punch: 0.03, aim: 0.2, habit: 0.85, speed: 0.74, shootR: 250 },
     easy: { react: [0.22, 0.42], dive: 250, err: 38, hold: 0.17, read: 0.15, dec: 0.4, tackle: 0.8, punch: 0.1, aim: 0.11, habit: 0.6, speed: 0.92, shootR: 370 },
     normal: { react: [0.15, 0.36], dive: 290, err: 22, hold: 0.12, read: 0.2, dec: 0.27, tackle: 1.2, punch: 0.2, aim: 0.07, habit: 0.45, speed: 1, shootR: 430 },
     hard: { react: [0.09, 0.25], dive: 325, err: 13, hold: 0.08, read: 0.32, dec: 0.18, tackle: 2.1, punch: 0.3, aim: 0.045, habit: 0.2, speed: 1.05, shootR: 470 },

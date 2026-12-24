@@ -184,7 +184,7 @@ console.log('when a shootout is settled:');
 }
 
 console.log('shootouts between CPU teams:');
-for (const [name, o] of [['easy', { difficulty: 'easy' }], ['normal', {}], ['hard', { difficulty: 'hard' }], ['stars', { squads: SQUADS }]]) {
+for (const [name, o] of [['beginner', { difficulty: 'beginner' }], ['easy', { difficulty: 'easy' }], ['normal', {}], ['hard', { difficulty: 'hard' }], ['stars', { squads: SQUADS }]]) {
   const n = Math.round(N / 4);
   let goals = 0;
   let kicks = 0;

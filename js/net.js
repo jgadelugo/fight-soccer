@@ -42,6 +42,7 @@
     slow: false, // playing, but the guest's picture is running late
     lag: 0, // host: how old the guest's picture is, in seconds
     left: 0, // seconds before giving up, while nothing is heard
+    rtt: 0.1, // family room: seconds for a round trip to the server
     rec: false, // true while the host's match is stepping
     ev: [], // sounds, shouts and puffs since the last snapshot
     onEvent: null, // set by main.js: (type, message)
@@ -167,6 +168,105 @@
     return (n.seat === undefined ? m.seats.find((q) => q.team === n.side) : m.seats[n.seat]) || null;
   };
 
+  // In the family room your own player runs here at once, by the same rules as on
+  // the server, and is eased towards where the server says he is. Everybody else
+  // is drawn as they arrive. The server alone decides what happens: this only
+  // draws. The numbers that came from it are put back before they are used again.
+  const EASE = 9; // how quickly a difference is taken up, per second
+  const TURN = 0.016; // both ends work in steps: what that adds to a round trip
+  const AHEAD = 110; // never drawn further than this from what the server sent
+  const ME = { m: null, p: null, raw: null, path: [] };
+  let stick = { mx: 0, my: 0, sprint: false }; // what was last sent
+  function putBack(m) {
+    if (ME.raw && ME.m === m) {
+      Object.assign(ME.p, ME.raw.p);
+      Object.assign(m.ball, ME.raw.b);
+    }
+    ME.raw = null;
+  }
+  function runOwn(m, dt) {
+    const seat = m.room ? Net.ownSeat(m) : null;
+    const p = seat && !seat.away ? seat.ctrl : null;
+    const b = m.ball;
+    if (!p) {
+      ME.p = null;
+      return;
+    }
+    if (ME.m !== m || ME.p !== p) Object.assign(ME, { m, p, t: 0, x: p.x, y: p.y, vx: 0, vy: 0, cx: 0, cy: 0, anim: p.anim, fx: p.dir, fy: 0, ball: 0, path: [] });
+    ME.raw = { p: { x: p.x, y: p.y, anim: p.anim, dir: p.dir, moving: p.moving }, b: { x: b.x, y: b.y } };
+    ME.t += dt;
+    const go = m.phase === 'play' && !m.fight && !m.pens && p.state === 'free' && !p.trick && p.frozen <= 0 && !(p.fooled > 0) && lerpT <= 0.25;
+    if (go) {
+      p.ix = stick.mx;
+      p.iy = stick.my;
+      p.sprint = stick.sprint;
+      const sp = m.speedOf(p, 0); // 0: his breath is the server's business
+      const k = 1 - Math.exp(-m.venue.grip * dt);
+      ME.vx += (p.ix * sp - ME.vx) * k;
+      ME.vy += (p.iy * sp * 0.82 - ME.vy) * k;
+      const e = 1 - Math.exp(-EASE * dt);
+      const dx = ME.cx * e;
+      const dy = ME.cy * e;
+      ME.cx -= dx;
+      ME.cy -= dy;
+      for (const q of ME.path) {
+        q.x += dx;
+        q.y += dy;
+      }
+      ME.x += ME.vx * dt + dx;
+      ME.y += ME.vy * dt + dy;
+      const v = Math.hypot(ME.vx, ME.vy);
+      ME.anim += v * dt * 0.075;
+      if (Math.abs(p.ix) + Math.abs(p.iy) > 0.2) {
+        const l = Math.hypot(p.ix, p.iy);
+        ME.fx = p.ix / l;
+        ME.fy = p.iy / l;
+        if (Math.abs(p.ix) > 0.2) p.dir = p.ix > 0 ? 1 : -1;
+      }
+      p.moving = v > 28;
+    } else {
+      // Knocked down, sliding, a trick, a goal: back to what the server shows.
+      const e = 1 - Math.exp(-12 * dt);
+      ME.x += (p.x - ME.x) * e;
+      ME.y += (p.y - ME.y) * e;
+      ME.vx = (p._tx - p._fx) / gap;
+      ME.vy = (p._ty - p._fy) / gap;
+      ME.cx = ME.cy = 0;
+      ME.anim = p.anim;
+      ME.path = [];
+    }
+    const P = FS.PITCH;
+    ME.x = FS.clamp(FS.clamp(ME.x, p.x - AHEAD, p.x + AHEAD), 8, P.w - 8);
+    ME.y = FS.clamp(FS.clamp(ME.y, p.y - AHEAD, p.y + AHEAD), 8, P.h - 8);
+    if (go) {
+      ME.path.push({ t: ME.t, x: ME.x, y: ME.y });
+      while (ME.path[0].t < ME.t - 0.7) ME.path.shift();
+    }
+    // The ball at his feet comes along; it is let go of gently.
+    const mine = b.owner === p;
+    ME.ball += ((mine ? 1 : 0) - ME.ball) * (1 - Math.exp(-14 * dt));
+    if (ME.ball > 0.01) {
+      const reach = p.eff.giant > 0 ? 26 : 18;
+      const tx = mine && go ? ME.x + ME.fx * reach : b.x + ME.x - p.x;
+      const ty = mine && go ? ME.y + ME.fy * 10 + 2 : b.y + ME.y - p.y;
+      b.x += (tx - b.x) * ME.ball;
+      b.y += (ty - b.y) * ME.ball;
+    }
+    p.x = ME.x;
+    p.y = ME.y;
+    p.anim = ME.anim;
+  }
+  // A snapshot shows him where the controls of one round trip ago had taken him.
+  function compare() {
+    const p = ME.p;
+    const at = ME.t - Net.rtt - TURN;
+    if (!p || !ME.path.length || ME.path[0].t > at) return;
+    let q = ME.path[0];
+    for (const o of ME.path) if (o.t <= at) q = o;
+    ME.cx = p._tx - q.x;
+    ME.cy = p._ty - q.y;
+  }
+
   // The guest runs each exchange on its own clock, from the moment it first sees
   // it, so the delay on the line never costs it a hit. m.duel keeps that clock and
   // the guest's own tap; m.fight is rebuilt with every snapshot.
@@ -239,6 +339,7 @@
     const P = m.players;
     const at = (i) => (i >= 0 ? P[i] : null);
     const snap = !m.synced;
+    putBack(m);
     m.synced = true;
     if (!snap) gap = FS.clamp(gap * 0.8 + Math.min(lerpT, 0.2) * 0.2, 0.02, 0.12);
     lerpT = 0;
@@ -294,6 +395,7 @@
       p.eff.star = a[22];
       p.fooled = a[23];
     }
+    if (m.room) compare();
     // Your own marker follows your thumb at once, not a round trip later.
     const me = Net.ownSeat(m);
     const own = me && me.ctrl;
@@ -344,6 +446,7 @@
   // sparks and shouts locally.
   Net.mirror = function (m, dt) {
     if (!m.synced) return;
+    putBack(m);
     lerpT += dt;
     const a = Math.min(1, lerpT / gap);
     const glide = (o) => {
@@ -356,6 +459,7 @@
       p.anim = p._fa + (p._ta - p._fa) * a;
     }
     glide(m.ball);
+    if (m.room) runOwn(m, dt);
     m.stepFx(dt);
     stepDuel(m, dt);
     if (lerpT > 0.25) return; // nothing new from the host: hold still
@@ -711,6 +815,7 @@
     });
     if (s.sprint) held |= 16;
     const d = [r2(s.mx), r2(s.my), held, edges, s.aim === null ? null : r2(s.aim)];
+    stick = { mx: d[0], my: d[1], sprint: !!s.sprint };
     const key = d.join();
     d.push(ownBar); // left out of the key: only the value when the thumb lifts matters
     inT += dt;
