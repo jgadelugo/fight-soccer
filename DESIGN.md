@@ -66,6 +66,14 @@ In: 15 nicknamed stars, one shared pool, player 2 picks first, a team star meter
 - Bans: each side strikes one star before the draft.
 - Chemistry: pairs who play better together.
 
+### Legends, next steps
+
+In: a creator, powers made from fixed lists, a forge for typed powers, five bosses, fusing, links, and a Legends draft. Legends stay in their own modes, so balance can be loose there: `tools/powercheck.js` wants every move and effect to win 35-65%. Not in yet:
+
+- A boss that changes every week, the same for everyone.
+- Sound made from the power's words, not one sound for all.
+- A Legend who grows: small rewards for matches played with him.
+
 ## Open questions
 
 - Should keepers be punchable? Right now they are safe, because 15 seconds of empty net decides the match. A version where the puncher's own keeper also leaves might work.

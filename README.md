@@ -152,6 +152,29 @@ Ratings are in the order SPD SHO PAS SKL STR, or REF DIV THR for keepers.
 
 The famous ones go by nicknames on purpose: no real names, faces or badges. Stars live in `js/stars.js`.
 
+## Legends
+
+Make your own player. Tap **LEGENDS** on the title screen (or press `L`).
+
+1. **Look:** skin, hair, beard, colours and something to wear.
+2. **Ratings:** one budget to share out. A stronger power leaves fewer points for ratings. **HELP ME** asks three questions and does the sums for you.
+3. **Power:** pick a move, what it does to people, how big it is and what it costs him, then a name, a shout, an icon and a colour.
+4. **Done:** save him, try him in practice, or send him to a friend as a link. You can keep six.
+
+In a match his power works like a star's special: fill the star meter, then press the skill button. Keepers are never knocked about by a power, and a good jump clears a thrown thing.
+
+**Legends only play in their own modes**, so nobody's crew match meets an overpowered one:
+
+- **Legends draft.** Set **PLAYERS** to **LEGENDS DRAFT**. Each team is your Legend and three stars you pick. Against the CPU a made-up rival brings his own. Online, each of you brings the one saved on your device.
+- **Boss ladder.** Five made-up bosses, one after another, each with his own power and one twist. Beat one to win something to wear and his power.
+- **Practice** from the Legends screens, where the star meter stays full.
+
+**The power forge** lets you type a power in your own words, in English or Spanish ("my grandma's slipper"), and gives you three versions to choose from. It opens when you win 5 in a row against the CPU on normal or hard, or beat a boss. A loss ends the run, and so does quitting while behind. It works on the device with no internet by looking for words it knows, so an unusual idea can come out as something else. An optional small AI server understands more; see `forge-server/README.md`. It is off until you set it up.
+
+**MY POWERS**, in the power step, keeps the ones you won, forged or fused, for any of your Legends. **FUSE TWO POWERS** there mixes two into three new ones, and you keep one.
+
+Legends are saved on that device, in that browser. A link is also a way to keep a copy.
+
 ## Street rules
 
 - **Fights.** A punch that lands starts a fight: up to three quick exchanges. A marker sweeps along a bar and you get one press each time. Green is a hit, the gold star is a big one, and if both land the closer one wins. Each exchange is faster. Gold against a miss is a knockout. The puncher starts slightly ahead.
@@ -201,6 +224,13 @@ js/game.js        the match: players, ball, CPU brains, fights, sin bin, cards
 js/stars.js       star draft: the stars, their specials and the star meter
 js/draft.js       star draft: the picking screen and its rules
 js/starfx.js      star draft: meters, glow and goal fireworks
+js/legends.js     Legends: the lists a power is made from, the budget, checking, links, saving
+js/powers.js      Legends: what each power does in a match, and when the CPU uses it
+js/workshop.js    Legends: the creator and its screens
+js/forge.js, js/words.js  Legends: typed words into powers, fusing, and words we do not show
+js/rivals.js      Legends: the CPU's six rivals in the Legends draft
+js/ladder.js      Legends: the boss ladder and the fusion screen
+forge-server/     Legends: the optional AI server for typed powers
 js/net.js         online play: connecting, snapshots from the host, controls from the guest
 js/vendor/        PeerJS 1.5.5 (MIT), loaded only when you open the online screen
 js/venues.js      the three painted backdrops
@@ -218,6 +248,13 @@ tools/replaycheck.js  the power-up choice and the replay after a goal, with no b
 tools/starcheck.js  CPU matches between random star squads: how often each star wins
 tools/specialcheck.js  Oscar Alba's and Migueldinho's special moves, with no browser
 tools/endcheck.js  half time, and how a tied match ends, with no browser
+tools/legendcheck.js  whatever comes in from outside, only an allowed Legend comes out
+tools/powercheck.js  every power in a match, and how often each kind wins
+tools/draftcheck.js  the Legends draft, offline and online
+tools/forgecheck.js  typed words into powers (phrases in tools/forgephrases.js), and the AI server's rules
+tools/workshopcheck.js  the creator's sums, links and the run of wins
+tools/laddercheck.js  the boss ladder and fusion, and how often each boss is beaten
+LEGENDS.md        how the parts of Legends fit together
 DESIGN.md         the brainstorm: ideas, what is in, what could come next
 ```
 

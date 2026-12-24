@@ -10,15 +10,16 @@ The rule that keeps it safe: **a power is one word from each of a few fixed list
 
 | File | What it does |
 | --- | --- |
-| `js/legends.js` | The lists, the budget, checking, price, share codes, saving, unlocks. No drawing, no match rules |
+| `js/legends.js` | The lists, the budget, checking, share codes, saving, unlocks. No drawing, no match rules |
 | `js/powers.js` | What a power does in a match, and when the CPU uses it |
 | `js/workshop.js` | The Legends screens: your Legends, the creator, the forge |
 | `js/words.js` | `FS.Words.bad(text)`: words and real players' names we do not put on other people's screens |
 | `js/forge.js` | Typed words into powers and looks, on the device or through the AI server; fusing two powers |
-| `js/ladder.js` | The bosses and their screen |
+| `js/rivals.js` | The CPU's rivals in the Legends draft |
+| `js/ladder.js` | The bosses and their screen, and the fusion screen |
 | `forge-server/` | The optional small AI server. Without it the forge works on the device by itself |
 
-They load in this order after `js/stars.js`: `words`, `legends`, `powers`, `forge`. Screens load after `js/ui.js` and `js/draft.js`.
+They load in this order after `js/stars.js`: `words`, `legends`, `powers`, `rivals`, `forge`. The screens, `workshop` and `ladder`, load after `js/ui.js` and `js/draft.js`.
 
 ## A Legend
 
@@ -54,6 +55,8 @@ Effects: `knock` (`m.knock`), `freeze` (`p.frozen`), `dizzy` (`p.dizzy`), `fool`
 
 In practice, `practice: { power: 1 }` keeps team 0's star meter full.
 
+A boss match carries his id in `m.boss`. `App.legendDraft(rival, { boss, back })` starts one. At full time `FS.Workshop.count(m, m.boss)` counts it for the run of wins (it calls `L.result`, so nothing else should), and `FS.Ladder.after(m)` gives the prizes and the result screen's two buttons. A boss's rules live in `App.cfg` only while his match does: `FS.Ladder.restore()` puts the player's own back.
+
 ## The forge
 
 ```js
@@ -67,8 +70,8 @@ The AI picks words from the lists plus a name, shout, colour and icon. The sente
 
 ## Online
 
-Each device sends its Legend once as `{ t: 'legend', c: <share code> }`. The host checks both, and sends both codes along with the draft and the start of the match. Each device checks them again.
+Each device sends its Legend once as `{ t: 'legend', c: <share code> }`. The host checks both, and sends both codes as `l` along with the setup, the draft and the start of the match. Each device checks them again.
 
 ## Checks
 
-`node tools/legendcheck.js` for the core, `node tools/powercheck.js` for the powers and their fairness, `node tools/forgecheck.js` for typed words.
+`node tools/legendcheck.js` for the core, `node tools/powercheck.js` for the powers and their fairness, `node tools/forgecheck.js` for typed words, `node tools/draftcheck.js` for the draft and online, `node tools/workshopcheck.js` for the creator, `node tools/laddercheck.js` for the bosses and fusion.
