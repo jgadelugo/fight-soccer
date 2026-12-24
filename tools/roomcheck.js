@@ -744,6 +744,45 @@ function alone() {
   }
 }
 
+// Between matches a lost line keeps its place for a while, then somebody here can have it.
+function places() {
+  const room = new Room({ code: CODE, log: () => {} });
+  const who = [];
+  for (let i = 0; i < 7; i++) who.push(fake(room, 'Q' + i)); // the last one watches
+  const team = (c) => room.people.get(c.id).team;
+  const two = team(who[2]);
+  room.closed(who[2]);
+  const live = who.filter((c) => c !== who[2]);
+  run(room, 8, live);
+  who[6].say({ t: 'team', team: two });
+  ok(team(who[6]) === -1 && team(who[2]) === two, 'a place was lost too soon');
+  // Nobody wanted it: theirs again.
+  run(room, 4, live);
+  ok(team(who[2]) === -1, 'a lost line kept its place');
+  who[2] = fake(room, 'Q2', who[2].key);
+  ok(team(who[2]) === two, 'the place was not given back');
+  // Somebody wanted it: the one who comes back watches.
+  room.closed(who[2]);
+  run(room, 11, live);
+  const late = fake(room, 'LATE');
+  ok(team(late) === two, 'a new person was left watching for somebody who is not here');
+  live.push(late);
+  who[2] = fake(room, 'Q2', who[2].key);
+  ok(team(who[2]) === -1 && room.count(0) === 3 && room.count(1) === 3, 'a side too big, or a place taken back');
+  live.push(who[2]);
+  // Free at kick-off: they are in the match, the computer plays until they are back.
+  room.closed(late);
+  run(room, 11, live.filter((c) => c !== late));
+  ok(team(late) === -1, 'the late one kept a place');
+  who[0].say({ t: 'go' });
+  const you = who[0].last('start').seats.findIndex((q) => q.id === late.id);
+  run(room, 0.3, live.filter((c) => c !== late));
+  ok(you >= 0 && who[0].last('s').aw & (1 << you), 'left out of the match, or not marked away');
+  // In a match nobody loses a place.
+  run(room, 20, live.filter((c) => c !== late));
+  ok(team(late) === two, 'a place was lost during a match');
+}
+
 async function match() {
   const { app, port, room, logs } = await server({ times: { captain: 1.5, empty: 2 }, match: { duration: 24 } });
   const who = [];
@@ -960,7 +999,7 @@ async function main() {
   // Every part has its own server, so parts can run side by side:
   //   node tools/roomcheck.js match      (one or more names; none runs them all)
   const only = process.argv.slice(2);
-  const parts = [['lists', lists], ['small parts', small], ['web', web], ['room alone', alone], ['hostile sockets', hostile], ['crowd', crowd], ['cloud', cloud], ['codes', codes], ['match', match], ['program', program], ['load', load]];
+  const parts = [['lists', lists], ['small parts', small], ['web', web], ['room alone', alone], ['places', places], ['hostile sockets', hostile], ['crowd', crowd], ['cloud', cloud], ['codes', codes], ['match', match], ['program', program], ['load', load]];
   try {
     if (only.some((n) => !parts.some((p) => p[0] === n))) throw new Error('no such part');
     for (const [name, fn] of parts) {

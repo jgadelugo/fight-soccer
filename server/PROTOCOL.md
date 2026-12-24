@@ -100,5 +100,6 @@ The same snapshots as the two-player mode, with:
 - **Nobody connected:** the match pauses. After 5 minutes the room goes back to an empty lobby.
 - **Slow phone:** if a socket has a backlog, it skips snapshots until it clears; the others are not affected.
 - **Late arrivals** watch until the next match.
+- **A lost line between matches** keeps its place on the team for 10 seconds. After that somebody who is here can have it; if nobody does, it is theirs again when they are back or at kick-off.
 - **Teams:** a new person goes to the smaller team if it has room, otherwise watches. A team with nobody is a CPU team at the chosen difficulty.
 - **Draft:** team-mates take turns picking for their team; the computer picks for a team without people. If the picker is away the clock or the computer picks.

@@ -25,6 +25,7 @@ const TIMES = {
   quiet: 1.5, // silence before the computer takes over
   dead: 60, // silence before the socket is closed
   captain: 10,
+  place: 10, // between matches: how long a lost line keeps its place on a team
   offline: 120, // how long someone not in a match is remembered
   empty: 300, // nobody here: back to an empty lobby
   unjoined: 24, // how many sockets may wait to join (a count, not seconds)
@@ -200,6 +201,7 @@ class Room {
     s.heard = this.t;
     p.conn = conn;
     p.away = false;
+    if (this.st === 'lobby' || this.st === 'result') this.retake(p);
     this.send(conn, JSON.stringify({ t: 'hi', id: p.id, key: p.key }));
     this.presence(p);
     if (!this.cap) this.cap = p.id;
@@ -234,9 +236,23 @@ class Room {
     const key = crypto.randomBytes(24).toString('base64url');
     this.known.add(hash(key));
     if (this.known.size > KNOWN_KEYS) this.known.delete(this.known.values().next().value);
-    const p = { id, key, name: name || 'PLAYER ' + id, team, col, conn: null, away: false, on: false, gone: this.t, seat: -1 };
+    const p = { id, key, name: name || 'PLAYER ' + id, team, col, conn: null, away: false, on: false, gone: this.t, seat: -1, left: -1 };
     this.people.set(id, p);
     return p;
+  }
+
+  // Lost their line between matches: the place is free for somebody who is here,
+  // but still theirs if it is free when they are back, or at kick-off.
+  yield(p) {
+    p.left = p.team;
+    p.team = -1;
+    this.dirty = true;
+  }
+
+  retake(p) {
+    if (p.left >= 0 && p.team < 0 && this.count(p.left) < A_TEAM) p.team = p.left;
+    p.left = -1;
+    this.dirty = true;
   }
 
   count(team) {
@@ -302,6 +318,7 @@ class Room {
       case 'team':
         if (calm && msg.team !== p.team && (msg.team < 0 || this.count(msg.team) < A_TEAM)) {
           p.team = msg.team;
+          p.left = -1;
           this.dirty = true;
         }
         break;
@@ -369,6 +386,7 @@ class Room {
 
   // ------------------------------------------------------------ draft and match
   go() {
+    for (const p of this.people.values()) this.retake(p);
     const list = [...this.people.values()].filter((p) => p.team >= 0).sort((a, b) => a.team - b.team || a.id - b.id);
     this.lineup = list.map((p) => ({ id: p.id, team: p.team, name: p.name, col: p.col }));
     this.sim = null;
@@ -479,7 +497,9 @@ class Room {
       } else if (conn.backlog() > STUCK) this.drop(conn, 1008);
     }
     let here = 0;
+    const calm = this.st === 'lobby' || this.st === 'result';
     for (const p of this.people.values()) {
+      if (calm && !p.conn && p.team >= 0 && this.t - p.gone > T.place) this.yield(p);
       if (p.on) here++;
       else if (!p.conn && !this.seated(p) && this.t - p.gone > T.offline) this.remove(p, true);
     }
