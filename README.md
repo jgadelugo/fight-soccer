@@ -90,7 +90,7 @@ One PC runs the match and everyone plays on their own phone or computer, up to t
 
 Close the window to stop. For a new room code, run `node server/server.js --lan --new-code`.
 
-**Family in other homes:** the PC needs a public address, for example with [Tailscale Funnel](https://tailscale.com/kb/1223/funnel): with the server running, `tailscale funnel 4747` gives an `https://` address. Add the same `/#code` to the end of it. Anyone with the full link can join, so share it only with family, and stop the funnel when you are done. This has not been tried with this game yet.
+**Family in other homes:** the PC needs a public address, for example with [Tailscale Funnel](https://tailscale.com/kb/1223/funnel): with the server running, `tailscale funnel --https=10000 4747` gives an `https://` address ending in `:10000`. (Without `--https` it uses port 443, which gets in the way if Tailscale already serves something else there; `tailscale serve status` shows what is in use.) Add the same `/#code` to the end of it. Anyone with the full link can join, so share it only with family, and stop the funnel when you are done. This has not been tried with this game yet.
 
 How the server and the phones talk is in `server/PROTOCOL.md`.
 
