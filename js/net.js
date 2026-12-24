@@ -8,7 +8,7 @@
 // run it headless.
 (function () {
   const FS = window.FS;
-  const VERSION = 3; // bump when the messages change
+  const VERSION = 4; // bump when the messages change
   const PREFIX = 'fight-soccer-v' + VERSION + '-';
   const SEND_EVERY = 1 / 30;
   // Keeping the two screens together. The guest reports the number of the last
@@ -99,6 +99,7 @@
         r2(p.stamina), p.yellow, r1(p.binT), r1(p.binMax), r2(p.charge), r2(p.frozen),
         r1(p.eff.turbo), r1(p.eff.giant), r1(p.eff.fuego), r1(p.eff.fist),
         p.trick, r2(p.trT), p.dizzy > 0 ? r1(p.dizzy) : 0,
+        p.charging ? r2(p.aim) : 0,
       ]),
       b: [r1(b.x), r1(b.y), r1(b.z), Math.round(b.vx), b.fire ? 1 : 0, r2(b.chicken), r2(b.spin), idx(b.owner)],
       it: m.items.map((i) => [i.type, r1(i.x), r1(i.y), r1(i.z), r2(i.t)]),
@@ -124,6 +125,7 @@
   // ------------------------------------------------------------------ guest side
   let lerpT = 0;
   let gap = SEND_EVERY;
+  let ownBar = -1; // guest: the power bar on this screen, -1 when not charging
   function aim(o, x, y, z, snap) {
     if (snap || Math.hypot(x - o.x, y - o.y) > 140) {
       o.x = x; o.y = y; o.z = z;
@@ -185,7 +187,12 @@
       p.trick = a[18];
       p.trT = a[19];
       p.dizzy = a[20];
+      p.aim = a[21];
     }
+    // Your own marker follows your thumb at once, not a round trip later.
+    const own = m.net && m.teams[m.net.side].ctrl;
+    ownBar = own && own.charging ? own.charge : -1;
+    if (ownBar >= 0 && FS.Input.p[0].aim !== null) own.aim = FS.Input.p[0].aim;
     const b = m.ball;
     aim(b, s.b[0], s.b[1], s.b[2], snap);
     b.vx = s.b[3];
@@ -261,7 +268,7 @@
   let hostCount = 0;
   let hostSlow = false;
   Net.now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
-  const remote = { mx: 0, my: 0, sprint: false, shoot: false, pass: false, punch: false, jump: false, edge: { shoot: false, pass: false, punch: false, jump: false } };
+  const remote = { aim: null, charge: -1, mx: 0, my: 0, sprint: false, shoot: false, pass: false, punch: false, jump: false, edge: { shoot: false, pass: false, punch: false, jump: false } };
 
   function emit(type, msg) {
     if (Net.onEvent) Net.onEvent(type, msg);
@@ -273,6 +280,8 @@
   function idleRemote() {
     remote.mx = remote.my = 0;
     remote.sprint = false;
+    remote.aim = null;
+    remote.charge = -1;
     for (const k of KEYS) remote[k] = remote.edge[k] = false;
   }
   function reset() {
@@ -418,6 +427,8 @@
           if (d[3] & (1 << i)) remote.edge[k] = true;
         });
         remote.sprint = !!(d[2] & 16);
+        remote.aim = Number.isFinite(d[4]) ? FS.clamp(d[4], -1, 1) : null;
+        remote.charge = Number.isFinite(d[5]) ? d[5] : -1;
         break;
       }
       default:
@@ -583,8 +594,9 @@
       if (s[k + 'P']) edges |= 1 << i;
     });
     if (s.sprint) held |= 16;
-    const d = [r2(s.mx), r2(s.my), held, edges];
+    const d = [r2(s.mx), r2(s.my), held, edges, s.aim === null ? null : r2(s.aim)];
     const key = d.join();
+    d.push(ownBar); // left out of the key: only the value when the thumb lifts matters
     inT += dt;
     if (key === lastIn && !edges && inT < 0.1) return;
     lastIn = key;

@@ -36,7 +36,7 @@ So the question every few seconds is "is this worth a card?" That is the hook to
 ## What is in the first version
 
 - 4-a-side (keeper plus three), 1 player vs CPU or 2 players on one keyboard, optional gamepads
-- Move, sprint with stamina, charged shots with corner aim, passes, player switching
+- Move, sprint with stamina, charged shots with a power bar and free aim, passes, player switching
 - Jump, slide tackle, volleys and bicycle kicks on an airborne ball
 - Punch, fight cutscene with a mash tug-of-war, sin bin with on-screen timers, yellow and red cards
 - Seven power-ups

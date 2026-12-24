@@ -21,11 +21,18 @@
   const TRICK_NAME = ['', 'RAINBOW!', 'ROULETTE!', 'ELASTICO!', ''];
   const TRICK_COLOR = ['', '#ff7ad9', '#7fe9ff', '#ffe94a', ''];
 
+  // The power bar. It fills in `time` seconds; the rest are fractions of the bar.
+  // Under `chip` the ball is lobbed, `lo` to `hi` is the sweet spot (fastest and
+  // truest), and past `hi` the shot always goes high or wide. A full bar shoots
+  // by itself.
+  const SHOT = { time: 1.1, chip: 0.25, lo: 0.7, hi: 0.88, post: 10, slide: 2.8, late: 0.3 };
+
   // CPU tuning. react/dive are for the keeper, the rest for outfield players.
+  // hold: how badly it times the power bar. read: how often the keeper guesses early.
   const DIFF = {
-    easy: { react: [0.18, 0.36], dive: 250, err: 44, dec: 0.4, tackle: 0.8, punch: 0.1, mash: 3.8, speed: 0.92, shootR: 320 },
-    normal: { react: [0.1, 0.27], dive: 290, err: 28, dec: 0.27, tackle: 1.2, punch: 0.2, mash: 5.2, speed: 1, shootR: 370 },
-    hard: { react: [0.06, 0.2], dive: 325, err: 16, dec: 0.18, tackle: 2.1, punch: 0.3, mash: 6.6, speed: 1.05, shootR: 410 },
+    easy: { react: [0.22, 0.42], dive: 250, err: 38, hold: 0.17, read: 0.15, dec: 0.4, tackle: 0.8, punch: 0.1, mash: 3.8, speed: 0.92, shootR: 370 },
+    normal: { react: [0.15, 0.36], dive: 290, err: 22, hold: 0.12, read: 0.2, dec: 0.27, tackle: 1.2, punch: 0.2, mash: 5.2, speed: 1, shootR: 430 },
+    hard: { react: [0.09, 0.25], dive: 325, err: 13, hold: 0.08, read: 0.32, dec: 0.18, tackle: 2.1, punch: 0.3, mash: 6.6, speed: 1.05, shootR: 470 },
   };
   const HOME = { gk: [0.03, 0.5], def: [0.25, 0.5], fwdA: [0.41, 0.22], fwdB: [0.41, 0.78] };
   const SLOTS = ['gk', 'def', 'fwdA', 'fwdB'];
@@ -46,7 +53,7 @@
       for (let t = 0; t < 2; t++) for (let s = 0; s < 4; s++) this.players.push(this.makePlayer(t, s));
       this.ball = {
         x: W / 2, y: H / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: null, lastTeam: 0, lastKicker: null, passTo: null,
-        shot: false, fire: false, chicken: 0, chT: 0, squirmT: 1, spin: 0, kickId: 0, inNet: null,
+        shot: false, fire: false, chicken: 0, chT: 0, squirmT: 1, spin: 0, kickId: 0, lob: -1, inNet: null,
       };
       this.duration = o.duration || 150;
       this.clock = this.duration;
@@ -80,10 +87,10 @@
         team: t, slot: SLOTS[s], role: s === 0 ? 'gk' : s === 1 ? 'def' : 'fwd', name: pd.n, num: [1, 4, 10, 7][s], look: pd, seed: Math.random() * 10,
         x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, dir, faceX: dir, faceY: 0, ix: 0, iy: 0, sprint: false,
         state: 'free', st: 0, anim: 0, moving: false, stamina: 1, tired: false, yellow: 0, binT: 0, binMax: 1,
-        cdPunch: 0, cdSlide: 0, noBallT: 0, charging: false, charge: 0, hit: false, frozen: 0, holdT: 0, carryT: 0,
+        cdPunch: 0, cdSlide: 0, noBallT: 0, charging: false, charge: 0, aim: 0, hit: false, frozen: 0, holdT: 0, carryT: 0,
         trick: 0, trT: 0, trX: 0, trY: 0, trS: 1, cdTrick: 0, dizzy: 0,
         eff: { turbo: 0, giant: 0, fuego: 0, fist: 0 },
-        ai: { t: 0, react: 0, seen: 0, shotId: -1 },
+        ai: { t: 0, react: 0, seen: 0, shotId: -1, caught: false, hold: 0, aim: 0 },
       };
     }
 
@@ -354,12 +361,23 @@
       if (p.trick && p.trick !== TRICK.FLIP) return; // busy showing off
       if (b.owner === p) {
         if (inp.shootP && !p.charging) {
-          p.charging = true;
-          p.charge = 0;
+          this.startCharge(p);
         }
         if (p.charging) {
           p.charge += dt;
-          if (!inp.shoot || p.charge > 0.85) this.shoot(p, clamp(p.charge / 0.5, 0.12, 1), inp.my, 12, false);
+          // A thumb or an analog stick points straight at a spot. Keys slide the
+          // marker along the goal, and it stays where they leave it.
+          if (inp.aim != null) p.aim = clamp(inp.aim, -1, 1);
+          else if (inp.shoot && Math.abs(inp.my) > 0.3) p.aim = clamp(p.aim + Math.sign(inp.my) * SHOT.slide * dt, -1, 1);
+          // The online joiner sees the bar a moment late, so their shot counts from
+          // the bar they saw (inp.seen), and a full bar waits a little for them.
+          const far = inp.seen !== undefined;
+          if (!inp.shoot) {
+            if (far && inp.seen >= 0) p.charge = clamp(inp.seen, p.charge - 0.5, p.charge);
+            this.shoot(p, p.charge / SHOT.time, p.aim, 8, false);
+          } else if (p.charge >= SHOT.time + (far ? SHOT.late : 0)) {
+            this.shoot(p, 1, p.aim, 8, false);
+          }
         } else if (inp.passP) {
           const m = this.passTarget(p, inp.mx, inp.my);
           if (m) this.pass(p, m);
@@ -482,14 +500,44 @@
       return b.z > 16 && zr > -8 && zr < 100 && hyp(b.x - p.x, b.y - p.y) < 40;
     }
 
+    startCharge(p) {
+      p.charging = true;
+      p.charge = 0;
+      p.aim = 0;
+    }
+
+    // Where along the goal line an aim of -1 (far post) to 1 (near post) points.
+    aimY(p, aim) {
+      const g = this.goal(1 - p.team);
+      return g.cy + aim * (g.y1 - g.cy - SHOT.post);
+    }
+
+    // power: how full the bar is, 0 to 1. Strikes (volleys, bicycle kicks) are
+    // instant: no bar, so no chip, sweet spot or overcharge.
     shoot(p, power, aim, err, strike) {
       const b = this.ball;
       const side = 1 - p.team;
       const g = this.goal(side);
-      let ty = g.cy + rand(-30, 30);
-      if (aim < -0.3) ty = g.y0 + 14;
-      else if (aim > 0.3) ty = g.y1 - 14;
-      ty += rand(-1, 1) * err;
+      const fire = p.eff.fuego > 0;
+      power = clamp(power, 0, 1);
+      const over = strike ? 0 : clamp((power - SHOT.hi) / (1 - SHOT.hi), 0, 1);
+      const sweet = !strike && power >= SHOT.lo && !over;
+      const chip = !strike && !fire && power < SHOT.chip;
+      let ty;
+      if (strike) {
+        ty = g.cy + rand(-30, 30);
+        if (aim < -0.3) ty = g.y0 + 14;
+        else if (aim > 0.3) ty = g.y1 - 14;
+      } else {
+        ty = this.aimY(p, aim);
+      }
+      ty += rand(-1, 1) * err * (sweet ? 0.4 : 1);
+      // Overcharged: over the bar from range, or past the post on the side aimed at.
+      const high = over > 0 && Math.abs(g.x - p.x) > 200 && Math.random() < 0.5;
+      if (over > 0 && !high) {
+        const s = Math.abs(aim) > 0.15 ? Math.sign(aim) : Math.random() < 0.5 ? -1 : 1;
+        ty = (s < 0 ? g.y0 : g.y1) + s * (16 + over * 55);
+      }
       if (!strike) {
         b.x = clamp(p.x + (g.x > p.x ? 14 : -14), 2, W - 2);
         b.y = p.y;
@@ -498,21 +546,29 @@
       const dx = g.x - b.x;
       const dy = ty - b.y;
       const d = hyp(dx, dy) || 1;
-      const fire = p.eff.fuego > 0;
-      let sp = lerp(650, 980, power);
-      if (strike) sp *= 1.1;
+      let sp = strike ? lerp(650, 980, power) * 1.1 : lerp(620, 960, Math.min(1, power / SHOT.lo));
+      if (sweet) sp = 1120;
       if (fire) {
         sp = 1300;
         p.eff.fuego = 0;
       }
       if (b.chicken > 0) sp *= 0.8;
+      let t = clamp(d / sp, 0.08, 0.85);
+      let hT = fire ? 30 : rand(8, 30 + power * 55);
+      if (chip) {
+        // Hang time, not speed: it drops in behind a keeper who has come out.
+        t = clamp(d / 290, 0.95, 1.4);
+        sp = d / t;
+        hT = 52;
+      } else if (high) {
+        hT = g.h + 18 + over * 60;
+      }
       b.vx = (dx / d) * sp;
       b.vy = (dy / d) * sp;
-      const t = clamp(d / sp, 0.08, 0.85);
-      const hT = fire ? 30 : rand(8, 30 + power * 55);
-      b.vz = clamp((hT - b.z + 0.5 * BG * t * t) / t, -250, 640);
+      b.vz = clamp((hT - b.z + 0.5 * BG * t * t) / t, -250, chip || high ? 900 : 640);
       b.owner = null; b.shot = true; b.fire = fire; b.passTo = null;
       b.lastTeam = p.team; b.lastKicker = p; b.kickId++;
+      if (chip) b.lob = b.kickId;
       p.noBallT = 0.35; p.state = 'kick'; p.st = 0.22; p.charging = false; p.charge = 0;
       p.dir = p.faceX = g.x > p.x ? 1 : -1; p.faceY = 0;
       this.stats[p.team].shots++;
@@ -523,6 +579,9 @@
       } else if (strike) {
         this.say(p.z > 18 ? 'BICICLETA!' : 'VOLLEY!', p.x, p.y, 100, '#ffe94a', 34);
       }
+      if (over > 0) this.say('TOO MUCH!', p.x, p.y, 100, '#ff5a3c', 30);
+      else if (chip) this.say('CHIP!', p.x, p.y, 100, '#7fe9ff', 28);
+      else if (sweet && !fire) this.say('GOLAZO POWER!', p.x, p.y, 100, '#6dfc9a', 28);
       this.puff('dust', p.x, p.y, 0, 3, this.venue.dust);
     }
 
@@ -698,7 +757,7 @@
         if (p.tired && p.stamina > 0.3) p.tired = false;
       }
       if (this.ball.owner === p) sp *= 0.9;
-      if (p.charging) sp *= 0.5;
+      if (p.charging) sp *= 0.7;
       if (p.trick && p.trick !== TRICK.FLIP) sp *= 1.6;
       if (p.dizzy > 0) sp *= 0.3;
       return sp;
@@ -983,20 +1042,32 @@
       // Skill past a slide tackle, or a defender who is right on top of you.
       if (near && near.role !== 'gk' && p.z <= 0) {
         const sliding = near.state === 'slide' && nd < 64;
-        if (sliding ? Math.random() < 7 * dt : nd < 56 && near.state === 'free' && Math.random() < 0.45 * dt) {
+        if (sliding ? Math.random() < 7 * dt : nd < 56 && near.state === 'free' && !p.charging && Math.random() < 0.45 * dt) {
           const feint = Math.random() < 0.3; // no stick: an elastico straight ahead
           if (!this.startTrick(p, feint ? 0 : p.ix, feint ? 0 : p.iy) && sliding) p.vz = 500;
           if (p.trick) return;
         }
       }
 
+      // Winding up a shot: same bar as a human, let go early if someone is on top of it.
+      if (p.charging) {
+        p.charge += dt;
+        const step = SHOT.slide * dt;
+        p.aim += clamp(p.ai.aim - p.aim, -step, step);
+        const k = p.charge / SHOT.time;
+        const rushed = k > 0.4 && k < SHOT.lo && nd < 32 && near.role !== 'gk' && Math.random() < 5 * dt;
+        if (k >= p.ai.hold || k >= 1 || rushed) this.shoot(p, k, p.aim, D.err, false);
+        return;
+      }
+
       if (p.ai.t > 0) return;
       p.ai.t = D.dec * rand(0.7, 1.3);
       const range = D.shootR + (p.eff.fuego > 0 ? 260 : 0);
-      if (dG < range && Math.random() < (dG < 200 ? 0.95 : 0.5)) {
+      if (dG < range && Math.random() < (dG < 230 ? 0.95 : 0.85)) {
         const keeper = this.players.find((k) => k.team !== p.team && k.role === 'gk');
-        const aim = keeper && keeper.state !== 'bin' ? (keeper.y > g.cy ? -1 : 1) : 0;
-        this.shoot(p, rand(0.45, 1), aim, D.err, false);
+        const kOut = keeper ? Math.abs(keeper.x - g.x) : 0;
+        if (kOut > 50 && dG > 170 && p.eff.fuego <= 0 && Math.random() < 0.15) this.aiCharge(p, rand(0.12, 0.22), rand(-0.6, 0.6));
+        else this.aiCharge(p, this.aiHold(D, nd), (keeper && keeper.y > g.cy ? -1 : 1) * rand(0.75, 1));
         return;
       }
       if (nd < 75 && Math.random() < 0.6) {
@@ -1009,8 +1080,21 @@
       if (p.carryT > 3 && Math.random() < 0.35) {
         const m = this.bestPass(p);
         if (m) this.pass(p, m);
-        else this.shoot(p, rand(0.6, 1), 0, D.err + 10, false);
+        else this.aiCharge(p, this.aiHold(D, nd), rand(-0.5, 0.5));
       }
+    }
+
+    // How full the CPU means to fill the bar: the sweet spot with time on the
+    // ball, a snap shot under pressure. Bad timing can take it into the red.
+    aiHold(D, nd) {
+      const want = nd < 48 ? rand(0.42, 0.68) : (SHOT.lo + SHOT.hi) / 2;
+      return clamp(want + (rand(-1, 1) + rand(-1, 1)) * D.hold, 0.3, 1);
+    }
+
+    aiCharge(p, hold, aim) {
+      this.startCharge(p);
+      p.ai.hold = hold;
+      p.ai.aim = aim;
     }
 
     aiKeeper(p, dt) {
@@ -1026,12 +1110,15 @@
         return;
       }
       // Incoming shot: read it after a short reaction delay, then shuffle or dive.
-      if (!b.owner && b.vx * out < -260) {
+      const lob = !b.owner && b.lob === b.kickId && b.vx * out < 0 && (b.vz > 0 || b.z > 30);
+      if (lob || (!b.owner && b.vx * out < -260)) {
         const t = (p.x - b.x) / b.vx;
-        if (t > 0 && t < 1) {
+        if (t > 0 && t < (lob ? 1.6 : 1)) {
           if (p.ai.shotId !== b.kickId) {
             p.ai.shotId = b.kickId;
-            p.ai.react = rand(kd.react[0], kd.react[1]);
+            const read = Math.random() < kd.read + (lob ? 0.35 : 0); // sometimes he guesses right
+            p.ai.react = rand(kd.react[0], kd.react[1]) * (read ? 0.15 : 1);
+            p.ai.caught = !read && Math.abs(p.x - g.x) > 44;
             p.ai.seen = 0;
           }
           p.ai.seen += dt;
@@ -1039,7 +1126,13 @@
             const yC = b.y + b.vy * t;
             const zC = Math.max(0, b.z + b.vz * t - 0.5 * BG * t * t);
             const dy = yC - p.y;
-            if (yC > g.y0 - 45 && yC < g.y1 + 45) {
+            if (lob && p.ai.caught) {
+              // Chipped while off his line: all he can do is watch it drop.
+            } else if (zC > 102) {
+              // Going over his head: scramble back towards the line.
+              p.ix = Math.abs(p.x - g.x) > 20 ? -out * 0.7 : 0;
+              p.iy = clamp(dy / 24, -1, 1);
+            } else if (yC > g.y0 - 45 && yC < g.y1 + 45) {
               if (t < 0.32 && (Math.abs(dy) > 20 || zC > 75) && p.z <= 0) {
                 p.state = 'dive'; p.st = 0.5; p.vx = 0;
                 p.vy = clamp(dy / Math.max(t, 0.1), -kd.dive, kd.dive);
@@ -1064,7 +1157,11 @@
           return;
         }
       }
-      const tx = g.x + out * 26;
+      // Come off the line to narrow the angle on a shooter. That covers the
+      // corners better and leaves room for a chip.
+      const o = b.owner;
+      const near = o && o.team !== p.team ? clamp((490 - Math.abs(o.x - g.x)) / 200, 0, 1) : 0;
+      const tx = g.x + out * (26 + 36 * near);
       const ty = clamp(g.cy + (b.y - g.cy) * 0.45, g.y0 + 18, g.y1 - 18);
       this.moveTo(p, tx, ty, false);
     }
@@ -1506,6 +1603,7 @@
   Match.BIN_TIME = BIN_TIME;
   Match.RED_TIME = RED_TIME;
   Match.PUNCH_TIME = PUNCH_TIME;
+  Match.SHOT = SHOT;
   Match.TRICK = TRICK;
   Match.TRICK_TIME = TRICK_TIME;
   FS.Match = Match;

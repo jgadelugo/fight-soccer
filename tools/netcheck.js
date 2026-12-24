@@ -24,6 +24,7 @@ let bytes = 0;
 let biggest = 0;
 let snaps = 0;
 let events = 0;
+let charges = 0;
 const fail = (why) => {
   if (bad++ < 12) console.log('  FAIL ' + why);
 };
@@ -59,6 +60,12 @@ for (let i = 0; i < N; i++) {
       if (p.state !== q.state) fail('player ' + k + ' state: host ' + p.state + ', guest ' + q.state);
       near(p.yellow, q.yellow, 0, 'player ' + k + ' yellow');
       near(p.trick, q.trick, 0, 'player ' + k + ' skill move');
+      if (p.charging !== q.charging) fail('player ' + k + ' charging');
+      if (p.charging) {
+        charges++;
+        near(p.charge, q.charge, 0.006, 'player ' + k + ' power bar');
+        near(p.aim, q.aim, 0.006, 'player ' + k + ' aim');
+      }
       near(p.binT, q.binT, 0.06, 'player ' + k + ' bin timer');
       near(p.eff.giant, q.eff.giant, 0.06, 'player ' + k + ' giant');
       near(p.x, q._tx, 0.06, 'player ' + k + ' x');
@@ -89,6 +96,7 @@ for (let i = 0; i < N; i++) {
 const avg = Math.round(bytes / snaps);
 console.log('snapshots: ' + snaps + ', average ' + avg + ' bytes, biggest ' + biggest + ' bytes, ' + (events / snaps).toFixed(1) + ' events each, about ' + Math.round((avg * 30) / 1024) + ' KB a second');
 if (biggest > 12000) fail('a snapshot is over 12 KB');
+if (charges === 0) fail('nobody was ever seen charging a shot');
 if (sounds === 0) fail('no sounds were relayed');
 console.log(bad ? 'FAILED (' + bad + ' problems)' : 'OK');
 process.exit(bad ? 1 : 0);

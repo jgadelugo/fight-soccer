@@ -67,8 +67,11 @@
   ];
   const ARROWS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
 
+  // aim: where the shot points along the goal, -1 (far post) to 1 (near post), when
+  // a thumb or an analog stick says so; null means the up/down keys slide it.
+  // seen: only for an online joiner, how full their screen showed the power bar.
   function blank() {
-    return { mx: 0, my: 0, shoot: false, pass: false, punch: false, jump: false, sprint: false, shootP: false, passP: false, punchP: false, jumpP: false };
+    return { aim: null, seen: undefined, mx: 0, my: 0, shoot: false, pass: false, punch: false, jump: false, sprint: false, shootP: false, passP: false, punchP: false, jumpP: false };
   }
   const any = (codes, set) => codes.some((c) => set.has(c));
   const padPrev = [{}, {}];
@@ -81,11 +84,12 @@
     let x = g.axes[0] || 0;
     let y = g.axes[1] || 0;
     if (Math.hypot(x, y) < 0.3) x = y = 0;
+    const aim = b(12) || b(13) ? null : FS.clamp(y * 1.1, -1, 1); // the d-pad aims like keys
     if (b(14)) x = -1;
     if (b(15)) x = 1;
     if (b(12)) y = -1;
     if (b(13)) y = 1;
-    return { x, y, shoot: b(2), pass: b(3), punch: b(1), jump: b(0), sprint: b(5) || b(7), start: b(9) };
+    return { x, y, aim, shoot: b(2), pass: b(3), punch: b(1), jump: b(0), sprint: b(5) || b(7), start: b(9) };
   }
 
   const Input = (FS.Input = {
@@ -108,6 +112,8 @@
         s.mx = far.mx;
         s.my = far.my;
         s.sprint = far.sprint;
+        s.aim = far.aim;
+        s.seen = far.charge;
         for (const k of ['shoot', 'pass', 'punch', 'jump']) {
           s[k] = far[k];
           if (far.edge[k]) {
@@ -118,6 +124,8 @@
         Input.hasPad[1] = false;
         continue;
       }
+      s.aim = null;
+      s.seen = undefined;
       let mx = 0;
       let my = 0;
       const solo = i === 0 && Input.solo;
@@ -150,6 +158,7 @@
           }
         }
         if (pad.sprint) s.sprint = true;
+        if (pad.shoot || prev.shoot) s.aim = pad.aim;
         if (i === 0) {
           const dx = pad.x > 0.5 ? 1 : pad.x < -0.5 ? -1 : 0;
           const dy = pad.y > 0.5 ? 1 : pad.y < -0.5 ? -1 : 0;
@@ -171,6 +180,10 @@
       }
       const T = FS.Touch;
       if (i === 0 && T && T.on) {
+        // The shooting thumb aims, so the stick only moves. It keeps its last
+        // value after the thumb lifts, for the frame that takes the shot.
+        if (any(m.shoot, edge)) T.aim = null;
+        if (T.aim !== null) s.aim = T.aim;
         if (T.mx || T.my) {
           mx = T.mx;
           my = T.my;

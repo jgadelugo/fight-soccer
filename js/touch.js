@@ -8,6 +8,7 @@
     mx: 0,
     my: 0,
     sprint: false,
+    aim: null, // the shooting thumb: -1 slid up, 1 slid down, null before the first shot
     held: { shoot: false, pass: false, punch: false, jump: false },
     edge: { shoot: false, pass: false, punch: false, jump: false },
   });
@@ -90,8 +91,12 @@
   zone.addEventListener('touchcancel', end);
 
   // ---------------------------------------------------------------- buttons
+  let shotId = null; // the finger that owns SHOOT
+  let shotY = 0;
+  let shotEl = null;
   root.querySelectorAll('[data-k]').forEach((el) => {
     const k = el.dataset.k;
+    if (k === 'shoot') return shootButton(el);
     el.addEventListener('touchstart', (e) => {
       e.preventDefault();
       T.held[k] = true;
@@ -107,6 +112,53 @@
     el.addEventListener('touchcancel', up, { passive: false });
   });
 
+  // SHOOT belongs to the finger that pressed it until that finger lifts, wherever
+  // it slides. Up and down from where it landed aims the shot.
+  function aimThumb(y) {
+    const r = radius();
+    const low = Math.max(16, Math.min(r, (window.innerHeight - shotY) * 0.75)); // less room below the button
+    let d = y - shotY;
+    // Past full aim the starting point follows, so sliding back answers at once.
+    if (d < -r) shotY = y + r;
+    else if (d > r) shotY = y - r;
+    d = y - shotY;
+    const v = FS.clamp(d < 0 ? d / r : d / low, -1, 1);
+    T.aim = Math.abs(v) < 0.1 ? 0 : v;
+  }
+  function endShot() {
+    shotId = null;
+    T.held.shoot = false;
+    if (shotEl) shotEl.classList.remove('down');
+  }
+  function shootButton(el) {
+    shotEl = el;
+    const mine = (e) => {
+      for (const t of e.changedTouches) if (t.identifier === shotId) return t;
+      return null;
+    };
+    el.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      if (shotId !== null) return;
+      const t = e.changedTouches[0];
+      shotId = t.identifier;
+      shotY = t.clientY;
+      T.aim = 0;
+      T.held.shoot = T.edge.shoot = true;
+      el.classList.add('down');
+    }, { passive: false });
+    el.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      const t = mine(e);
+      if (t) aimThumb(t.clientY);
+    }, { passive: false });
+    const up = (e) => {
+      e.preventDefault();
+      if (mine(e)) endShot();
+    };
+    el.addEventListener('touchend', up, { passive: false });
+    el.addEventListener('touchcancel', up, { passive: false });
+  }
+
   const pause = document.getElementById('pauseBtn');
   pause.addEventListener('touchstart', (e) => {
     e.preventDefault();
@@ -116,6 +168,7 @@
   // Letting go of everything when the page is hidden avoids a stuck stick.
   T.reset = function () {
     release();
+    endShot();
     for (const k in T.held) T.held[k] = false;
     root.querySelectorAll('.down').forEach((el) => el.classList.remove('down'));
   };

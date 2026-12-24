@@ -13,7 +13,8 @@ Arcade street soccer where you can also jump, punch and dive. Land a punch and t
 | Action | Player 1 | Player 2 (2-player mode) | Gamepad |
 | --- | --- | --- | --- |
 | Move | W A S D (arrows too in 1-player) | Arrow keys | Stick / d-pad |
-| Shoot: hold to charge, up/down aims at a corner | J | , | X |
+| Shoot: hold to charge, let go to shoot | J | , | X |
+| Aim while charging | W / S | Up / Down | Stick / d-pad up or down |
 | Without the ball: slide tackle. Ball in the air: volley or bicycle kick | J | , | X |
 | Pass. Without the ball: switch player | K | . | Y |
 | **Punch** (starts a fight) | L | / | B |
@@ -24,7 +25,9 @@ Arcade street soccer where you can also jump, punch and dive. Land a punch and t
 
 ## On a phone
 
-The game has touch controls: a thumb stick appears wherever your left thumb lands (push it all the way to sprint), and SHOOT, PASS, PUNCH and SKILL sit under your right thumb. When your team does not have the ball, SHOOT becomes TACKLE and PASS becomes SWITCH. Menus are tappable, and in a fight you tap anywhere to mash. Hold the phone sideways.
+The game has touch controls: a thumb stick appears wherever your left thumb lands (push it all the way to sprint), and SHOOT, PASS, PUNCH and SKILL sit under your right thumb. When your team does not have the ball, SHOOT becomes TACKLE and PASS becomes SWITCH.
+
+To aim a shot, hold SHOOT and slide that same thumb up or down, then lift it. The thumb can slide off the button, and the stick keeps moving your player, so you can run one way and shoot the other. Menus are tappable, and in a fight you tap anywhere to mash. Hold the phone sideways.
 
 Open the online link above in Safari or Chrome, then use **Share → Add to Home Screen**: it then opens full screen with its own icon, like an app. It needs an internet connection each time it starts. On one phone it is you against the CPU; to play a friend, see the next section.
 
@@ -40,7 +43,7 @@ Each player uses their own phone or computer.
 
 How it works, and what to expect:
 
-- The host's device runs the match and sends it to the other one about 30 times a second. Whoever joins sends only their button presses, so they feel a slight delay. Swap who hosts if that seems unfair.
+- The host's device runs the match and sends it to the other one about 30 times a second. Whoever joins sends only their controls, so they feel a slight delay. Swap who hosts if that seems unfair.
 - The two devices talk directly to each other. The free public [PeerJS](https://peerjs.com) server is used to introduce them and, when a direct link is not possible, to relay. Nothing is stored and there are no accounts. If that server is down, online play is too.
 - It works best with both players on Wi-Fi. Some mobile networks block direct links.
 - **If the connection has trouble, the match pauses for both of you.** The joiner's device keeps telling the host which picture it last drew. When that is more than about a second old, or either device stops hearing the other, both screens show CONNECTION TROUBLE and the match waits. When the line is back there is a 3-2-1 and play carries on.
@@ -48,6 +51,19 @@ How it works, and what to expect:
 - A SLOW CONNECTION note under the scoreboard means the joiner's picture is running half a second or more late.
 - Either player can pause; it pauses for both.
 - Both players need the same version of the game. After an update, both reload the page; otherwise the code is not found.
+
+## Shooting
+
+Hold shoot and a power bar fills over your player in about a second. A marker on the goal shows where the shot is pointed; it can go anywhere between the posts.
+
+| Bar | Shot |
+| --- | --- |
+| Blue (a short tap) | **Chip.** Slow and high. It drops in behind a keeper who has come off the line, and is an easy catch for one who has not |
+| Yellow | A normal shot, harder the fuller the bar |
+| Green | **Sweet spot.** The hardest and most accurate shot |
+| Red | **Too much.** It always goes high or wide. A completely full bar shoots by itself |
+
+The keeper comes out to meet a player who is close enough to shoot. Corners are the best place to aim, but he gets to some of them. The CPU uses the same bar and overcharges now and then. With the ball in the air and nobody holding it, the same button is still an instant volley or bicycle kick, with no bar.
 
 ## Skill moves
 
@@ -105,6 +121,7 @@ js/render.js      players, ball, HUD, fight cutscene
 js/ui.js          title, setup, pause, full-time screens
 js/main.js        screen flow and the game loop
 tools/smoke.js    plays CPU-vs-CPU matches with no browser, as a sanity check
+tools/shotcheck.js  one shooter against one keeper: how often each kind of shot scores
 tools/netcheck.js sends a whole match through the online snapshot code with no browser
 DESIGN.md         the brainstorm: ideas, what is in, what could come next
 ```
@@ -121,4 +138,4 @@ Plays six full CPU matches headless and prints the scores, fights and cards. It 
 
 ## Tuning
 
-Most feel lives in a few numbers at the top of `js/game.js`: `BIN_TIME`, `RED_TIME` and the `DIFF` table (CPU reactions, tackling, how often it punches, how fast it mashes). Surface feel per street (`friction`, `bounce`, `grip`) is in `js/data.js`.
+Most feel lives in a few numbers at the top of `js/game.js`: `BIN_TIME`, `RED_TIME`, `SHOT` (the power bar: fill time, chip, sweet spot) and the `DIFF` table (CPU reactions, tackling, how often it punches, how fast it mashes). Surface feel per street (`friction`, `bounce`, `grip`) is in `js/data.js`.

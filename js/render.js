@@ -396,20 +396,84 @@
     if (p.eff.giant > 0) icons += '💪';
     if (p.eff.fist > 0) icons += '🥊';
     if (icons) emoji(ctx, icons, g.x, top - 8, 16);
-    if (p.charging) {
-      const w = 40;
-      const k = clamp(p.charge / 0.5, 0, 1);
-      ctx.fillStyle = 'rgba(0,0,0,0.65)';
-      ctx.fillRect(g.x - w / 2 - 2, g.y + 10, w + 4, 9);
-      ctx.fillStyle = k >= 1 ? '#ff3b3b' : '#ffe600';
-      ctx.fillRect(g.x - w / 2, g.y + 12, w * k, 5);
-    } else if (ctrl && p.stamina < 0.98 && p.eff.turbo <= 0) {
+    if (p.charging) return; // drawShot puts the power bar on top of everything
+    if (ctrl && p.stamina < 0.98 && p.eff.turbo <= 0) {
       const w = 34;
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
       ctx.fillRect(g.x - w / 2 - 1, g.y + 11, w + 2, 6);
       ctx.fillStyle = p.tired ? '#ff5a3c' : '#5cf0a0';
       ctx.fillRect(g.x - w / 2, g.y + 12, w * p.stamina, 4);
     }
+  }
+
+  // The power bar over a charging player, and the marker on the goal where the
+  // shot will cross the line. Drawn last so no player hides them.
+  function drawShot(ctx, m, p) {
+    const S = FS.Match.SHOT;
+    const k = clamp(p.charge / S.time, 0, 1);
+    const fire = p.eff.fuego > 0;
+    const over = k > S.hi;
+    const sweet = k >= S.lo && !over;
+    const chip = k < S.chip && !fire;
+    const col = over ? '#ff3b3b' : sweet ? '#3dff7c' : chip ? '#7fe9ff' : '#ffe600';
+
+    // Marker: a post-high stripe on the goal line, with a target on it.
+    const goal = m.goal(1 - p.team);
+    const y = m.aimY(p, p.aim);
+    const wob = over ? Math.sin(m.time * 45) * 4 : 0;
+    const a = pr(goal.x, y, 0);
+    const b = pr(goal.x, y, goal.h);
+    const c = pr(goal.x, y, goal.h * 0.45);
+    ctx.lineCap = 'round';
+    for (const [w, s] of [[9, 'rgba(0,0,0,0.6)'], [4.5, col]]) {
+      ctx.strokeStyle = s;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(a.x + wob, a.y);
+      ctx.lineTo(b.x + wob, b.y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(c.x + wob, c.y, 16, 0, TAU);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(a.x + wob, a.y, 13, 5, 0, 0, TAU);
+      ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(c.x + wob, c.y, 5, 0, TAU);
+    ctx.fill();
+
+    // Bar.
+    const g = pr(p.x, p.y, 0);
+    const s = g.s * 1.08 * (p.eff.giant > 0 ? 1.5 : 1);
+    const w = 150;
+    const h = 21;
+    const x0 = clamp(g.x - w / 2, 8, FS.W - w - 8) + wob * 0.6;
+    const y0 = Math.max(100, g.y - p.z * g.s - 94 * s - 72);
+    ctx.fillStyle = '#0a0a12';
+    rr(ctx, x0 - 4, y0 - 4, w + 8, h + 8, 6);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    const zone = (from, to, dim, lit) => {
+      ctx.fillStyle = dim;
+      ctx.fillRect(x0 + w * from, y0, w * (to - from), h);
+      if (k <= from) return;
+      ctx.fillStyle = lit;
+      ctx.fillRect(x0 + w * from, y0, w * (Math.min(k, to) - from), h);
+    };
+    if (!fire) zone(0, S.chip, '#1d3c48', '#7fe9ff');
+    zone(fire ? 0 : S.chip, S.lo, '#4a4310', '#ffe600');
+    zone(S.lo, S.hi, '#14803a', '#3dff7c');
+    zone(S.hi, 1, '#8c1720', '#ff3b3b');
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#0a0a12';
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(x0 + w * k - 2.5, y0 - 5, 5, h + 10);
+    ctx.strokeRect(x0 + w * k - 2.5, y0 - 5, 5, h + 10);
   }
 
   function drawBall(ctx, m) {
@@ -760,11 +824,11 @@
     ctx.fill();
     const two = m.teams[1].human !== null && !m.net;
     if (two) {
-      txt(ctx, 'P1  WASD move · J shoot/slide · K pass/switch · L punch · SPACE skill · L-SHIFT sprint', 640, 678, 12.5, PCOL[0], { stroke: false, font: 'Arial, sans-serif' });
-      txt(ctx, 'P2  ARROWS move · , shoot/slide · . pass/switch · / punch · R-SHIFT skill · ENTER sprint', 640, 697, 12.5, PCOL[1], { stroke: false, font: 'Arial, sans-serif' });
+      txt(ctx, 'P1  WASD move · J shoot/slide · K pass/switch · L punch · SPACE skill · L-SHIFT sprint · charging: W/S aim', 640, 678, 12.5, PCOL[0], { stroke: false, font: 'Arial, sans-serif' });
+      txt(ctx, 'P2  ARROWS move · , shoot/slide · . pass/switch · / punch · R-SHIFT skill · ENTER sprint · charging: ↑/↓ aim', 640, 697, 12.5, PCOL[1], { stroke: false, font: 'Arial, sans-serif' });
     } else {
       txt(ctx, 'WASD move · J shoot (hold) / slide tackle · K pass / switch player · L PUNCH · SPACE skill move · SHIFT sprint', 640, 678, 13, '#ffffff', { stroke: false, font: 'Arial, sans-serif' });
-      txt(ctx, 'P pause · M mute', 640, 697, 12, 'rgba(255,255,255,0.6)', { stroke: false, font: 'Arial, sans-serif' });
+      txt(ctx, 'Charging a shot: W/S aim · let go in the GREEN · red misses · a short tap chips        P pause · M mute', 640, 697, 12, 'rgba(255,255,255,0.6)', { stroke: false, font: 'Arial, sans-serif' });
     }
   }
 
@@ -1146,6 +1210,7 @@
     list.sort((a, b) => a.y - b.y);
     for (const d of list) d.f();
     drawParts(ctx, m);
+    if (!opts.attract && !m.fight) for (const p of m.players) if (p.charging) drawShot(ctx, m, p);
     drawTexts(ctx, m);
     ctx.restore();
 

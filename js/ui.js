@@ -246,7 +246,7 @@
       ['🟨', 'Winner gets a YELLOW. Two yellows = red = ' + FS.Match.RED_TIME + 's out.'],
       ['🧱', 'Cage football: walls are in play, there are no throw-ins.'],
       ['🎁', 'Crates drop from the sky: fireball, freeze, chicken ball...'],
-      ['⚽', 'Hold shoot to charge. Up/down aims at a corner.'],
+      ['⚽', touch() ? 'Hold SHOOT, slide to aim, let go in the green. Red misses.' : 'Hold shoot, up/down aims, let go in the green. Red misses.'],
       ['🌈', 'Skill moves beat slide tackles. A punch beats a skill move.'],
     ];
     rules.forEach((r, i) => {
@@ -370,7 +370,8 @@
     const rows = [
       ['', 'PLAYER 1', two ? 'PLAYER 2' : 'GAMEPAD'],
       ['Move', 'W A S D' + (two ? '' : ' / arrows'), two ? 'Arrow keys' : 'Stick / d-pad'],
-      ['Shoot (hold to charge)', 'J', two ? ', (comma)' : 'X'],
+      ['Shoot: hold, let go in the green (short tap: chip)', 'J', two ? ', (comma)' : 'X'],
+      ['Aim while you hold shoot', 'W / S', two ? 'Up / Down' : 'Stick / d-pad'],
       ['No ball: slide tackle · ball in air: volley', 'J', two ? ',' : 'X'],
       ['Pass · defending: switch player', 'K', two ? '. (period)' : 'Y'],
       ['PUNCH (starts a fight)', 'L', two ? '/ (slash)' : 'B'],
@@ -378,11 +379,11 @@
       ['Sprint', 'Left Shift', two ? 'Enter' : 'RB / RT'],
     ];
     rows.forEach((r, i) => {
-      const yy = y + i * 34;
+      const yy = y + i * 31;
       const head = i === 0;
       if (i % 2 === 1) {
         ctx.fillStyle = 'rgba(255,255,255,0.06)';
-        ctx.fillRect(250, yy - 16, 780, 32);
+        ctx.fillRect(250, yy - 15, 780, 30);
       }
       txt(ctx, r[0], 270, yy, 17, '#ffffff', { stroke: false, align: 'left', font: SANS });
       txt(ctx, r[1], 740, yy, head ? 18 : 20, head ? R.PCOL[0] : '#ffffff', { stroke: false });
@@ -396,17 +397,18 @@
     if (touch()) {
       const tips = [
         ['Left thumb', 'Move. Push all the way to sprint.'],
-        ['SHOOT', 'Hold to charge, aim up or down. No ball: slide tackle. Ball in the air: volley.'],
+        ['SHOOT', 'Hold, slide that thumb up or down to aim, let go. No ball: tackle or volley.'],
+        ['Power bar', 'Green is best. Red goes high or wide. A short tap chips the keeper.'],
         ['PASS', 'Pass. Defending it becomes SWITCH: tap again to go round your team.'],
         ['PUNCH', 'Starts a fight. Loser sits out, winner gets a yellow.'],
         ['SKILL', 'Rainbow flick. Stick up or down: roulette. Thumb off the stick: elastico. No ball: flip jump.'],
         ['In a fight', 'Tap anywhere as fast as you can.'],
       ];
       tips.forEach((r, i) => {
-        const yy = 210 + i * 50;
+        const yy = 200 + i * 46;
         if (i % 2 === 0) {
           ctx.fillStyle = 'rgba(255,255,255,0.06)';
-          ctx.fillRect(170, yy - 22, 940, 44);
+          ctx.fillRect(170, yy - 21, 940, 42);
         }
         txt(ctx, r[0], 190, yy, 26, '#ffe600', { stroke: false, align: 'left' });
         txt(ctx, r[1], 380, yy, 22, '#ffffff', { stroke: false, align: 'left', font: SANS });

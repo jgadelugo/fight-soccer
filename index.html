@@ -48,6 +48,11 @@
   .tbtn i { font-style: normal; }
   body:not(.def) .tbtn .def, body.def .tbtn .att { display: none; }
   .tbtn.down { opacity: 1; transform: scale(0.92); }
+  /* While SHOOT is held with the ball: slide the thumb up or down to aim. */
+  body:not(.def) #bShoot.down::before {
+    content: '▲ AIM ▼'; position: absolute; bottom: 104%; white-space: nowrap; font-size: 4.2vmin;
+    color: #fff; background: rgba(10, 10, 18, 0.8); padding: 1vmin 2vmin; border-radius: 2vmin;
+  }
   #bShoot { width: 23vmin; height: 23vmin; right: calc(env(safe-area-inset-right) + 3vmin); bottom: calc(env(safe-area-inset-bottom) + 4vmin); background: #ffe600; }
   #bPass { width: 19vmin; height: 19vmin; right: calc(env(safe-area-inset-right) + 28vmin); bottom: calc(env(safe-area-inset-bottom) + 3vmin); background: #5cc8ff; }
   #bPunch { width: 19vmin; height: 19vmin; right: calc(env(safe-area-inset-right) + 3vmin); bottom: calc(env(safe-area-inset-bottom) + 29vmin); background: #ff5a4a; }
