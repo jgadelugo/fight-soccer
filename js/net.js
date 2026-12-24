@@ -114,7 +114,7 @@
         p.trick, r2(p.trT), p.dizzy > 0 ? r1(p.dizzy) : 0,
         p.charging ? r2(p.aim) : 0, p.eff.star > 0 ? r1(p.eff.star) : 0, p.fooled > 0 ? r1(p.fooled) : 0,
       ]),
-      b: [r1(b.x), r1(b.y), r1(b.z), Math.round(b.vx), b.fire ? 1 : 0, r2(b.chicken), r2(b.spin), idx(b.owner), b.mega > 0 ? r2(b.mega) : 0],
+      b: [r1(b.x), r1(b.y), r1(b.z), Math.round(b.vx), b.fire ? 1 : 0, r2(b.chicken), r2(b.spin), idx(b.owner), b.mega > 0 ? r2(b.mega) : 0, ...(b.passTo && m.passFor(b.passTo) ? [idx(b.passTo)] : [])],
       it: m.items.map((i) => [i.type, r1(i.x), r1(i.y), r1(i.z), r2(i.t)]),
       st: m.stats.map((q) => [q.shots, q.steals, q.fights, q.yellow, q.red, q.saves, q.skills]),
     };
@@ -174,6 +174,8 @@
   // draws. The numbers that came from it are put back before they are used again.
   const EASE = 9; // how quickly a difference is taken up, per second
   const TURN = 0.016; // both ends work in steps: what that adds to a round trip
+  const CATCH = 400; // and at most this many units a second
+  const RUSH = 600; // how fast he may be drawn catching up when a pass comes, per second
   const AHEAD = 110; // never drawn further than this from what the server sent
   const ME = { m: null, p: null, raw: null, path: [] };
   let stick = { mx: 0, my: 0, sprint: false }; // what was last sent
@@ -195,7 +197,8 @@
     if (ME.m !== m || ME.p !== p) Object.assign(ME, { m, p, t: 0, x: p.x, y: p.y, vx: 0, vy: 0, cx: 0, cy: 0, anim: p.anim, fx: p.dir, fy: 0, ball: 0, path: [] });
     ME.raw = { p: { x: p.x, y: p.y, anim: p.anim, dir: p.dir, moving: p.moving }, b: { x: b.x, y: b.y } };
     ME.t += dt;
-    const go = m.phase === 'play' && !m.fight && !m.pens && p.state === 'free' && !p.trick && p.frozen <= 0 && !(p.fooled > 0) && lerpT <= 0.25;
+    // A pass is coming to him: he runs to meet it by himself, and only the server knows where.
+    const go = b.passTo !== p && m.phase === 'play' && !m.fight && !m.pens && p.state === 'free' && !p.trick && p.frozen <= 0 && !(p.fooled > 0) && lerpT <= 0.25;
     if (go) {
       p.ix = stick.mx;
       p.iy = stick.my;
@@ -204,7 +207,7 @@
       const k = 1 - Math.exp(-m.venue.grip * dt);
       ME.vx += (p.ix * sp - ME.vx) * k;
       ME.vy += (p.iy * sp * 0.82 - ME.vy) * k;
-      const e = 1 - Math.exp(-EASE * dt);
+      const e = Math.min(1 - Math.exp(-EASE * dt), (CATCH * dt) / (Math.hypot(ME.cx, ME.cy) || 1));
       const dx = ME.cx * e;
       const dy = ME.cy * e;
       ME.cx -= dx;
@@ -225,10 +228,13 @@
       }
       p.moving = v > 28;
     } else {
-      // Knocked down, sliding, a trick, a goal: back to what the server shows.
-      const e = 1 - Math.exp(-12 * dt);
-      ME.x += (p.x - ME.x) * e;
-      ME.y += (p.y - ME.y) * e;
+      // Meeting a pass, knocked down, sliding, a trick, a goal: back to what the server shows.
+      const gx = p.x - ME.x;
+      const gy = p.y - ME.y;
+      // to a pass at a quick run at most: on a slow line he can be far from it
+      const e = Math.min(1 - Math.exp(-12 * dt), b.passTo === p ? (RUSH * dt) / (Math.hypot(gx, gy) || 1) : 1);
+      ME.x += gx * e;
+      ME.y += gy * e;
       ME.vx = (p._tx - p._fx) / gap;
       ME.vy = (p._ty - p._fy) / gap;
       ME.cx = ME.cy = 0;
@@ -409,6 +415,7 @@
     b.spin = s.b[6];
     b.owner = at(s.b[7]);
     b.mega = s.b[8] || 0;
+    b.passTo = s.b[9] === undefined ? null : at(s.b[9]); // while a pass is on its way to him
     m.items = s.it.map((i) => ({ type: i[0], x: i[1], y: i[2], z: i[3], t: i[4] }));
     for (let t = 0; t < 2; t++) {
       const q = s.st[t];

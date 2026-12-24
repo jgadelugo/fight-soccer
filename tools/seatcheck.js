@@ -128,6 +128,7 @@ for (const [a, b] of LINEUPS) {
     let taps = 0;
     let fight = null;
     let binned = 0;
+    let extra = false;
     let n = 0;
     for (; !m.done && n < 120 * 900; n++) {
       for (const s of m.seats) {
@@ -158,9 +159,12 @@ for (const [a, b] of LINEUPS) {
           seen.netTaps++;
         }
       }
+      // Level near the end, so that these always go to extra time.
+      if (i % 3 === 0 && !m.period && m.phase === 'play' && m.clock > 0 && m.clock < 1) m.score[0] = m.score[1] = Math.max(...m.score);
       m.update(STEP);
       lift(m);
       invariants(m, tag);
+      if (m.period === 1 || m.period === 2) extra = true;
       if (m.fight && m.fight !== fight) {
         seen.fights++;
         if (m.fight.seats.some((k) => k !== null)) seen.personFights++;
@@ -176,7 +180,7 @@ for (const [a, b] of LINEUPS) {
     if (!m.done) fail(tag + 'never finished');
     steps += n;
     goals += m.score[0] + m.score[1];
-    if (m.period === 1 || m.period === 2) seen.extra++;
+    if (extra) seen.extra++;
     if (m.pens) seen.pens++;
     if (m.stars) seen.stars++;
     if (m.replays && m.score[0] + m.score[1]) seen.replays++;

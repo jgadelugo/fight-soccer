@@ -111,6 +111,76 @@ for (const rtt of [0.04, 0.15, 0.3]) {
   check(now.rest.length > 5 && mid(now.rest, 0.99) < 2, 'standing still, he is where the server has him (' + mid(now.rest, 0.99).toFixed(2) + ', ' + now.rest.length + ' looks)');
   check(!now.bad, 'every number is a number');
 }
+// Passes to your own player while your thumb pushes somewhere else.
+function passes(rtt, seed) {
+  const rnd = seeded(seed);
+  Math.random = seeded(seed + 1000);
+  const seats = [{ team: 0, name: 'A', col: 0 }];
+  const sim = new Sim(Object.assign(freshCfg(), { items: 0, replay: 0, len: 1, diff: 3 }), seats, null, { halfTime: false });
+  const g = new FS.Match({ venue: 'rio', teams: [0, 1], seats: seats.map((s) => Object.assign({ remote: true }, s)) });
+  g.net = { side: 0, seat: 0 };
+  g.room = true;
+  Net.rtt = rtt;
+  const up = [];
+  const down = [];
+  let t = 0;
+  const late = () => rtt / 2 + rnd() * 0.012;
+  Net.conn = { open: true, send: (m) => m.t === 'i' && up.push([Math.max(t + late(), up.length ? up[up.length - 1][0] : 0), m.d]) };
+  const inp = FS.Input.p[0];
+  Object.assign(inp, FS.Input.blank());
+  const r = { off: [], jump: 0, n: 0 };
+  const trail = []; // where the server had him, to compare with what a phone can know by now
+  let next = 3;
+  let was = null;
+  while (t < 60) {
+    const m = sim.m;
+    const s = m.seats[0].ctrl;
+    const mate = m.players.find((q) => q.team === 0 && q.role !== 'gk' && q !== s && q.state === 'free');
+    if (t >= next && m.phase === 'play' && !m.fight && s && s.state === 'free' && mate && Math.hypot(mate.x - s.x, mate.y - s.y) > 120) {
+      m.give(mate);
+      m.seats[0].ctrl = s;
+      m.pass(mate, s, null);
+      next = t + 3;
+      r.n++;
+      // the thumb pushes away from the ball
+      const d = Math.hypot(s.x - mate.x, s.y - mate.y);
+      inp.mx = (s.x - mate.x) / d;
+      inp.my = (s.y - mate.y) / d;
+    }
+    while (up.length && up[0][0] <= t) sim.input(0, up.shift()[1]);
+    if (sim.advance(1 / 60, false)) down.push([Math.max(t + late(), down.length ? down[down.length - 1][0] : 0), sim.snapshot(false)]);
+    while (down.length && down[0][0] <= t) Net.apply(g, JSON.parse(down.shift()[1]));
+    Net.mirror(g, STEP);
+    Net.mirror(g, STEP);
+    Net.sendInput(inp, 1 / 60);
+    t += 1 / 60;
+    trail.push({ t, p: s, x: s ? s.x : 0, y: s ? s.y : 0, on: !!s && m.passFor(s) && s.state === 'free' && m.phase === 'play' });
+    const then = trail.find((q) => q.t >= t - rtt / 2 - 0.05);
+    while (trail[0].t < t - 1) trail.shift();
+    const p = g.seats[0].ctrl;
+    if (p && then && then.on && g.players.indexOf(p) === m.players.indexOf(then.p)) {
+      r.off.push(Math.hypot(p.x - then.x, p.y - then.y));
+      if (was && was.p === p) r.jump = Math.max(r.jump, Math.hypot(p.x - was.x, p.y - was.y));
+    }
+    was = p ? { p, x: p.x, y: p.y } : null;
+  }
+  return r;
+}
+console.log('a pass comes to him while your thumb pushes the other way:');
+for (const rtt of [0.04, 0.15, 0.3]) {
+  const off = [];
+  let jump = 0;
+  let n = 0;
+  for (let s = 0; s < 8; s++) {
+    const r = passes(rtt, s * 13 + 5);
+    off.push(...r.off);
+    jump = Math.max(jump, r.jump);
+    n += r.n;
+  }
+  console.log('  line of ' + Math.round(rtt * 1000) + ' ms:  ' + n + ' passes, off the server by ' + mid(off, 0.5).toFixed(0) + ' (worst twentieth ' + mid(off, 0.95).toFixed(0) + '), biggest step in a frame ' + jump.toFixed(1));
+  check(n > 20 && off.length > 200 && mid(off, 0.95) < 30, 'he goes to meet it on your screen too');
+  check(jump < 16, 'he never jumps');
+}
 Math.random = real;
 console.log(bad ? 'FAILED (' + bad + ')' : 'OK');
 process.exit(bad ? 1 : 0);

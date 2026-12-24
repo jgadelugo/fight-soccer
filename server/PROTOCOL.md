@@ -52,6 +52,7 @@ The same snapshots as the two-player mode, with:
 
 - `c`: for every seat, the index of the player it controls, or -1.
 - `aw`: bit mask of away seats (left out when 0). `cl`: bit mask of seats that are calling (left out when 0).
+- `b[9]`: the player a pass is on its way to (left out when there is none). He runs to meet it on the server, so his own device follows the server until he has it.
 - `f[13]`: `[seatA, seatD]`, seat index or -1. A device runs its own marker when the seat is its own.
 
 ## HTTP
