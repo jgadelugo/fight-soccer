@@ -99,6 +99,8 @@ Every move is a short burst that a slide tackle cannot stop, and it leaves any d
 
 Without the ball the same button is a flip jump: it hops slide tackles and sets up a bicycle kick.
 
+**Passing:** you control the team-mate you passed to as soon as the ball is kicked. He goes to meet it and stretches for it by himself, so you can keep the stick where it was; pushing it only bends his run until the ball reaches him. A defender standing in the way still cuts the pass out.
+
 **Switching player:** when you are defending, the pass button switches you to the team-mate nearest the ball. Press it again straight away to go round the rest of your team.
 
 ## Star draft
@@ -210,6 +212,7 @@ js/ui.js          title, setup, pause, full-time screens
 js/main.js        screen flow and the game loop
 tools/smoke.js    plays CPU-vs-CPU matches with no browser, as a sanity check
 tools/keepercheck.js  keeper throws: how often they are stolen, and that you can aim them
+tools/passcheck.js  whether passes reach the team-mate, whatever your thumb is doing
 tools/shotcheck.js  one shooter against one keeper: how often each kind of shot scores
 tools/netcheck.js sends a whole match through the online snapshot code with no browser
 tools/practicecheck.js  tries every practice switch with no browser
@@ -232,6 +235,6 @@ Plays six full CPU matches headless and prints the scores, fights and cards, the
 
 ## Tuning
 
-Most feel lives in a few numbers at the top of `js/game.js`: `BIN_TIME`, `RED_TIME`, `SHOT` (the power bar: fill time, chip, sweet spot) and the `DIFF` table (CPU reactions, tackling, how often it punches, how well it times its hits). The fight is the `DUEL` table just above it: speeds, zone sizes and how far each hit moves the bar. Surface feel per street (`friction`, `bounce`, `grip`) is in `js/data.js`.
+Most feel lives in a few numbers at the top of `js/game.js`: `BIN_TIME`, `RED_TIME`, `SHOT` (the power bar: fill time, chip, sweet spot), `PASS` (how far a team-mate stretches for a pass, and how much the stick bends his run) and the `DIFF` table (CPU reactions, tackling, how often it punches, how well it times its hits). The fight is the `DUEL` table just above it: speeds, zone sizes and how far each hit moves the bar. Surface feel per street (`friction`, `bounce`, `grip`) is in `js/data.js`.
 
 The size of the pitch is `FS.PITCH` at the top of `js/core.js` (1250 by 568; it started at 1100 by 500). The pitch always fills the same part of the screen, so a bigger one draws the players a little smaller. Keep the goal in the middle of the goal line, and bump `VERSION` in `js/net.js` when you change it, so two online players never have different pitches.
