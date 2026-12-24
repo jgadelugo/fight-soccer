@@ -71,6 +71,11 @@
     return { side: gap > 0 ? 0 : 1, push: P.closer, why: 'closer', ko: false };
   }
 
+  // A keeper with the ball in his hands is left alone: the other team keeps `zone`
+  // away from him, and cannot touch his throw until it is out of there (or `cover`
+  // seconds have passed). wait: how long a player has to pick a throw.
+  const KEEPER = { zone: 150, push: 260, cover: 0.8, wait: 2, cpuWait: 0.75, early: 0.25 };
+
   // CPU tuning. react/dive are for the keeper, the rest for outfield players.
   // hold: how badly it times the power bar. read: how often the keeper guesses early.
   // aim: how far off its duel taps are, in seconds; habit: how often it goes for
@@ -119,6 +124,7 @@
       this.slow = 0;
       this.flash = 0;
       this.excite = 0;
+      this.guard = null; // { k, t }: the keeper being left alone, seconds since he threw
       this.fight = null;
       this.fightCount = 0;
       this.duelIds = 0;
@@ -273,6 +279,7 @@
       this.assignChasers();
       for (const p of this.players) this.stepPlayer(p, dt);
       if (this.fight) return; // a punch just landed
+      this.stepGuard(dt);
       this.collide();
       this.stepBall(dt);
       this.fixCtrl();
@@ -282,6 +289,49 @@
       } else if (this.phase === 'fulltime' && this.phaseT <= 0) {
         this.done = true;
       }
+    }
+
+    // The space around a keeper who has the ball: move the other team out of it.
+    stepGuard(dt) {
+      const b = this.ball;
+      const o = b.owner;
+      let g = this.guard;
+      if (this.phase === 'play' && o && o.role === 'gk') {
+        if (!g || g.k !== o) g = this.guard = { k: o, t: 0 };
+        g.t = 0;
+      } else if (g) {
+        g.t += dt;
+        if (this.phase !== 'play' || o || g.k.frozen > 0 || g.t > KEEPER.cover || !this.guarded(b)) g = this.guard = null;
+      }
+      if (!g) return;
+      const k = g.k;
+      const out = k.team === 0 ? 1 : -1;
+      for (const p of this.players) {
+        if (p.team === k.team || p.role === 'gk' || p.state === 'bin' || p.state === 'down' || p.frozen > 0) continue;
+        const dx = p.x - k.x;
+        const dy = p.y - k.y;
+        const d = hyp(dx, dy) || 1;
+        if (d >= KEEPER.zone) continue;
+        // Away from him and up the pitch; round the side for anyone behind him.
+        let nx = dx / d + out * 0.6;
+        let ny = dy / d;
+        if (dx * out < 0) ny += (dy < 0 ? -1 : 1) * 0.8;
+        const n = hyp(nx, ny) || 1;
+        nx /= n;
+        ny /= n;
+        const inward = p.vx * nx + p.vy * ny;
+        if (inward < 0) {
+          p.vx -= inward * nx;
+          p.vy -= inward * ny;
+        }
+        const s = Math.min(KEEPER.zone - d + 1, KEEPER.push * dt);
+        p.x = clamp(p.x + nx * s, 8, W - 8);
+        p.y = clamp(p.y + ny * s, 8, H - 8);
+      }
+    }
+
+    guarded(o) {
+      return !!this.guard && hyp(o.x - this.guard.k.x, o.y - this.guard.k.y) < KEEPER.zone;
     }
 
     stepFx(dt) {
@@ -439,7 +489,8 @@
           if (this.canStrike(p)) this.shoot(p, 0.85, inp.my, 20, true);
           else if (p.cdSlide <= 0 && p.z <= 0) this.startSlide(p, inp.mx, inp.my);
         } else if (inp.passP) {
-          this.swapCtrl(p.team);
+          const o = b.owner;
+          if (!(o && o.team === p.team && o.role === 'gk')) this.swapCtrl(p.team); // else it is the keeper's throw
         } else if (inp.punchP && p.cdPunch <= 0) {
           this.startPunch(p);
         }
@@ -673,22 +724,51 @@
       FS.Audio.sfx('pass');
     }
 
-    keeperThrow(p) {
+    // Who the keeper would throw to: the team-mate the stick points at, or the one
+    // with room around him and nobody standing in the way.
+    throwTarget(p, mx, my) {
+      const aim = hyp(mx, my);
       const dir = p.team === 0 ? 1 : -1;
       let best = null;
       let bs = -1e9;
       for (const m of this.players) {
         if (m.team !== p.team || m.role === 'gk' || m.state === 'bin' || m.state === 'down') continue;
+        const dx = m.x - p.x;
+        const dy = m.y - p.y;
+        const len = dx * dx + dy * dy || 1;
+        if (aim > 0.2) {
+          // Pointed at: only the direction counts, however far away he is.
+          const s = (dx * mx + dy * my) / aim / Math.sqrt(len);
+          if (s > bs) {
+            bs = s;
+            best = m;
+          }
+          continue;
+        }
         let open = 1e9;
-        for (const o of this.players) if (o.team !== p.team && o.state !== 'bin') open = Math.min(open, hyp(o.x - m.x, o.y - m.y));
-        const s = Math.min(open, 250) + (m.x - p.x) * dir * 0.15;
+        let lane = 1e9; // how close anyone is to the line of the throw
+        for (const o of this.players) {
+          if (o.team === p.team || o.state === 'bin') continue;
+          open = Math.min(open, hyp(o.x - m.x, o.y - m.y));
+          const t = clamp(((o.x - p.x) * dx + (o.y - p.y) * dy) / len, 0, 1);
+          lane = Math.min(lane, hyp(p.x + dx * t - o.x, p.y + dy * t - o.y));
+        }
+        const s = Math.min(open, 250) + dx * dir * 0.15 + Math.min(lane, 70) * 4;
         if (s > bs) {
           bs = s;
           best = m;
         }
       }
+      return best;
+    }
+
+    keeperThrow(p, mx, my) {
+      const dir = p.team === 0 ? 1 : -1;
+      const best = this.throwTarget(p, mx || 0, my || 0);
       if (best) {
         this.pass(p, best);
+        // The same key press must not also switch player.
+        this.teams[p.team].ctrlAt = this.time;
         return;
       }
       // Nobody to throw to: punt it upfield.
@@ -1021,6 +1101,20 @@
         this.moveTo(p, b.x + b.vx * 0.15, b.y + b.vy * 0.15, true);
         return;
       }
+      if (this.guard && this.guard.k.team !== p.team) {
+        // Their keeper has it: one waits at the edge of his space, the rest drop off.
+        const k = this.guard.k;
+        let t = this.homeTarget(p, false);
+        const edge = KEEPER.zone + 40;
+        let d = hyp(t.x - k.x, t.y - k.y) || 1;
+        if (team.chaser === p) {
+          t = p;
+          d = hyp(p.x - k.x, p.y - k.y) || 1;
+        }
+        if (team.chaser === p || d < edge) t = { x: k.x + ((t.x - k.x) / d) * edge, y: clamp(k.y + ((t.y - k.y) / d) * edge, 12, H - 12) };
+        this.moveTo(p, t.x, t.y, false);
+        return;
+      }
       if (team.chaser === p && !teamHas) {
         const o = b.owner;
         const d = hyp(b.x - p.x, b.y - p.y);
@@ -1155,7 +1249,16 @@
       p.dir = out;
       if (b.owner === p) {
         p.holdT += dt;
-        if (p.holdT > 0.75) this.keeperThrow(p);
+        const human = this.teams[p.team].human;
+        if (human === null) {
+          if (p.holdT > KEEPER.cpuWait) this.keeperThrow(p);
+          return;
+        }
+        // A player points the stick and presses pass. A press left over from
+        // defending does not count.
+        const inp = FS.Input.p[human];
+        if (inp.passP && p.holdT > KEEPER.early) this.keeperThrow(p, inp.mx, inp.my);
+        else if (p.holdT > KEEPER.wait) this.keeperThrow(p);
         return;
       }
       // Incoming shot: read it after a short reaction delay, then shuffle or dive.
@@ -1392,6 +1495,7 @@
       for (const p of this.players) {
         if (p.state === 'bin' || p.state === 'down' || p.state === 'punch' || p.state === 'celebrate') continue;
         if (p.noBallT > 0 || p.frozen > 0) continue;
+        if (this.guard && p.team !== this.guard.k.team && p.role !== 'gk' && this.guarded(b)) continue;
         const gk = p.role === 'gk';
         const dive = p.state === 'dive';
         const dx = b.x - p.x;
@@ -1742,6 +1846,7 @@
   }
 
   Match.DUEL = DUEL;
+  Match.KEEPER = KEEPER;
   Match.BEATS = BEATS;
   Match.favMove = favMove;
   Match.duelJudge = duelJudge;

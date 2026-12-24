@@ -55,6 +55,8 @@
   /* Labels follow the game: SHOOT/PASS with the ball, TACKLE/SWITCH without. */
   .tbtn i { font-style: normal; }
   body:not(.def) .tbtn .def, body.def .tbtn .att { display: none; }
+  body.keep #bPass .att { display: block; }
+  body.keep #bPass .def { display: none; }
   .tbtn.down { opacity: 1; transform: scale(0.92); }
   /* While SHOOT is held with the ball: slide the thumb up or down to aim. */
   body:not(.def) #bShoot.down::before {

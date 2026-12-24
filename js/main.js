@@ -453,6 +453,7 @@
 
   let cls = '';
   let defCls = false;
+  let keepCls = false;
   let fightCls = '';
   function render() {
     // Tells the page's CSS when to show the touch buttons.
@@ -476,6 +477,10 @@
       const m = App.match;
       const mine = m.teams[m.net ? m.net.side : 0].ctrl;
       const def = !mine || m.ball.owner !== mine;
+      // Your keeper has it: PASS is his throw.
+      const o = m.ball.owner;
+      const keep = !!o && o.role === 'gk' && o.team === (m.net ? m.net.side : 0);
+      if (keep !== keepCls) document.body.classList.toggle('keep', (keepCls = keep));
       if (def !== defCls) document.body.classList.toggle('def', (defCls = def));
     }
     ctx.setTransform(App.k, 0, 0, App.k, 0, 0);

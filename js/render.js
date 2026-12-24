@@ -663,6 +663,41 @@
     crowds[key] = list;
     return list;
   }
+  // The space a keeper with the ball gets, and who his throw would go to.
+  function drawKeeperZone(ctx, m) {
+    const k = m.ball.owner;
+    if (!k || k.role !== 'gk' || m.phase !== 'play') return;
+    const r = FS.Match.KEEPER.zone;
+    ctx.beginPath();
+    for (let i = 0; i <= 48; i++) {
+      const a = (i / 48) * TAU;
+      const q = FS.project(clamp(k.x + Math.cos(a) * r, 0, FS.PITCH.w), clamp(k.y + Math.sin(a) * r, 0, FS.PITCH.h), 0);
+      if (i === 0) ctx.moveTo(q.x, q.y);
+      else ctx.lineTo(q.x, q.y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.fill();
+    ctx.setLineDash([12, 9]);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  function drawThrowMark(ctx, m) {
+    const k = m.ball.owner;
+    if (!k || k.role !== 'gk' || m.phase !== 'play') return;
+    const team = m.teams[k.team];
+    if (team.human === null || (m.net && m.net.side !== k.team)) return;
+    const dev = m.net ? 0 : team.human;
+    const inp = FS.Input.p[dev];
+    const t = m.throwTarget(k, inp.mx, inp.my);
+    if (!t) return;
+    const q = FS.project(t.x, t.y, t.z);
+    const key = dev === 0 && FS.Touch && FS.Touch.on ? 'PASS' : FS.Input.hasPad[dev] ? 'Y' : dev === 0 ? 'K' : '.';
+    txt(ctx, key + ' ▼', q.x, q.y - (team.ctrl === t ? 142 : 116) * q.s + Math.sin(m.time * 10) * 3, 24, PCOL[team.human], { italic: true });
+  }
+
   function drawCrowd(ctx, m) {
     const y0 = m.venue.crowdY;
     const amp = 1.2 + m.excite * 10;
@@ -1301,6 +1336,7 @@
     drawCrowd(ctx, m);
     drawGoal(ctx, m, 0, false);
     drawGoal(ctx, m, 1, false);
+    drawKeeperZone(ctx, m);
 
     const list = [];
     for (const p of m.players) if (p.state !== 'bin') list.push({ y: p.y, f: () => drawPlayer(ctx, p, m) });
@@ -1313,6 +1349,7 @@
     drawParts(ctx, m);
     if (!opts.attract && !m.fight) for (const p of m.players) if (p.charging) drawShot(ctx, m, p);
     drawTexts(ctx, m);
+    if (!opts.attract) drawThrowMark(ctx, m);
     ctx.restore();
 
     if (!opts.attract) drawPhase(ctx, m);
