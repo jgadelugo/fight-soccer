@@ -125,6 +125,7 @@
       Room.code = code;
       FS.Audio.sfx('ok');
       Room.join();
+      Lobby.sync(); // now, or a very quick 'no' would leave the form as it was
     }
     if (document.activeElement) document.activeElement.blur();
   }
@@ -140,6 +141,8 @@
     return Lobby.renaming && Room.status === 'in' ? 'name' : '';
   }
   let kind = '';
+  // The form is filled in afresh the next time it is looked at.
+  Lobby.refresh = () => (kind = '?');
   // Once a frame: the form is there only while it is wanted.
   Lobby.sync = function () {
     const want = wantForm();
@@ -416,7 +419,10 @@
   };
 
   Lobby.result = function (ctx) {
-    if (Room.isCap()) {
+    if (Room.trouble) {
+      txt(ctx, 'CONNECTION TROUBLE' + dots(), 640, 660, 34, '#ffffff', { italic: true });
+      button(ctx, 1040, 608, 220, 100, 'LEAVE', DARK, '#ffffff', 30, click(leave));
+    } else if (Room.isCap()) {
       button(ctx, 300, 608, 320, 100, 'REMATCH', YELLOW, '#111111', 36, send({ t: 'go' }));
       button(ctx, 660, 608, 320, 100, 'LOBBY', '#5cc8ff', '#111111', 36, send({ t: 'lobby' }));
     } else {

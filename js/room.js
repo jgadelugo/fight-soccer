@@ -162,6 +162,7 @@
         Room.save();
         N.stalled = false;
         N.hold = 0;
+        if (document.hidden) raw({ t: 'away' }); // the line came back, the person has not
         break;
       case 'no':
         Room.status = 'refused';
@@ -172,8 +173,11 @@
         if (Room.why === 'slow') again(SLOW_WAIT);
         else {
           drop();
-          Room.in = false;
-          Room.save();
+          // Another tab has the seat now, and shares what is stored here.
+          if (Room.why !== 'elsewhere') {
+            Room.in = false;
+            Room.save();
+          }
         }
         break;
       case 'room':

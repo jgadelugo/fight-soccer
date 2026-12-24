@@ -211,12 +211,13 @@
     D.pick(d, s);
     FS.Audio.sfx('draft');
   }
+  // The captain takes everyone back; anyone else, or a lost line, just leaves.
+  const draftLeaves = () => N.stalled || !FS.Room.isCap();
   function draftBack() {
     if (inRoom()) {
-      if (FS.Room.isCap()) {
-        FS.Audio.sfx('back');
-        FS.Room.send({ t: 'lobby' });
-      }
+      FS.Audio.sfx('back');
+      if (draftLeaves()) App.toTitle();
+      else FS.Room.send({ t: 'lobby' });
       return;
     }
     FS.Audio.sfx('back');
@@ -445,6 +446,7 @@
     App.paused = App.menu = false;
     FS.Lobby.page = 'lobby';
     FS.Lobby.renaming = false;
+    FS.Lobby.refresh();
     FS.Audio.sfx('ok');
     if (!r.on && r.name && r.code && r.key) r.join(); // known here before
   }
@@ -512,7 +514,7 @@
       names: [0, 1].map((t) => (me && me.team === t ? 'YOU' : defs[t].short)),
       title: who === r.id ? 'YOUR PICK' : (picker ? picker.name : 'CPU') + ' PICKS',
       noClock: !who,
-      back: r.isCap() ? '◀ LOBBY' : null,
+      back: draftLeaves() ? '◀ LEAVE' : '◀ LOBBY',
       venue: FS.VENUE_ORDER[c.venue],
       touch: document.body.classList.contains('touch'),
     };
@@ -524,6 +526,7 @@
           if (App.state !== 'room') toLobby();
           break;
         }
+        FS.Lobby.renaming = false; // too late for that now
         if (msg.st === 'result' && App.state === 'match' && ours()) toResult();
         if (msg.st !== 'draft' && App.state === 'draft') toLobby();
         break;
@@ -559,7 +562,8 @@
     const link = /^#(\d{10})$/.exec(location.hash);
     if (!link) return false;
     history.replaceState(null, '', location.pathname + location.search);
-    if (FS.Room.on) return false;
+    if (FS.Room.on && FS.Room.status !== 'refused') return false;
+    if (FS.Room.on) FS.Room.leave(); // the old code was no good: start again with this one
     FS.Room.code = link[1];
     return true;
   }

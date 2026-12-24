@@ -72,6 +72,28 @@ How it works, and what to expect:
 - Either player can pause; it pauses for both.
 - Both players need the same version of the game. After an update, both reload the page; otherwise the code is not found.
 
+## Play as a family (up to 8 people)
+
+One PC runs the match and everyone plays on their own phone or computer, up to three a side. Nobody's phone is the host, so if one drops out the match goes on.
+
+**On the PC:** double-click `play-server.cmd` and leave its window open. It needs [Node.js](https://nodejs.org), and nothing else. Keep the PC awake and, if it is a laptop, plugged in.
+
+**On each phone, on the same Wi-Fi:** open the link the window shows (the part after `#` is the room code, and it stays the same every time). Type a name, hold the phone sideways and pick a team. The first person in is the captain, who chooses the street and rules and kicks off.
+
+- **Your player** has your colour and says YOU. You never lose him to a team-mate, and you cannot take theirs.
+- **SWITCH** moves you to a free computer player. With three people on a team there is none, so the button says **CALL**: it shows PASS! over your head, and your keeper throws to you when he can.
+- **In the sin bin** you take over a free computer player. If there is none, you wait until someone is back.
+- **Fights** stop the match for everybody: the two fighters tap, the others watch.
+- **If your phone locks or loses the line,** the computer plays for you. Open the page again and you are back in your place.
+- **People seven and eight** watch, and can take a place between matches.
+- A team with nobody on it is played by the computer.
+
+Close the window to stop. For a new room code, run `node server/server.js --lan --new-code`.
+
+**Family in other homes:** the PC needs a public address, for example with [Tailscale Funnel](https://tailscale.com/kb/1223/funnel): with the server running, `tailscale funnel 4747` gives an `https://` address. Add the same `/#code` to the end of it. Anyone with the full link can join, so share it only with family, and stop the funnel when you are done. This has not been tried with this game yet.
+
+How the server and the phones talk is in `server/PROTOCOL.md`.
+
 ## Shooting
 
 Hold shoot and a power bar fills over your player in about a second. A marker on the goal shows where the shot is pointed; it can go anywhere between the posts.
@@ -202,6 +224,8 @@ js/stars.js       star draft: the stars, their specials and the star meter
 js/draft.js       star draft: the picking screen and its rules
 js/starfx.js      star draft: meters, glow and goal fireworks
 js/net.js         online play: connecting, snapshots from the host, controls from the guest
+js/room.js        family room: the phone's line to the server
+js/lobby.js       family room: name and code form, lobby, pause and result screens
 js/vendor/        PeerJS 1.5.5 (MIT), loaded only when you open the online screen
 js/venues.js      the three painted backdrops
 js/render.js      players, ball, HUD, fight cutscene
@@ -209,6 +233,8 @@ js/ending.js      the half-time break, and tied matches: extra time and the shoo
 js/replay.js      instant replay: records the last few seconds, plays a goal back
 js/ui.js          title, setup, pause, full-time screens
 js/main.js        screen flow and the game loop
+server/           the family server: `server.js` starts it, `room.js` is the lobby and match
+play-server.cmd   double-click to start the family server
 tools/smoke.js    plays CPU-vs-CPU matches with no browser, as a sanity check
 tools/keepercheck.js  keeper throws: how often they are stolen, and that you can aim them
 tools/shotcheck.js  one shooter against one keeper: how often each kind of shot scores
@@ -218,6 +244,8 @@ tools/replaycheck.js  the power-up choice and the replay after a goal, with no b
 tools/starcheck.js  CPU matches between random star squads: how often each star wins
 tools/specialcheck.js  Oscar Alba's and Migueldinho's special moves, with no browser
 tools/endcheck.js  half time, and how a tied match ends, with no browser
+tools/seatcheck.js  several people a team: who controls whom, bins, fights, shootouts, snapshots
+tools/roomcheck.js  the family server with real connections, bad data and strangers (about 90 seconds)
 DESIGN.md         the brainstorm: ideas, what is in, what could come next
 ```
 
