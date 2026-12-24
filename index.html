@@ -27,6 +27,10 @@
      no more than that on a tablet, because thumbs do not grow with the screen.
      js/touch.js caps the stick's travel the same way. */
   :root { --u: min(1vmin, 4.7px); }
+  /* Safari's bars cover part of the screen: measure what is left of it. */
+  @supports (height: 1dvmin) {
+    :root { --u: min(1dvmin, 4.7px); }
+  }
   #touch, #moves, #pauseBtn, #rotate { display: none; }
   body.touch.play #touch { display: block; }
   /* A fight needs the whole screen, or its own three buttons when a tap picks a move. */

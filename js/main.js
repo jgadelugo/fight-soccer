@@ -1146,14 +1146,28 @@
     let dt = (now - last) / 1000;
     last = now;
     if (dt > 0.1) dt = 0.1;
-    tick(dt, now);
+    try {
+      tick(dt, now);
+    } catch (e) {
+      // The place it happened: the first line of the stack that names one of our files.
+      const at = /[\w-]+\.js[^\s)]*:\d+/.exec((e && e.stack) || '');
+      fail((e && e.message) || String(e), at ? at[0] : '');
+    }
   }
-
-  window.addEventListener('error', (e) => {
+  function fail(what, where) {
     broken = true;
     const el = document.getElementById('err');
     el.style.display = 'block';
-    el.textContent = 'Fight Soccer hit an error: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')';
+    el.textContent = 'Fight Soccer hit an error: ' + what + (where ? ' (' + where + ')' : '') + '. Tap here to start again.';
+    el.onclick = () => location.reload(); // in the family room that leads back to the same seat
+  }
+
+  window.addEventListener('error', (e) => {
+    // Browser extensions run in the page too. Their mistakes come without one of
+    // our file names ("Script error.") and must not stop the game. Opened as a
+    // file, the browser hides our own names as well, so there every error counts.
+    const ours = location.protocol === 'file:' || (e.filename || '').startsWith(location.origin + '/');
+    if (ours) fail(e.message, (e.filename || '').split('/').pop() + ':' + e.lineno);
   });
 
   // Handy from the browser console and for scripted checks.
