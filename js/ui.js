@@ -181,8 +181,7 @@
   }
 
   // One line on how to win a fight in the style picked.
-  function fightTip(c, net) {
-    if (net) return 'Land a punch and it becomes a FIGHT. Tap fast to win it.';
+  function fightTip(c) {
     if (UI.FIGHTS[c.fight].style === 'timing') return 'Land a punch to start a FIGHT. Stop the marker on the gold.';
     return 'FIGHT: block beats punch, dodge beats block, punch beats dodge.';
   }
@@ -208,12 +207,12 @@
       [net ? (guest ? 'YOUR CREW' : 'THEIR CREW') : two ? 'P2 CREW' : 'CPU CREW', FS.TEAMS[c.t2].full],
       ['CPU LEVEL', two ? '—' : UI.DIFFS[c.diff].toUpperCase()],
       ['LENGTH', Math.floor(UI.LENS[c.len] / 60) + ':' + String(UI.LENS[c.len] % 60).padStart(2, '0')],
-      ['FIGHTS', net ? 'TAPPING  ·  online for now' : UI.FIGHTS[c.fight].name],
+      ['FIGHTS', UI.FIGHTS[c.fight].name],
     ];
     rows.forEach((r, i) => {
       const y = UI.ROW.y + i * UI.ROW.gap;
       const sel = app.row === i;
-      const off = (i === 4 && two) || (net && (i === 0 || i === 6)) || (guest && i !== 3);
+      const off = (i === 4 && two) || (net && i === 0) || (guest && i !== 3);
       ctx.fillStyle = sel ? 'rgba(255,230,0,0.95)' : 'rgba(10,10,18,0.85)';
       rr(ctx, 60, y, 560, UI.ROW.h, 10);
       ctx.fill();
@@ -255,7 +254,7 @@
     ctx.fill();
     txt(ctx, 'STREET RULES', 684, 470, 22, '#ffe600', { stroke: false, align: 'left' });
     const rules = [
-      ['🥊', fightTip(c, net)],
+      ['🥊', fightTip(c)],
       ['⏱️', 'Loser sits in the SIN BIN for ' + FS.Match.BIN_TIME + 's. His team plays short.'],
       ['🟨', 'Winner gets a YELLOW. Two yellows = red = ' + FS.Match.RED_TIME + 's out.'],
       ['🧱', 'Cage football: walls are in play, there are no throw-ins.'],
@@ -405,7 +404,6 @@
   }
 
   function fightHelp(m, tap) {
-    if (m.net) return tap ? 'Tap anywhere as fast as you can.' : 'mash any of your action keys';
     if (m.fightStyle === 'timing') return (tap ? 'Tap anywhere' : 'press any action key') + ' when the marker is on the gold. One try each time.';
     return (tap ? 'Pick' : 'pick punch, pass key = block or shoot key = dodge,') + (tap ? ' PUNCH, BLOCK or DODGE as' : ' as') + ' the marker hits the gold.';
   }

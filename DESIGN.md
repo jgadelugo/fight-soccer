@@ -51,7 +51,7 @@ So the question every few seconds is "is this worth a card?" That is the hook to
 2. **Tricks.** A trick button on the ball: nutmeg, rainbow flick, wall pass off the cage. Beating a man with a trick stuns him briefly and fills the meter.
 3. **The flop.** Dive with nobody near you to fake a foul. If the ref buys it, the nearest opponent gets the yellow. If he does not, you do.
 4. **Street hazards.** One per venue: a moto crossing the Rio court, a dog that steals the ball in Buenos Aires, a slippery puddle patch and a passing metro rumble in Paris.
-5. **Fight depth.** The timing duel is in for local play. Still to do: stamina and power-ups changing the zone, and the duel online.
+5. **Fight depth.** The timing duel is in, online too. Still to do: stamina and power-ups changing the zone.
 6. **Crew stats.** Fast, strong and skilled players, so who you send into a fight matters.
 7. **Tournament.** Win on all three streets, then a final on a rooftop.
 8. **More streets.** Lagos beach, Tokyo rooftop cage, Naples alley, Brooklyn blacktop.

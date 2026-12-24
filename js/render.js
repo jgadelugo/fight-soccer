@@ -870,35 +870,10 @@
     figure(ctx, { look: p.look, kit: kitOf(p, m.teams[p.team].def), pose, t: m.time, seed: p.seed, gk: false, angry: pose !== 'cheer', ext });
     ctx.restore();
   }
-  function mashHint(ctx, m, p, x, y, hot) {
-    const team = m.teams[p.team];
-    if (team.human === null) {
-      txt(ctx, 'CPU', x, y, 20, 'rgba(255,255,255,0.6)', { stroke: false });
-      return;
-    }
-    if (m.net && m.net.side !== team.idx) {
-      txt(ctx, 'YOUR FRIEND', x, y, 20, 'rgba(255,255,255,0.6)', { stroke: false });
-      return;
-    }
-    // Online, each player uses the first set of controls on their own device.
-    const dev = m.net ? 0 : team.human;
-    const touch = dev === 0 && FS.Touch && FS.Touch.on;
-    const keys = FS.Input.hasPad[dev] ? 'ANY BUTTON' : dev === 0 ? 'J / K / L' : ',  .  /';
-    const sc = 1 + (hot ? 0.18 : 0) + Math.sin(m.time * 18) * 0.04;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(sc, sc);
-    txt(ctx, touch ? 'TAP! TAP! TAP!' : 'MASH  ' + keys + ' !', 0, 0, touch ? 34 : 30, PCOL[team.human], { italic: true });
-    ctx.restore();
-  }
-
   function tugBar(ctx, f, ta, td, by) {
     const bx = 340;
     const bw = 600;
-    const shake = (f.mash[0] + f.mash[1]) * 2;
     const b = clamp(f.bar, 0, 1);
-    ctx.save();
-    ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
     ctx.fillStyle = '#ffffff';
     rr(ctx, bx - 6, by - 6, bw + 12, 46, 12);
     ctx.fill();
@@ -913,7 +888,6 @@
     ctx.fillStyle = '#111111';
     ctx.fillRect(bx + bw * b - 3, by - 10, 6, 54);
     ctx.fillRect(bx + bw / 2 - 1, by, 2, 34);
-    ctx.restore();
   }
 
   // ---- the duel: a marker sweeping along a bar, one tap each.
@@ -1031,6 +1005,9 @@
         pose = res.t < 0.42 ? 'punch' : 'guard';
       }
       bigFigure(ctx, p, m, x, y, 3.9, dir, pose, rot, pose === 'punch');
+      const team = m.teams[p.team];
+      const mine = m.net ? p.team === m.net.side : team.human === 0 && m.teams[1 - p.team].human === null;
+      if (mine && !res) txt(ctx, 'YOU ▼', x, 156, 30, PCOL[team.human], { italic: true });
       if (res && s.move) {
         ctx.fillStyle = 'rgba(10,10,18,0.85)';
         ctx.beginPath();
@@ -1082,21 +1059,23 @@
       if (s.grade) return [GRADE[s.grade], GRADE_COL[s.grade]];
       return [s.off < 0 ? 'MISS: EARLY' : 'MISS: LATE', GRADE_COL[0]];
     };
-    const people = sides.filter((q) => m.teams[q[0].team].human !== null);
+    // Online, only the player on this device gets the big bar.
+    const people = sides.filter((q) => (m.net ? q[0].team === m.net.side : m.teams[q[0].team].human !== null));
     if (people.length === 1) {
       const me = people[0];
       const cpu = sides.find((q) => q !== me);
-      timingBar(ctx, f, me[1], 250, 616, 780, 48, col(me[0]), cpu[1], '#c9c9d6');
-      const touch = m.teams[me[0].team].human === 0 && FS.Touch && FS.Touch.on;
+      timingBar(ctx, f, me[1], 250, 616, 780, 48, col(me[0]), cpu[1], m.net ? col(cpu[0]) : '#c9c9d6');
+      const dev = m.net ? 0 : m.teams[me[0].team].human;
+      const touch = dev === 0 && FS.Touch && FS.Touch.on;
       if (res) {
         const a = result(me[1]);
         const b = result(cpu[1]);
         txt(ctx, 'YOU: ' + a[0], 250, 698, 30, a[1], { italic: true, align: 'left' });
-        txt(ctx, 'CPU: ' + b[0], 1030, 698, 30, b[1], { italic: true, align: 'right' });
+        txt(ctx, (m.net ? 'FRIEND: ' : 'CPU: ') + b[0], 1030, 698, 30, b[1], { italic: true, align: 'right' });
       } else {
-        const dev = m.teams[me[0].team].human;
-        let hint = me[1].at !== null ? 'LOCKED IN' : f.kind === 'moves' ? moveKeys(dev, touch) : touch ? 'TAP ON THE GOLD ★' : 'PRESS ' + (FS.Input.hasPad[dev] ? 'ANY BUTTON' : 'J / K / L') + ' ON THE GOLD ★';
-        if (f.kind === 'moves' && me[1].at === null && m.diffKey !== 'hard') hint += '   ·   ' + cpu[0].name.toUpperCase() + ' LOVES TO ' + FS.Match.favMove(cpu[0]).toUpperCase();
+        const done = me[1].at !== null || me[1].out;
+        let hint = done ? (m.net && f.rt > f.sweep ? 'WAITING FOR YOUR FRIEND' : 'LOCKED IN') : f.kind === 'moves' ? moveKeys(dev, touch) : touch ? 'TAP ON THE GOLD ★' : 'PRESS ' + (FS.Input.hasPad[dev] ? 'ANY BUTTON' : 'J / K / L') + ' ON THE GOLD ★';
+        if (f.kind === 'moves' && !done && !m.net && m.diffKey !== 'hard') hint += '   ·   ' + cpu[0].name.toUpperCase() + ' LOVES TO ' + FS.Match.favMove(cpu[0]).toUpperCase();
         txt(ctx, hint, 640, 698, 24, '#ffffff', { italic: true });
       }
       return;
@@ -1202,105 +1181,8 @@
       return;
     }
 
-    if (f.phase === 'brawl') {
-      const cx = 640;
-      const cy = 380;
-      // The fighters poke out of the dust cloud.
-      const j = (k) => Math.sin(T * 23 + k * 2.1) * 16;
-      bigFigure(ctx, A, m, cx - 96 + j(1), cy + 150 + j(2) * 0.5, 3.4, 1, 'punch', Math.sin(T * 17) * 0.25, Math.sin(T * 26) > 0);
-      bigFigure(ctx, D, m, cx + 96 + j(3), cy + 150 + j(4) * 0.5, 3.4, -1, 'punch', Math.sin(T * 19 + 1) * 0.25, Math.sin(T * 26 + 2) > 0);
-      const blobs = [];
-      for (let i = 0; i < 13; i++) {
-        const a = (i / 13) * TAU + Math.sin(T * 3 + i) * 0.3;
-        const rad = 62 + Math.sin(T * 9 + i * 1.7) * 14;
-        blobs.push([cx + Math.cos(a) * rad * 1.45, cy + 30 + Math.sin(a) * rad * 0.8, 56 + Math.sin(T * 11 + i) * 10]);
-      }
-      blobs.push([cx, cy + 30, 96]);
-      ctx.fillStyle = '#23232b';
-      for (const b of blobs) {
-        ctx.beginPath();
-        ctx.arc(b[0], b[1], b[2] + 5, 0, TAU);
-        ctx.fill();
-      }
-      ctx.fillStyle = '#ece5d3';
-      for (const b of blobs) {
-        ctx.beginPath();
-        ctx.arc(b[0], b[1], b[2], 0, TAU);
-        ctx.fill();
-      }
-      ctx.fillStyle = '#d6cdb6';
-      for (let i = 0; i < 6; i++) {
-        const b = blobs[i * 2];
-        ctx.beginPath();
-        ctx.arc(b[0] + 8, b[1] + 12, b[2] * 0.55, 0, TAU);
-        ctx.fill();
-      }
-      // Fists and boots flying out of the cloud.
-      for (let k = 0; k < 6; k++) {
-        const cyc = T * 3.1 + k * 0.37;
-        const ph = cyc % 1;
-        if (ph > 0.6) continue;
-        const seed = Math.floor(cyc) * 7.13 + k * 3.7;
-        const a = (Math.sin(seed) * 0.5 + 0.5) * TAU;
-        const ext = Math.sin((ph / 0.6) * Math.PI) * 95;
-        const bx = cx + Math.cos(a) * (120 + ext) * 1.3;
-        const by = cy + 30 + Math.sin(a) * (80 + ext * 0.7);
-        const who = k % 2 ? A : D;
-        ctx.strokeStyle = '#23232b';
-        ctx.lineWidth = 22;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(a) * 120, cy + 30 + Math.sin(a) * 70);
-        ctx.lineTo(bx, by);
-        ctx.stroke();
-        ctx.strokeStyle = k % 3 === 0 ? m.teams[who.team].def.socks : FS.SKIN[who.look.skin];
-        ctx.lineWidth = 15;
-        ctx.stroke();
-        ctx.lineCap = 'butt';
-        ctx.fillStyle = k % 3 === 0 ? '#16161a' : FS.SKIN[who.look.skin];
-        ctx.strokeStyle = '#23232b';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(bx, by, 17, 0, TAU);
-        ctx.fill();
-        ctx.stroke();
-      }
-      for (let i = 0; i < 5; i++) {
-        const a = T * 2.4 + (i * TAU) / 5;
-        txt(ctx, '★', cx + Math.cos(a) * 250, cy + 20 + Math.sin(a) * 120, 34, '#ffe94a');
-      }
-      for (const p of f.pops) {
-        const k = p.t / 0.55;
-        const sc = FS.easeOutBack(Math.min(1, k / 0.3));
-        ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rot);
-        ctx.scale(sc, sc);
-        burst(ctx, 0, 0, 78, p.c, '#111111');
-        txt(ctx, p.txt, 0, 2, 38, '#d4202a', { italic: true, stroke: '#ffffff', lw: 5 });
-        ctx.restore();
-        ctx.globalAlpha = 1;
-      }
-      nameTag(A, ta, 40, 'left');
-      nameTag(D, td, 1240, 'right');
-      txt(ctx, 'LOSER SITS ' + FS.Match.BIN_TIME + 's  ·  WINNER GETS A YELLOW', 640, 30, 22, '#ffffff', { stroke: false });
-      tugBar(ctx, f, ta, td, 622);
-      const bx = 340;
-      const bw = 600;
-      mashHint(ctx, m, A, 170, 640, f.mash[0] > 0.5);
-      mashHint(ctx, m, D, 1110, 640, f.mash[1] > 0.5);
-      const left = clamp(1 - f.t / 3.4, 0, 1);
-      ctx.fillStyle = 'rgba(255,255,255,0.25)';
-      ctx.fillRect(bx, 682, bw, 6);
-      ctx.fillStyle = '#ffe600';
-      ctx.fillRect(bx, 682, bw * left, 6);
-      emoji(ctx, '🥊', 640, 86, 46);
-      return;
-    }
-
     // Outro: winner, flying loser, card.
-    const redAt = f.kind && f.kind !== 'mash' ? 0.6 : 1; // the duel's ending is shorter
+    const redAt = 0.6;
     const w = f.winner;
     const l = f.loser;
     const wd = m.teams[w.team].def;

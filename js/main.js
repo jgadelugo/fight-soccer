@@ -98,7 +98,7 @@
   const isGuest = () => App.cfg.mode === 2 && N.role === 'guest';
   function rowOk(i) {
     const c = App.cfg;
-    if (c.mode === 2) return N.role === 'guest' ? i === 3 : i !== 0 && i !== 4 && i !== 6;
+    if (c.mode === 2) return N.role === 'guest' ? i === 3 : i !== 0 && i !== 4;
     return !(i === 4 && c.mode === 1);
   }
   function moveRow(d) {
@@ -211,6 +211,7 @@
     c.t1 = int(o.t1, FS.TEAMS.length, c.t1);
     c.t2 = int(o.t2, FS.TEAMS.length, c.t2);
     c.len = int(o.len, UI.LENS.length, c.len);
+    c.fight = int(o.fight, UI.FIGHTS.length, c.fight);
   }
 
   // Messages and events from the other player.
@@ -246,6 +247,9 @@
           N.apply(App.match, msg);
           App.paused = !!(msg.fl & 8);
         }
+        break;
+      case 'h': // the other player's tap in a fight
+        if (N.role === 'host' && App.state === 'match' && App.match.net) App.match.netTap(msg.x, msg.at, msg.mv);
         break;
       case 'pause':
         if (N.role === 'host') App.togglePause();
@@ -413,6 +417,7 @@
         const m = App.match;
         if (M.pause) App.togglePause();
         if (App.paused) {
+          if (!isGuest()) m.duelRestart();
           if (M.quit) App.toTitle();
           break;
         }
@@ -423,6 +428,7 @@
         if (m.net && N.role === 'guest') {
           N.mirror(m, dt); // the host runs the match; this device only draws it
         } else if (m.net && N.stalled) {
+          m.duelRestart();
           break; // the connection is in trouble: the match waits on both devices
         } else {
           N.rec = !!m.net;
@@ -459,7 +465,7 @@
       bl.toggle('play', want === 'match play');
       cls = want;
     }
-    const fk = want && App.match.fight ? App.match.fight.kind || 'mash' : '';
+    const fk = want && App.match.fight ? App.match.fight.kind : '';
     if (fk !== fightCls) {
       document.body.classList.toggle('fight', fk !== '');
       document.body.classList.toggle('moves', fk === 'moves');

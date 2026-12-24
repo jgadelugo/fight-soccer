@@ -72,7 +72,7 @@ Without the ball the same button is a flip jump: it hops slide tackles and sets 
   - *Timing*: any action key, just hit the gold.
   - *Block & Dodge*: your press also picks a move. Block beats punch, dodge beats block, punch beats dodge. PUNCH punches, PASS blocks, SHOOT dodges. CPU fighters have a favourite move.
   - Both come with *easy zones*, which are wider.
-  - Online matches still use the older fight, where you tap as fast as you can.
+  - Online, the host picks. Each player's taps are timed on their own device, so a slow connection does not make you miss.
 - **Sin bin.** The loser sits out 15 seconds and his team plays a man down.
 - **Cards.** The winner gets a yellow. A second yellow is a red: 25 seconds in the bin for him too.
 - **Cage.** Walls are in play. No throw-ins, no corners, no offside.
