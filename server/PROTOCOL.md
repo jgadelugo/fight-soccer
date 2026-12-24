@@ -2,7 +2,7 @@
 
 A small Node program on one PC runs the match. Every person plays on their own phone or computer, in the browser, and gets the game from that same program. No player is the host.
 
-Up to 8 people in the room, up to 3 playing on each team, everyone else watches. One room for each running program.
+Up to 8 people in a game, up to 3 playing on each team, everyone else watches. Up to three games at once, each with its own code (`server/rooms.js`, the front door); each game is a `Room` (`server/room.js`) that knows nothing of the others.
 
 Nothing to install: only Node, no packages. The WebSocket code is our own (`server/ws.js`), small and strict on purpose.
 
@@ -56,7 +56,7 @@ The same snapshots as the two-player mode, with:
 
 ## HTTP
 
-`GET /` and the game's own files, from a fixed list of folders: `index.html`, `manifest.webmanifest`, `icons/`, `js/`. Anything else is 404. `index.html` is served with `<body data-room="1">` so the page knows it came from a family server and offers the family room instead of PeerJS. The link people get is `http://<address>:4747/#<code>`; the part after `#` never reaches a log.
+`GET /` and the game's own files, from a fixed list of folders: `index.html`, `manifest.webmanifest`, `icons/`, `js/`. Anything else is 404. `index.html` is served with `<body data-room="1">` so the page knows it came from a family server and offers the family room instead of PeerJS. The link people share is `http://<address>:4747/#<code>`; the part after `#` never reaches a log, and the page takes it out of the address.
 
 ## WebSocket: `/ws`, JSON text, one object a message
 
@@ -66,7 +66,8 @@ The same snapshots as the two-player mode, with:
 
 | Message | When |
 | --- | --- |
-| `{t:'join', v, code, name, key}` | First message. `v`: `FS.ROOM_V`. `code`: 10 digits. `key`: what `hi` gave last time, or `''`: brings a person back to their own seat |
+| `{t:'new', v, name}` | First message: start a game. `v`: `FS.ROOM_V` |
+| `{t:'join', v, code, name, key, back}` | First message: join one. `code`: 6 letters and numbers. `key`: what `hi` gave last time, or `''`: brings a person back to their own seat. `back`: the page is coming back by itself, on the key alone; never counted as a wrong code |
 | `{t:'name', name}` | Rename, lobby only |
 | `{t:'team', team}` | 0, 1, or -1 to watch. Not during a match or draft |
 | `{t:'set', k, v}` | Captain: one setup choice. `k` is one of `venue t1 t2 diff len fight stars items replay end` |
@@ -85,8 +86,8 @@ The same snapshots as the two-player mode, with:
 
 | Message | Meaning |
 | --- | --- |
-| `{t:'hi', id, key}` | Joined. `key` is secret: keep it in `localStorage`, never show it |
-| `{t:'no', why}` | `code`, `slow` (too many wrong codes, wait a minute), `full`, `version`. Then the socket closes; do not retry by itself except for `slow` |
+| `{t:'hi', id, key, code}` | Joined. `code`: the game's. `key` is secret: keep it in `localStorage`, never show it |
+| `{t:'no', why}` | `code`, `slow` (too many wrong codes, wait a minute), `gone` (the answer to `back`: that game is over), `full`, `busy` (all the games are taken), `many` (this address has started enough), `version`. Then the socket closes; do not retry by itself except for `slow` |
 | `{t:'room', st, cap, paused, c, p}` | The whole lobby, on every change. `st`: `lobby`, `draft`, `match`, `result`. `cap`: the captain's id. `c`: the setup, same fields as `App.cfg`. `p`: `[{id, name, team, col, on}]` |
 | `{t:'start', c, seats, you, seeds, squads}` | A match begins, or you came back to one. `seats`: `[{id, team, name, col}]`. `you`: your seat index or -1. `squads` only after a draft |
 | `{t:'s', ...}` | Snapshot, 30 a second |
@@ -95,9 +96,10 @@ The same snapshots as the two-player mode, with:
 
 ### Behaviour
 
+- **Games:** two for each address, and five starts in a row, then one a minute. When all are taken, one that has been empty for a minute makes way for a new one.
 - **Captain:** the first person in. If they are gone for 10 seconds, the next connected person.
 - **Going quiet:** 1.5 seconds of silence, `away`, or a closed socket makes the seat `away`; the match never waits. The seat is kept until the match ends; coming back (same key) takes it over again at once.
-- **Nobody connected:** the match pauses. After 5 minutes the room goes back to an empty lobby.
+- **Nobody connected:** the match pauses. After 10 minutes the game is over and its code is worth nothing; after 1 minute if everybody left on purpose.
 - **Slow phone:** if a socket has a backlog, it skips snapshots until it clears; the others are not affected.
 - **Late arrivals** watch until the next match.
 - **A lost line between matches** keeps its place on the team for 10 seconds. After that somebody who is here can have it; if nobody does, it is theirs again when they are back or at kick-off.

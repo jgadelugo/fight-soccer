@@ -10,6 +10,7 @@ const crypto = require('crypto');
 const { spawn } = require('child_process');
 const { createServer, args, addresses, caller } = require('../server/server');
 const { Room } = require('../server/room');
+const { Rooms, LETTERS } = require('../server/rooms');
 const { cleanName } = require('../server/msg');
 const sim = require('../server/sim');
 
@@ -237,7 +238,7 @@ function small() {
   ok([...cleanName('ABCDEFGHIJKLMNOP')].length === 12, 'long name not cut');
   ok(cleanName('\u200d\u200d') === '' && cleanName('\n\t ') === '', 'invisible name kept');
   ok(cleanName('e' + '\u0301'.repeat(100)).length <= 3, 'stacked accents kept');
-  ok(args(['--lan', '--port', '5000', '--new-code']).port === 5000 && !args(['--port', 'x']) && !args(['--evil']) && !args([]).lan, 'arguments');
+  ok(args(['--lan', '--port', '5000', '--cloud']).port === 5000 && !args(['--port', 'x']) && !args(['--evil']) && !args([]).lan, 'arguments');
   const list = addresses({
     'vEthernet (WSL)': [{ address: '172.20.0.1', family: 'IPv4', internal: false }],
     'Ethernet': [{ address: '10.0.0.5', family: 'IPv4', internal: false }],
@@ -469,19 +470,14 @@ async function cloud() {
   ok((await page('198.51.100.8')) === 200, 'cloud: one address asking a lot shut out another');
   ok(room.st === 'lobby', 'cloud: room upset');
   await app.close();
-  // The program itself: it wants the code from outside and never prints it.
-  const run = (env) => new Promise((done) => {
-    const p = spawn(process.execPath, ['server/server.js', '--cloud', '--port', String(port)], { cwd: path.join(__dirname, '..'), env: Object.assign({}, process.env, env) });
-    let out = '';
-    p.stdout.on('data', (d) => (out += d));
-    p.stderr.on('data', (d) => (out += d));
-    p.on('exit', (code) => done({ code, out }));
-    setTimeout(() => p.kill(), 1500);
-  });
-  const none = await run({ ROOM_CODE: '' });
-  ok(none.code === 2 && /ROOM_CODE/.test(none.out), 'cloud: started without a code');
-  const good = await run({ ROOM_CODE: CODE });
-  ok(/In the cloud/.test(good.out) && !good.out.includes(CODE), 'cloud: did not start, or printed the code: ' + good.out);
+  // The program itself needs nothing from outside.
+  const p = spawn(process.execPath, ['server/server.js', '--cloud', '--port', String(port)], { cwd: path.join(__dirname, '..') });
+  let out = '';
+  p.stdout.on('data', (d) => (out += d));
+  p.stderr.on('data', (d) => (out += d));
+  await until(() => /Ctrl\+C/.test(out), 'cloud: the program starts');
+  ok(/In the cloud/.test(out), 'cloud: ' + out);
+  p.kill();
 }
 
 async function codes() {
@@ -510,10 +506,10 @@ async function codes() {
   // Somebody with a key still gets in, whatever the limit.
   family.close();
   await sleep(100);
-  const back = await new Phone(port, { ip: guesser }).join('FAMILY', family.key, '000000');
+  const back = await new Phone(port, { ip: guesser }).join('FAMILY', family.key);
   ok(back.id === family.id, 'a key holder was kept out by the limit');
   back.close();
-  room.step(61);
+  app.rooms.step(61);
   ok(await no(freshIp(), CODE) === 'in', 'still locked a minute later');
   await app.close();
 }
@@ -630,7 +626,7 @@ function alone() {
     all[0].say({ t: 'pause' });
     ok(r.paused && !seat.ctrl.charging && !seat.inp.shoot, 'pausing left a shot wound up');
   }
-  // Who came and went is noted; wrong codes once a minute, however many.
+  // Who came and went is noted; wrong codes are the front door's to report.
   {
     const notes = [];
     const r = new Room({ code: CODE, log: (s) => logs.push(s), note: (s) => notes.push(s) });
@@ -638,7 +634,7 @@ function alone() {
     a.say({ t: 'bye' });
     for (let i = 0; i < 9; i++) fake(r, 'BAD', '', false, '0000000000');
     for (let i = 0; i < 130; i++) r.step(0.5);
-    ok(notes.length === 3 && /^ANA joined from/.test(notes[0]) && notes[1] === 'ANA left' && /^WRONG ROOM CODES: 9 in a minute/.test(notes[2]), 'notes: ' + notes.join(' | '));
+    ok(notes.length === 2 && /^ANA joined from/.test(notes[0]) && notes[1] === 'ANA left', 'notes: ' + notes.join(' | '));
     ok(!notes.join().includes(CODE), 'the room code is in the log');
   }
   // A crowd at the door pushes out its own, not the one family phone waiting there.
@@ -781,6 +777,97 @@ function places() {
   // In a match nobody loses a place.
   run(room, 20, live.filter((c) => c !== late));
   ok(team(late) === two, 'a place was lost during a match');
+}
+
+// Several games at once: starting, joining, coming back, limits, and closing.
+function games() {
+  const notes = [];
+  const door = new Rooms({ log: (x) => notes.push('ERR ' + x), note: (x) => notes.push(x) });
+  const knock = (msg, addr) => {
+    const c = {
+      addr: addr || freshIp(), home: false, out: [], code: null,
+      send(t) { this.out.push(JSON.parse(t)); },
+      backlog: () => 0,
+      close(k) { this.code = k; setImmediate(() => door.closed(this)); },
+      say(m) { door.message(this, JSON.stringify(m)); },
+      last(t) { return this.out.filter((m) => m.t === t).pop(); },
+    };
+    door.open(c);
+    c.say(Object.assign({ v: FS.ROOM_V, name: 'X', key: '' }, msg));
+    c.hi = c.last('hi');
+    c.why = c.last('no') ? c.last('no').why : '';
+    return c;
+  };
+  const go = (secs, live = []) => {
+    for (let t = 0; t < secs; t += 0.25) {
+      for (const c of live) c.say({ t: 'k' });
+      door.step(0.25);
+    }
+  };
+  const a = knock({ t: 'new', name: 'ANA' }, 'home');
+  ok(a.hi && a.hi.code.length === 6 && [...a.hi.code].every((c) => LETTERS.includes(c)), 'no code for a new game: ' + JSON.stringify(a.hi));
+  const b = knock({ t: 'join', code: a.hi.code, name: 'BOB' });
+  ok(b.hi && b.hi.code === a.hi.code && b.last('room').p.length === 2 && b.last('room').cap === a.hi.id, 'the code does not lead to the game');
+  const c = knock({ t: 'new', name: 'CARMEN' });
+  ok(c.hi.code !== a.hi.code && c.last('room').p.length === 1 && a.last('room').p.length === 2, 'two games mixed up');
+  a.say({ t: 'go' });
+  go(1, [a, b, c]);
+  ok(a.last('s') && b.last('s') && !c.last('s') && c.last('room').st === 'lobby', 'one game\'s match reached the other');
+  // At most three, and two from one address.
+  const d = knock({ t: 'new' }, 'home');
+  ok(d.hi && knock({ t: 'new' }, 'home').why === 'many', 'a third game from one address');
+  ok(knock({ t: 'new' }).why === 'busy' && door.rooms.size === 3, 'a fourth game');
+  // Coming back by itself is never a guess, and says nothing about codes.
+  const lost = 'neighbours';
+  for (let i = 0; i < 8; i++) ok(knock({ t: 'join', code: 'CCCCCC', key: 'k'.repeat(32), back: true }, lost).why === 'gone', 'back to a game that is over');
+  ok(knock({ t: 'join', code: a.hi.code, key: 'k'.repeat(32), back: true }, lost).why === 'gone', 'back with a made-up key says the code is right');
+  ok(knock({ t: 'join', code: a.hi.code }, lost).hi, 'phones coming back locked their own home out');
+  const again = knock({ t: 'join', code: a.hi.code, key: b.hi.key, back: true });
+  ok(again.hi && again.hi.id === b.hi.id && b.code === 4001, 'not the same seat on coming back');
+  ok(!knock({ t: 'join', code: c.hi.code, key: b.hi.key, back: true }).hi, 'the key of one game opens another');
+  // Guessing is counted across all the games.
+  for (let i = 0; i < 5; i++) ok(knock({ t: 'join', code: 'DDDDD' + LETTERS[i] }, 'thief').why === 'code', 'wrong code ' + i);
+  ok(knock({ t: 'join', code: a.hi.code }, 'thief').why === 'slow', 'no limit on guessing');
+  ok(knock({ t: 'i', d: [0, 0, 0, 0, null] }).code === 1008 && knock({ t: 'join', code: a.hi.code, v: 2 }).why === 'version' && knock({ t: 'new', v: 2 }).why === 'version', 'door open to anything');
+  // Everybody leaves on purpose: a minute. A game nobody is in makes way sooner than that when all are taken.
+  const live = [a, again, c];
+  d.say({ t: 'bye' });
+  go(50, live);
+  ok(door.rooms.size === 3, 'closed at once, before a friend could join');
+  go(12, live);
+  ok(door.rooms.size === 2 && door.rooms.has(a.hi.code) && door.rooms.has(c.hi.code), 'the game everybody left is still there');
+  ok(notes.some((x) => /^WRONG CODES: 6 in a minute, from 1 address: thief/.test(x)), 'guesses not reported: ' + notes.join(' | '));
+  const e = knock({ t: 'new' });
+  door.closed(e); // the line is gone: out of the page to send the code to somebody
+  go(300, live);
+  ok(knock({ t: 'join', code: e.hi.code, key: e.hi.key, back: true }).hi, 'the starter could not come back after five minutes');
+  const f = knock({ t: 'new' });
+  ok(f.why === 'busy', 'a game with somebody in it made way');
+  door.closed([...door.at.keys()].pop());
+  go(62, live);
+  const g = knock({ t: 'new' });
+  ok(g.hi && !door.rooms.has(e.hi.code), 'an empty game did not make way');
+  // One address cannot keep starting games.
+  door.closed(g);
+  go(700, live);
+  ok(door.rooms.size === 2, 'an empty game stayed');
+  let n = 0;
+  for (let i = 0; i < 12; i++) {
+    const h = knock({ t: 'new' }, 'pest');
+    if (!h.hi) continue;
+    n++;
+    h.say({ t: 'bye' });
+    door.end(door.rooms.get(h.hi.code));
+  }
+  ok(n === 5, 'one address started ' + n + ' games in a row');
+  ok(door.quiet === 0, 'quiet with games on');
+  a.say({ t: 'bye' });
+  again.say({ t: 'bye' });
+  c.say({ t: 'bye' });
+  go(800);
+  ok(!door.rooms.size && door.quiet > 60, 'not quiet when everybody has gone: ' + door.rooms.size + ', ' + door.quiet);
+  const said = notes.join('\n');
+  ok(!said.includes('ERR') && ![a, c, d, e, g].some((x) => said.includes(x.hi.code)), 'an error, or a code in the log');
 }
 
 async function match() {
@@ -926,22 +1013,17 @@ const freePort = () => new Promise((r) => {
 });
 
 async function program(children) {
-  const file = path.join(__dirname, '..', 'server', 'room.json');
-  const had = fs.existsSync(file);
   const port = await freePort();
   const one = child(['server/server.js', '--port', String(port)]);
   children.push(one);
   await until(() => one.text.includes('Ctrl+C'), 'server start', 10000);
-  const link = new RegExp('http://127\\.0\\.0\\.1:' + port + '/#(\\d{10})').exec(one.text);
-  ok(link && link[1] === JSON.parse(fs.readFileSync(file, 'utf8')).code, 'link with the saved code');
-  ok(link && one.text.split(link[1]).length === 2, 'code printed more than once');
+  ok(one.text.includes('http://127.0.0.1:' + port + '/\n') || one.text.includes('http://127.0.0.1:' + port + '/\r'), 'no address shown: ' + one.text);
   ok(status(await get(port, '/')) === 200, 'program does not serve');
   const two = child(['server/server.js', '--port', String(port)]);
   children.push(two);
   await until(() => two.exitCode !== null, 'second server', 10000);
   ok(two.exitCode === 1 && two.text.includes('already in use'), 'port taken message');
   one.kill();
-  if (!had) fs.rmSync(file, { force: true });
 }
 
 // The server in its own process, so its share of the processor can be measured.
@@ -999,7 +1081,7 @@ async function main() {
   // Every part has its own server, so parts can run side by side:
   //   node tools/roomcheck.js match      (one or more names; none runs them all)
   const only = process.argv.slice(2);
-  const parts = [['lists', lists], ['small parts', small], ['web', web], ['room alone', alone], ['places', places], ['hostile sockets', hostile], ['crowd', crowd], ['cloud', cloud], ['codes', codes], ['match', match], ['program', program], ['load', load]];
+  const parts = [['lists', lists], ['small parts', small], ['web', web], ['room alone', alone], ['places', places], ['games', games], ['hostile sockets', hostile], ['crowd', crowd], ['cloud', cloud], ['codes', codes], ['match', match], ['program', program], ['load', load]];
   try {
     if (only.some((n) => !parts.some((p) => p[0] === n))) throw new Error('no such part');
     for (const [name, fn] of parts) {

@@ -78,7 +78,7 @@ One PC runs the match and everyone plays on their own phone or computer, up to t
 
 **On the PC:** double-click `play-server.cmd` and leave its window open. It needs [Node.js](https://nodejs.org), and nothing else. Keep the PC awake and, if it is a laptop, plugged in.
 
-**On each phone, on the same Wi-Fi:** open the link the window shows (the part after `#` is the room code, and it stays the same every time). Type a name, hold the phone sideways and pick a team. The first person in is the captain, who chooses the street and rules and kicks off.
+**On each phone, on the same Wi-Fi:** open the address the window shows and tap **PLAY TOGETHER**. One person taps **START NEW GAME**, types a name and gets a code of six letters and numbers. The others tap **JOIN GAME** and type it, or open the link that **SHARE LINK** sends. Hold the phone sideways and pick a team. The first person in is the captain, who chooses the street and rules and kicks off.
 
 - **Your player** has your colour and says YOU. You never lose him to a team-mate, and you cannot take theirs.
 - **SWITCH** moves you to a free computer player. With three people on a team there is none, so the button says **CALL**: it shows PASS! over your head, and your keeper throws to you when he can.
@@ -88,18 +88,17 @@ One PC runs the match and everyone plays on their own phone or computer, up to t
 - **People seven and eight** watch, and can take a place between matches.
 - A team with nobody on it is played by the computer.
 
-Close the window to stop. For a new room code, run `node server/server.js --lan --new-code`.
+Close the window to stop. A code is worth nothing once everybody has left the game.
 
-**Family in other homes:** the PC needs a public address, for example with [Tailscale Funnel](https://tailscale.com/kb/1223/funnel): with the server running, `tailscale funnel --https=10000 4747` gives an `https://` address ending in `:10000`. (Without `--https` it uses port 443, which gets in the way if Tailscale already serves something else there; `tailscale serve status` shows what is in use.) Add the same `/#code` to the end of it. Anyone with the full link can join, so share it only with family, and stop the funnel when you are done. This has not been tried with this game yet.
+**Family in other homes:** the PC needs a public address, for example with [Tailscale Funnel](https://tailscale.com/kb/1223/funnel): with the server running, `tailscale funnel --https=10000 4747` gives an `https://` address ending in `:10000`. (Without `--https` it uses port 443, which gets in the way if Tailscale already serves something else there; `tailscale serve status` shows what is in use.) Anyone who finds the address can start a game of their own there, but needs your code to get into yours. Stop the funnel when you are done. This has not been tried with this game yet.
 
-**On a rented server** the PC does not need to be on at all. `Dockerfile` and `fly.toml` are for [Fly.io](https://fly.io), where the smallest machine costs about $2 a month if it runs all the time; it sleeps when nobody is connected. With the `fly` program installed and signed in, and a name of your own in place of `NAME`:
+**On a rented server** the PC does not need to be on at all. `Dockerfile` and `fly.toml` are for [Fly.io](https://fly.io), where the smallest machine costs about $2 a month if it runs all the time; it sleeps when nobody has a game on. With the `fly` program installed and signed in, and a name of your own in place of `NAME`:
 
 1. `fly apps create NAME`
-2. `fly secrets set ROOM_CODE=(ten digits) --stage --app NAME`. The code is kept there and never printed.
-3. `fly deploy --remote-only --ha=false --app NAME`, run in this folder. Run it again to update the game.
-4. The family link is `https://NAME.fly.dev/#(the ten digits)`. On an iPhone, open it in Safari before **Add to Home Screen**, and the icon keeps the code.
+2. `fly deploy --remote-only --ha=false --app NAME`, run in this folder. Run it again to update the game.
+3. The game is at `https://NAME.fly.dev`. On a phone, **Share → Add to Home Screen** gives it an icon.
 
-`fly apps destroy NAME` ends it and its costs. `fly logs --app NAME` shows who joined and any wrong room codes. There is no hard limit on spending there, so set a spend alert on the billing page.
+`fly apps destroy NAME` ends it and its costs. `fly logs --app NAME` shows who joined and any wrong codes. There is no hard limit on spending there, so set a spend alert on the billing page.
 
 How the server and the phones talk is in `server/PROTOCOL.md`.
 
@@ -242,7 +241,7 @@ js/ending.js      the half-time break, and tied matches: extra time and the shoo
 js/replay.js      instant replay: records the last few seconds, plays a goal back
 js/ui.js          title, setup, pause, full-time screens
 js/main.js        screen flow and the game loop
-server/           the family server: `server.js` starts it, `room.js` is the lobby and match
+server/           the family server: `server.js` starts it, `rooms.js` starts and finds games, `room.js` is one game's lobby and match
 play-server.cmd   double-click to start the family server
 tools/smoke.js    plays CPU-vs-CPU matches with no browser, as a sanity check
 tools/keepercheck.js  keeper throws: how often they are stolen, and that you can aim them

@@ -1,6 +1,6 @@
 'use strict';
-// Fight Soccer — the screens of the family room: the join form, the lobby, the
-// setup choices and what is drawn over a family match. js/room.js talks to the PC.
+// Fight Soccer — the screens of the family room: START and JOIN with their form, the lobby, the
+// setup choices and what is drawn over a family match. js/room.js talks to the server.
 // Thumb targets are at least 92 units high: 48 CSS px on a 667x375 phone.
 (function () {
   const FS = window.FS;
@@ -13,12 +13,19 @@
   const Lobby = (FS.Lobby = {
     page: 'lobby', // lobby | setup | items
     renaming: false,
+    ask: '', // which form is up before we are in a game: '', 'start', 'join' or 'name'
   });
 
   // ---------------------------------------------------------------- buttons
   // Buttons are listed as they are drawn, and a tap looks through the list.
   let buttons = [];
-  Lobby.begin = () => (buttons = []);
+  let shareAt = null; // where SHARE is drawn: it needs a real click, see Lobby.click
+  let shareDown = false; // the finger went down on it too
+  let copied = 0;
+  Lobby.begin = () => {
+    buttons = [];
+    shareAt = null;
+  };
   function button(ctx, x, y, w, h, label, fill, fg, size, run, note) {
     ctx.fillStyle = 'rgba(0,0,0,0.5)';
     rr(ctx, x + 3, y + 5, w, h, 14);
@@ -29,11 +36,13 @@
     ctx.strokeStyle = '#111111';
     ctx.lineWidth = 4;
     ctx.stroke();
-    txt(ctx, label, x + w / 2, y + h / 2 + (note ? -12 : 1), size, fg, { italic: true, stroke: false });
-    if (note) txt(ctx, note, x + w / 2, y + h / 2 + 24, 20, fg, { stroke: false, font: SANS });
+    txt(ctx, label, x + w / 2, y + h / 2 + (note ? -size * 0.42 : 1), size, fg, { italic: true, stroke: false });
+    if (note) txt(ctx, note, x + w / 2, y + h / 2 + (h > 130 ? 38 : 24), h > 130 ? 24 : 20, fg, { stroke: false, font: SANS });
     if (run) buttons.push({ x, y, w, h, run });
   }
+  const onShare = (x, y) => !!shareAt && x >= shareAt.x && x <= shareAt.x + shareAt.w && y >= shareAt.y && y <= shareAt.y + shareAt.h;
   Lobby.tap = function (x, y) {
+    shareDown = onShare(x, y);
     const b = buttons.find((q) => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h);
     if (!b) return false;
     buttons = []; // one tap, one action, even before the next frame is drawn
@@ -61,10 +70,13 @@
   // A real form, so that a phone brings up its keyboard. It sits at the top of
   // the screen, clear of that keyboard.
   const WHY = {
-    code: 'That code is not right. It is the 10 numbers at the end of the family link.',
-    full: 'The room is full. Try again when somebody leaves.',
-    version: 'This page is out of date. Reload it, then join again.',
-    elsewhere: 'You are playing in another tab or window now. JOIN to bring it back here.',
+    code: 'No game has that code. Check it with whoever started the game.',
+    gone: 'That game is over. Start a new one, or join with a new code.',
+    full: 'That game is full. Try again when somebody leaves.',
+    busy: 'All the games are taken right now. Try again in a few minutes.',
+    many: 'You started a few games just now. Wait a minute, or join one of them.',
+    version: 'This page is out of date. Reload it, then try again.',
+    elsewhere: 'You are playing in another tab or window now.',
   };
   let form = null;
   let shownAt = 0;
@@ -77,7 +89,7 @@
       '<div class="jt"></div>' +
       '<div class="jr">' +
       '<label class="jn">YOUR NAME<input id="jName" maxlength="12" enterkeyhint="next" autocapitalize="characters" spellcheck="false"></label>' +
-      '<label class="jc">CODE<input id="jCode" maxlength="200" inputmode="numeric" enterkeyhint="go" spellcheck="false"></label>' +
+      '<label class="jc">CODE<input id="jCode" maxlength="400" enterkeyhint="go" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"></label>' +
       '<button class="go" type="submit"></button>' +
       '<button class="no" type="button"></button>' +
       '</div>' +
@@ -99,13 +111,11 @@
       if (performance.now() - shownAt > 400) cancel();
     });
     form.querySelector('#jCode').addEventListener('input', (e) => {
-      // typed or pasted spaces and dashes go; the caret stays after the same digit
+      // typed or pasted spaces and dashes go; the caret stays after the same letter
       const el = e.target;
-      // the whole link pasted: only what is after the #
-      if (el.value.includes('#')) el.value = el.value.slice(el.value.lastIndexOf('#') + 1);
-      const at = Math.min(10, el.value.slice(0, el.selectionStart).replace(/\D/g, '').length);
-      el.value = Room.spaced(el.value.replace(/\D/g, '').slice(0, 10));
-      const pos = at + (at > 6 ? 2 : at > 3 ? 1 : 0);
+      const at = Room.clean(el.value.slice(0, el.selectionStart)).length;
+      el.value = Room.spaced(Room.clean(el.value));
+      const pos = at + (at > 3 ? 1 : 0);
       el.setSelectionRange(pos, pos);
     });
   }
@@ -114,19 +124,26 @@
   }
   function submit() {
     const name = form.querySelector('#jName').value.trim().slice(0, 12);
-    const code = form.querySelector('#jCode').value.replace(/\D/g, '');
+    const code = Room.clean(form.querySelector('#jCode').value);
     if (!name) return note('Type your name first.');
-    if (Lobby.renaming) {
+    if (Lobby.renaming || Lobby.ask === 'name') {
       Room.name = name;
       Room.save();
-      Room.send({ t: 'name', name });
+      if (Lobby.renaming) Room.send({ t: 'name', name });
       Lobby.renaming = false;
+      Lobby.ask = '';
+      asked = true;
     } else {
-      if (!/^\d{10}$/.test(code)) return note('The code is the 10 numbers at the end of the family link.');
+      const start = Lobby.ask === 'start';
+      if (!start && code.length < 6) return note('The code is 6 letters and numbers. Whoever started the game has it.');
+      if (!start && !Room.isCode(code)) return note(WHY.code);
       Room.name = name;
-      Room.code = code;
+      if (!start) {
+        Room.in = false; // typed: not coming back by itself
+        Room.code = code;
+      }
       FS.Audio.sfx('ok');
-      Room.join();
+      Room.join(start);
       Lobby.sync(); // now, or a very quick 'no' would leave the form as it was
     }
     if (document.activeElement) document.activeElement.blur();
@@ -135,11 +152,39 @@
     FS.Audio.sfx('back');
     if (document.activeElement) document.activeElement.blur();
     if (Lobby.renaming) Lobby.renaming = false;
-    else leave();
+    else {
+      Lobby.ask = '';
+      asked = true;
+    }
   }
+  // Not in a game, and not on the way into one.
+  const outside = () => Room.status === 'off' || (Room.status === 'refused' && Room.why !== 'slow');
+  let asked = false; // the reason for a refusal has been read
+  // START and JOIN, before anybody is in a game.
+  function start() {
+    if (!Room.name) return (Lobby.ask = 'start');
+    Room.join(true);
+  }
+  function choosePage(ctx) {
+    button(ctx, 20, 10, 200, 92, '◀ BACK', DARK, '#ffffff', 30, click(leave));
+    txt(ctx, 'PLAY TOGETHER', 640, 150, 80, YELLOW, { italic: true });
+    const why = Room.status === 'refused' && !asked ? WHY[Room.why] || 'The game said no.' : '';
+    txt(ctx, why || 'Up to 8 people, each on their own phone.', 640, 226, 28, why ? '#ff9a8a' : '#ffffff', { stroke: false, font: SANS });
+    button(ctx, 120, 300, 500, 170, 'START NEW GAME', YELLOW, '#111111', 54, click(start), 'you get a code for the others');
+    button(ctx, 660, 300, 500, 170, 'JOIN GAME', '#5cc8ff', '#111111', 54, click(() => (Lobby.ask = 'join')), 'with a code from somebody');
+    // Another tab took the seat: this brings it back here.
+    if (Room.status === 'refused' && Room.why === 'elsewhere') button(ctx, 390, 510, 500, 110, 'PLAY HERE', '#6dfc9a', '#111111', 44, click(() => Room.join()));
+    else if (Room.name) button(ctx, 440, 520, 400, 96, 'YOU ARE ' + short(Room.name, 12), DARK, '#ffffff', 28, click(() => (Lobby.ask = 'name')), 'tap to change');
+  }
+
   function wantForm() {
     if (FS.App.state !== 'room') return '';
-    if (Room.status === 'off' || (Room.status === 'refused' && Room.why !== 'slow')) return 'join';
+    if (outside()) {
+      if (Room.status === 'refused' && Room.why === 'code' && !asked) Lobby.ask = 'join';
+      return Lobby.ask;
+    }
+    asked = false;
+    Lobby.ask = '';
     return Lobby.renaming && Room.status === 'in' ? 'name' : '';
   }
   let kind = '';
@@ -156,16 +201,19 @@
     }
     if (!form) makeForm();
     const rename = want === 'name';
+    const code = want === 'join';
     form.style.display = 'block';
     shownAt = performance.now();
-    form.querySelector('.jt').textContent = rename ? 'CHANGE YOUR NAME' : 'PLAY TOGETHER';
-    form.querySelector('.jc').style.display = rename ? 'none' : '';
-    form.querySelector('.go').textContent = rename ? 'SAVE' : 'JOIN';
+    form.querySelector('.jt').textContent = rename ? 'CHANGE YOUR NAME' : code ? 'JOIN GAME' : 'START NEW GAME';
+    form.querySelector('.jc').style.display = code ? '' : 'none';
+    form.querySelector('.go').textContent = rename ? 'SAVE' : code ? 'JOIN' : 'START';
     form.querySelector('.no').textContent = rename ? 'CANCEL' : 'BACK';
     form.querySelector('#jName').value = Room.name;
-    form.querySelector('#jCode').value = Room.spaced(Room.code);
-    note(!rename && Room.status === 'refused' ? WHY[Room.why] || 'The game said no.' : '');
-    if (!(FS.Touch && FS.Touch.on)) form.querySelector(!Room.name || rename ? '#jName' : '#jCode').focus();
+    // Yesterday's code is of no use: only one from a link, or one just refused.
+    const refused = Room.status === 'refused' && Room.why === 'code' && !asked;
+    form.querySelector('#jCode').value = Room.spaced(Room.link || refused ? Room.code : '');
+    note(code && refused ? WHY.code : '');
+    if (!(FS.Touch && FS.Touch.on)) form.querySelector(code && Room.name ? '#jCode' : '#jName').focus();
   };
 
   // ---------------------------------------------------------------- setup rows
@@ -303,8 +351,8 @@
     const cap = Room.isCap();
     button(ctx, 20, 10, 200, 92, 'LEAVE', DARK, '#ffffff', 32, click(leave));
     button(ctx, 1060, 10, 200, 92, 'SETUP', '#5cc8ff', '#111111', 32, click(() => (Lobby.page = 'setup')));
-    txt(ctx, 'THE FAMILY ROOM', 640, 40, 46, YELLOW, { italic: true });
-    txt(ctx, 'CODE ' + Room.spaced(Room.code) + '  ·  ' + location.host, 640, 84, 26, '#ffffff', { stroke: false });
+    txt(ctx, 'CODE  ' + Room.spaced(Room.code), 640, 40, 58, YELLOW, { italic: true });
+    txt(ctx, 'Others tap JOIN GAME at ' + location.host, 640, 88, 22, '#ffffff', { stroke: false, font: SANS });
 
     column(ctx, 0, 20);
     column(ctx, 1, 840);
@@ -324,6 +372,11 @@
       txt(ctx, p.name + (mine ? ' (YOU)' : '') + (p.id === d.cap ? ' ★' : '') + (p.on ? '' : ' · away'), 518, y + 1, 26, p.on ? '#ffffff' : 'rgba(255,255,255,0.45)', { stroke: false, align: 'left' });
     });
     if (!watch.length) txt(ctx, 'nobody', 640, 210, 22, 'rgba(255,255,255,0.45)', { stroke: false, font: SANS });
+    if (UI.canShare() && watch.length < 6) {
+      const done = performance.now() - copied < 2000 && copied;
+      button(ctx, 480, 386, 320, 92, done ? 'LINK COPIED' : 'SHARE LINK', '#6dfc9a', '#111111', 36);
+      shareAt = { x: 480, y: 386, w: 320, h: 92 };
+    }
     const watching = !!me && me.team < 0;
     const canWatch = d.st === 'lobby' && !watching;
     button(ctx, 460, 502, 360, 96, watching ? 'YOU WATCH' : 'WATCH', canWatch ? DARK : 'rgba(30,30,44,0.95)', canWatch ? '#ffffff' : 'rgba(255,255,255,0.5)', 36, canWatch ? send({ t: 'team', team: -1 }) : null);
@@ -347,16 +400,16 @@
   // The whole screen while App.state is 'room'.
   Lobby.draw = function (ctx) {
     backdrop(ctx);
-    if (Room.status === 'off' || (Room.status === 'refused' && Room.why !== 'slow')) {
-      txt(ctx, 'PLAY TOGETHER', 640, 400, 80, YELLOW, { italic: true });
-      txt(ctx, 'Type your name, and the 10 numbers at the end of the family link.', 640, 480, 28, '#ffffff', { stroke: false, font: SANS });
+    if (outside()) {
+      if (Lobby.ask) txt(ctx, Lobby.ask === 'join' ? 'Type your name and the code of the game.' : 'Type your name to start.', 640, 460, 34, '#ffffff', { stroke: false, font: SANS });
+      else choosePage(ctx);
       return;
     }
     if (!Room.data || !Room.me()) {
       const slow = Room.status === 'refused';
-      const head = slow ? 'TOO MANY WRONG CODES' : Room.status === 'lost' ? 'LOOKING FOR THE GAME' : 'JOINING';
+      const head = slow ? 'TOO MANY WRONG CODES' : Room.status === 'lost' ? 'LOOKING FOR THE GAME' : Room.fresh ? 'STARTING A GAME' : 'JOINING';
       txt(ctx, head + (slow ? '' : dots()), 640, 270, 60, YELLOW, { italic: true });
-      const line = slow ? 'Trying again in ' + Room.retryIn + ' s.' : Room.status === 'lost' ? 'Check your internet. If a PC runs the game, is it on?' : 'Code ' + Room.spaced(Room.code);
+      const line = slow ? 'Trying again in ' + Room.retryIn + ' s.' : Room.status === 'lost' ? 'Check your internet.' : Room.fresh ? 'This can take a few seconds.' : 'Code ' + Room.spaced(Room.code);
       txt(ctx, line, 640, 350, 30, '#ffffff', { stroke: false, font: SANS });
       button(ctx, 490, 480, 300, 100, 'CANCEL', DARK, '#ffffff', 36, click(leave));
       return;
@@ -365,6 +418,15 @@
     else if (Lobby.page === 'items') itemsPage(ctx);
     else lobbyPage(ctx);
     if (Room.trouble) UI.netNote(ctx, 'CONNECTION TROUBLE');
+  };
+
+  // Sharing needs a real click (a touch only counts once the finger lifts).
+  Lobby.click = function (x, y) {
+    if (!shareDown || !onShare(x, y)) return;
+    shareDown = false;
+    const url = location.origin + '/#' + Room.code;
+    if (navigator.share) navigator.share({ title: 'Fight Soccer', text: 'Play Fight Soccer with us! Code ' + Room.spaced(Room.code), url }).catch(() => {});
+    else navigator.clipboard.writeText(url).then(() => (copied = performance.now()), () => {});
   };
 
   // Keys on the room screens: back a page, or leave; ENTER starts for the captain.

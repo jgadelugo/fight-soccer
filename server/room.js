@@ -36,15 +36,15 @@ const CHANGE = ['name', 'team', 'set', 'crew', 'go', 'lobby', 'pause'];
 const hash = (s) => crypto.createHash('sha256').update(s).digest('hex');
 
 class Room {
-  // o: { code, times, match: more Match options (tests), log(text): errors, note(text): who came and went }
+  // o: { code, gate, times, match: more Match options (tests), log(text): errors, note(text): who came and went }
   constructor(o) {
     this.code = o.code;
     this.times = Object.assign({}, TIMES, o.times);
     this.extra = o.match || null;
     this.log = o.log || ((s) => console.error(s));
     this.note = o.note || (() => {});
-    this.guesses = { n: 0, from: new Set(), t: 0 }; // wrong codes since the last note
-    this.gate = new CodeGate();
+    this.gate = o.gate || new CodeGate();
+    this.quit = false; // the last person here left on purpose
     this.conns = new Map(); // conn -> {opened, heard, sent, tokens, changes, at, who}
     this.people = new Map(); // id -> person, in the order they came
     this.known = new Set(); // hashes of keys given out this run
@@ -166,7 +166,24 @@ class Room {
   }
 
   // ------------------------------------------------------------ people
-  join(conn, msg) {
+  // From the front door (rooms.js), which has read the message. starter: no code asked.
+  enter(conn, msg, starter) {
+    this.open(conn);
+    this.join(conn, msg, starter);
+    this.flush();
+  }
+
+  // Is this the key of somebody who is or was in this game?
+  knows(key) {
+    return !!key && this.known.has(hash(key));
+  }
+
+  // The game is over for everybody.
+  shut() {
+    for (const conn of [...this.conns.keys()]) this.drop(conn, 1001);
+  }
+
+  join(conn, msg, starter) {
     const no = (why) => {
       this.send(conn, JSON.stringify({ t: 'no', why }));
       this.drop(conn, 4002);
@@ -175,20 +192,20 @@ class Room {
     let p = msg.key ? [...this.people.values()].find((q) => q.key === msg.key) : null;
     if (!p) {
       // A key we gave out earlier gets past the limit, but still needs the code.
-      const trusted = !!msg.key && this.known.has(hash(msg.key));
+      const trusted = starter || this.knows(msg.key);
       if (!trusted && !this.gate.open(conn.addr, conn.home, this.t)) {
-        this.guessed(conn);
+        this.gate.note(conn.addr, this.t);
         return no('slow');
       }
-      const a = Buffer.from(hash(msg.code));
+      const a = Buffer.from(hash(starter ? this.code : msg.code));
       if (!crypto.timingSafeEqual(a, Buffer.from(hash(this.code)))) {
         this.gate.wrong(conn.addr, conn.home, this.t);
-        this.guessed(conn);
+        this.gate.note(conn.addr, this.t);
         return no('code');
       }
       if (this.people.size >= PEOPLE && !this.makeRoom()) return no('full');
       p = this.add(msg.name);
-      this.note(p.name + ' joined from ' + conn.addr);
+      this.note(p.name + (starter ? ' started it, from ' : ' joined from ') + conn.addr);
     } else {
       this.note(p.name + ' is back, from ' + conn.addr);
       const old = p.conn;
@@ -202,7 +219,7 @@ class Room {
     p.conn = conn;
     p.away = false;
     if (this.st === 'lobby' || this.st === 'result') this.retake(p);
-    this.send(conn, JSON.stringify({ t: 'hi', id: p.id, key: p.key }));
+    this.send(conn, JSON.stringify({ t: 'hi', id: p.id, key: p.key, code: this.code }));
     this.presence(p);
     if (!this.cap) this.cap = p.id;
     this.dirty = true;
@@ -215,15 +232,9 @@ class Room {
     }
   }
 
-  // Guesses are noted once a minute, however many there are.
-  guessed(conn) {
-    const g = this.guesses;
-    if (!g.n++) g.t = this.t;
-    if (g.from.size < 1000) g.from.add(conn.addr);
-  }
-
   add(name) {
     const id = ++this.ids;
+    this.quit = false;
     // A colour nobody here has, and if possible nobody still on the pitch either.
     const here = new Set([...this.people.values()].map((q) => q.col));
     const used = new Set(this.st === 'lobby' ? [] : this.lineup.map((q) => q.col));
@@ -284,6 +295,7 @@ class Room {
     }
     this.presence(p);
     this.people.delete(p.id);
+    if (!keepKey && !this.people.size) this.quit = true;
     p.seat = -1;
     if (this.cap === p.id) this.cap = this.next();
     this.dirty = true;
@@ -482,11 +494,6 @@ class Room {
   step(dt) {
     this.t += dt;
     const T = this.times;
-    const g = this.guesses;
-    if (g.n && this.t - g.t > 60) {
-      this.note('WRONG ROOM CODES: ' + g.n + ' in a minute, from ' + g.from.size + (g.from.size > 1 ? ' addresses, such as ' : ' address: ') + [...g.from].slice(0, 3).join(', '));
-      this.guesses = { n: 0, from: new Set(), t: 0 };
-    }
     for (const [conn, s] of this.conns) {
       if (!s.who) {
         if (this.t - s.opened > T.join) this.drop(conn, 1008);

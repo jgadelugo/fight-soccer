@@ -2,7 +2,8 @@
 // Limits wrong room codes. A tunnel can make strangers and family look alike, so
 // there is a limit for each address and one for everybody, and neither is built
 // so that someone else's guessing easily shuts a clean address out. The code has
-// ten digits, so even at the ceiling all week a guesser has about 1 chance in 1,600.
+// six of 22 letters and numbers and lasts one evening: even at the ceiling for all of
+// three hours, a guesser has about 1 chance in 1,000 of finding a given game.
 const MINUTE = 60;
 const MEMORY = 600; // seconds an address's wrong guess is remembered
 const EACH = 5; // wrong codes a minute from one address
@@ -14,6 +15,21 @@ class CodeGate {
   constructor() {
     this.all = []; // times of wrong codes from outside the home network
     this.by = new Map(); // address -> times
+    this.said = { n: 0, from: new Set(), t: 0 }; // wrong codes since the last report
+  }
+
+  // Guesses are reported once a minute, however many there are.
+  note(addr, now) {
+    const g = this.said;
+    if (!g.n++) g.t = now;
+    if (g.from.size < 1000) g.from.add(addr);
+  }
+
+  report(now) {
+    const g = this.said;
+    if (!g.n || now - g.t <= MINUTE) return '';
+    this.said = { n: 0, from: new Set(), t: 0 };
+    return 'WRONG CODES: ' + g.n + ' in a minute, from ' + g.from.size + (g.from.size > 1 ? ' addresses, such as ' : ' address: ') + [...g.from].slice(0, 3).join(', ');
   }
 
   // May this address try a code now? Home network addresses answer only for themselves.

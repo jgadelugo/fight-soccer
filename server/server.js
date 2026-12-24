@@ -1,13 +1,12 @@
 'use strict';
-// The family server: the game's files and one room, on this PC.
-//   node server/server.js [--lan] [--port 4747] [--new-code]
+// The family server: the game's files and up to three games at once.
+//   node server/server.js [--lan] [--port 4747] [--cloud]
 const fs = require('fs');
 const os = require('os');
 const net = require('net');
 const http = require('http');
 const path = require('path');
-const crypto = require('crypto');
-const { Room } = require('./room');
+const { Rooms } = require('./rooms');
 const { handler } = require('./http');
 const { PageGate } = require('./limit');
 const ws = require('./ws');
@@ -15,10 +14,10 @@ const ws = require('./ws');
 const PORT = 4747;
 const MAX_CONNECTIONS = 200;
 const MAX_EACH = 30; // connections from one address, so one machine cannot take them all
-const MAX_SOCKETS = 40; // WebSockets: eight players and those still knocking
+const MAX_SOCKETS = 56; // WebSockets: three games of eight, and those still knocking
 const SOCKETS_EACH = 12; // of those, from one address: a whole family in one home fits
 const TICK_MS = 8;
-const ROOM_FILE = path.join(__dirname, 'room.json');
+const IDLE = 300; // in the cloud: seconds without a game before the program ends, to save money
 
 const bare = (a) => String(a || '').replace(/^::ffff:/, '');
 const loopback = (a) => a === '::1' || a.startsWith('127.');
@@ -68,9 +67,9 @@ function sameOrigin(req, site) {
   return hosts.some((h) => typeof h === 'string' && h.toLowerCase().replace(port, '') === origin.host);
 }
 
-// o: { code, host, port, times, match, log, note, root, cloud, site (the public name, in the cloud), countLocal (tests: hold this PC to MAX_EACH too) }
+// o: { max (games), code (tests), host, port, times, match, log, note, root, cloud, site (the public name, in the cloud), countLocal (tests: hold this PC to MAX_EACH too) }
 function createServer(o) {
-  const room = new Room(o);
+  const rooms = new Rooms(o);
   const open = new Set();
   const pages = new PageGate();
   const give = handler(o.root || path.join(__dirname, '..'));
@@ -137,19 +136,19 @@ function createServer(o) {
         } catch (err) {
           console.error('socket error: ' + (err && err.stack));
           link.close(1011);
-          room.closed(conn);
+          rooms.closed(conn);
         }
       };
       link = new ws.Socket(socket, {
-        text: (t) => safely(() => room.message(conn, t)),
-        ping: () => safely(() => room.spend(conn)),
+        text: (t) => safely(() => rooms.message(conn, t)),
+        ping: () => safely(() => rooms.spend(conn)),
         close: () => {
           open.delete(link);
-          room.closed(conn);
+          rooms.closed(conn);
         },
       });
       open.add(link);
-      safely(() => room.open(conn));
+      safely(() => rooms.open(conn));
       if (head && head.length) link.data(head);
     } catch (err) {
       console.error('upgrade error: ' + (err && err.stack));
@@ -164,14 +163,15 @@ function createServer(o) {
     const dt = Number(now - last) / 1e9;
     last = now;
     try {
-      room.step(dt);
+      rooms.step(dt);
     } catch (err) {
       console.error('room error: ' + (err && err.stack));
     }
   };
 
   return {
-    room,
+    rooms,
+    room: rooms.first,
     server,
     listen() {
       return new Promise((resolve, reject) => {
@@ -199,22 +199,6 @@ function createServer(o) {
   };
 }
 
-// The same code every time, so the family's link stays good. Ten digits, because
-// through a tunnel strangers have all week to guess.
-function roomCode(fresh, file) {
-  if (!fresh) {
-    try {
-      const code = JSON.parse(fs.readFileSync(file, 'utf8')).code;
-      if (/^\d{10}$/.test(code)) return code;
-    } catch (err) {
-      // none yet, or unreadable: make one
-    }
-  }
-  const code = String(crypto.randomInt(0, 1e10)).padStart(10, '0');
-  fs.writeFileSync(file, JSON.stringify({ code }) + '\n');
-  return code;
-}
-
 // This PC's addresses: real adapters first, virtual ones left out.
 function addresses(all) {
   const virtual = /vethernet|wsl|docker|hyper-?v|virtualbox|vmware|vmnet|loopback|bluetooth|zerotier|hamachi|\btun|\btap|^br-|^veth|utun/i;
@@ -232,11 +216,10 @@ function addresses(all) {
 }
 
 function args(argv) {
-  const o = { lan: false, port: PORT, newCode: false, cloud: false };
+  const o = { lan: false, port: PORT, cloud: false };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--lan') o.lan = true;
     else if (argv[i] === '--cloud') o.cloud = true;
-    else if (argv[i] === '--new-code') o.newCode = true;
     else if (argv[i] === '--port' && /^\d{1,5}$/.test(argv[i + 1] || '') && +argv[i + 1] >= 1 && +argv[i + 1] <= 65535) o.port = +argv[++i];
     else return null;
   }
@@ -246,18 +229,12 @@ function args(argv) {
 async function main() {
   const a = args(process.argv.slice(2));
   if (!a) {
-    console.error('Use: node server/server.js [--lan] [--port 4747] [--new-code] [--cloud]');
+    console.error('Use: node server/server.js [--lan] [--port 4747] [--cloud]');
     process.exit(2);
   }
-  // In the cloud the code is a secret kept there, never written down by the server.
-  if (a.cloud && !/^\d{10}$/.test(process.env.ROOM_CODE || '')) {
-    console.error('Set ROOM_CODE to ten digits first.');
-    process.exit(2);
-  }
-  const code = a.cloud ? process.env.ROOM_CODE : roomCode(a.newCode, ROOM_FILE);
   const site = a.cloud && process.env.FLY_APP_NAME ? process.env.FLY_APP_NAME + '.fly.dev' : '';
   const note = (s) => console.log(new Date().toLocaleString('sv') + '  ' + s);
-  const app = createServer({ code, host: a.lan || a.cloud ? '0.0.0.0' : '127.0.0.1', port: a.port, note, cloud: a.cloud, site });
+  const app = createServer({ host: a.lan || a.cloud ? '0.0.0.0' : '127.0.0.1', port: a.port, note, cloud: a.cloud, site });
   try {
     await app.listen();
   } catch (err) {
@@ -266,7 +243,7 @@ async function main() {
       : 'Could not start: ' + err.message);
     process.exit(1);
   }
-  const link = (host) => '  http://' + host + ':' + a.port + '/#' + code;
+  const link = (host) => '  http://' + host + ':' + a.port + '/';
   console.log('Fight Soccer family server is running.\n');
   if (a.cloud) console.log('In the cloud, on port ' + a.port + '.');
   else if (a.lan) {
@@ -277,9 +254,8 @@ async function main() {
   } else {
     console.log('On this PC only (add --lan for phones on your Wi-Fi):');
     console.log(link('127.0.0.1'));
-    console.log('Through a tunnel, use its address with the same # part at the end.');
   }
-  console.log('\nShare the link only with family. Ctrl+C stops the server.');
+  console.log('\nOne person taps START NEW GAME and tells the others the code. Ctrl+C stops the server.');
   let closing = false;
   const stop = () => {
     if (closing) return;
@@ -288,11 +264,19 @@ async function main() {
     app.close().then(() => process.exit(0));
     setTimeout(() => process.exit(0), 1500).unref();
   };
+  // Fly.io starts it again when somebody opens the page.
+  if (a.cloud) {
+    setInterval(() => {
+      if (app.rooms.quiet < IDLE) return;
+      console.log('No game for ' + IDLE / 60 + ' minutes: going to sleep.');
+      stop();
+    }, 5000).unref();
+  }
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(sig, stop);
   // One surprise must not end the family's game.
   process.on('uncaughtException', (err) => console.error('error: ' + (err && err.stack)));
   process.on('unhandledRejection', (err) => console.error('error: ' + (err && err.stack)));
 }
 
-module.exports = { createServer, roomCode, addresses, args, caller, sameOrigin };
+module.exports = { createServer, addresses, args, caller, sameOrigin };
 if (require.main === module) main();

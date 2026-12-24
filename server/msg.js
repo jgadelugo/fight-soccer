@@ -34,7 +34,8 @@ function cleanName(s) {
 
 const READ = {
   join: (o) => int(o.v, 0, 1e9) && str(o.code, 16) && str(o.name, 200) && str(o.key, 64)
-    && { v: o.v, code: o.code, name: cleanName(o.name), key: /^[A-Za-z0-9_-]{32}$/.test(o.key) ? o.key : '' },
+    && { v: o.v, code: o.code, name: cleanName(o.name), key: /^[A-Za-z0-9_-]{32}$/.test(o.key) ? o.key : '', back: o.back === true },
+  new: (o) => int(o.v, 0, 1e9) && str(o.name, 200) && { v: o.v, name: cleanName(o.name), key: '' },
   name: (o) => str(o.name, 200) && { name: cleanName(o.name) },
   team: (o) => int(o.team, -1, 1) && { team: o.team },
   set: (o) => typeof o.k === 'string' && Object.hasOwn(TOP, o.k) && int(o.v, 0, TOP[o.k]) && { k: o.k, v: o.v },

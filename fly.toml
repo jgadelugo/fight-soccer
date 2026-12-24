@@ -7,7 +7,9 @@ kill_timeout = 5
 [http_service]
   internal_port = 4747
   force_https = true
-  auto_stop_machines = "stop" # nobody connected: it sleeps, and costs next to nothing
+  # The program ends by itself after five minutes without a game, and then costs next
+  # to nothing. Fly.io would stop it sooner, while the first person is out sending the code.
+  auto_stop_machines = "off"
   auto_start_machines = true # and wakes when somebody opens the page
   min_machines_running = 0
 
@@ -15,6 +17,9 @@ kill_timeout = 5
     type = "connections"
     soft_limit = 100
     hard_limit = 180
+
+[[restart]]
+  policy = "on-failure" # ending by itself is not a failure
 
 [[vm]]
   size = "shared-cpu-1x"

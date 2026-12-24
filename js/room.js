@@ -1,5 +1,5 @@
 'use strict';
-// Fight Soccer — the family room: the connection to the game PC (server/PROTOCOL.md)
+// Fight Soccer — the family room: the connection to the server (server/PROTOCOL.md)
 // and what it says about the room. The screens are in js/lobby.js.
 // The socket sits under FS.Net as a joiner's connection, so the two-player code
 // that draws snapshots and sends controls works here too.
@@ -18,31 +18,36 @@
     why: '', // the server's reason for refusing
     name: '',
     code: '',
-    bad: '', // the last code the server refused
+    link: false, // the code came with a link and has not been used yet
     key: '',
     id: 0, // our id in the room
     data: null, // the last 'room' message
-    in: false, // was in the room and did not leave: a reload goes back
+    in: false, // was in this game and did not leave: a reload goes back
+    fresh: false, // starting a game: the server will say its code
     trouble: false,
     retryIn: 0, // seconds until the next try, for the screen
     seen: 0, // the newest snapshot drawn
     onMessage: null, // set by js/main.js
-    onIn: null, // and this: called each time we are let in
   });
+
+  // The letters and numbers a code is made of: LETTERS in server/rooms.js.
+  const LETTERS = 'CDFGHJKMNPQRTVWXY34679';
+  // What was typed or pasted, tidied: from a whole link, or a message with one, what is after the #.
+  Room.clean = (s) => [...s.slice(s.lastIndexOf('#') + 1).toUpperCase()].filter((c) => /[A-Z0-9]/.test(c)).slice(0, 6).join('');
+  Room.isCode = (s) => s.length === 6 && [...s].every((c) => LETTERS.includes(c));
 
   try {
     const o = JSON.parse(localStorage.getItem(KEY)) || {};
     if (typeof o.name === 'string') Room.name = o.name.slice(0, 12);
-    if (/^\d{10}$/.test(o.code)) Room.code = o.code;
-    if (/^\d{10}$/.test(o.bad)) Room.bad = o.bad;
+    if (typeof o.code === 'string' && Room.isCode(o.code)) Room.code = o.code;
     if (typeof o.key === 'string') Room.key = o.key;
-    Room.in = !!o.in;
+    Room.in = !!(o.in && Room.code && Room.key);
   } catch (e) {
     // nothing saved, or private browsing
   }
   Room.save = function () {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ name: Room.name, code: Room.code, bad: Room.bad, key: Room.key, in: Room.in }));
+      localStorage.setItem(KEY, JSON.stringify({ name: Room.name, code: Room.code, key: Room.key, in: Room.in }));
     } catch (e) {
       // private browsing: type it again next time
     }
@@ -66,8 +71,8 @@
     if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
   }
   const SENDS = ['name', 'team', 'set', 'crew', 'go', 'lobby', 'pause', 'dpick', 'i', 'h', 'k', 'away'];
-  // The code, as it is shown: 123 456 7890.
-  Room.spaced = (c) => [c.slice(0, 3), c.slice(3, 6), c.slice(6, 10)].filter(Boolean).join(' ');
+  // The code, as it is shown: KTR 4WP.
+  Room.spaced = (c) => [c.slice(0, 3), c.slice(3, 6)].filter(Boolean).join(' ');
   // What FS.Net sends through. A goodbye gives up the seat, so only LEAVE may
   // say it: FS.Net also says it when the page is closed or reloaded.
   const line = {
@@ -130,7 +135,9 @@
     s.onopen = () => {
       if (my !== gen) return;
       heard = now();
-      raw({ t: 'join', v: FS.ROOM_V, code: Room.code, name: Room.name, key: Room.key });
+      if (Room.fresh) raw({ t: 'new', v: FS.ROOM_V, name: Room.name });
+      // back: by itself, on the key alone, so it never counts as a wrong code
+      else raw({ t: 'join', v: FS.ROOM_V, code: Room.code, name: Room.name, key: Room.key, back: Room.in });
     };
     s.onmessage = (e) => {
       if (my !== gen) return;
@@ -164,10 +171,10 @@
         Room.why = '';
         Room.id = msg.id;
         Room.key = String(msg.key || '');
+        Room.code = String(msg.code || Room.code);
         Room.in = true;
-        if (Room.bad === Room.code) Room.bad = '';
+        Room.fresh = Room.link = false;
         Room.save();
-        if (Room.onIn) Room.onIn();
         N.stalled = false;
         N.hold = 0;
         if (document.hidden) raw({ t: 'away' }); // the line came back, the person has not
@@ -184,7 +191,6 @@
           // Another tab has the seat now, and shares what is stored here.
           if (Room.why !== 'elsewhere') {
             Room.in = false;
-            if (Room.why === 'code') Room.bad = Room.code;
             Room.save();
           }
         }
@@ -202,9 +208,11 @@
     if (Room.onMessage) Room.onMessage(msg);
   }
 
-  // Join with what is in Room.name and Room.code.
-  Room.join = function () {
+  // Join with what is in Room.name and Room.code; fresh: start a game instead.
+  Room.join = function (fresh) {
     Room.on = true;
+    Room.fresh = !!fresh;
+    if (fresh) Room.in = false;
     Room.status = 'connecting';
     Room.why = '';
     Room.data = null;
@@ -232,6 +240,7 @@
     Room.status = 'off';
     Room.data = null;
     Room.in = false;
+    Room.fresh = false;
     Room.trouble = false;
     Room.save();
     N.role = null;
