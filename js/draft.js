@@ -3,6 +3,8 @@
 // joiner online, the CPU against one player) first. The host owns the draft; a
 // joiner sends the pick and draws what the host sends back.
 // In a cash draft every star has a price and each team the same money to spend.
+// In a Legends draft each team starts with its own Legend (FS.LEGEND + team,
+// set with FS.Legends.enter) and picks the other three. No money.
 (function () {
   const FS = window.FS;
   const D = (FS.Draft = {});
@@ -13,15 +15,27 @@
   const FINAL = 2.8; // both squads line up before kick-off
   const CASH = 100; // each team's money in a cash draft
   D.ORDER = ORDER;
+  const INTRO = 4.5; // your Legend against theirs, before the first pick
+  // Three picks each in a Legends draft, and the snake stays fair.
+  const orderOf = (d) => (d.legends ? ORDER.slice(0, 6) : ORDER);
 
-  D.fresh = function (cash) {
-    return { cash: cash ? CASH : 0, turn: 0, squads: [[null, null, null, null], [null, null, null, null]], left: CLOCK, hold: 0, last: null, think: 1.4, sel: 6, t: 0 };
+  // legends: call FS.Legends.enter with both Legends first.
+  D.fresh = function (cash, legends) {
+    const squads = [[null, null, null, null], [null, null, null, null]];
+    if (legends) squads.forEach((s, t) => (s[FS.SQUAD.indexOf(FS.starAt(FS.LEGEND + t).pos)] = FS.LEGEND + t));
+    return { cash: cash && !legends ? CASH : 0, legends: !!legends, turn: 0, squads, left: CLOCK, hold: legends ? INTRO : 0, last: null, think: 1.4, sel: 6, t: 0 };
   };
-  D.over = (d) => d.turn >= ORDER.length;
-  D.side = (d) => (D.over(d) ? -1 : ORDER[d.turn]);
+  D.over = (d) => d.turn >= orderOf(d).length;
+  D.side = (d) => (D.over(d) ? -1 : orderOf(d)[d.turn]);
+  D.intro = (d) => d.legends && d.turn === 0 && d.hold > 0;
+  // True for two squads fit to kick off: with legends, each team fields its own
+  // Legend; without, there is no Legend at all.
+  D.squadsFit = function (q, legends) {
+    return FS.squadsOk(q) && q.every((s, t) => (legends ? s.includes(FS.LEGEND + t) : s.every((v) => v < FS.LEGEND)));
+  };
   D.owner = (d, i) => (d.squads[0].includes(i) ? 0 : d.squads[1].includes(i) ? 1 : -1);
   const slotFor = (d, team, i) => FS.SQUAD.findIndex((pos, s) => pos === FS.STARS[i].pos && d.squads[team][s] === null);
-  D.money = (d, t) => d.cash - d.squads[t].reduce((a, i) => a + (i === null ? 0 : FS.STARS[i].price), 0);
+  D.money = (d, t) => d.cash - d.squads[t].reduce((a, i) => a + (i === null ? 0 : FS.starAt(i).price), 0);
   // Can this team buy him and still fill its other places, even if the other team
   // snaps up the cheapest stars first? So nobody can ever get stuck.
   D.afford = function (d, t, i) {
@@ -80,17 +94,29 @@
   D.ready = (d) => D.over(d) && d.hold <= 0;
 
   // What the joiner needs, and reading it back safely.
-  D.pack = (d) => ({ cash: d.cash ? 1 : 0, turn: d.turn, sq: d.squads, left: Math.ceil(d.left), hold: Math.round(d.hold * 100) / 100, last: d.last });
-  D.unpack = function (old, o) {
-    const ok = o && Number.isInteger(o.turn) && Array.isArray(o.sq) && o.sq.length === 2 && o.sq.every((s) => Array.isArray(s) && s.length === 4 && s.every((v) => v === null || !!FS.STARS[v]));
+  D.pack = (d) => ({ cash: d.cash ? 1 : 0, lg: d.legends ? 1 : 0, turn: d.turn, sq: d.squads, left: Math.ceil(d.left), hold: Math.round(d.hold * 100) / 100, last: d.last });
+  // legends: this device's setup says it is a Legends draft. Only then may a
+  // squad hold a Legend, and then each must hold its own, in its own place.
+  D.unpack = function (old, o, legends) {
+    const fits = (s, t) => {
+      if (!Array.isArray(s) || s.length !== 4) return false;
+      if (!legends) return s.every((v) => v === null || (Number.isInteger(v) && !!FS.STARS[v]));
+      return s.includes(FS.LEGEND + t) && s.every((v, i) => {
+        if (v === null) return true;
+        const st = Number.isInteger(v) && (v < FS.LEGEND || v === FS.LEGEND + t) ? FS.starAt(v) : null;
+        return !!st && st.pos === FS.SQUAD[i];
+      });
+    };
+    const ok = o && Number.isInteger(o.turn) && !o.lg === !legends && Array.isArray(o.sq) && o.sq.length === 2 && o.sq.every(fits);
     if (!ok) return old;
-    const d = old || D.fresh();
-    d.cash = o.cash ? CASH : 0;
-    d.turn = FS.clamp(o.turn, 0, ORDER.length);
+    const d = old || { sel: 6, t: 0, think: 1.4 };
+    d.legends = !!legends;
+    d.cash = o.cash && !legends ? CASH : 0;
+    d.turn = FS.clamp(o.turn, 0, orderOf(d).length);
     d.squads = o.sq;
     d.left = +o.left || 0;
     d.hold = +o.hold || 0;
-    d.last = Array.isArray(o.last) && FS.STARS[o.last[1]] ? o.last : null;
+    d.last = Array.isArray(o.last) && (o.last[0] === 0 || o.last[0] === 1) && Number.isInteger(o.last[1]) && FS.STARS[o.last[1]] ? o.last : null;
     return d;
   };
 
@@ -147,6 +173,71 @@
     return y + size * 1.25;
   }
 
+  const SANS = 'Arial, sans-serif';
+  // Text squeezed narrower until it fits w, so it never gets any shorter to read.
+  function fit(ctx, s, x, y, size, color, w) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.font = size + 'px "Arial Black", Impact, sans-serif';
+    const got = ctx.measureText(s).width;
+    if (got > w) ctx.scale(w / got, 1);
+    FS.Render.txt(ctx, s, 0, 0, size, color, { stroke: false });
+    ctx.restore();
+  }
+  // Two lines of about the same length.
+  function halves(s) {
+    const w = s.split(' ');
+    let best = [s];
+    for (let i = 1; i < w.length; i++) {
+      const two = [w.slice(0, i).join(' '), w.slice(i).join(' ')];
+      if (best.length < 2 || Math.max(two[0].length, two[1].length) < Math.max(best[0].length, best[1].length)) best = two;
+    }
+    return best;
+  }
+  // One Legend, large: who he is and what his power does.
+  function card(ctx, st, def, title, x, t) {
+    const R = FS.Render;
+    ctx.fillStyle = 'rgba(255,255,255,0.07)';
+    R.rr(ctx, x - 270, 112, 540, 500, 16);
+    ctx.fill();
+    ctx.strokeStyle = def.c1;
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    R.txt(ctx, title, x, 142, 24, '#ffd60a', { stroke: false });
+    person(ctx, st, x, 374, 2.2, def, 'cheer', t);
+    fit(ctx, st.n.toUpperCase(), x, 420, 52, '#ffffff', 500);
+    R.txt(ctx, POS[st.pos][0] + '  ·  ' + st.num, x, 458, 18, POS[st.pos][1], { stroke: false });
+    fit(ctx, st.sig.w.icon + ' ' + st.sig.name, x, 498, 32, st.sig.w.color, 500);
+    lines(ctx, st.sig.tip, x, 540, 20, '#ffffff', 44, 'center');
+  }
+  // The setup screen's panel: who plays for each side. A null Legend is a surprise.
+  D.preview = function (ctx, box, pair, names, defs, t) {
+    const R = FS.Render;
+    const [x, y, w, h] = box;
+    ctx.fillStyle = 'rgba(10,10,18,0.9)';
+    R.rr(ctx, x, y, w, h, 12);
+    ctx.fill();
+    ctx.strokeStyle = '#ffd60a';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    R.txt(ctx, 'LEGENDS ARE ON: each Legend plays', x + w / 2, y + 22, 20, '#ffd60a', { stroke: false });
+    for (let k = 0; k < 2; k++) {
+      const cx = x + w * (k ? 0.75 : 0.25);
+      const l = pair[k];
+      R.txt(ctx, names[k], cx, y + 46, 16, 'rgba(255,255,255,0.7)', { stroke: false });
+      if (!l) {
+        R.txt(ctx, '?', cx, y + 108, 70, '#c79bff', { italic: true });
+        R.txt(ctx, l === null ? 'A SURPRISE RIVAL' : '...', cx, y + 190, 18, '#ffffff', { stroke: false });
+        continue;
+      }
+      const st = FS.Legends.star(l);
+      person(ctx, st, cx, y + 148, 0.95, defs[k], 'idle', t);
+      fit(ctx, st.n, cx, y + 170, 24, '#ffffff', w / 2 - 20);
+      fit(ctx, st.sig.w.icon + ' ' + st.sig.name, cx, y + 198, 18, st.sig.w.color, w / 2 - 20);
+    }
+    R.txt(ctx, 'VS', x + w / 2, y + 110, 34, '#ffe600', { italic: true });
+  };
+
   // o: { defs: the two crews, names: what to call the two sides, mine: the side(s)
   // this device picks for, venue, touch }
   D.draw = function (ctx, d, o) {
@@ -159,7 +250,8 @@
     ctx.fillRect(0, 0, FS.W, FS.H);
     const side = D.side(d);
     const mine = side >= 0 && o.mine.includes(side);
-    txt(ctx, d.cash ? 'CASH DRAFT' : 'STAR DRAFT', 26, 48, 50, '#ffe600', { italic: true, align: 'left' });
+    if (d.legends) txt(ctx, 'LEGENDS DRAFT', 22, 48, 36, '#ffe600', { italic: true, align: 'left' });
+    else txt(ctx, d.cash ? 'CASH DRAFT' : 'STAR DRAFT', 26, 48, 50, '#ffe600', { italic: true, align: 'left' });
     ctx.fillStyle = 'rgba(255,255,255,0.14)';
     rr(ctx, BACK.x, BACK.y, BACK.w, BACK.h, 10);
     ctx.fill();
@@ -167,7 +259,7 @@
     if (side >= 0) {
       const def = o.defs[side];
       const c = R.ink(def.c1) === '#ffffff' ? def.c2 : def.c1;
-      txt(ctx, o.names[side] + (o.names[side] === 'YOU' ? ' PICK' : ' PICKS') + '  ·  ' + (d.turn + 1) + ' of ' + ORDER.length, 640, 34, 32, c, { italic: true });
+      txt(ctx, o.names[side] + (o.names[side] === 'YOU' ? ' PICK' : ' PICKS') + '  ·  ' + (d.turn + 1) + ' of ' + orderOf(d).length, 640, 34, 32, c, { italic: true });
       txt(ctx, mine ? (o.touch ? 'Tap a star, then DRAFT' : 'Arrows or WASD to look, ENTER to draft') : 'Look around while you wait', 640, 68, 16, 'rgba(255,255,255,0.75)', { stroke: false, font: 'Arial, sans-serif' });
       const left = Math.max(0, Math.ceil(d.left));
       if (o.names[side] !== 'CPU') txt(ctx, String(left), 1230, 48, 54, left <= 5 ? '#ff5a3c' : '#ffffff', { italic: true });
@@ -280,8 +372,20 @@
       if (d.cash) txt(ctx, '$' + D.money(d, k), x + 76, 664, 42, '#6dfc9a', { lw: 7, stroke: '#111111' });
       for (let q = 0; q < 4; q++) {
         const cx = x + 204 + q * 113;
-        const st = FS.STARS[d.squads[k][q]];
-        if (st) {
+        const st = FS.starAt(d.squads[k][q]);
+        if (st && st.legend) {
+          // Your own player: a gold frame, and his power under his name.
+          ctx.fillStyle = 'rgba(255,214,10,0.16)';
+          rr(ctx, cx - 55, 549, 110, 155, 10);
+          ctx.fill();
+          ctx.strokeStyle = '#ffd60a';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          txt(ctx, '★ LEGEND', cx, 561, 15, '#ffd60a', { stroke: false });
+          person(ctx, st, cx, 645, 0.78, def, side < 0 ? 'cheer' : 'idle', t);
+          fit(ctx, st.n, cx, 660, 17, '#ffffff', 104);
+          halves(st.sig.w.icon + ' ' + st.sig.name).forEach((s, i) => fit(ctx, s, cx, 678 + i * 17, 15, st.sig.w.color, 104));
+        } else if (st) {
           person(ctx, st, cx, 668, 1.05, def, side < 0 ? 'cheer' : 'idle', t);
           txt(ctx, st.n, cx, 688, 17, '#ffffff', { stroke: false });
         } else {
@@ -294,6 +398,20 @@
           txt(ctx, POS[FS.SQUAD[q]][0], cx, 688, 14, POS[FS.SQUAD[q]][1], { stroke: false });
         }
       }
+    }
+
+    if (D.intro(d)) {
+      ctx.fillStyle = 'rgba(8,6,20,0.96)';
+      ctx.fillRect(0, 90, FS.W, FS.H - 90);
+      const two = [FS.starAt(FS.LEGEND), FS.starAt(FS.LEGEND + 1)];
+      const u = FS.easeOutCubic(FS.clamp((INTRO - d.hold) / 0.35, 0, 1));
+      two.forEach((st, k) => {
+        const x = FS.lerp(k ? 1500 : -220, k ? 960 : 320, u);
+        card(ctx, st, o.defs[k], o.names[k] === 'YOU' ? 'YOUR LEGEND' : o.names[k] + "'S LEGEND", x, t);
+      });
+      txt(ctx, 'VS', 640, 320, 90, '#ffe600', { italic: true, lw: 12 });
+      txt(ctx, 'Each side picks 3 stars to play with its Legend', 640, 640, 22, '#ffffff', { stroke: false, font: SANS });
+      if (o.canSkip) txt(ctx, o.touch ? 'Tap to start picking' : 'ENTER to start picking', 640, 682, 20, '#6dfc9a', { stroke: false, font: SANS });
     }
 
     // The reveal: the new signing fills the screen for a moment.
