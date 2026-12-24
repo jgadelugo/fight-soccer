@@ -188,6 +188,32 @@
       ctx.beginPath();
       ctx.arc(hx - 1.5, hy - 3.5, 16, 0, TAU);
       ctx.fill();
+    } else if (hair === 'mane') {
+      // A big ball of curls. f.mane (0 to 1) blows it up to more than twice the size.
+      const k = f.mane || 0;
+      const big = 1 + k * 1.3;
+      const rad = 10.5 * big;
+      ctx.beginPath();
+      ctx.arc(hx - 2, hy - 3, 13.5 * big, 0, TAU);
+      ctx.fill();
+      for (let i = 0; i < 10; i++) {
+        const an = Math.PI * (0.68 + (i / 9) * 1.2); // from the neck, over the top, to the forehead
+        const wob = k ? Math.sin((f.t || 0) * 15 + i * 1.7) * 1.6 * k : 0;
+        ctx.beginPath();
+        ctx.arc(hx - 2 + Math.cos(an) * (rad + wob), hy - 3 + Math.sin(an) * (rad + wob), 6.6 * big, 0, TAU);
+        ctx.fill();
+      }
+      // A few lighter ringlets, so it reads as curls and not a helmet.
+      ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+      ctx.lineWidth = 1.3;
+      for (let i = 0; i < 7; i++) {
+        const an = Math.PI * (0.8 + (i / 6) * 0.95);
+        const d = rad * (i % 2 ? 0.95 : 0.55);
+        ctx.beginPath();
+        ctx.arc(hx - 2 + Math.cos(an) * d, hy - 3 + Math.sin(an) * d, 3.2 * big, an, an + 3.6);
+        ctx.stroke();
+      }
+      ctx.fillStyle = hc;
     } else if (hair === 'curls') {
       for (const [cx, cy, r] of [[-12, 4, 6], [-13, -5, 7], [-9, -13, 7], [-1, -16, 7], [7, -13, 5]]) {
         ctx.beginPath();
@@ -229,14 +255,14 @@
       ctx.arc(hx, hy, hr + 0.7, Math.PI * 0.75, Math.PI * 1.28);
       ctx.closePath();
       ctx.fill();
-    } else if (hair !== 'bald' && hair !== 'afro') {
+    } else if (hair !== 'bald' && hair !== 'afro' && hair !== 'mane') {
       ctx.fillStyle = hc;
       ctx.beginPath();
       ctx.arc(hx, hy, hr + 0.7, Math.PI * 0.92, Math.PI * 1.86);
       ctx.closePath();
       ctx.fill();
     }
-    if (hair === 'afro') {
+    if (hair === 'afro' || hair === 'mane') {
       ctx.fillStyle = hc;
       ctx.beginPath();
       ctx.arc(hx, hy, hr + 0.7, Math.PI * 1.02, Math.PI * 1.8);
@@ -333,9 +359,20 @@
     return p.moving ? 'run' : 'idle';
   }
 
+  // How far into OSCARZILLA a player is: 0 not at all, 1 full size. It swells
+  // up in half a second and shrinks back in the last half.
+  function zillaOf(p) {
+    if (!p.sig || p.sig.k !== 'zilla' || p.eff.star <= 0) return 0;
+    return FS.easeOutBack(clamp((p.sig.time - p.eff.star) / 0.5, 0, 1)) * clamp(p.eff.star / 0.5, 0, 1);
+  }
+  const sizeOf = (p) => {
+    const z = zillaOf(p);
+    return z > 0 ? 1 + 0.75 * z : p.eff.giant > 0 ? 1.5 : 1;
+  };
+
   function drawPlayer(ctx, p, m) {
     const g = pr(p.x, p.y, 0);
-    const giant = p.eff.giant > 0 ? 1.5 : 1;
+    const giant = sizeOf(p);
     const s = g.s * 1.08 * giant;
     const team = m.teams[p.team];
     const def = team.def;
@@ -386,7 +423,7 @@
       ctx.scale(Math.abs(c) < 0.12 ? (c < 0 ? -0.12 : 0.12) : c, 1);
     }
     const el = FS.Match.PUNCH_TIME - p.st;
-    figure(ctx, { look: p.look, kit: kitOf(p, def), pose, a: p.anim, t: m.time, seed: p.seed, gk: p.role === 'gk', ext: el > 0.08 && el < 0.27, angry: pose === 'punch', big: !!(m.prac && m.prac.heads) });
+    figure(ctx, { look: p.look, kit: kitOf(p, def), pose, a: p.anim, t: m.time, seed: p.seed, gk: p.role === 'gk', ext: el > 0.08 && el < 0.27, angry: pose === 'punch' || zillaOf(p) > 0, big: !!(m.prac && m.prac.heads), mane: zillaOf(p) });
     ctx.restore();
 
     if (p.frozen > 0) {
@@ -495,7 +532,7 @@
 
     // Bar.
     const g = pr(p.x, p.y, 0);
-    const s = g.s * 1.08 * (p.eff.giant > 0 ? 1.5 : 1);
+    const s = g.s * 1.08 * sizeOf(p);
     const w = 150;
     const h = 21;
     const x0 = clamp(g.x - w / 2, 8, FS.W - w - 8) + wob * 0.6;
@@ -563,7 +600,8 @@
     const b = m.ball;
     const g = pr(b.x, b.y, 0);
     const y = g.y - b.z * g.s;
-    const r = 7.6 * g.s;
+    const mega = b.mega > 0 && b.chicken <= 0;
+    const r = 7.6 * g.s * (mega ? FS.megaSize(b.mega) : 1);
     const sh = Math.max(0.35, 1 - b.z / 300);
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath();
@@ -586,9 +624,41 @@
       ctx.fillStyle = gr;
       ctx.fillRect(g.x - r * 4, y - r * 5, r * 8, r * 8);
     }
+    if (mega) {
+      // TRUENO 21: a blue glow and forks of lightning that jump about.
+      const gr = ctx.createRadialGradient(g.x, y - r, 2, g.x, y - r, r * 2.6);
+      gr.addColorStop(0, 'rgba(255,255,255,0.95)');
+      gr.addColorStop(0.35, 'rgba(110,220,255,0.6)');
+      gr.addColorStop(1, 'rgba(60,120,255,0)');
+      ctx.fillStyle = gr;
+      ctx.fillRect(g.x - r * 2.6, y - r * 3.6, r * 5.2, r * 5.2);
+      const rnd = FS.rng(Math.floor(m.time * 24) * 7 + 3);
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 6; i++) {
+        let a = rnd() * TAU;
+        let px = g.x + Math.cos(a) * r;
+        let py = y - r + Math.sin(a) * r;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        for (let j = 0; j < 3; j++) {
+          a += (rnd() - 0.5) * 1.6;
+          const len = r * (0.5 + rnd() * 0.7);
+          px += Math.cos(a) * len;
+          py += Math.sin(a) * len;
+          ctx.lineTo(px, py);
+        }
+        ctx.strokeStyle = '#2f6bff';
+        ctx.lineWidth = 5;
+        ctx.stroke();
+        ctx.strokeStyle = '#eaffff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
     ctx.save();
     ctx.translate(g.x, y - r);
-    ctx.fillStyle = b.fire ? '#ffd9a0' : '#ffffff';
+    ctx.fillStyle = b.fire ? '#ffd9a0' : mega ? '#d9f6ff' : '#ffffff';
     ctx.strokeStyle = '#111111';
     ctx.lineWidth = 1.6;
     ctx.beginPath();

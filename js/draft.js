@@ -95,8 +95,8 @@
   };
 
   // ---------------------------------------------------------------- the screen
-  const COLS = 8;
-  const CARD = { x: 26, y: 98, w: 113, h: 212, gx: 8, gy: 10 };
+  const COLS = 9;
+  const CARD = { x: 24, y: 98, w: 101, h: 212, gx: 7, gy: 10 };
   const PICK = { x: 1000, y: 446, w: 254, h: 84 };
   const BACK = { x: 318, y: 20, w: 100, h: 54 };
   const TILES = FS.STARS.length + 1; // the last one is the mystery pick
@@ -197,14 +197,13 @@
       ctx.fillRect(x, y + 26, CARD.w, 160);
       ctx.restore();
       if (s) {
-        txt(ctx, POS[s.pos][0], x + 10, y + 14, 16, '#111111', { stroke: false, align: 'left' });
-        txt(ctx, String(s.ovr), x + CARD.w - 22, y + 14, 21, '#111111', { stroke: false });
+        txt(ctx, POS[s.pos][0], x + 8, y + 14, 13, '#111111', { stroke: false, align: 'left' });
+        txt(ctx, String(s.ovr), x + CARD.w - 19, y + 14, 21, '#111111', { stroke: false });
       } else txt(ctx, 'MYSTERY', x + CARD.w / 2, y + 14, 16, '#111111', { stroke: false });
       if (s) {
         person(ctx, s, x + CARD.w / 2, y + 168, 1.45, o.defs[own >= 0 ? own : side >= 0 ? side : 0], sel && own < 0 ? 'cheer' : 'idle', t);
-        const long = s.n.length > 10;
         if (d.cash) txt(ctx, '$' + s.price, x + 8, y + 43, 23, side >= 0 && own < 0 && !D.afford(d, side, i) ? '#ff6b5a' : '#6dfc9a', { align: 'left', lw: 4 });
-        txt(ctx, s.n.toUpperCase(), x + CARD.w / 2, y + 193, long ? 16 : 21, '#ffffff', { stroke: false });
+        txt(ctx, s.n.toUpperCase(), x + CARD.w / 2, y + 193, s.n.length > 10 ? 15 : s.n.length > 8 ? 17 : 21, '#ffffff', { stroke: false });
       } else {
         txt(ctx, '?', x + CARD.w / 2, y + 112, 100, '#c79bff', { italic: true });
         txt(ctx, 'ANYONE', x + CARD.w / 2, y + 193, 22, '#ffffff', { stroke: false });

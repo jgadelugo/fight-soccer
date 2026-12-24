@@ -114,7 +114,7 @@
       for (let t = 0; t < 2; t++) for (let s = 0; s < 4; s++) this.players.push(this.makePlayer(t, s));
       this.ball = {
         x: W / 2, y: H / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: null, lastTeam: 0, lastKicker: null, passTo: null,
-        shot: false, fire: false, chicken: 0, chT: 0, squirmT: 1, spin: 0, kickId: 0, lob: -1, special: -1, specialName: '', curve: null, inNet: null,
+        shot: false, fire: false, chicken: 0, chT: 0, squirmT: 1, spin: 0, kickId: 0, lob: -1, special: -1, specialName: '', curve: null, mega: 0, inNet: null,
       };
       this.duration = o.duration || 150;
       this.clock = this.duration;
@@ -223,7 +223,7 @@
     kickoff(team, first) {
       const b = this.ball;
       b.x = W / 2; b.y = H / 2; b.z = 0; b.vx = b.vy = b.vz = 0;
-      b.owner = null; b.passTo = null; b.shot = false; b.fire = false; b.inNet = null;
+      b.owner = null; b.passTo = null; b.shot = false; b.fire = false; b.inNet = null; b.mega = 0;
       for (const p of this.players) {
         if (p.state === 'bin') continue;
         const h = this.homePos(p);
@@ -703,8 +703,9 @@
       const b = this.ball;
       const side = 1 - p.team;
       const g = this.goal(side);
-      const fire = p.eff.fuego > 0;
       power = clamp(power, 0, 1);
+      // Lucky 21: now and then a proper shot of his catches fire by itself.
+      const fire = p.eff.fuego > 0 || (!!p.perk.lucky && !strike && power >= SHOT.chip && Math.random() < p.perk.lucky);
       const zone = this.zone(p);
       const over = strike ? 0 : clamp((power - zone.hi) / (1 - zone.hi), 0, 1);
       const sweet = !strike && power >= zone.lo && !over;
@@ -737,6 +738,7 @@
       sp *= (strike ? p.perk.volley : p.perk.power) || 1;
       if (fire) {
         sp = 1300;
+        if (p.eff.fuego <= 0) this.say('LUCKY 21!', p.x, p.y, 110, '#ff7a1f', 30);
         p.eff.fuego = 0;
       }
       if (b.chicken > 0) sp *= 0.8;
@@ -978,7 +980,7 @@
         sp *= 1.45;
       } else if (p.sprint && !p.tired && (p.ix || p.iy)) {
         sp *= 1.33;
-        p.stamina = Math.max(0, p.stamina - dt / 3.2);
+        p.stamina = Math.max(0, p.stamina - (dt / 3.2) * (p.perk.lungs || 1));
         if (p.stamina <= 0.02) p.tired = true;
       } else {
         p.stamina = Math.min(1, p.stamina + dt / 4.5);
@@ -1441,6 +1443,7 @@
       const b = this.ball;
       if (b.passTo === p && b.lastKicker !== p) this.fill(p.team, 'pass');
       b.special = -1;
+      b.mega = 0;
       b.owner = p; b.shot = false; b.fire = false; b.passTo = null;
       b.lastTeam = p.team; b.lastKicker = p; b.vz = 0;
       b.squirmT = rand(0.8, 1.5);
@@ -1564,7 +1567,7 @@
         if (q.state === 'celebrate') q.state = 'free';
       }
       p.state = 'free'; p.st = 0; p.frozen = 0; p.dizzy = 0; p.trick = 0; p.noBallT = 0;
-      b.inNet = null; b.z = 0; b.vx = b.vy = b.vz = 0;
+      b.inNet = null; b.mega = 0; b.z = 0; b.vx = b.vy = b.vz = 0;
       this.give(p);
       b.x = p.x; b.y = p.y;
       if (this.phase !== 'play') this.phase = 'play';
@@ -1713,6 +1716,7 @@
 
       // Free flight.
       if (b.curve) this.stepCurve(b, dt);
+      if (b.mega > 0) this.stepMega(b, dt);
       b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
       if (b.z > 0 || b.vz > 0) b.vz -= this.gB * dt;
       if (b.z <= 0) {
@@ -1803,6 +1807,7 @@
         }
         if (gk) {
           if (b.lastTeam !== p.team && sp3 > 380) {
+            if (b.mega > 0 && this.megaCarry(p)) break;
             this.stats[p.team].saves++;
             this.fill(p.team, 'save');
             if (this.stars && this.scorpion(p)) {

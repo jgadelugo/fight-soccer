@@ -16,7 +16,8 @@
   // price: what he costs in a cash draft. tools/starcheck.js says if it is fair.
   // perk numbers are read all over game.js; a missing one means "like anyone else".
   // sig.when: 'ball' he needs the ball, 'def' an opponent has it nearby,
-  // 'near' an opponent is in reach, 'auto' a keeper does it by himself.
+  // 'near' an opponent is in reach, 'any' whenever he likes, 'auto' a keeper
+  // does it by himself.
   // sig.time: how long the effect lasts. sig.boost: running speed while it does.
   FS.STARS = [
     {
@@ -54,6 +55,14 @@
       stats: { spd: 82, sho: 66, pas: 76, skl: 66, str: 97 }, price: 14,
       perk: { brawn: 0.08 }, perkT: 'Starts every fight well ahead',
       sig: { k: 'roar', name: 'JUNGLE ROAR', tip: 'Without the ball: a roar that knocks over everyone near him', when: 'def', time: 0 },
+    },
+    // Oscar Alba and Migueldinho are priced so that one team can buy both in a
+    // cash draft and still fill its other two places.
+    {
+      id: 'oscar', n: 'Oscar Alba', num: 3, pos: 'def', skin: 2, hair: 'mane', hc: '#2a1a0e',
+      stats: { spd: 93, sho: 78, pas: 90, skl: 86, str: 90 }, price: 28,
+      perk: { lungs: 0.3 }, perkT: 'Runs all day: sprints three times as long',
+      sig: { k: 'zilla', name: 'OSCARZILLA', tip: 'He and his hair grow huge for 6 seconds. Anyone he touches goes flying and loses the ball', when: 'any', time: 6, boost: 1.22 },
     },
     {
       id: 'rei', n: 'O Rei', num: 10, pos: 'fwd', skin: 5, hair: 'short', hc: '#120c06',
@@ -109,7 +118,15 @@
       perk: { pass: 1.03 }, perkT: 'The sharpest passes in the draft',
       sig: { k: 'bend', name: 'BEND IT', tip: 'Shoots, then you steer the ball up or down in the air', when: 'ball', time: 0, shot: true },
     },
+    {
+      id: 'migue', n: 'Migueldinho', num: 21, pos: 'fwd', skin: 2, hair: 'band', hc: '#17100a',
+      stats: { spd: 90, sho: 97, pas: 86, skl: 92, str: 84 }, price: 34,
+      perk: { lucky: 0.21 }, perkT: 'Lucky 21: one shot in five catches fire',
+      sig: { k: 'trueno', name: 'TRUENO 21', tip: 'A growing lightning ball. It zaps everyone near it and can carry the keeper into the net', when: 'ball', time: 0, shot: true },
+    },
   ];
+  // How many times its normal size a TRUENO 21 ball is, t seconds after the kick.
+  FS.megaSize = (t) => (t > 0 ? 1 + 2.1 * FS.easeOutCubic(clamp(t / 0.3, 0, 1)) : 1);
   // Ratings into numbers. 80 plays like a crew player (88 for a keeper).
   function rate(s) {
     const r = s.stats;
@@ -200,6 +217,7 @@
     canSignature(p) {
       if (!this.stars || !p || !p.sig || this.phase !== 'play' || this.fight || this.meter[p.team] < 1) return false;
       if (p.state !== 'free' || p.trick || p.z > 0 || p.dizzy > 0 || p.frozen > 0) return false;
+      if (p.sig.when === 'any') return true;
       if (p.sig.when === 'ball') return this.ball.owner === p;
       return p.sig.when !== 'auto' && !!this.sigTarget(p);
     },
@@ -252,6 +270,12 @@
         }
         this.shake = 16;
         FS.Audio.sfx('boom');
+      } else if (s.k === 'zilla') {
+        p.eff.giant = s.time; // the size, and everything a giant shrugs off
+        this.say('RAAAAH!', p.x, p.y, 150, '#7cff6b', 40);
+        this.puff('dust', p.x, p.y, 0, 14, '#d8d2c4');
+        this.shake = 16;
+        FS.Audio.sfx('boom');
       } else if (s.k === 'wall') {
         p.state = 'slide';
         p.st = 0.7;
@@ -275,6 +299,7 @@
           }
         }
       }
+      if (p.sig.k === 'zilla' && p.eff.star > 0) this.stepZilla(p, dt);
       if (p.fooled > 0) p.fooled -= dt;
       const o = p.homing;
       if (!o) return;
@@ -304,6 +329,82 @@
       p.dir = dx > 0 ? 1 : -1;
     },
 
+    // Oscarzilla on the loose: whoever he reaches goes flying, and if that one
+    // had the ball, it is his now.
+    stepZilla(p, dt) {
+      const b = this.ball;
+      const team = this.teams[p.team];
+      if (p.state !== 'free') return;
+      for (const o of this.players) {
+        if (o.team === p.team || o.role === 'gk' || o.state === 'bin' || o.state === 'down' || o.frozen > 0) continue;
+        const dx = o.x - p.x;
+        const dy = o.y - p.y;
+        const d = hyp(dx, dy) || 1;
+        if (d > 46 || Math.abs(o.z - p.z) > 70) continue;
+        const had = b.owner === o;
+        this.knock(o, 1.2, (dx / d) * 260, (dy / d) * 200);
+        o.noBallT = 1.2;
+        this.shake = Math.max(this.shake, 8);
+        FS.Audio.sfx('tackle');
+        if (had && p.noBallT <= 0) {
+          this.give(p);
+          this.stats[p.team].steals++;
+          this.say('MINE!', p.x, p.y, 150, '#ffffff', 36);
+        } else {
+          this.say(FS.pick(['BOING!', 'HAIR FLIP!', 'OUT OF THE WAY!']), o.x, o.y, 90, '#7cff6b', 28);
+        }
+      }
+      if (Math.random() < dt * 8 && (p.vx || p.vy)) this.puff('dust', p.x, p.y, 0, 2, '#d8d2c4'); // the ground shakes under him
+      // Left to himself he goes straight for whoever has the ball.
+      if (this.phase !== 'play' || (team.human !== null && team.ctrl === p) || p.dummy) return;
+      const o = b.owner;
+      if (o === p || (o && (o.team === p.team || o.role === 'gk'))) return;
+      const tx = o ? o.x + o.vx * 0.15 : b.x;
+      const ty = o ? o.y + o.vy * 0.15 : b.y;
+      const d = hyp(tx - p.x, ty - p.y) || 1;
+      p.ix = (tx - p.x) / d;
+      p.iy = (ty - p.y) / d;
+      p.sprint = true;
+    },
+
+    // A TRUENO 21 in flight: it grows, and the lightning round it knocks over
+    // every outfield player of the other team that it passes.
+    stepMega(b, dt) {
+      if (b.inNet !== null) return; // it stays huge in the net
+      if (!this.isSpecial() || !b.shot || hyp(b.vx, b.vy) < 250) {
+        b.mega = 0;
+        return;
+      }
+      b.mega += dt;
+      const reach = 22 + 12 * FS.megaSize(b.mega);
+      this.puff('spark', b.x, b.y, b.z + 10, 2, Math.random() < 0.5 ? '#7fe9ff' : '#ffffff');
+      if (this.phase !== 'play') return;
+      for (const o of this.players) {
+        if (o.team === b.lastTeam || o.role === 'gk' || o.state === 'bin' || o.state === 'down' || o.frozen > 0) continue;
+        if (hyp(o.x - b.x, o.y - b.y) > reach || b.z - o.z > 110) continue;
+        this.knock(o, 1.3, b.vx * 0.15, (o.y >= b.y ? 1 : -1) * 220);
+        this.say('ZAP!', o.x, o.y, 90, '#7fe9ff', 32);
+        this.puff('spark', o.x, o.y, 50, 10, '#7fe9ff');
+        this.shake = Math.max(this.shake, 9);
+        FS.Audio.sfx('freeze');
+      }
+    },
+
+    // A keeper got to a TRUENO 21. Half the time it is too much for him and he
+    // goes into the net with it. A keeper in the middle of his own special holds on.
+    megaCarry(p) {
+      const b = this.ball;
+      if (b.mega <= 0 || p.eff.star > 0 || Math.random() > 0.5) return false;
+      this.knock(p, 1.5, b.vx * 0.5, b.vy * 0.3);
+      p.noBallT = 1.5;
+      b.vx *= 0.9;
+      this.say('TAKES THE KEEPER WITH IT!', p.x, p.y, 130, '#7fe9ff', 30);
+      this.puff('spark', p.x, p.y, 50, 16, '#7fe9ff');
+      this.shake = 18;
+      FS.Audio.sfx('boom');
+      return true;
+    },
+
     stepWindup(p, dt) {
       if (p.state !== 'free' || this.ball.owner !== p) {
         p.trick = 0;
@@ -312,7 +413,8 @@
       p.trT += dt;
       p.ix = p.iy = 0;
       p.dir = p.team === 0 ? 1 : -1;
-      this.puff('fire', this.ball.x, this.ball.y, this.ball.z, 1, '#ffd24a');
+      if (p.sig.k === 'trueno') this.puff('spark', this.ball.x + rand(-40, 40), this.ball.y + rand(-20, 20), this.ball.z + rand(0, 60), 1, '#7fe9ff');
+      else this.puff('fire', this.ball.x, this.ball.y, this.ball.z, 1, '#ffd24a');
       if (p.trT >= WINDUP) {
         p.trick = 0;
         this.starShot(p);
@@ -356,6 +458,10 @@
         hT = 34;
       } else if (s.k === 'banana') sp = 1250;
       else if (s.k === 'header') sp = 1280;
+      else if (s.k === 'trueno') {
+        sp = 1200;
+        hT = 26; // low, so it goes through people
+      }
       const dx = g.x - b.x;
       const d = hyp(dx, ty - b.y) || 1;
       const t = clamp(d / sp, 0.12, 1);
@@ -366,6 +472,7 @@
       b.fire = s.k === 'rei' && Math.abs(dx) < 430; // too far out, it is only a hard shot
       b.lastTeam = p.team; b.lastKicker = p; b.kickId++;
       b.curve = null;
+      b.mega = s.k === 'trueno' ? 0.001 : 0;
       if (s.k === 'banana') {
         // Sets off wide of the post, then bends back to land on the same spot.
         const bow = side * 620;
@@ -378,8 +485,12 @@
       p.noBallT = 0.5; p.state = 'kick'; p.st = 0.3; p.faceX = p.dir; p.faceY = 0;
       this.stats[p.team].shots++;
       this.shake = 10;
-      this.puff('spark', b.x, b.y, b.z, 14, '#ffe94a');
-      FS.Audio.sfx('fire');
+      this.puff('spark', b.x, b.y, b.z, 14, s.k === 'trueno' ? '#7fe9ff' : '#ffe94a');
+      FS.Audio.sfx(s.k === 'trueno' ? 'boom' : 'fire');
+      if (s.k === 'trueno') {
+        this.say('⚡ 21 ⚡', p.x, p.y, 130, '#7fe9ff', 40);
+        this.slow = Math.max(this.slow, 0.3); // a moment to watch it grow
+      }
       if (s.k === 'hand' && Math.random() < 0.25) this.sawHand(p);
     },
 
@@ -465,6 +576,11 @@
       const dG = hyp(g.x - p.x, g.cy - p.y);
       if (p.sig.shot ? dG > 430 || dG < 90 : p.sig.when === 'ball' && dG > 620) return false;
       if (p.sig.when === 'near' && this.ball.owner === p) return false; // no sense starting a fight on the ball
+      if (p.sig.when === 'any') {
+        // Worth it when they are coming at him with the ball.
+        const o = this.ball.owner;
+        if (!o || o.team === p.team || o.role === 'gk' || hyp(o.x - p.x, o.y - p.y) > 380) return false;
+      }
       return this.signature(p, 0, 0);
     },
   });

@@ -103,7 +103,7 @@ Without the ball the same button is a flip jump: it hops slide tackles and sets 
 
 ## Star draft
 
-Set **PLAYERS** to **STAR DRAFT** on the setup screen and both teams pick from one pool of 15 famous-looking stars before kick-off.
+Set **PLAYERS** to **STAR DRAFT** on the setup screen and both teams pick from one pool of 17 stars before kick-off: 15 famous-looking ones and two home-grown superstars, Oscar Alba and Migueldinho.
 
 - Player 2 picks first: the joiner online, the CPU when you play alone. Then it snakes: 2, 1, 1, 2, 2, 1, 1, 2.
 - A squad is one keeper, one defender and two forwards. Nobody can be picked twice.
@@ -135,6 +135,7 @@ Each star also has ratings out of 99, and they really change how he plays:
 | Il Capitano | Defender | $24 | 86 74 88 78 95 | Longer slide tackles | **THE WALL.** Without the ball: a homing tackle that cannot miss, and he keeps the ball |
 | Hombre Bala | Defender | $20 | 87 95 78 74 86 | The hardest shot in the draft | **BANANA ROCKET.** A wild shot that starts wide and bends into the corner |
 | Tarzán | Defender | $14 | 82 66 76 66 97 | Starts every fight well ahead | **JUNGLE ROAR.** Without the ball: a roar that knocks over everyone near him |
+| Oscar Alba | Defender | $28 | 93 78 90 86 90 | Runs all day: sprints three times as long | **OSCARZILLA.** Any time, with or without the ball: he and his hair grow huge for 6 seconds. Anyone he touches goes flying and loses the ball |
 | O Rei | Forward | $36 | 92 95 88 94 82 | Deadly volleys and bicycle kicks | **THE KING'S KICK.** Flicks it up and hits a flaming bicycle kick |
 | El Diez | Forward | $34 | 88 92 91 97 82 | Rides slide tackles | **HAND OF GOD.** Punches it in over the keeper. Sometimes the ref sees it: yellow card |
 | La Pulga | Forward | $36 | 90 94 95 98 76 | The ball is glued to his feet | **SLALOM.** Glides past everyone for 2.8 seconds. Slide tackles miss him |
@@ -145,9 +146,11 @@ Each star also has ratings out of 99, and they really change how he plays:
 | A Rainha | Forward | $20 | 85 86 83 90 72 | Her chips fool keepers | **SAMBA STORM.** Everyone near her gets dizzy, for a long time |
 | Becks | Forward | $16 | 75 86 97 76 76 | The sharpest passes in the draft | **BEND IT.** Shoots, then you steer the ball up or down in the air |
 
+| Migueldinho | Forward | $34 | 90 97 86 92 84 | Lucky 21: one shot in five catches fire | **TRUENO 21.** A growing lightning ball. It zaps everyone near it and can carry the keeper into the net |
+
 Ratings are in the order SPD SHO PAS SKL STR, or REF DIV THR for keepers.
 
-The names are nicknames on purpose: no real names, faces or badges. Stars live in `js/stars.js`.
+The famous ones go by nicknames on purpose: no real names, faces or badges. Stars live in `js/stars.js`.
 
 ## Street rules
 
@@ -207,6 +210,7 @@ tools/netcheck.js sends a whole match through the online snapshot code with no b
 tools/practicecheck.js  tries every practice switch with no browser
 tools/replaycheck.js  the power-up choice and the replay after a goal, with no browser
 tools/starcheck.js  CPU matches between random star squads: how often each star wins
+tools/specialcheck.js  Oscar Alba's and Migueldinho's special moves, with no browser
 DESIGN.md         the brainstorm: ideas, what is in, what could come next
 ```
 

@@ -37,7 +37,7 @@ const near = (a, b, tol, what) => {
 
 for (let i = 0; i < N; i++) {
   const opts = { venue: FS.VENUE_ORDER[i % 3], teams: [i % 6, (i + 2) % 6], attract: true, duration: 90 };
-  if (i % 2 === 0) opts.squads = [[i % 4 ? 0 : 2, i % 4 ? 3 : 5, 6, 7 + (i % 4)], [1, 4, 11 + (i % 4), 11 + ((i + 1) % 4)]]; // a star draft
+  if (i % 2 === 0) opts.squads = [[i % 4 ? 0 : 2, i % 4 ? 3 : 6, 7, 8 + (i % 4)], [1, 4, 16 - (i % 4), 13 - (i % 4)]]; // a star draft
   const host = new FS.Match(opts);
   const guest = new FS.Match(opts);
   host.net = guest.net = { side: 0 }; // online fights, as in a real match

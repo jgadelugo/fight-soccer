@@ -8,7 +8,7 @@
 // run it headless.
 (function () {
   const FS = window.FS;
-  const VERSION = 7; // bump when the messages change
+  const VERSION = 8; // bump when the messages change
   const PREFIX = 'fight-soccer-v' + VERSION + '-';
   const SEND_EVERY = 1 / 30;
   // Keeping the two screens together. The guest reports the number of the last
@@ -113,7 +113,7 @@
         p.trick, r2(p.trT), p.dizzy > 0 ? r1(p.dizzy) : 0,
         p.charging ? r2(p.aim) : 0, p.eff.star > 0 ? r1(p.eff.star) : 0, p.fooled > 0 ? r1(p.fooled) : 0,
       ]),
-      b: [r1(b.x), r1(b.y), r1(b.z), Math.round(b.vx), b.fire ? 1 : 0, r2(b.chicken), r2(b.spin), idx(b.owner)],
+      b: [r1(b.x), r1(b.y), r1(b.z), Math.round(b.vx), b.fire ? 1 : 0, r2(b.chicken), r2(b.spin), idx(b.owner), b.mega > 0 ? r2(b.mega) : 0],
       it: m.items.map((i) => [i.type, r1(i.x), r1(i.y), r1(i.z), r2(i.t)]),
       st: m.stats.map((q) => [q.shots, q.steals, q.fights, q.yellow, q.red, q.saves, q.skills]),
     };
@@ -280,6 +280,7 @@
     b.chicken = s.b[5];
     b.spin = s.b[6];
     b.owner = at(s.b[7]);
+    b.mega = s.b[8] || 0;
     m.items = s.it.map((i) => ({ type: i[0], x: i[1], y: i[2], z: i[3], t: i[4] }));
     for (let t = 0; t < 2; t++) {
       const q = s.st[t];
