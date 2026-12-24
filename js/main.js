@@ -557,15 +557,27 @@
         break;
     }
   }
-  // A shared link ends in #1234567890. The code is kept and taken out of the address.
+  // A shared link ends in #1234567890. The code is kept, and taken out of the address
+  // where it is not needed there.
   function takeCode() {
     const link = /^#(\d{10})$/.exec(location.hash);
     if (!link) return false;
     history.replaceState(null, '', location.pathname + location.search);
     if (FS.Room.on && FS.Room.status !== 'refused') return false;
     if (FS.Room.on) FS.Room.leave(); // the old code was no good: start again with this one
-    FS.Room.code = link[1];
+    // An icon saved before the code was changed brings the old one every time.
+    if (link[1] !== FS.Room.bad || !FS.Room.code) FS.Room.code = link[1];
+    iconCode();
     return true;
+  }
+  // iPhone and iPad: a Home Screen icon opens the address it was made from and sees
+  // nothing that Safari has stored. So the code stays in the address there, and the
+  // manifest, whose start_url would win over that address, goes.
+  function iconCode() {
+    if (!('standalone' in navigator) || !FS.Room.code) return;
+    const link = document.querySelector('link[rel=manifest]');
+    if (link) link.remove();
+    history.replaceState(null, '', location.pathname + location.search + '#' + FS.Room.code);
   }
   // The room's two files are asked for only on a page the family server sent.
   function loadRoom() {
@@ -578,6 +590,7 @@
     load('js/room.js', () => load('js/lobby.js', () => {
       const r = FS.Room;
       r.onMessage = onRoom;
+      r.onIn = iconCode;
       // A link with a code, or a reload of somebody who was in the room.
       if (takeCode() || (r.in && r.name && r.code && r.key)) openRoom();
       window.addEventListener('hashchange', () => takeCode() && openRoom());

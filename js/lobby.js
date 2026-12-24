@@ -61,7 +61,7 @@
   // A real form, so that a phone brings up its keyboard. It sits at the top of
   // the screen, clear of that keyboard.
   const WHY = {
-    code: 'That code is not right. Look at the game PC and type it again.',
+    code: 'That code is not right. It is the 10 numbers at the end of the family link.',
     full: 'The room is full. Try again when somebody leaves.',
     version: 'This page is out of date. Reload it, then join again.',
     elsewhere: 'You are playing in another tab or window now. JOIN to bring it back here.',
@@ -77,7 +77,7 @@
       '<div class="jt"></div>' +
       '<div class="jr">' +
       '<label class="jn">YOUR NAME<input id="jName" maxlength="12" enterkeyhint="next" autocapitalize="characters" spellcheck="false"></label>' +
-      '<label class="jc">CODE<input id="jCode" maxlength="20" inputmode="numeric" enterkeyhint="go" spellcheck="false"></label>' +
+      '<label class="jc">CODE<input id="jCode" maxlength="200" inputmode="numeric" enterkeyhint="go" spellcheck="false"></label>' +
       '<button class="go" type="submit"></button>' +
       '<button class="no" type="button"></button>' +
       '</div>' +
@@ -101,6 +101,8 @@
     form.querySelector('#jCode').addEventListener('input', (e) => {
       // typed or pasted spaces and dashes go; the caret stays after the same digit
       const el = e.target;
+      // the whole link pasted: only what is after the #
+      if (el.value.includes('#')) el.value = el.value.slice(el.value.lastIndexOf('#') + 1);
       const at = Math.min(10, el.value.slice(0, el.selectionStart).replace(/\D/g, '').length);
       el.value = Room.spaced(el.value.replace(/\D/g, '').slice(0, 10));
       const pos = at + (at > 6 ? 2 : at > 3 ? 1 : 0);
@@ -120,7 +122,7 @@
       Room.send({ t: 'name', name });
       Lobby.renaming = false;
     } else {
-      if (!/^\d{10}$/.test(code)) return note('The code is 10 numbers. It is shown on the game PC.');
+      if (!/^\d{10}$/.test(code)) return note('The code is the 10 numbers at the end of the family link.');
       Room.name = name;
       Room.code = code;
       FS.Audio.sfx('ok');
@@ -162,7 +164,7 @@
     form.querySelector('.no').textContent = rename ? 'CANCEL' : 'BACK';
     form.querySelector('#jName').value = Room.name;
     form.querySelector('#jCode').value = Room.spaced(Room.code);
-    note(!rename && Room.status === 'refused' ? WHY[Room.why] || 'The game PC said no.' : '');
+    note(!rename && Room.status === 'refused' ? WHY[Room.why] || 'The game said no.' : '');
     if (!(FS.Touch && FS.Touch.on)) form.querySelector(!Room.name || rename ? '#jName' : '#jCode').focus();
   };
 
@@ -347,14 +349,14 @@
     backdrop(ctx);
     if (Room.status === 'off' || (Room.status === 'refused' && Room.why !== 'slow')) {
       txt(ctx, 'PLAY TOGETHER', 640, 400, 80, YELLOW, { italic: true });
-      txt(ctx, 'Type your name and the code shown on the game PC.', 640, 480, 28, '#ffffff', { stroke: false, font: SANS });
+      txt(ctx, 'Type your name, and the 10 numbers at the end of the family link.', 640, 480, 28, '#ffffff', { stroke: false, font: SANS });
       return;
     }
     if (!Room.data || !Room.me()) {
       const slow = Room.status === 'refused';
-      const head = slow ? 'TOO MANY WRONG CODES' : Room.status === 'lost' ? 'LOOKING FOR THE GAME PC' : 'JOINING';
+      const head = slow ? 'TOO MANY WRONG CODES' : Room.status === 'lost' ? 'LOOKING FOR THE GAME' : 'JOINING';
       txt(ctx, head + (slow ? '' : dots()), 640, 270, 60, YELLOW, { italic: true });
-      const line = slow ? 'Trying again in ' + Room.retryIn + ' s.' : Room.status === 'lost' ? 'Is it switched on, and are you on the same Wi-Fi?' : 'Code ' + Room.spaced(Room.code);
+      const line = slow ? 'Trying again in ' + Room.retryIn + ' s.' : Room.status === 'lost' ? 'Check your internet. If a PC runs the game, is it on?' : 'Code ' + Room.spaced(Room.code);
       txt(ctx, line, 640, 350, 30, '#ffffff', { stroke: false, font: SANS });
       button(ctx, 490, 480, 300, 100, 'CANCEL', DARK, '#ffffff', 36, click(leave));
       return;

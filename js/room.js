@@ -18,6 +18,7 @@
     why: '', // the server's reason for refusing
     name: '',
     code: '',
+    bad: '', // the last code the server refused
     key: '',
     id: 0, // our id in the room
     data: null, // the last 'room' message
@@ -26,12 +27,14 @@
     retryIn: 0, // seconds until the next try, for the screen
     seen: 0, // the newest snapshot drawn
     onMessage: null, // set by js/main.js
+    onIn: null, // and this: called each time we are let in
   });
 
   try {
     const o = JSON.parse(localStorage.getItem(KEY)) || {};
     if (typeof o.name === 'string') Room.name = o.name.slice(0, 12);
     if (/^\d{10}$/.test(o.code)) Room.code = o.code;
+    if (/^\d{10}$/.test(o.bad)) Room.bad = o.bad;
     if (typeof o.key === 'string') Room.key = o.key;
     Room.in = !!o.in;
   } catch (e) {
@@ -39,7 +42,7 @@
   }
   Room.save = function () {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ name: Room.name, code: Room.code, key: Room.key, in: Room.in }));
+      localStorage.setItem(KEY, JSON.stringify({ name: Room.name, code: Room.code, bad: Room.bad, key: Room.key, in: Room.in }));
     } catch (e) {
       // private browsing: type it again next time
     }
@@ -162,7 +165,9 @@
         Room.id = msg.id;
         Room.key = String(msg.key || '');
         Room.in = true;
+        if (Room.bad === Room.code) Room.bad = '';
         Room.save();
+        if (Room.onIn) Room.onIn();
         N.stalled = false;
         N.hold = 0;
         if (document.hidden) raw({ t: 'away' }); // the line came back, the person has not
@@ -179,6 +184,7 @@
           // Another tab has the seat now, and shares what is stored here.
           if (Room.why !== 'elsewhere') {
             Room.in = false;
+            if (Room.why === 'code') Room.bad = Room.code;
             Room.save();
           }
         }

@@ -97,7 +97,7 @@ Close the window to stop. For a new room code, run `node server/server.js --lan 
 1. `fly apps create NAME`
 2. `fly secrets set ROOM_CODE=(ten digits) --stage --app NAME`. The code is kept there and never printed.
 3. `fly deploy --remote-only --ha=false --app NAME`, run in this folder. Run it again to update the game.
-4. The family link is `https://NAME.fly.dev/#(the ten digits)`.
+4. The family link is `https://NAME.fly.dev/#(the ten digits)`. On an iPhone, open it in Safari before **Add to Home Screen**, and the icon keeps the code.
 
 `fly apps destroy NAME` ends it and its costs. `fly logs --app NAME` shows who joined and any wrong room codes. There is no hard limit on spending there, so set a spend alert on the billing page.
 
