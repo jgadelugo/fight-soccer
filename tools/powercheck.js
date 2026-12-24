@@ -108,6 +108,11 @@ function ok(what, yes, more) {
   else console.log('  ok    ' + what);
 }
 
+// The balance matches play in other processes while the checks below run here.
+const seconds = process.argv[2] === undefined ? 40 : Number(process.argv[2]);
+const jobs = seconds ? Math.max(1, Math.min(16, os.cpus().length - 2)) : 0;
+const workers = Array.from({ length: jobs }, () => fork(__filename, ['worker', String(seconds)]));
+
 // ------------------------------------------------------------ 1. every mix
 function everyMix() {
   const problems = new Set();
@@ -395,14 +400,12 @@ units();
 online();
 
 // ------------------------------------------------------------ 4. balance
-const seconds = process.argv[2] === undefined ? 40 : Number(process.argv[2]);
 const done = () => {
   console.log(bad ? 'FAILED' : 'OK');
   process.exit(bad ? 1 : 0);
 };
 if (!seconds) done();
 else {
-  const jobs = Math.max(1, Math.min(16, os.cpus().length - 2));
   const all = [];
   let left = jobs;
   const finish = () => {
@@ -428,8 +431,7 @@ else {
     ok('every act and effect wins 35-65% and none scores nearly every time', !wrong.length, wrong);
     done();
   };
-  for (let i = 0; i < jobs; i++) {
-    const w = fork(__filename, ['worker', String(seconds)]);
+  for (const w of workers) {
     w.on('message', (o) => all.push(o));
     w.on('exit', finish);
   }
