@@ -87,9 +87,12 @@ const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.c
 export function powers(answer) {
   if (!answer || answer.ok !== true) return null;
   const out = [];
+  const low = (s) => (typeof s === 'string' ? s.toLowerCase() : s);
   for (const k of ['closest', 'bigger', 'twist']) {
-    const o = answer[k];
-    if (!o || !own(L.ACTS, o.act) || !own(L.FX, o.fx) || !own(L.COSTS, o.cost) || ![1, 2, 3].includes(o.size)) return null;
+    if (!answer[k]) return null;
+    // The API may change the capitals of a word it picked from a list.
+    const o = Object.assign({}, answer[k], { act: low(answer[k].act), fx: low(answer[k].fx), cost: low(answer[k].cost) });
+    if (!own(L.ACTS, o.act) || !own(L.FX, o.fx) || !own(L.COSTS, o.cost) || ![1, 2, 3].includes(o.size)) return null;
     if (typeof o.name !== 'string' || !o.name.trim() || FS.Words.bad(o.name) || FS.Words.bad(String(o.shout))) return null;
     const w = L.cleanPower(o);
     delete w.by; // the game adds who made it; the server never knows

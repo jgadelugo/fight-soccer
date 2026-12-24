@@ -239,12 +239,16 @@
 
   function playful(text, by, word, es) {
     const h = hash(text);
+    const used = [];
     return [0, 1, 2].map((i) => {
       const [act, fx, name, shout, icon, color] = at(BANK, h + i * 5); // 5 and 12 share no factor: three different ones
       const w = { act, fx, size: i === 1 ? 3 : 2, cost: i === 1 ? 'tired' : 'none', name, shout, icon, color, by };
-      if (word && i === 0) {
-        w.name = nameFor(word, act, es, h);
-        w.shout = shoutFor(word, es, h);
+      // Not understood, but still about what was typed.
+      if (word) {
+        for (let k = 0; k < 4 && (!k || used.includes(w.name)); k++) w.name = nameFor(word, act, es, h + i + k);
+        if (used.includes(w.name)) w.name = name;
+        used.push(w.name);
+        w.shout = shoutFor(word, es, h + i);
       }
       return L.cleanPower(w);
     });
@@ -300,7 +304,7 @@
       word = words.find((w) => usable(w) && count(t.re, w.low));
       if (word) break;
     }
-    if (!word) word = words.filter((w) => usable(w) && w.low.length > 2 && !SKIP.has(w.low) && /[aeiouy]/.test(w.low) && !/[^aeiouy]{5}/.test(w.low)).sort((a, b) => b.low.length - a.low.length)[0];
+    if (!word) word = words.filter((w) => usable(w) && w.low.length > 2 && !SKIP.has(w.low) && /[aeiouy]/.test(w.low) && !/[^aeiouy]{5}/.test(w.low)).reverse().sort((a, b) => b.low.length - a.low.length)[0]; // a tie goes to the later word, usually the thing
 
     if (!cheat && !best(acts) && !best(fxs) && !things.length) return playful(s, by, word && word.show, es);
 

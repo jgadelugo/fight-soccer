@@ -237,6 +237,12 @@ async function server() {
   let r = await send({ text: 'grandma throws her chancla' });
   const sentKey = calls[0].init.headers['x-api-key'];
   ok('a good request gives three powers', r.status === 200 && r.body.list.length === 3 && r.origin === 'https://game.example' && !('by' in r.body.list[0]), r);
+  upstream = message({ ok: true, closest: good({ act: 'Shot', fx: 'KNOCK' }), bigger: good({ cost: 'None' }), twist: good() });
+  const odd = await send({ text: 'capital letters' });
+  ok('changed capitals in a picked word do not matter', odd.status === 200 && odd.body.list[0].act === 'shot' && odd.body.list[0].fx === 'knock', odd);
+  upstream = message(answer);
+  day();
+  calls.length = 1;
   ok('the key goes to Anthropic only, the words go as data', calls[0].url === 'https://api.anthropic.com/v1/messages' && sentKey === 'test-only' && !JSON.stringify(r).includes('test-only') && JSON.parse(calls[0].init.body).messages[0].content === '"grandma throws her chancla"' && !JSON.parse(calls[0].init.body).system.includes('chancla'));
   ok('the words are not kept', !JSON.stringify(Array.from(kept)).includes('chancla') && !JSON.stringify(Array.from(kept)).includes('1.1.1.1'));
   r = await send({ text: '  Grandma THROWS her   chancla ' });
