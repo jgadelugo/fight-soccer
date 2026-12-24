@@ -1,0 +1,326 @@
+'use strict';
+// Fight Soccer — Legends: players people make themselves. This file is only the
+// facts: what a Legend is made of, what it may cost, how one is checked, saved
+// and turned into a code. No drawing and no match rules in here.
+//   js/powers.js    what a power does in a match
+//   js/workshop.js  the screen where a Legend is made
+//   js/forge.js     typed words into a power
+//   js/ladder.js    the bosses, and fusing two powers
+(function () {
+  const FS = window.FS;
+  const L = (FS.Legends = {});
+  const clamp = FS.clamp;
+
+  // ---------------------------------------------------------------- the choices
+  L.HAIRS = ['bald', 'short', 'afro', 'mohawk', 'band', 'long', 'dreads', 'bun', 'curls', 'tail', 'pony', 'mane', 'quiff', 'ring', 'cap'];
+  // Things to wear. boss: won on the ladder, so not there from the start.
+  L.ACCS = {
+    none: { name: 'NOTHING' },
+    shades: { name: 'SHADES' },
+    chain: { name: 'GOLD CHAIN' },
+    cape: { name: 'CAPE' },
+    mask: { name: 'WRESTLING MASK' },
+    crown: { name: 'CROWN', boss: true },
+    horns: { name: 'HORNS', boss: true },
+    halo: { name: 'HALO', boss: true },
+    patch: { name: 'EYE PATCH', boss: true },
+    wings: { name: 'WINGS', boss: true },
+  };
+  L.STATS = ['spd', 'sho', 'pas', 'skl', 'str'];
+  L.LOW = 60; // the least and most a rating can be
+  L.HIGH = 99;
+  // What he is always good at. p: the perk numbers game.js reads, see js/stars.js.
+  L.PERKS = {
+    speed: { name: 'QUICK FEET', tip: 'A little faster than his rating', p: { speed: 1.02 } },
+    lungs: { name: 'BIG LUNGS', tip: 'Sprints for much longer', p: { lungs: 0.45 } },
+    power: { name: 'HAMMER', tip: 'Harder shots', p: { power: 1.04 } },
+    sweet: { name: 'SWEET SPOT', tip: 'Bigger green zone on the power bar', p: { sweet: 0.08 } },
+    volley: { name: 'ACROBAT', tip: 'Better volleys and bicycle kicks', p: { volley: 1.1 } },
+    quick: { name: 'SHOWBOAT', tip: 'Skill moves recharge faster', p: { quick: 0.8 } },
+    tough: { name: 'ROCK', tip: 'Rides some slide tackles', p: { tough: 0.18 } },
+    brawn: { name: 'BRAWLER', tip: 'Starts every fight ahead', p: { brawn: 0.07 } },
+  };
+
+  // A power is one word from each list, so any mix works and none can break a
+  // match. pts: what it takes out of the Legend's budget. tools/powercheck.js says
+  // if the points are fair.
+  // when: 'ball' he needs the ball, 'def' an opponent has it nearby, 'any' whenever he likes.
+  L.ACTS = {
+    shot: { name: 'SUPER SHOT', when: 'ball', pts: 14 },
+    throw: { name: 'THROW', when: 'any', pts: 9 },
+    blast: { name: 'BLAST', when: 'any', pts: 10 },
+    dash: { name: 'DASH', when: 'ball', pts: 10 },
+    grow: { name: 'GROW', when: 'any', pts: 14 },
+    wave: { name: 'WHOLE TEAM', when: 'any', pts: 14 },
+    pull: { name: 'BALL MAGNET', when: 'def', pts: 9 },
+  };
+  L.FX = {
+    knock: { name: 'KNOCK DOWN', pts: 6 },
+    freeze: { name: 'FREEZE', pts: 6 },
+    dizzy: { name: 'DIZZY', pts: 5 },
+    fool: { name: 'WRONG WAY', pts: 4 },
+    push: { name: 'PUSH AWAY', pts: 3 },
+  };
+  L.SIZES = [null, { name: 'SMALL', k: 0.75 }, { name: 'MEDIUM', k: 1 }, { name: 'HUGE', k: 1.35 }];
+  // The price he pays himself. shot: only makes sense for a shot.
+  L.COSTS = {
+    none: { name: 'NO DRAWBACK', pts: 0 },
+    tired: { name: 'OUT OF BREATH', pts: 3 },
+    slow: { name: 'SLOW AFTER', pts: 4 },
+    dizzy: { name: 'DIZZY AFTER', pts: 6 },
+    card: { name: 'YELLOW CARD RISK', pts: 5 },
+    miss: { name: 'DIZZY IF HE MISSES', pts: 3, shot: true },
+  };
+  L.COLORS = ['#ffe94a', '#ff6a1f', '#ff4b4b', '#ff7ad9', '#c79bff', '#7fe9ff', '#6dfc9a', '#ffffff'];
+  L.HAIR_COLORS = ['#111111', '#2b1a0e', '#6b3f1d', '#d9b45a', '#d43b2a', '#ff2bd6', '#19e6ff', '#6dfc9a', '#f2f2f2'];
+  L.BUDGET = 446; // ratings plus the power's points
+  L.MAX_POWER = 34; // no single power may take more than this
+
+  // ------------------------------------------------------------------- the maths
+  L.powerPts = function (w) {
+    const raw = (L.ACTS[w.act].pts + L.FX[w.fx].pts) * L.SIZES[w.size].k - L.COSTS[w.cost].pts;
+    return Math.max(4, Math.round(raw));
+  };
+  L.statPts = (stats) => L.STATS.reduce((a, k) => a + stats[k], 0);
+  // Points not spent yet. Never below zero for a checked Legend.
+  L.left = (l) => L.BUDGET - L.statPts(l.stats) - L.powerPts(l.power);
+  // What he costs in a cash draft: about what a star with the same total costs.
+  L.price = (l) => clamp(Math.round(28 - L.left(l) * 0.35), 10, 34);
+
+  // The power in one plain sentence. Always written here, never by the AI, so
+  // what a player reads is what the match does.
+  const WHO = { knock: 'knocks down', freeze: 'freezes', dizzy: 'makes dizzy', fool: 'sends the wrong way', push: 'shoves away' };
+  const ACT_T = {
+    shot: (f, s) => ['A strong shot', 'A super shot', 'A monster shot'][s - 1] + ' that ' + f + ' anyone in its path',
+    throw: (f, s) => 'Throws ' + ['something', 'something fast', 'three things'][s - 1] + ' that ' + (s === 3 ? { 'knocks down': 'knock down', freezes: 'freeze', 'makes dizzy': 'dizzy', 'sends the wrong way': 'fool', 'shoves away': 'shove away' }[f] : f) + ' whoever it hits',
+    blast: (f, s) => 'A ' + ['small', 'big', 'giant'][s - 1] + ' blast that ' + f + ' everyone near him',
+    dash: (f, s) => ['A quick', 'A long', 'An endless'][s - 1] + ' burst of speed that ' + f + ' anyone he touches',
+    grow: (f, s) => 'Grows ' + ['big', 'huge', 'gigantic'][s - 1] + ' and ' + f + ' anyone he touches',
+    wave: (f, s) => 'Hits the whole other team and ' + f + ' them for ' + ['a blink', 'a moment', 'a good while'][s - 1],
+    pull: (f, s) => 'Pulls the ball to him from ' + ['near', 'far', 'very far'][s - 1] + ' and ' + f + ' whoever had it',
+  };
+  const COST_T = {
+    none: '', tired: 'Leaves him out of breath.', slow: 'He is slow for a while after.', dizzy: 'Leaves him dizzy.',
+    card: 'The ref may show him a yellow.', miss: 'If it does not go in, he is dizzy.',
+  };
+  L.describe = (w) => (ACT_T[w.act](WHO[w.fx], w.size) + '. ' + COST_T[w.cost]).trim();
+
+  // ---------------------------------------------------------------- checking one
+  const HEX = /^#[0-9a-f]{6}$/i;
+  const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+  const int = (v, lo, hi, d) => (Number.isInteger(v) && v >= lo && v <= hi ? v : d);
+  // Names and shouts reach other people's screens: letters, digits and simple
+  // marks only, short, and nothing js/words.js objects to.
+  L.text = function (s, max, d) {
+    if (typeof s !== 'string') return d;
+    const t = s.normalize('NFC').replace(/[^\p{L}\p{M}\p{N} !?¡¿.,'’&+-]/gu, '').replace(/\s+/g, ' ').trim();
+    const cut = Array.from(t).slice(0, max).join('').trim();
+    return cut && !(FS.Words && FS.Words.bad(cut)) ? cut : d;
+  };
+  function icon(s) {
+    if (typeof s !== 'string' || s.length > 8) return '⭐';
+    return /^\p{Extended_Pictographic}[\p{Extended_Pictographic}\p{M}\u200d\ufe0f\u{1f3fb}-\u{1f3ff}]*$/u.test(s) ? s : '⭐';
+  }
+
+  // Any object in, a power that is allowed out.
+  L.cleanPower = function (o) {
+    o = o && typeof o === 'object' ? o : {};
+    const w = {
+      act: has(L.ACTS, o.act) ? o.act : 'blast',
+      fx: has(L.FX, o.fx) ? o.fx : 'push',
+      size: int(o.size, 1, 3, 1),
+      cost: has(L.COSTS, o.cost) ? o.cost : 'none',
+      name: L.text(o.name, 18, 'MYSTERY MOVE').toUpperCase(),
+      shout: L.text(o.shout, 16, '').toUpperCase(),
+      color: HEX.test(o.color) ? o.color.toLowerCase() : L.COLORS[0],
+      icon: icon(o.icon),
+      by: L.text(o.by, 12, ''), // who invented it
+    };
+    if (L.COSTS[w.cost].shot && w.act !== 'shot') w.cost = 'none';
+    while (w.size > 1 && L.powerPts(w) > L.MAX_POWER) w.size--;
+    return w;
+  };
+
+  // Any object in, a Legend that is allowed out, or null if it is not one at all.
+  // Used on everything that comes from storage, a link, a friend or the AI.
+  L.clean = function (o) {
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+    const k = o.look && typeof o.look === 'object' ? o.look : {};
+    const l = {
+      n: L.text(o.n, 12, 'Legend'),
+      num: int(o.num, 1, 99, 10),
+      pos: o.pos === 'def' ? 'def' : 'fwd',
+      look: {
+        skin: int(k.skin, 0, FS.SKIN.length - 1, 2),
+        hair: L.HAIRS.includes(k.hair) ? k.hair : 'short',
+        hc: HEX.test(k.hc) ? k.hc.toLowerCase() : L.HAIR_COLORS[0],
+        beard: HEX.test(k.beard) ? k.beard.toLowerCase() : '',
+        stache: k.stache === true,
+        acc: has(L.ACCS, k.acc) ? k.acc : 'none',
+        ac: HEX.test(k.ac) ? k.ac.toLowerCase() : '#ffd60a',
+      },
+      stats: {},
+      perk: has(L.PERKS, o.perk) ? o.perk : 'speed',
+      power: L.cleanPower(o.power),
+    };
+    const st = o.stats && typeof o.stats === 'object' ? o.stats : {};
+    for (const s of L.STATS) l.stats[s] = int(st[s], L.LOW, L.HIGH, 78);
+    // Over budget: shave the best rating until he fits.
+    while (L.left(l) < 0) {
+      let top = L.STATS[0];
+      for (const s of L.STATS) if (l.stats[s] > l.stats[top]) top = s;
+      l.stats[top]--;
+    }
+    return l;
+  };
+
+  // Three ready builds, for people who do not want to do sums. Each spends the
+  // whole budget whatever the power costs.
+  const BUILDS = {
+    striker: { spd: 3, sho: 5, pas: 1, skl: 4, str: 1 },
+    engine: { spd: 4, sho: 2, pas: 4, skl: 3, str: 2 },
+    bruiser: { spd: 2, sho: 3, pas: 1, skl: 1, str: 5 },
+  };
+  L.BUILDS = Object.keys(BUILDS);
+  L.build = function (kind, power) {
+    const w = BUILDS[kind] || BUILDS.engine;
+    const stats = {};
+    for (const s of L.STATS) stats[s] = 72;
+    let left = L.BUDGET - L.powerPts(power) - 72 * 5;
+    const sum = L.STATS.reduce((a, s) => a + w[s], 0);
+    for (let n = 0; left > 0 && n < 400; n++) {
+      // The rating furthest behind its share gets the next point.
+      let best = null;
+      for (const s of L.STATS) if (stats[s] < L.HIGH - 1 && (!best || (stats[s] - 72) / w[s] < (stats[best] - 72) / w[best])) best = s;
+      if (!best || !sum) break;
+      stats[best]++;
+      left--;
+    }
+    return stats;
+  };
+
+  L.fresh = function () {
+    const power = L.cleanPower({ act: 'shot', fx: 'knock', size: 1, cost: 'none', name: 'THUNDER BOOT', shout: 'BOOM!', color: '#ffe94a', icon: '⚡' });
+    return L.clean({ n: 'Rookie', num: 10, pos: 'fwd', look: {}, stats: L.build('striker', power), perk: 'speed', power });
+  };
+
+  // -------------------------------------------------------------- into the match
+  // A drafted player made from a Legend: the same shape as an entry in FS.STARS.
+  L.star = function (l) {
+    const w = l.power;
+    const act = L.ACTS[w.act];
+    const s = Object.assign({}, l.look, {
+      id: 'legend', legend: true, n: l.n, num: l.num, pos: l.pos, stats: Object.assign({}, l.stats), price: L.price(l),
+      perk: Object.assign({}, L.PERKS[l.perk].p), perkT: L.PERKS[l.perk].tip,
+      sig: Object.assign({ k: 'legend', w, name: w.name, tip: L.describe(w), when: act.when, time: 0 }, FS.Powers ? FS.Powers.sig(w) : null),
+    });
+    FS.rateStar(s);
+    return s;
+  };
+
+  // A squad holds numbers. 0 and up is a star in FS.STARS; LEGEND + team is that
+  // team's own Legend, kept here for the match being drafted or played.
+  FS.LEGEND = 100;
+  FS.legendStars = [null, null];
+  FS.starAt = (i) => (i >= FS.LEGEND ? FS.legendStars[i - FS.LEGEND] || null : FS.STARS[i] || null);
+  // Sets both teams' Legends (raw objects are fine), or clears them with nothing.
+  L.enter = function (a, b) {
+    FS.legendStars = [a, b].map((o) => {
+      const l = L.clean(o);
+      return l && L.star(l);
+    });
+  };
+
+  // ------------------------------------------------------------------ share code
+  const enc = (s) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const dec = (s) => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
+  L.toCode = function (l) {
+    const k = l.look;
+    const w = l.power;
+    return enc(JSON.stringify([1, l.n, l.num, l.pos, [k.skin, k.hair, k.hc, k.beard, k.stache ? 1 : 0, k.acc, k.ac], L.STATS.map((s) => l.stats[s]), l.perk, [w.act, w.fx, w.size, w.cost, w.name, w.shout, w.color, w.icon, w.by]]));
+  };
+  // A Legend, or null when the code is broken.
+  L.fromCode = function (code) {
+    if (typeof code !== 'string' || code.length > 1500) return null;
+    try {
+      const a = JSON.parse(dec(code.trim()));
+      if (!Array.isArray(a) || a[0] !== 1 || !Array.isArray(a[4]) || !Array.isArray(a[5]) || !Array.isArray(a[7])) return null;
+      const [skin, hair, hc, beard, stache, acc, ac] = a[4];
+      const [act, fx, size, cost, name, shout, color, ic, by] = a[7];
+      const stats = {};
+      L.STATS.forEach((s, i) => (stats[s] = a[5][i]));
+      return L.clean({ n: a[1], num: a[2], pos: a[3], look: { skin, hair, hc, beard, stache: !!stache, acc, ac }, stats, perk: a[6], power: { act, fx, size, cost, name, shout, color, icon: ic, by } });
+    } catch (e) {
+      return null;
+    }
+  };
+
+  // ---------------------------------------------------------------- saved things
+  // Everything is on this device only.
+  const KEY = 'fightsoccer.legends';
+  L.MAX = 6; // Legends kept
+  L.MAX_POWERS = 40;
+  L.NEED = 5; // wins in a row that open the power forge
+  const count = (v) => (Number.isInteger(v) && v >= 0 ? v : 0);
+  L.cleanStore = function (o) {
+    o = o && typeof o === 'object' ? o : {};
+    const list = (Array.isArray(o.list) ? o.list : []).map(L.clean).filter(Boolean).slice(0, L.MAX);
+    return {
+      list,
+      cur: int(o.cur, 0, Math.max(0, list.length - 1), 0),
+      streak: count(o.streak),
+      best: count(o.best),
+      beaten: (Array.isArray(o.beaten) ? o.beaten : []).filter((s, i, a) => typeof s === 'string' && s.length < 20 && a.indexOf(s) === i).slice(0, 30),
+      forge: o.forge === true, // typed powers are open
+      accs: (Array.isArray(o.accs) ? o.accs : []).filter((s, i, a) => has(L.ACCS, s) && a.indexOf(s) === i),
+      powers: (Array.isArray(o.powers) ? o.powers : []).filter((w) => w && typeof w === 'object').map(L.cleanPower).slice(0, L.MAX_POWERS),
+    };
+  };
+  L.load = function () {
+    let o = null;
+    try {
+      o = JSON.parse(localStorage.getItem(KEY));
+    } catch (e) {
+      // nothing saved, broken, or private browsing
+    }
+    L.store = L.cleanStore(o);
+  };
+  L.save = function () {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(L.store));
+      return true;
+    } catch (e) {
+      return false; // private browsing or full: he lasts until the page closes
+    }
+  };
+  L.current = () => L.store.list[L.store.cur] || null;
+  L.hasAcc = (k) => !L.ACCS[k].boss || L.store.accs.includes(k);
+  // Keeps a power for later (fusing, or giving it to another Legend). The newest is
+  // first; the same one twice is kept once.
+  L.keepPower = function (w) {
+    const c = L.cleanPower(w);
+    const same = (q) => q.name === c.name && q.act === c.act && q.fx === c.fx && q.size === c.size && q.cost === c.cost;
+    L.store.powers = [c].concat(L.store.powers.filter((q) => !same(q))).slice(0, L.MAX_POWERS);
+  };
+
+  // After a match against the CPU. r: { won, drew, diff: 'easy' | 'normal' | 'hard', boss: id or '' }
+  // Returns what just opened: 'forge', or nothing. Easy wins do not count, and a
+  // draw leaves the run alone.
+  L.result = function (r) {
+    const s = L.store;
+    const news = [];
+    if (r.diff === 'easy' && !r.boss) return news;
+    if (r.won) {
+      s.streak++;
+      s.best = Math.max(s.best, s.streak);
+      if (r.boss && !s.beaten.includes(r.boss)) s.beaten.push(r.boss);
+    } else if (!r.drew) s.streak = 0;
+    if (!s.forge && (s.streak >= L.NEED || s.beaten.length)) {
+      s.forge = true;
+      news.push('forge');
+    }
+    L.save();
+    return news;
+  };
+  L.load();
+})();

@@ -16,6 +16,7 @@ let sounds = 0;
 window.FS.Audio = { sfx: () => sounds++, crowd() {}, music() {} };
 require(js('game.js'));
 require(js('stars.js'));
+require(js('legends.js'));
 require(js('ending.js'));
 require(js('net.js'));
 

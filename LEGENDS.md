@@ -1,0 +1,72 @@
+# Legends: how it fits together
+
+A Legend is a player you make yourself: looks, ratings, one thing he is always good at, and a power. Anyone can make one with a power from the lists. Beating a boss, or 5 wins in a row against the CPU on normal or hard, opens the power forge, where you type a power in your own words.
+
+The rule that keeps it fair: **a power is one word from each of a few fixed lists.** Typed words, the AI, a fused power, a link from a friend and a saved file all end up as the same small object, and `L.clean` / `L.cleanPower` in `js/legends.js` check every one. Nothing from outside ever brings its own numbers or code.
+
+## Files
+
+| File | What it does |
+| --- | --- |
+| `js/legends.js` | The lists, the budget, checking, price, share codes, saving, unlocks. No drawing, no match rules |
+| `js/powers.js` | What a power does in a match, and when the CPU uses it |
+| `js/workshop.js` | The Legends screens: your Legends, the creator, the forge |
+| `js/words.js` | `FS.Words.bad(text)`: words and real players' names we do not put on other people's screens |
+| `js/forge.js` | Typed words into powers and looks, on the device or through the AI server; fusing two powers |
+| `js/ladder.js` | The bosses and their screen |
+| `forge-server/` | The optional small AI server. Without it the forge works on the device by itself |
+
+They load in this order after `js/stars.js`: `words`, `legends`, `powers`, `forge`. Screens load after `js/ui.js` and `js/draft.js`.
+
+## A Legend
+
+```js
+{ n: 'Abuela', num: 10, pos: 'fwd' /* or 'def' */,
+  look: { skin: 2, hair: 'bun', hc: '#f2f2f2', beard: '' /* or a colour */, stache: false, acc: 'shades', ac: '#ffd60a' },
+  stats: { spd, sho, pas, skl, str },  // 60 to 99 each
+  perk: 'speed',                       // a key of L.PERKS
+  power: { act: 'throw', fx: 'knock', size: 2, cost: 'tired', name: 'LA CHANCLA', shout: '¡TOMA!', color: '#ff7ad9', icon: '🩴', by: 'Jose' } }
+```
+
+Ratings plus the power's points may not pass `L.BUDGET`, so a stronger power means weaker ratings. No keepers: they play by themselves.
+
+## In a match
+
+`L.star(legend)` gives the same shape as an entry in `FS.STARS`, with `sig.k === 'legend'` and the power in `sig.w`. `FS.Powers.sig(w)` returns the extra `sig` fields the match reads (`time`, `boost`, `shot`, `air`).
+
+A squad is four numbers. 0 and up is a star in `FS.STARS`. `FS.LEGEND + team` (100 or 101) is that team's own Legend. **Always look a number up with `FS.starAt(i)`.** `L.enter(a, b)` sets the two Legends for the match being drafted or played, and `L.enter(null, null)` clears them.
+
+What each part does (size 1, 2 or 3 scales reach and time):
+
+| act | In a match |
+| --- | --- |
+| `shot` | Winds up like the other special shots, then a hard shot. Opponents close to its path get the effect. Keepers can still save it |
+| `throw` | Things fly at the nearest opponents and home in. `m.throws` holds them. Size 3 throws three |
+| `blast` | Everyone near him gets the effect at once |
+| `dash` | Faster for a while, with the ball. Opponents he touches get the effect |
+| `grow` | Giant for a while. Opponents he touches get the effect |
+| `wave` | The whole other team except the keeper, for a shorter time |
+| `pull` | The ball comes to him from an opponent near enough, who gets the effect |
+
+Effects: `knock` (`m.knock`), `freeze` (`p.frozen`), `dizzy` (`p.dizzy`), `fool` (`p.fooled`), `push` (thrown back, still standing). Drawbacks land on the Legend when the power ends, or when the shot is over for `miss`.
+
+In practice, `practice: { power: 1 }` keeps team 0's star meter full.
+
+## The forge
+
+```js
+FS.Forge.ideas(text, by)  // Promise of { list: [three clean powers], from: 'ai' | 'device' }. Never rejects
+FS.Forge.look(text)       // Promise of a partial look: only the fields the words mention. Never rejects
+FS.Forge.fuse(a, b, by)   // three clean powers made from two, on the device
+FS.Forge.URL              // the AI server's address, or '' for on the device only
+```
+
+The AI picks words from the lists plus a name, shout, colour and icon. The sentence that explains a power is always `L.describe(w)`, so what a player reads is what the match does.
+
+## Online
+
+Each device sends its Legend once as `{ t: 'legend', c: <share code> }`. The host checks both, and sends both codes along with the draft and the start of the match. Each device checks them again.
+
+## Checks
+
+`node tools/legendcheck.js` for the core, `node tools/powercheck.js` for the powers and their fairness, `node tools/forgecheck.js` for typed words.

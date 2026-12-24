@@ -15,6 +15,7 @@ require(js('data.js'));
 window.FS.Audio = quiet;
 require(js('game.js'));
 require(js('stars.js'));
+require(js('legends.js'));
 require(js('ending.js'));
 require(js('replay.js'));
 

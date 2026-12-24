@@ -148,6 +148,7 @@
     k.tough = (k.tough || 0) + Math.max(0, r.str - 70) * 0.01; // chance to ride a tackle
     k.brawn = (k.brawn || 0) + (r.str - 80) * 0.005; // head start in a fight
   }
+  FS.rateStar = rate; // js/legends.js rates its players with it too
   FS.STARS.forEach(rate);
   // Squad slots, in the order game.js lines a team up.
   FS.SQUAD = ['gk', 'def', 'fwd', 'fwd'];
@@ -155,9 +156,9 @@
   const FILL = { pass: 0.03, skill: 0.08, steal: 0.025, save: 0.03, fight: 0.14, goal: 0.06, against: 0.12, time: 0.0025 };
   const WINDUP = 0.55; // same as TRICK_TIME for a special in game.js
 
-  // A crew's shirts with drafted players in them. ids: indexes into FS.STARS.
+  // A crew's shirts with drafted players in them. ids: see FS.starAt in js/legends.js.
   FS.starTeam = function (def, ids) {
-    return Object.assign({}, def, { players: ids.map((i) => FS.STARS[i]) });
+    return Object.assign({}, def, { players: ids.map((i) => FS.starAt(i)) });
   };
   // True for two full squads with everyone in his place and nobody twice.
   FS.squadsOk = function (q) {
@@ -166,8 +167,8 @@
     for (const s of q) {
       if (!Array.isArray(s) || s.length !== 4) return false;
       for (let i = 0; i < 4; i++) {
-        const st = Number.isInteger(s[i]) ? FS.STARS[s[i]] : null;
-        if (!st || st.pos !== FS.SQUAD[i] || seen.has(s[i])) return false;
+        const st = Number.isInteger(s[i]) ? FS.starAt(s[i]) : null;
+        if (!st || st.pos !== FS.SQUAD[i] || seen.has(s[i]) || (s[i] >= FS.LEGEND && s[i] !== FS.LEGEND + q.indexOf(s))) return false;
         seen.add(s[i]);
       }
     }
