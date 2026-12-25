@@ -1,7 +1,381 @@
 'use strict';
 // Fight Soccer — Road to Legend: what the rival remembers, says, becomes and wants.
-// docs/legends/career-interface.md. Pure functions: nothing is kept here.
+// docs/legends/career-interface.md. Pure functions: nothing is kept here, the only
+// dice are the ones handed in, and nothing handed in is changed.
 (function () {
   const FS = window.FS;
-  FS.CareerRival = {};
+  const R = (FS.CareerRival = {});
+  const obj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
+  const list = (a) => (Array.isArray(a) ? a : []);
+  const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+  const num = (v, d) => (Number.isFinite(v) ? v : d);
+  const star = (id) => FS.STARS.find((s) => s.id === id) || null;
+
+  // ---------------------------------------------------------------- heat
+  const step = (at, name, icon, text) => ({ at, name, icon, text });
+  R.HEAT = [
+    step(0, 'COLD', '🧊', 'They barely know your name.'),
+    step(15, 'NEEDLE', '🌡', 'Somebody said something about your socks.'),
+    step(35, 'HEATED', '🔥', 'The whole street is picking sides.'),
+    step(60, 'BOILING', '🌋', 'Mothers have been told to stay indoors.'),
+    step(85, 'WAR', '💥', 'Nobody remembers how it started.'),
+  ];
+  R.level = function (heat) {
+    let n = 0;
+    while (n < 4 && num(heat, 0) >= R.HEAT[n + 1].at) n++;
+    const s = R.HEAT[n];
+    return { n, name: s.name, icon: s.icon, text: s.text };
+  };
+
+  // ---------------------------------------------------------------- what was memorable
+  const tag = (icon, text, you, hot) => ({ icon, text, you, hot });
+  // Strongest first. hot: how much it adds to the heat.
+  R.TAGS = {
+    robbed: tag('⏱️', 'Robbed at the death', false, 9),
+    late: tag('⏱️', 'Last-gasp winner', true, 9),
+    collapse: tag('🫠', 'Threw away a lead', false, 9),
+    comeback: tag('🔄', 'Came from behind', true, 9),
+    crushed: tag('🧹', 'Swept off the pitch', false, 8),
+    thrash: tag('🚀', 'A proper thrashing', true, 8),
+    spotkick: tag('🥶', 'Lost on penalties', false, 8),
+    shootout: tag('🎯', 'Won on penalties', true, 8),
+    theirhat: tag('🎩', 'Their hat-trick', false, 7),
+    hattrick: tag('🎩', 'Hat-trick', true, 7),
+    sentoff: tag('🟥', 'One of yours sent off', false, 7),
+    redthem: tag('🟥', 'One of theirs sent off', true, 7),
+    bruised: tag('🤕', 'Lost the brawl', false, 6),
+    bully: tag('🥊', 'Won the brawl', true, 6),
+    blank: tag('🥚', 'Not one goal', false, 4),
+    clean: tag('🧤', 'Clean sheet', true, 4),
+  };
+  const BRAWL = 3; // fights in one match that make it a brawl
+
+  // Ids of R.TAGS. Without a report only what the shootout and a score can say.
+  R.tags = function (report, won, pens) {
+    const got = new Set();
+    const r = obj(report) ? report : {};
+    if (pens) got.add(won ? 'shootout' : 'spotkick');
+    const score = list(r.score);
+    if (score.length === 2 && !pens) {
+      const by = score[0] - score[1];
+      if (by >= 3) got.add('thrash');
+      if (by <= -3) got.add('crushed');
+      if (won && score[1] === 0) got.add('clean');
+      if (!won && score[0] === 0) got.add('blank');
+    }
+    if (r.late && !pens) got.add(won ? 'late' : 'robbed');
+    if (won && (r.comeback || r.trailed >= 2)) got.add('comeback');
+    if (!won && r.led >= 1) got.add('collapse');
+    const goals = {};
+    for (const g of list(r.goals)) if (obj(g) && !g.own) goals[g.team + ':' + g.key] = (goals[g.team + ':' + g.key] || 0) + 1;
+    for (const k of Object.keys(goals)) if (goals[k] >= 3) got.add(k[0] === '0' ? 'hattrick' : 'theirhat');
+    for (const c of list(r.cards)) if (obj(c) && c.red) got.add(c.team === 0 ? 'sentoff' : 'redthem');
+    const fights = list(r.fights);
+    if (fights.length >= BRAWL) {
+      const yours = fights.filter((f) => obj(f) && f.team === 0).length;
+      if (yours * 2 !== fights.length) got.add(yours * 2 > fights.length ? 'bully' : 'bruised');
+    }
+    return Object.keys(R.TAGS).filter((id) => got.has(id));
+  };
+
+  // A meeting's tags, or what its score says for one from before there were tags.
+  function tagsOf(m) {
+    const kept = list(m.tags).filter((id) => has(R.TAGS, id));
+    return kept.length ? kept : R.tags({ score: m.score }, m.won, m.pens);
+  }
+
+  // 0..100. meeting: null for a match against somebody else, which cools things.
+  R.heatAfter = function (heat, meeting) {
+    heat = Math.max(0, Math.min(100, num(heat, 0)));
+    if (!obj(meeting)) return Math.max(0, heat - 2);
+    // Enough for a war after half a dozen matches worth talking about.
+    let add = 12;
+    for (const id of tagsOf(meeting).slice(0, 2)) add += R.TAGS[id].hot;
+    add = Math.round(add / 2);
+    if (meeting.challenge) add = Math.round(add / 2);
+    return Math.min(100, heat + add);
+  };
+
+  // ---------------------------------------------------------------- what they become
+  // How each crew plays, which is how it trains: favourite stats, traits, the
+  // evolution it takes and what it masters. Keepers follow the same captain.
+  const way = (stats, traits, evo, mastery, keeper) => ({ stats, traits, evo, mastery, keeper });
+  const WAYS = {
+    mareo: way(['skl', 'spd'], ['sweet', 'quick', 'chip', 'lucky'], 0, 'star', ['thr', 'sling', 'diva']),
+    chancla: way(['str', 'sho'], ['tough', 'power', 'brawn', 'slide'], 1, 'bully', ['ref', 'ice', 'brick']),
+    siesta: way(['pas', 'skl'], ['sweet', 'lungs', 'pass', 'chip'], 0, 'sniper', ['thr', 'sling', 'libero']),
+    beto: way(['str', 'spd'], ['tough', 'lungs', 'brawn', 'volley'], 0, 'bully', ['div', 'sweeper', 'brick']),
+    iman: way(['sho', 'str'], ['power', 'tough', 'volley', 'brawn'], 1, 'sniper', ['ref', 'ice', 'brick']),
+    nonna: way(['sho', 'pas'], ['power', 'sweet', 'volley', 'pass'], 0, 'sniper', ['ref', 'ice', 'diva']),
+    brisa: way(['spd', 'sho'], ['speed', 'power', 'lucky', 'volley'], 1, 'star', ['div', 'sweeper', 'libero']),
+    farol: way(['str', 'pas'], ['tough', 'quick', 'slide', 'pass'], 0, 'bully', ['ref', 'ice', 'brick']),
+    cometa: way(['spd', 'skl'], ['speed', 'quick', 'chip', 'slide'], 0, 'star', ['div', 'sweeper', 'diva']),
+    mags: way(['str', 'sho'], ['tough', 'lungs', 'brawn', 'slide'], 1, 'bully', ['div', 'ice', 'brick']),
+    trueno: way(['sho', 'spd'], ['power', 'speed', 'volley', 'lucky'], 1, 'sniper', ['ref', 'ice', 'diva']),
+    turpi: way(['pas', 'spd'], ['lungs', 'speed', 'pass', 'lucky'], 0, 'star', ['thr', 'sling', 'libero']),
+    nebbia: way(['skl', 'pas'], ['sweet', 'quick', 'chip', 'pass'], 1, 'sniper', ['thr', 'sling', 'libero']),
+    portico: way(['str', 'pas'], ['tough', 'power', 'slide', 'brawn'], 1, 'bully', ['ref', 'ice', 'brick']),
+    gaffer: way(['skl', 'str'], ['quick', 'tough', 'pass', 'slide'], 0, 'star', ['thr', 'sling', 'libero']),
+    dynamo: way(['spd', 'str'], ['speed', 'lungs', 'volley', 'brawn'], 0, 'bully', ['div', 'sweeper', 'diva']),
+  };
+  R.way = (captain) => (has(WAYS, captain) ? WAYS[captain] : WAYS.chancla);
+
+  // Which of a choice's options that crew takes.
+  function prefer(w, choice) {
+    const open = choice.options.filter((o) => !o.off);
+    if (!open.length) return null;
+    const keeper = w.keeper;
+    if (choice.kind === 'evo') return open[w.evo % open.length];
+    // Two favourite stats, turn and turn about.
+    const stats = choice.level % 4 === 0 ? [w.stats[1], w.stats[0]] : w.stats;
+    const want = choice.kind === 'stat' ? stats.concat(keeper[0]) : choice.kind === 'mastery' ? [w.mastery, keeper[2]] : w.traits.concat(keeper[1]);
+    for (const id of want) {
+      const o = open.find((q) => q.id === id);
+      if (o) return o;
+    }
+    return open[0];
+  }
+
+  // Picks for one of theirs, from their XP: the way that crew trains. key: a star's
+  // id, or 'captain' (or the captain's own id). base: that star, or the captain's
+  // Legend as a star.
+  R.up = function (rival, key, base) {
+    const G = FS.CareerGrowth;
+    if (!obj(rival) || !obj(base)) return [];
+    const w = R.way(rival.captain);
+    if (key === 'captain') key = rival.captain; // that is where their captain is kept
+    let p = G.fresh({ k: 'start' });
+    p.xp = Math.max(0, num(obj(rival.people) && has(rival.people, key) && rival.people[key] ? rival.people[key].xp : 0, 0));
+    for (let i = 0; i < G.MAX; i++) {
+      const c = G.choice(p, base);
+      const o = c && prefer(w, c);
+      const next = o && G.pick(p, base, o.id);
+      if (!next) break;
+      p = next;
+    }
+    return p.picks;
+  };
+
+  // ---- between your matches
+  const GAIN = 45; // XP each of theirs gets for one of your story matches
+  const SIGNS = 0.14; // how often they find somebody by themselves
+  const BENCH = 2;
+  
+  // A new rival after one of your matches. ev: { story, meeting, yourLevel, free, chapter }
+  R.grow = function (rival, ev, random) {
+    const G = FS.CareerGrowth;
+    if (!obj(rival) || !obj(ev)) return rival;
+    const out = JSON.parse(JSON.stringify(rival));
+    out.people = obj(out.people) ? out.people : {};
+    out.bench = list(out.bench);
+    const level = Math.max(1, Math.min(10, Math.round(num(ev.yourLevel, 1))));
+    const free = list(ev.free).filter((id) => star(id) && star(id).pos !== 'gk');
+    const xpOf = (id) => Math.max(0, num((out.people[id] || {}).xp, 0));
+    const set = (id, xp) => (out.people[id] = Object.assign({}, out.people[id], { xp: Math.round(xp) }));
+
+    // Now and then they find somebody. Who starts is settled here and only here:
+    // the lineup is otherwise left as it is, with whoever they took off you in it.
+    if (ev.story && free.length && random() < SIGNS) {
+      const theirs = out.out.concat(out.bench).filter((id) => star(id) && star(id).pos !== 'gk');
+      const worst = Math.min(...theirs.map((id) => star(id).ovr));
+      // Somebody better than their weakest; anybody while the bench has room.
+      const want = free.filter((id) => out.bench.length < BENCH || star(id).ovr > worst);
+      if (want.length) {
+        let id = want[Math.floor(random() * want.length)];
+        set(id, Math.max(xpOf(id), G.XP[Math.max(1, level - 1) - 1]));
+        // Better than their weaker starter: straight in, and that one waits.
+        const at = out.out.reduce((a, b, n) => (star(b).ovr < star(out.out[a]).ovr ? n : a), 0);
+        if (star(id).ovr > star(out.out[at]).ovr) [out.out[at], id] = [id, out.out[at]];
+        out.bench.push(id);
+        // The bench is full: the weakest goes free.
+        while (out.bench.length > BENCH) out.bench.splice(out.bench.reduce((a, b, n) => (star(b).ovr < star(out.bench[a]).ovr ? n : a), 0), 1);
+      }
+    }
+
+    // XP for story matches: they never pass your level, and are never two behind.
+    // Their picks are a plan and their squad grows, so level is where you keep up.
+    const floor = G.XP[Math.max(1, level - 1) - 1];
+    const cap = level >= 10 ? Infinity : G.XP[level] - 1;
+    if (ev.story) {
+      for (const id of [out.captain, out.gk].concat(out.out, out.bench)) {
+        const xp = xpOf(id);
+        const gain = out.bench.includes(id) ? GAIN / 2 : GAIN;
+        set(id, Math.max(xp, floor, Math.min(cap, xp + gain)));
+      }
+    }
+
+    return out;
+  };
+
+  // ---------------------------------------------------------------- what they say
+  // Lines are said by their captain. {you}: your side. {rival}: theirs. {sig}:
+  // somebody you passed over. won and lost are about you.
+  const SAY = {
+    hello: [
+      'You again. I cancelled lunch for this.', 'Warm up properly. I want no excuses after.', 'We practised. You can tell by our serious faces.',
+      'Same cage, same ball, same ending.', 'I brought a camera for the part where you cry about the ball.', 'Kick off. My celebration is getting cold.',
+    ],
+    needle: [
+      'This one is not friendly. None of them were.', 'I wrote your name on the ball. Then I kicked it.', 'The whole street came. Try not to be sick.',
+      'No handshake. Maybe after. Probably not.', 'My grandmother has a flag now. Play well or she waves it.',
+    ],
+    hub: [
+      '{you}? Never heard of them. Twice a day.', 'This cage is ours. Ask anybody.', 'We train at dawn. You train when you find your shoes.',
+      'Our tactics board has a drawing of you losing.', 'Some crews practise. Some crews are {you}.', 'I can hear you not training from here.',
+    ],
+    hubWon: [
+      'Enjoy it. I am already counting the days.', 'That result is under review. By me. Forever.', 'Do not frame it. It will not age well.',
+      'One match. Calm down. Put the trumpet away.',
+    ],
+    hubLost: [
+      'We had your scoreline printed on a shirt.', 'Still sore? Good. Stay sore.', 'I would offer a rematch, but I am busy being ahead.',
+      'You left your pride here. We are using it as a goalpost.',
+    ],
+    won: [
+      'Lucky. The ball likes you today.', 'Fine. You were better. Delete this message.', 'My boots were wrong. Both of them.',
+      'The wind. You saw the wind.', 'We let you have it. For your morale.', 'Next time we bring the good ball.',
+    ],
+    lost: [
+      'That is how it is done. Take notes.', 'I will sign the ball for you. No charge.', 'Too easy. Bring a second {you}.',
+      'You played well. For about four seconds.', 'My celebration lasts longer than your attack did.', 'Tell {you} I said thank you for coming.',
+    ],
+    robbed: ['In the last seconds! I planned it. All of it.', 'You were already smiling. I watched it fall off.', 'Never leave early. Never celebrate early. Never.'],
+    late: ['The last second?! That should be illegal.', 'I had my speech ready. You ate my speech.', 'Who scores that late? Go to bed.'],
+    collapse: ['You were winning! That was adorable.', 'Thank you for the head start. We needed the drama.', 'A lead is like ice cream. Yours melted.'],
+    comeback: ['We were ahead! I had told my mother!', 'You came back. Like a cold. Like homework.', 'I celebrated too soon. Never mention it.'],
+    crushed: ['That was not a match. That was a parade.', 'We stopped counting out of politeness.', 'Next time shall we play with our eyes shut?'],
+    thrash: ['Nobody saw that. Promise me nobody saw that.', 'I want a new defence. And a new afternoon.', 'You could have stopped at three. Rude.'],
+    spotkick: ['Twelve steps. That is all it was. Twelve.', 'I looked at your taker and knew. I always know.', 'Penalties count. I checked. Twice.'],
+    shootout: ['Penalties are a coin with shoes on.', 'My keeper guessed. My keeper guesses badly.', 'That is not winning. That is surviving.'],
+    theirhat: ['Three from one of mine. He wants a statue now.', 'Hat-trick! We are keeping the ball. And the hat.', 'One player, three goals. You had four defenders-ish.'],
+    hattrick: ['Three from one player. Is that even allowed?', 'Your scorer is banned from this street. I decided.', 'A hat-trick. I hope the hat does not fit.'],
+    sentoff: ['Red card! I would wave, but you already left.', 'Playing three against four was brave. And silly.', 'Your friend enjoyed the bench. Very comfy bench.'],
+    redthem: ['One of mine walked. The ref walks funny too.', 'Red card for us. We call it early retirement.', 'You needed them sent off. Admit it.'],
+    bruised: ['You bring the ball, we bring the elbows.', 'How are the shins? Asking for my shins.', 'We won the fights and the hugging after.'],
+    bully: ['That was wrestling with a ball nearby.', 'My crew needs ice. All of the ice.', 'You fight like you have nothing else to do. Respect.'],
+    blank: ['Not one goal. The net misses you.', 'Zero. A very round, very quiet number.', 'My keeper had a nap. Lovely nap.'],
+    clean: ['We did not score. We are saving them for later.', 'Your keeper has a secret. I will find it.', 'Nothing went in. Is your goal even real?'],
+    youStreak: ['Again? Somebody check the ball. And the goals.', 'Fine. You may have a tiny bit of talent.', 'I am not worried. I am awake at night for fun.', 'This streak is very rude. End it. Please.'],
+    themStreak: ['I am running out of places to put these wins.', 'Another one. Shall I sign you an autograph?', 'You keep coming back. We keep a chair for you.', 'At this point we are your coaches.'],
+    signed: [
+      'New face in my crew. Try not to stare.', 'We went shopping. You were not invited.', 'Fresh legs. Fresh boots. Fresh trouble for you.',
+      'Somebody wanted to play for winners.',
+    ],
+    passed: ['You passed on {sig}. {sig} has not forgotten.', '{sig} says hello. Well, {sig} says something.', 'Thanks for {sig}. Very generous of {you}.', '{sig} trains with us now. {sig} seems thrilled.'],
+    revenge: ['Want it back? Come and take it.', 'Revenge? I love it when you try.', 'Still crying about it? Lace up.'],
+    dare: ['Beaten, not finished. New rules. Mine.', 'Double or nothing. There is no double. Or nothing.', 'You would not dare. That was the dare.'],
+    stake: ['You want one of mine? Win them.', 'Name your prize. You will not get it.', 'Put it on the line. My line. I drew it.'],
+  };
+  R.LINES = SAY;
+
+  const MAX = 90;
+  function streak(meetings) {
+    const last = meetings[meetings.length - 1];
+    let n = 0;
+    while (last && n < meetings.length && meetings[meetings.length - 1 - n].won === last.won) n++;
+    return { you: !!last && last.won, n };
+  }
+  // Which shelf of lines fits this moment.
+  function shelf(when, ctx, meetings) {
+    const last = meetings[meetings.length - 1] || null;
+    const run = streak(meetings);
+    const hot = R.level(ctx.heat).n >= 3;
+    const name = last && tagsOf(last)[0];
+    if (when === 'signed') return ctx.signing && Math.floor(meetings.length / 4) % 2 ? 'passed' : 'signed';
+    if (when === 'challenge') return last && !last.won ? 'revenge' : ctx.stakes && ctx.stakes.length && meetings.length % 2 ? 'stake' : 'dare';
+    if (when === 'won' || when === 'lost') {
+      const won = when === 'won';
+      if (run.n >= 3 && run.you === won && meetings.length % 2) return won ? 'youStreak' : 'themStreak';
+      return last && last.won === won && name ? name : when;
+    }
+    if (when === 'hello') return !last ? 'hello' : run.n >= 3 && meetings.length % 2 ? (run.you ? 'youStreak' : 'themStreak') : hot && meetings.length % 2 ? 'needle' : 'hello';
+    if (!last) return 'hub';
+    // Every so often they bring up whoever you passed on and they signed.
+    if (ctx.signing && meetings.length % 4 === 2) return 'passed';
+    const turn = meetings.length % 3;
+    if (run.n >= 2 && turn === 0) return run.you ? 'youStreak' : 'themStreak';
+    if (turn === 1 && name) return name;
+    return turn === 2 ? 'hub' : last.won ? 'hubWon' : 'hubLost';
+  }
+
+  // One line. It turns with your matches against them and with nothing else, so it
+  // stays put until there is something new to say: starting a match, or leaving
+  // one, never changes what the hub already shows.
+  R.talk = function (when, ctx) {
+    ctx = obj(ctx) ? ctx : {};
+    const meetings = list(ctx.meetings).filter((m) => obj(m) && typeof m.won === 'boolean');
+    const key = shelf(when, ctx, meetings);
+    const lines = has(SAY, key) ? SAY[key] : SAY.hub;
+    // The hub steps by one or two, never by a whole shelf, so that it reaches every
+    // line of the shelves it only visits every third time.
+    const n = meetings.length;
+    const at = when === 'hub' || when === 'signed' ? n + Math.floor(n / 6) : n;
+    const word = (v, spare) => (typeof v === 'string' && v ? v : spare);
+    const line = lines[Math.abs(Math.floor(at)) % lines.length]
+      .replace(/\{you\}/g, word(ctx.you, 'your lot'))
+      .replace(/\{rival\}/g, word(ctx.rival, 'us'))
+      .replace(/\{sig\}/g, word(ctx.signing, 'that one'));
+    return line.length > MAX ? line.slice(0, MAX - 1) + '…' : line;
+  };
+
+  // ---------------------------------------------------------------- challenges
+  // A dare: a silly rule out of the things the game already has.
+  const dare = (id, title, text, rules, start) => ({ id, title, text, rules, start });
+  R.DARES = [
+    dare('chickens', 'CHICKEN DERBY', 'The only power-up is chickens', { items: ['gallina'] }),
+    dare('giants', 'LAND OF THE GIANTS', 'Only the giant power-up drops', { items: ['giant'] }),
+    dare('beach', 'BEACH RULES', 'Only the beach ball drops', { items: ['playa'] }),
+    dare('bananas', 'FRUIT AND DOGS', 'Only bananas and Kenta drop', { items: ['banana', 'kenta'] }),
+    dare('spot', 'SPOT US ONE', 'You start a goal down', {}, { score: [0, 1] }),
+    dare('cards', 'BEST BEHAVIOUR', 'All of yours start on a yellow', {}, { yellow: [[0, 1], [0, 2], [0, 3]] }),
+    dare('boxing', 'PUT THEM UP', 'Fists and shields, fights by moves', { items: ['fist', 'shield'], fight: 'moves' }),
+    dare('ice', 'DEEP FREEZE', 'Only ice drops', { items: ['hielo'] }),
+    dare('laces', 'TIE YOUR LACES', 'Your third man starts 20s off', {}, { bin: [[0, 3, 20]] }),
+    dare('golden', 'NEXT GOAL, NEARLY', 'A golden goal ending, 60 seconds', { ending: 'golden', duration: 60 }),
+    dare('head', 'ALL WOUND UP', 'Their special starts charged', {}, { meter: [0, 1] }),
+  ];
+  const copy = (o) => JSON.parse(JSON.stringify(o));
+  function challenge(kind, title, text, reward, rules, start) {
+    const fixture = { id: kind, title, blurb: text, twist: text.length <= 40 ? text : '', rules: Object.assign({ difficulty: 'normal' }, copy(rules)) };
+    if (start) fixture.start = copy(start);
+    return { id: kind, kind, title, text, reward, star: null, fixture };
+  }
+
+  // null before you have ever met. Revenge after a match of theirs; otherwise a
+  // stake at least every other time, so a star of theirs can always be had.
+  R.challenge = function (ctx) {
+    const meetings = list(obj(ctx) ? ctx.meetings : null).filter(obj);
+    const last = meetings[meetings.length - 1];
+    if (!last) return null;
+    const played = meetings.filter((m) => m.challenge);
+    const before = played.length ? played[played.length - 1].challenge : null;
+    const stakes = list(ctx.stakes).length > 0;
+    const revenge = () => challenge('revenge', 'REVENGE', 'You lost the last one. Take it back', 'A rivalry pack', {});
+    if (!last.won && !last.challenge) return revenge();
+    if (stakes && before !== 'stake') return challenge('stake', 'PLAYER ON THE LINE', 'Win, and one of theirs joins you', 'One of their stars', {});
+    if (!last.won) return revenge();
+    const d = R.DARES[(meetings.length + num(ctx.seq, 0)) % R.DARES.length];
+    return challenge('dare', d.title, d.text, '+30 XP for your four', d.rules, d.start);
+  };
+
+  // ---------------------------------------------------------------- the screen's words
+  const place = (ch) => {
+    const c = FS.CareerChapters && FS.CareerChapters.get(ch);
+    return c ? c.place || c.city || '' : '';
+  };
+  const MOMENTS = 6;
+  R.profile = function (ctx) {
+    ctx = obj(ctx) ? ctx : {};
+    const meetings = list(ctx.meetings).filter((m) => obj(m) && typeof m.won === 'boolean');
+    const won = meetings.filter((m) => m.won).length;
+    const counts = {};
+    for (const m of meetings) for (const id of tagsOf(m)) counts[id] = (counts[id] || 0) + 1;
+    const moments = [];
+    for (let i = meetings.length - 1; i >= 0 && moments.length < MOMENTS; i--) {
+      const id = tagsOf(meetings[i])[0];
+      if (id) moments.push({ icon: R.TAGS[id].icon, text: R.TAGS[id].text, when: place(meetings[i].ch) });
+      else if (i === 0) moments.push({ icon: '🤝', text: 'The first meeting', when: place(meetings[i].ch) });
+    }
+    return { level: R.level(ctx.heat), record: { w: won, l: meetings.length - won }, streak: streak(meetings), counts, moments, line: R.talk('hub', ctx) };
+  };
 })();
