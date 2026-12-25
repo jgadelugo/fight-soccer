@@ -90,7 +90,7 @@ const outcome = {
   attempt: 'word', chapter: 'word', fixture: 'word', n: 'int', kind: KINDS, title: 'word', replay: 'bool', won: 'bool', score: pair, pens: maybe(pair), headline: 'word', line: 'word',
   opponent: { name: 'word', kit, captain: card }, record, gains: list(gain, 4, 4), goals: list(Object.assign({ fresh: 'bool' }, goal), 0, 3), rewards: list({ icon: 'word', name: 'word', text: 'str' }),
   potm: maybe({ name: 'word', you: 'bool' }), cleared: 'bool', next: STAGES, training: list('word'),
-  'rivalry?': maybe({ before: 'int', after: 'int', level, tags: list(mark), signed: maybe(card) }),
+  'rivalry?': maybe({ before: 'int', after: 'int', level, tags: list(mark), signed: maybe(card), 'theirs?': maybe(card) }),
   'scouting?': maybe({ star: card, met: 'bool', signed: 'bool', text: 'word' }),
 };
 const choice = { level: 'int', kind: ['stat', 'trait', 'evo', 'mastery'], title: 'word', left: 'int', options: list({ id: 'word', name: 'word', icon: 'word', text: 'str', was: maybe('int'), now: maybe('int'), off: 'bool' }, 2, 6) };

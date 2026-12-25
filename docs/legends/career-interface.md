@@ -358,7 +358,7 @@ c.stake(starId | null)      // whom you want from them. true or false
 c.begin({ challenge: true })
 ```
 
-VM adds `rivalry: { heat, level: { n, name, icon, text }, streak: { you: bool, n }, challenge: null | { kind, title, text, reward, star: null | Card } }`. Outcome adds `rivalry: null | { before, after, level, tags: [{ icon, text }], signed: null | Card }`. `kind: 'challenge'` is such a match.
+VM adds `rivalry: { heat, level: { n, name, icon, text }, streak: { you: bool, n }, challenge: null | { kind, title, text, reward, star: null | Card } }`. Outcome adds `rivalry: null | { before, after, level, tags: [{ icon, text }], signed: null | Card, theirs: null | Card }` (signed: a star you won from them; theirs: a signing of their own). `kind: 'challenge'` is such a match.
 
 ```js
 Rivalry = { origin, rival: Origin, captains: [Card, Card], heat, level, record: { w, l }, goals: [9, 7], fights: [3, 2], pens: { w, l }, streak: { you, n },

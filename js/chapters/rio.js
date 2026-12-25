@@ -46,7 +46,7 @@
       },
       {
         id: 'salsa', kind: 'boss', title: 'CAPT. SALSA', twist: 'Only FUEGO and TURBO drop', must: true,
-        blurb: 'The king of the neighbourhood. Beat him and Rio is yours.',
+        blurb: 'The king of the neighborhood. Beat him and Rio is yours.',
         opponent: { captain: 'salsa', short: 'SAL', gk: 'arana', out: ['juancho', 'kyky', 'rei'], kit: { c1: '#d43b2a', c2: '#ffd60a', shorts: '#18181f', socks: '#d43b2a', gk: '#ffb703' } },
         rules: { difficulty: 'normal', items: ['fuego', 'turbo'] },
         talk: { hello: () => boss('salsa').taunt, again: 'Back already? I saved you some sauce.', won: 'Too hot for me! Rio is yours.', lost: 'Ha! Extra spicy. Come back thirsty.', heads: ['RIO IS YOURS', 'SALSA STAYS ON TOP'] },
