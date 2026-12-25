@@ -14,10 +14,11 @@ Files with one job each. They share the shapes below. `tools/careershape.js` che
 | `js/careermatch.js` | `FS.CareerMatch` | A plan into a real `FS.Match`, a finished match into a result | Read or write the save, change `FS.App.cfg` or a shared star |
 | `js/careercards.js` | `FS.CareerCards` | Draws a player card, front and back, at any size | Input |
 | `js/careerview.js` | `FS.CareerView` | Draws the view model, turns taps and keys into actions | Storage, rules, matches |
+| `js/careerprofile.js` | part of `FS.CareerView` | The profile and the training screen | Storage, rules |
 | `js/roadchapter.js` | `FS.RoadChapter` | Goes between the career and a chapter that runs itself | Decide rules |
 | `js/road.js` | `FS.Road` | The only one that passes things between the others, `js/main.js` and the creator | Decide rules, draw screens |
 
-Load order: `careerchapters`, `chapters/rio`, `careergrowth`, `careersave`, `career` after `forge.js`. `tally`, `careermatch`, `careercards`, `careerview`, `road`, `roadchapter` after `offline.js`, before `touch.js`. `FS.Ladder`, `FS.UI` and `FS.Render` load after `career.js`: read them inside functions.
+Load order: `careerchapters`, `chapters/rio`, `careergrowth`, `careersave`, `career` after `forge.js`. `tally`, `careermatch`, `careercards`, `careerview`, `careerprofile`, `road`, `roadchapter` after `offline.js`, before `touch.js`. `FS.Ladder`, `FS.UI` and `FS.Render` load after `career.js`: read them inside functions.
 
 Plain scripts, `'use strict'`, one IIFE each, no build step, no modules, no new libraries. Everything on screen is original: no real clubs, crests or kits.
 
@@ -205,3 +206,88 @@ Presses in the first 0.25 s of a screen are ignored. Every action is sent once p
 ## FS.Road
 
 `open()`, `news()`, `step(M, dt)`, `tap(x, y)`, `draw(ctx)`, `finished(m)`, `quit(m)`, `after(m)`. The screens are App state `'career'`.
+
+## Update 1.3: collection and recruitment
+
+| File | Object | Job | Never does |
+| --- | --- | --- | --- |
+| `js/collection.js` | `FS.Collection` | The album: every star ever signed, on this device, over all careers | Progress in a career |
+| `js/careerscout.js` | `FS.CareerScout` | What is in a pack, what a mission asks, who plays in a scouting match. Pure functions | Storage, drawing |
+| `js/careeralbum.js` | `FS.CareerAlbum` | Draws the album and the scouting board, for `FS.CareerView` | Storage, rules |
+
+`collection` loads after `careergrowth`, `careerscout` after it, `careeralbum` before `careerview`.
+
+### FS.Collection
+
+```js
+Col.KEY = 'fightsoccer.collection.v1'
+Col.RARITY = { common, rising, star, elite, legend }   // each { id, name, color, icon, n: 1..5 }
+Col.rarity(starId)          // one of those ids
+Col.clue(starId)            // one line under a locked silhouette: how to get him
+Col.REWARDS                 // [{ id, at: 6, icon, name, text }] how many different stars, and what that gives
+Col.read(raw)               // checked and copied, never null: anything unusable is left out
+Col.merge(a, b)             // everything that is in either. Order does not matter, nothing ever goes down
+Col.open(storage)           // the album:
+al.load()
+al.saved
+al.sign(starId, { career, origin, ch, how })   // { fresh: bool, times, frame }. The same career counts a star once
+al.best(starId, level)  al.cup({ id, name, icon })  al.note(career, { origin, chapters })
+al.has(starId)
+al.view()                   // Album
+al.data()                   // the newest text, for a backup
+Album = { got, of, stars: [{ id, card: Card, rarity, got: bool, times, frame: 0..3, best: level, clue }], rewards: [{ id, at, icon, name, text, got: bool }], next: null | reward,
+          cups: [{ id, name, icon, times }], careers: 0 }
+```
+
+Every write reads what is stored first and merges, so two tabs only ever add. It is never cleared by a new career, by a restore, or by a damaged career save. Signing somebody again in a later career is not a loss: his frame goes from plain to bronze, silver and gold (1, 2, 4 and 7 careers).
+
+### Packs
+
+A pack is `{ id, kind, must, ch, fx, themes: null | [themeId x3], theme: null | id, offer: null | [starId] }`. Themes and offer are drawn and saved at once, so nothing can be rerolled.
+
+| kind | When | What is in it |
+| --- | --- | --- |
+| `scout` | the first match, and now and then | choose one of three packs by its theme, then one of three players |
+| `victory` | every third win | one of two players |
+| `training` | a chapter's reward | one of three of your own players gets 30 XP |
+| `rivalry` | beating the rival when it matters | one of two, better odds of a star |
+| `poach` | beating a crew | one of the two who just played against you |
+| `boss` | beating a boss | one of three, at least one elite |
+| `champion` | winning a chapter | one of three, at least one legend |
+
+Never anybody who is in the crew or with the rival. With nobody left to offer, a pack turns into 30 XP for the whole crew. The rival signs the best of those passed over from `scout`, `boss` and `champion` packs. Their bench holds two; the weakest goes free.
+
+The crew holds the captain, a keeper, two on the pitch and a bench of six. With a full bench, signing asks who leaves. Whoever leaves keeps his level and his record and may be signed again.
+
+### Scouting
+
+Every star has a mission: a small match with one condition. One target at a time. Win and meet the condition, and he signs, without luck. After three tries the condition is dropped and a win is enough: nobody is out of reach. A star with the rival is a **challenge** instead (update 1.4). Scouting matches give XP for the first two between story matches, then none.
+
+```js
+Mission = { star: Card, title, text: 'Survive Oscarzilla and win', tries, easy: bool, state: 'open' | 'on' | 'done' | 'rival' | 'mine' }
+```
+
+### New in FS.Career
+
+```js
+c.theme(packId, themeId)         // draws the offer. true or false
+c.choose(starId, packId, leaves) // leaves: who goes when the bench is full. For a training pack, who trains
+c.drop(starId)                   // lets somebody on the bench go. true or false
+c.target(starId | null)          // whom you are scouting
+c.begin({ scout: true })         // the match for the target
+c.missions()                     // [Mission], the target first
+c.album()                        // Album
+c.start(originId, friendId)      // friendId: somebody from the album comes along, once that reward is won
+```
+
+VM adds: `team.full: bool`, `pack.themes: null | [{ id, name, icon, text }]`, `pack.text`, `packList: [{ id, kind, name, icon }]`, `album: { got, of, fresh: [id] }`, `scouting: null | Mission`. A Card adds `rarity` for a star. Outcome adds `scouting: null | { star: Card, met: bool, signed: bool, text }`. `kind: 'side'` is a scouting match.
+
+### New screens
+
+| Screen | Needs | Shows | Actions |
+| --- | --- | --- | --- |
+| `pack` | vm.pack | themes first (`{ a: 'theme', pack, id }`), then a reveal worth watching and easy to skip, then the choice. Full bench: who leaves | `{ a: 'choose', id, pack, leaves }` |
+| `packs` | vm.packList | what is waiting | `{ a: 'open', pack }`, `back` |
+| `album` | `extra.album` | silhouettes and clues, frames, progress and rewards | `{ a: 'card', id }`, `{ a: 'go', to: 'scouting' }`, `back` |
+| `scouting` | `extra.missions` | the board: pick a target, play for him | `{ a: 'target', id }`, `{ a: 'scout' }`, `back` |
+| `lineup` | | LET GO for a bench player, asked once | `{ a: 'drop', id }` |

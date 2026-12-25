@@ -18,8 +18,11 @@ function look(v, s, at, bad) {
   if (typeof s === 'string') return is[s](v) ? bad : say(bad, at, 'should be ' + s + ', is ' + JSON.stringify(v));
   if (Array.isArray(s)) return s.includes(v) ? bad : say(bad, at, 'should be one of ' + s + ', is ' + JSON.stringify(v));
   if (!v || typeof v !== 'object' || Array.isArray(v)) return say(bad, at, 'should be an object, is ' + JSON.stringify(v));
-  for (const k of Object.keys(s)) if (!(k in v)) say(bad, at + '.' + k, 'missing');
-  else look(v[k], s[k], at + '.' + k, bad);
+  for (const q of Object.keys(s)) {
+    const k = q.replace('?', ''); // 'rarity?': may be left out
+    if (k in v) look(v[k], s[q], at + '.' + k, bad);
+    else if (k === q) say(bad, at + '.' + k, 'missing');
+  }
   return bad;
 }
 const maybe = (s) => (v, at, bad) => (v === null ? bad : look(v, s, at, bad));
@@ -35,10 +38,11 @@ const extra = { id: 'word', name: 'word', tip: 'word', icon: 'word' };
 const kit = { c1: 'word', c2: 'word', shorts: 'word', socks: 'word', gk: 'word' };
 const origin = { id: 'word', name: 'word', kind: ['city', 'country', 'custom'], short: 'word', crew: 'word', kit };
 const stats = (v, at, bad) => (v && Object.values(v).every((n) => Number.isInteger(n) && n >= 0 && n <= 99) && [3, 5].includes(Object.keys(v).length) ? bad : say(bad, at, 'should be ratings up to 99'));
+const RARITY = ['common', 'rising', 'star', 'elite', 'legend'];
 const card = {
   key: 'word', id: 'word', n: 'word', num: 'num', pos: ['gk', 'def', 'fwd'], legend: 'bool', star: 'any', ovr: 'int', stats, base: { ovr: 'int', stats },
   special: { name: 'word', tip: 'word', icon: 'word' }, evo: list(extra, 0, 1), perk: 'word', traits: list(extra, 0, 2),
-  level: (v, at, bad) => (Number.isInteger(v) && v >= 1 && v <= 10 ? bad : say(bad, at, 'should be 1 to 10')), xp: 'int', from: 'int', next: maybe('int'), pending: 'int',
+  level: (v, at, bad) => (Number.isInteger(v) && v >= 1 && v <= 10 ? bad : say(bad, at, 'should be 1 to 10')), xp: 'int', from: 'int', next: maybe('int'), pending: 'int', 'rarity?': RARITY,
 };
 const STAGES = ['match', 'pack', 'captain', 'cleared'];
 const KINDS = ['rival', 'local', 'twist', 'derby', 'boss', 'cup', 'side'];
@@ -47,6 +51,13 @@ const record = { w: 'int', l: 'int' };
 const result = { won: 'bool', score: pair, pens: maybe(pair) };
 const signing = { you: card, rival: maybe(card), replaced: maybe(card) };
 const badge = { id: 'word', name: 'word', icon: 'word' };
+const mission = { star: card, title: 'word', text: 'word', tries: 'int', easy: 'bool', state: ['open', 'on', 'done', 'rival', 'mine'] };
+const theme = { id: 'word', name: 'word', icon: 'word', text: 'word' };
+const reward = { id: 'word', at: 'int', icon: 'word', name: 'word', text: 'word', got: 'bool' };
+const album = {
+  got: 'int', of: 'int', stars: list({ id: 'word', card, rarity: RARITY, got: 'bool', times: 'int', frame: [0, 1, 2, 3], best: 'int', clue: 'word' }, 1), rewards: list(reward, 1), next: maybe(reward),
+  cups: list({ id: 'word', name: 'word', icon: 'word', times: 'int' }), careers: 'int',
+};
 const vm = {
   saved: 'bool', origin, stage: STAGES,
   chapter: { id: 'word', n: 'int', name: 'word', place: 'word', venue: 'word', intro: 'str', cleared: 'bool', line: 'str' },
@@ -57,8 +68,9 @@ const vm = {
     id: 'word', n: 'int', kind: KINDS, title: 'word', blurb: 'word', twist: 'str', retry: 'bool', must: 'bool', scene: maybe({ who: card, lines: list('word', 1, 4) }), goals: list(goal, 0, 3),
     opponent: { name: 'word', kit, line: 'word', captain: card, team: list(card, 4, 4) },
   },
-  team: { captain: card, gk: card, out: list(card, 2, 2), bench: list(card), suggested: { gk: 'word', out: list('word', 2, 2), why: 'word' } },
-  pack: maybe({ id: 'word', kind: 'word', name: 'word', must: 'bool', offer: list(card, 1, 3) }), packs: 'int',
+  team: { captain: card, gk: card, out: list(card, 2, 2), bench: list(card), suggested: { gk: 'word', out: list('word', 2, 2), why: 'word' }, 'full?': 'bool' },
+  pack: maybe({ id: 'word', kind: 'word', name: 'word', must: 'bool', offer: maybe(list(card, 1, 3)), 'themes?': maybe(list(theme, 3, 3)), 'text?': 'str' }), packs: 'int',
+  'packList?': list({ id: 'word', kind: 'word', name: 'word', icon: 'word' }), 'album?': { got: 'int', of: 'int', fresh: list('word') }, 'scouting?': maybe(mission),
   signing: maybe(signing), captain: { unlocked: 'bool', custom: 'bool' }, training: list('word'), badges: list(badge),
   summary: maybe({ record, played: 'int', won: 'int', favorite: card, team: list(card, 4, 4) }),
 };
@@ -68,6 +80,7 @@ const outcome = {
   attempt: 'word', chapter: 'word', fixture: 'word', n: 'int', kind: KINDS, title: 'word', replay: 'bool', won: 'bool', score: pair, pens: maybe(pair), headline: 'word', line: 'word',
   opponent: { name: 'word', kit, captain: card }, record, gains: list(gain, 4, 4), goals: list(Object.assign({ fresh: 'bool' }, goal), 0, 3), rewards: list({ icon: 'word', name: 'word', text: 'str' }),
   potm: maybe({ name: 'word', you: 'bool' }), cleared: 'bool', next: STAGES, training: list('word'),
+  'scouting?': maybe({ star: card, met: 'bool', signed: 'bool', text: 'word' }),
 };
 const choice = { level: 'int', kind: ['stat', 'trait', 'evo', 'mastery'], title: 'word', left: 'int', options: list({ id: 'word', name: 'word', icon: 'word', text: 'str', was: maybe('int'), now: maybe('int'), off: 'bool' }, 2, 6) };
 const profile = {
@@ -82,6 +95,6 @@ const report = {
   fights: list({ team: [0, 1], key: 'word', foe: 'word', clock: 'num' }), cards: list({ team: [0, 1], key: 'word', red: 'bool', clock: 'num' }),
   trailed: 'int', led: 'int', comeback: 'bool', late: 'bool', clean: 'bool', potm: { team: [0, 1], key: 'word' },
 };
-const all = { card, vm, outcome, gain, choice, profile, report, signing, origin };
+const all = { album, mission, card, vm, outcome, gain, choice, profile, report, signing, origin };
 for (const k of Object.keys(all)) module.exports[k] = (v) => look(v, all[k], k, []);
 module.exports.COUNTS = COUNTS;
