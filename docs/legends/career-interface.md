@@ -340,17 +340,17 @@ R.profile(ctx)                // the parts of Rivalry that are words and counts
 Meeting = { ch, fx, n, seq, won, score, pens, tags: [tagId], hero: key | null, fights: [2, 1], cards: [1, 0], challenge: null | kind }
 ```
 
-What they say comes from what happened: thrashings, late winners, penalties, fights, red cards, hat-tricks, signings, streaks, a comeback, a clean sheet. Never the same line twice running.
+What they say comes from what happened: thrashings, late winners, penalties, fights, red cards, hat-tricks, signings, streaks, a comeback, a clean sheet. A line stays until you have met them again, so quitting a match never changes it.
 
-**The rival grows with you.** They earn XP for every story match you play, stay within a level or two of your crew, and train to a plan of their own. Now and then they sign a free star by themselves (never your scouting target) and the best three start.
+**The rival grows with you.** They earn XP for every story match you play, are never above your level nor more than one below it, and train to a plan of their own. Now and then they sign a free star by themselves (never your scouting target). The star you passed up last keeps the shirt, so you do meet them again.
 
 **Challenges.** One at a time, and a new one only after another match in between:
 
 - `revenge`: you lost the last one and want it back. A win gives a rivalry pack.
 - `dare`: they lost, and pick a silly rule. A win gives 30 XP for the four who played.
-- `stake`: win, and one of their stars joins you. You name him. After three tries they play a level down. This is how a star with the rival can always be had.
+- `stake`: win, and one of their stars joins you. You name the star. After three tries for the same star they play a level down. This is how a star with the rival can always be had.
 
-Losing one costs nothing but pride. XP counts as for a scouting match.
+After two lost meetings in a row, every challenge is on easy. Losing one costs nothing but pride. XP counts as for a scouting match.
 
 ### New in FS.Career
 
