@@ -244,19 +244,43 @@
   }
   // ---------------------------------------------------------------- hub
   const openOnes = () => (S.vm.chapters || []).filter((c) => c.state === 'open');
+  // How many stars are still out there. 0 when there are none to get, or none are left.
+  const starsLeft = (c) => (c && c.stars ? Math.max(0, c.stars.max - c.stars.got) : 0);
+  const toGet = (n) => n + (n === 1 ? ' STAR TO GET' : ' STARS TO GET');
+  // What a row of the road says on its right: what tapping it does, and what is left there.
+  function rowWords(c) {
+    const left = starsLeft(c);
+    const stars = c.stars ? (left ? toGet(left) : 'ALL STARS ★') : '';
+    if (c.state === 'locked') return ['🔒 LOCKED', '', SOFT];
+    if (c.state === 'open') {
+      const next = openOnes()[0].id === c.id;
+      return c.done ? ['GO ON ▶', stars, GREEN] : [next ? 'NEXT STOP ▶' : 'GO ▶', 'NEW!', GREEN];
+    }
+    const cleared = c.state === 'done' || S.vm.chapter.cleared;
+    if (c.state === 'done') return [left || !c.stars ? 'REPLAY ▶' : 'VISIT ▶', stars, '#ffffff'];
+    if (c.own) return cleared ? ['REPLAY ▶', stars, YELLOW] : ['PLAY ON ▶', 'YOU ARE HERE', YELLOW];
+    return ['YOU ARE HERE', cleared ? stars : '', YELLOW];
+  }
   function mapRow(c, i, n) {
     const h = Math.min(92, Math.floor(480 / n) - 8);
     const y = 130 + i * (h + 8);
-    const can = c.state === 'open' || c.state === 'done';
+    // The one you are in opens from here only when it has a place of its own to go to.
+    const here = c.state === 'now' && c.own;
+    const can = c.state === 'open' || c.state === 'done' || here;
     const draw = (ctx, b, hot) => {
       box(ctx, b.x, b.y, b.w, b.h, c.state === 'now' ? '#4a3d10' : can ? '#2c2a46' : 'rgba(255,255,255,0.05)', hot ? YELLOW : 'rgba(255,255,255,0.2)', hot ? 5 : 2);
       const mid = b.y + b.h / 2;
-      say(ctx, c.n + '.  ' + c.name, b.x + 24, b.h >= 76 ? mid - 15 : mid, 30, can || c.state === 'now' ? '#ffffff' : SOFT, 460, { align: 'left', italic: true });
-      if (b.h >= 76) say(ctx, can || c.state === 'now' ? c.place : 'Win the place before it', b.x + 24, mid + 20, 22, SOFT, 460, { align: 'left', font: SANS });
-      const word = { now: 'YOU ARE HERE', open: 'NEW! GO ▶', done: 'VISIT ▶', locked: '🔒 LOCKED' }[c.state];
-      say(ctx, word, b.x + b.w - 24, mid, 28, c.state === 'open' ? GREEN : c.state === 'now' ? YELLOW : SOFT, 210, { align: 'right' });
+      const lit = can || c.state === 'now';
+      const two = b.h >= 72;
+      say(ctx, c.n + '.  ' + c.name, b.x + 24, two ? mid - 15 : mid, 30, lit ? '#ffffff' : SOFT, 430, { align: 'left', italic: true });
+      const at = lit ? (c.of ? '  ·  ' + c.done + ' OF ' + c.of : '') + (c.stars ? '  ·  ★ ' + c.stars.got + '/' + c.stars.max : '') : '';
+      if (two) say(ctx, lit ? c.place + at : 'Win the place before it', b.x + 24, mid + 20, 22, SOFT, 430, { align: 'left', font: SANS });
+      const [word, more, color] = rowWords(c);
+      const both = two && more;
+      say(ctx, word, b.x + b.w - 24, both ? mid - 15 : mid, 28, color, 260, { align: 'right' });
+      if (both) say(ctx, more, b.x + b.w - 24, mid + 20, 24, starsLeft(c) ? YELLOW : SOFT, 260, { align: 'right' });
     };
-    return { can, id: 'travel:' + c.id, x: 260, y, w: 760, h, label: c.name, draw };
+    return { can, here, id: 'travel:' + c.id, x: 260, y, w: 760, h, label: c.name, draw };
   }
   // One pack is opened; several are looked over first.
   const toPacks = () => send({ a: 'go', to: S.vm.packs > 1 ? 'packs' : 'pack' });
@@ -273,7 +297,7 @@
     if (S.pick === 'notice') return [main('ok', 500, 500, 280, 76, 'OK', cancel)];
     if (S.pick === 'map') {
       const rows = vm.chapters.map((c, i) => mapRow(c, i, vm.chapters.length));
-      return rows.filter((r) => r.can).map((r) => item(r.id, r.x, r.y, r.w, r.h, r.label, () => send({ a: 'travel', id: r.id.slice(7) }), { draw: r.draw })).concat([item('no', 490, 624, 300, 66, 'CLOSE', cancel, { first: true })]);
+      return rows.filter((r) => r.can).map((r) => item(r.id, r.x, r.y, r.w, r.h, r.label, () => send(r.here ? { a: 'play' } : { a: 'travel', id: r.id.slice(7) }), { draw: r.draw })).concat([item('no', 490, 624, 300, 66, 'CLOSE', cancel, { first: true })]);
     }
     if (S.pick !== null) {
       return [
@@ -283,7 +307,7 @@
     }
     const out = [backItem()];
     if (vm.rivalry) out.push(item('rivalry', 16, 86, 302, 524, 'RIVALRY', go('rivalry'), { draw: (ctx, b, hot) => rivalPanel(ctx, vm, hot) }));
-    if (vm.captain.unlocked && vm.stage === 'match') out.push(item('captain', 712, 10, 164, 64, 'CAPTAIN', go('captain'), { size: 26 }));
+    if (vm.captain.unlocked && (vm.stage === 'match' || vm.stage === 'cleared')) out.push(item('captain', 712, 10, 164, 64, 'CAPTAIN', go('captain'), { size: 26 }));
     if ((vm.chapters || []).length > 1) out.push(item('map', 884, 10, 164, 64, '🗺 MAP', () => ask('map'), { size: 28 }));
     out.push(item('new', 1056, 10, 208, 64, 'NEW CAREER', go('origin'), { size: 24 }));
 
@@ -309,8 +333,15 @@
     else if (vm.stage === 'captain') out.push(big('captain', 'CAPTAIN ▶', go('captain')));
     else if (vm.stage === 'cleared') {
       out.push(big('summary', '🏆 YOUR CUP', go('summary')));
-      if (next) out.push(item('next', 610, 510, 390, 76, 'GO TO ' + next.place.toUpperCase() + ' ▶', () => send({ a: 'travel', id: next.id }), { size: 32, fill: '#1f7a4c' }));
-    } else if (derbyDay(vm)) out.push(main('play', 1024, y, 240, 80, vm.fixture.retry ? '▶ RUN IT BACK' : '⚔ FACE THEM', () => send({ a: 'play' }), { size: 32, fill: '#d4202a', fg: '#ffffff' }));
+      const on = next && (() => send({ a: 'travel', id: next.id }));
+      const to = next && 'GO TO ' + next.place.toUpperCase() + ' ▶';
+      if (vm.chapter.own) {
+        const visit = () => send({ a: 'play' });
+        out.push(item('play', next ? 360 : 583, 506, 430, 88, '▶ VISIT THE STREET', visit, { size: 34, fill: '#3d3670' }));
+        if (next) out.push(item('next', 806, 506, 430, 88, to, on, { size: 34, fill: '#1f7a4c' }));
+      } else if (next) out.push(item('next', 610, 510, 390, 76, to, on, { size: 32, fill: '#1f7a4c' }));
+    } else if (vm.chapter.own) out.push(main('play', 518, 506, 560, 88, '▶ BACK TO THE STREET', () => send({ a: 'play' }), { size: 40 }));
+    else if (derbyDay(vm)) out.push(main('play', 1024, y, 240, 80, vm.fixture.retry ? '▶ RUN IT BACK' : '⚔ FACE THEM', () => send({ a: 'play' }), { size: 32, fill: '#d4202a', fg: '#ffffff' }));
     else out.push(big('play', vm.fixture.retry ? '▶ RUN IT BACK' : '▶ PLAY', () => send({ a: 'play' })));
     return out;
   }
@@ -348,7 +379,7 @@
     say(ctx, c.n.toUpperCase(), 195, 580, 28, '#ffffff', 204, { italic: true });
   }
   // The next match is the one against them.
-  const derbyDay = (vm) => vm.stage === 'match' && ['rival', 'derby'].includes(vm.fixture.kind);
+  const derbyDay = (vm) => vm.stage === 'match' && !vm.chapter.own && !!vm.fixture && ['rival', 'derby'].includes(vm.fixture.kind);
 
   // One to nine fixtures in a row.
   const chipBox = (i, n) => {
@@ -368,6 +399,7 @@
     if (done && r) say(ctx, (won ? '✓ ' : '✗ ') + r.score[0] + '-' + r.score[1], cx, y + 60, 24, won ? GREEN : PINK, w - 8);
     else if (next) say(ctx, 'NEXT', cx, y + 60, 24, YELLOW, w - 8);
     else R().emoji(ctx, '🔒', cx, y + 58, 24);
+    if (done && f.goals.got < f.goals.of) say(ctx, '☆', x + w - 15, y + 18, 26, YELLOW, 24);
   }
   function fixtureRow(ctx, vm) {
     const n = vm.fixtures.length;
@@ -389,6 +421,42 @@
       y = end + 36;
     }
   }
+  // A chapter that runs itself: how far you are, and the way back into it.
+  function ownPanel(ctx, vm) {
+    const ch = vm.chapter;
+    const cleared = vm.stage === 'cleared';
+    const mid = 798;
+    const left = starsLeft(ch);
+    panel(ctx, 332, 86, 932, 524, cleared ? YELLOW : undefined);
+    if (cleared) {
+      rays(ctx, mid, 150, 120, 'rgba(255,230,0,0.09)', S.t);
+      R().emoji(ctx, '🏆', 392, 146, 66);
+      R().emoji(ctx, '🏆', 1204, 146, 66);
+    }
+    shout(ctx, ch.place.toUpperCase() + (cleared ? ' IS YOURS' : ''), mid, 146, 60, 700);
+    if (ch.of > 0) {
+      const gap = Math.min(64, 760 / ch.of);
+      for (let i = 0; i < ch.of; i++) {
+        const x = mid + (i - (ch.of - 1) / 2) * gap;
+        const done = i < ch.done;
+        ctx.beginPath();
+        ctx.arc(x, 214, Math.min(20, gap * 0.34), 0, FS.TAU);
+        ctx.fillStyle = done ? GREEN : i === ch.done ? YELLOW : 'rgba(255,255,255,0.14)';
+        ctx.fill();
+        if (done) say(ctx, '✓', x, 215, 22, '#111111', 24);
+      }
+      say(ctx, ch.done + ' OF ' + ch.of + ' STOPS DONE', mid, 260, 28, '#ffffff', 700);
+    }
+    if (ch.stars) {
+      say(ctx, '★ ' + ch.stars.got + ' / ' + ch.stars.max + ' STARS', mid, 324, 56, YELLOW, 700, { italic: true });
+      say(ctx, left ? left + (left === 1 ? ' star is' : ' stars are') + ' still hiding out there.' : 'You found every single one.', mid, 372, 26, left ? '#ffffff' : GREEN, 860, { font: SANS });
+    }
+    if (cleared) wrap(ctx, 'Every stop can be played again.', mid, 436, 26, SOFT, 860, 2);
+    else if (ch.next) {
+      say(ctx, 'NEXT STOP', mid, 424, 24, SOFT, 400);
+      say(ctx, ch.next, mid, 464, 44, '#ffffff', 860, { italic: true });
+    } else wrap(ctx, 'It is all waiting for you on the street.', mid, 440, 28, SOFT, 860, 2);
+  }
   function nextPanel(ctx, vm) {
     const f = vm.fixture;
     const derby = derbyDay(vm);
@@ -402,10 +470,18 @@
       return;
     }
     if (vm.stage === 'cleared') {
+      rays(ctx, mid, 300, 130, 'rgba(255,230,0,0.09)', S.t);
+      R().emoji(ctx, '🏆', mid, 268, 90);
+      shout(ctx, vm.chapter.place.toUpperCase() + ' IS YOURS', mid, 366, 56, 860);
+      wrap(ctx, vm.chapter.line || 'Tap a match above to play it again.', mid, 434, 24, SOFT, 800, 2);
+      const left = starsLeft(vm.chapter);
+      if (left) say(ctx, '☆ ' + toGet(left) + ': tap a match with ☆', mid, 488, 24, YELLOW, 880);
+      return;
+    }
+    if (vm.chapter.own || !f) {
       rays(ctx, mid, 320, 140, 'rgba(255,230,0,0.09)', S.t);
-      R().emoji(ctx, '🏆', mid, 285, 100);
-      shout(ctx, vm.chapter.place.toUpperCase() + ' IS YOURS', mid, 385, 56, 860);
-      wrap(ctx, vm.chapter.line || 'Tap a match above to play it again.', mid, 445, 24, SOFT, 800, 2);
+      shout(ctx, 'PICK YOUR CAPTAIN', mid, 320, 56, 860);
+      wrap(ctx, 'Lead your crew with a Legend of your own, if you like.', mid, 410, 28, '#ffffff', 800, 2);
       return;
     }
     say(ctx, (derby ? '⚔ DERBY DAY' : 'MATCH ' + f.n) + '  ·  ' + f.title, 350, 212, 34, derby ? '#ff6b5a' : YELLOW, f.twist ? 520 : 896, { align: 'left', italic: true });
@@ -452,7 +528,9 @@
     else say(ctx, ch.place.toUpperCase() + '  ·  ' + vm.origin.crew, 182, 68, 22, bright(vm.origin.kit), 510, { align: 'left' });
     if (!vm.rivalry) rivalPanel(ctx, vm);
     fixtureRow(ctx, vm);
-    nextPanel(ctx, vm);
+    // A pack or the captain comes first, whatever the chapter.
+    if (vm.chapter.own && (vm.stage === 'match' || vm.stage === 'cleared')) ownPanel(ctx, vm);
+    else nextPanel(ctx, vm);
   }
   function hubOver(ctx) {
     const vm = S.vm;
@@ -476,7 +554,7 @@
       shout(ctx, f.title, 640, 244, 56, 700);
       if (f.result) say(ctx, (f.result.won ? 'WON ' : 'LOST ') + scoreOf(f.result), 640, 318, 40, f.result.won ? GREEN : PINK, 700);
       if (f.goals.of) say(ctx, 'Bonus goals: ' + f.goals.got + ' of ' + f.goals.of, 640, 372, 26, '#ffffff', 700, { font: SANS });
-      say(ctx, 'A replay gives no XP. Only bragging.', 640, 420, 24, SOFT, 700, { font: SANS });
+      say(ctx, f.goals.got < f.goals.of ? 'Play it again to win the missing ☆' : 'A replay gives no XP. Only bragging.', 640, 420, 24, SOFT, 700, { font: SANS });
     }
   }
 
@@ -781,6 +859,12 @@
     const out = [item('back', 16, 628, 320, 80, 'DONE', back, { size: 32 }), s.replay
       ? main('replay', 894, 628, 370, 80, '▶ ' + s.replay.label, () => send(s.replay.fx ? { a: 'replay', fx: s.replay.fx } : { a: 'replay', e: s.replay.e, leg: s.replay.leg }), { size: 30 })
       : main('visit', 894, 628, 370, 80, '▶ VISIT ' + S.vm.chapter.place.toUpperCase(), () => send({ a: 'play' }), { size: 30 })];
+    const left = starsLeft(s);
+    if (left) {
+      // A chapter with a place of its own goes back to it, a told one to its matches.
+      const more = () => send({ a: S.vm.chapter.own ? 'play' : 'back' });
+      out.push(item('stars', 352, 628, 526, 80, toGet(left), more, { draw: (ctx, b, hot) => two(ctx, b, hot, '★ ' + s.stars.got + ' / ' + s.stars.max + ' STARS', 'Go and get the last ' + (left === 1 ? 'one' : left) + '! ▶', YELLOW) }));
+    }
     if (s.favorite) out.push(card('fav', s.favorite, [28, 150, 324, 460], { edge: YELLOW, stats: true }));
     s.team.forEach((c, i) => out.push(card('team:' + i, c, teamBox(i))));
     return out;
@@ -796,6 +880,7 @@
     say(ctx, 'against ' + rivalName(), 872, 224, 30, SOFT, 700);
     if (s.played !== null) say(ctx, s.played + ' matches played, ' + s.won + ' won', 872, 270, 28, YELLOW, 700, { font: SANS });
     say(ctx, 'YOUR CHAMPIONS', 816, 326, 26, SOFT, 700);
+    if (s.stars && !starsLeft(s)) say(ctx, '★ ALL ' + s.stars.max + ' STARS! ★', 615, 668, 36, YELLOW, 500, { italic: true });
   }
   // Over the cards, so it is not in their way.
   const summaryTop = (ctx) => confetti(ctx, S.t);
@@ -945,7 +1030,8 @@
 
   // What js/careerprofile.js and js/careeralbum.js build their screens from.
   // fit: js/careerrivalry.js keeps its typing boxes over the canvas with it.
-  const K = (V.kit = { fit() {}, S, SCREENS, item, main, backItem, send, moved, cancel, ask, open, mine, rivalName, rays, confetti, backdrop, dim, title, bright, scoreOf, contested, hintFor });
+  // FILLED and climb: js/careerreport.js fills the same bars.
+  const K = (V.kit = { fit() {}, FILL, FILLED, fillAt, climb, S, SCREENS, item, main, backItem, send, moved, cancel, ask, open, mine, rivalName, rays, confetti, backdrop, dim, title, bright, scoreOf, contested, hintFor });
   Object.assign(SCREENS, FS.CareerAlbum.screens(V.kit));
   FS.CareerView = V;
 })();

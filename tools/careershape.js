@@ -76,10 +76,11 @@ const vm = {
   chapters: list({ id: 'word', n: 'int', name: 'word', place: 'word', venue: 'word', own: 'bool', state: ['now', 'done', 'open', 'locked'], done: 'int', of: 'int', stars: maybe(stars) }, 1),
   rival: { origin, captain: card, line: 'word', record, last: maybe(result), team: list(card, 4, 4), signed: maybe(card) },
   fixtures: list({ id: 'word', n: 'int', kind: KINDS, title: 'word', state: ['done', 'next', 'locked'], result: maybe(result), goals: { got: 'int', of: 'int' } }),
-  fixture: {
+  // null in a chapter that runs itself, which has no matches to list.
+  fixture: maybe({
     id: 'word', n: 'int', kind: KINDS, title: 'word', blurb: 'word', twist: 'str', retry: 'bool', must: 'bool', scene: maybe({ who: card, lines: list('word', 1, 4) }), goals: list(goal, 0, 3),
     opponent: { name: 'word', kit, line: 'word', captain: card, team: list(card, 4, 4) },
-  },
+  }),
   team: { captain: card, gk: card, out: list(card, 2, 2), bench: list(card), suggested: { gk: 'word', out: list('word', 2, 2), why: 'word' }, 'full?': 'bool' },
   pack: maybe({ id: 'word', kind: 'word', name: 'word', must: 'bool', offer: maybe(list(card, 1, 3)), 'themes?': maybe(list(theme, 3, 3)), 'text?': 'str' }), packs: 'int',
   'packList?': list({ id: 'word', kind: 'word', name: 'word', icon: 'word' }), 'album?': { got: 'int', of: 'int', fresh: list('word') }, 'scouting?': maybe(mission),

@@ -116,9 +116,20 @@
   const R = (won, a, b, pens) => ({ won, score: [a, b], pens: pens || null });
   const BEST = [R(true, 2, 1), R(false, 1, 3), R(true, 3, 1), R(false, 1, 1, [2, 3]), R(true, 1, 0), R(true, 2, 0), R(true, 4, 3), R(true, 2, 1)];
 
-  // name: 'new' (event 1), 'offer' (after event 3), 'mid' (event 4), 'semi', 'final', 'revenge', 'moo', 'retry', 'cleared'. home: an origin
+  // What js/roadchapter.js puts beside the view model. o: anything to change.
+  const career = (o) => Object.assign({ packs: 0, training: 0, challenge: null, next: null }, o);
+  // Samples with it: 'waiting' is 'mid' with everything the career can hand over,
+  // 'onward' is 'cleared' with the next chapter open.
+  const WAITING = {
+    waiting: ['mid', { packs: 3, training: 2, challenge: { kind: 'revenge', title: 'DO IT AGAIN' } }],
+    onward: ['cleared', { packs: 1, training: 1, challenge: { kind: 'dare', title: 'NO SPRINTING' }, next: { id: 'paris', place: 'Paris' } }],
+  };
+
+  // name: 'new' (event 1), 'offer' (after event 3), 'mid' (event 4), 'semi', 'final', 'revenge', 'moo', 'retry', 'cleared',
+  // 'waiting', 'onward'. home: an origin
   function vm(name, home) {
     name = name || 'new';
+    if (WAITING[name]) return Object.assign(vm(WAITING[name][0], home), { career: career(WAITING[name][1]) });
     const c = ctx(home);
     const at = { new: 0, offer: 3, mid: 3, semi: 5, final: 5, revenge: 6, moo: 7, retry: 7, cleared: 8 }[name];
     const you = lface('captain', c.you.captain);
@@ -161,7 +172,14 @@
     };
   }
 
-  function outcome(e, won) {
+  // Six prizes at once: the most one match is likely to pay.
+  const PRIZES = [
+    ['THE DENTED CUP', '🏆', 'Dropped twice. Once on purpose.'], ['NINA POLVO', '🌪️', 'Can captain your crew now'], ['COWBELL', '🔔', 'Everybody near goes dizzy, and it costs nothing but your breath'],
+    ['THE FRONT PAGE', '📰', 'Your face, their faces, one headline.'], ['+40 XP', '⭐', 'For your captain'], ['Champion Pack', '🌟', 'Sign one of three'],
+  ].map(([name, icon, text]) => ({ name, icon, text }));
+
+  // many: how many prizes, up to six
+  function outcome(e, won, many) {
     e = e || 'dirt';
     const v = vm('cleared');
     const q = v.events.find((x) => x.e === e);
@@ -171,7 +189,7 @@
       stars: STARS[e].map((text, k) => ({ text, had: k === 2, got: k === 2 || (!!won && k < 2) })),
       news: won ? { title: 'STRANGERS LEARN TO SLIDE', sub: 'Pitch now has two new trenches and one new crew.' } : { title: 'DIRT 1, VISITORS 0', sub: 'The ground wins again, says the ground’s landlady.' },
       lines: [{ who: q.foe.id, text: won ? 'Fine. You may use the pitch. Not the crate.' : 'The dirt likes me better.' }, { who: 'you', text: 'Same time tomorrow?' }], foe: q.foe,
-      rewards: won ? [{ kind: 'trophy', name: 'THE DENTED CUP', icon: '🏆', text: 'Dropped twice. Once on purpose.' }, { kind: 'captain', name: 'NINA POLVO', icon: '🌪️', text: 'She can captain your crew now' }] : [],
+      rewards: many === undefined ? (won ? PRIZES.slice(0, 2) : []).map((r) => Object.assign({}, r)) : PRIZES.slice(0, many).map((r) => Object.assign({}, r)),
       meeting: q.foe.id === 'rival', cup: cup ? v.cup : null, moved: true, next: e === 'scout' ? 'offer' : cup ? 'bracket' : e === 'moo' && won ? 'champion' : 'map',
     };
   }
@@ -180,5 +198,5 @@
   const facts = (o) => Object.assign({ v: 1, attempt: 'b1', score: [2, 1], pens: null, winner: 0, goals: [], fights: [], punches: 0, slides: 0, reds: 0, yellows: 0, trailed: 0, conceded: 1, wall: 0 }, o);
   const goal = (o) => Object.assign({ team: 0, own: false, by: 'captain', special: false, strike: '', green: false, short: false, start: false, clock: 40 }, o);
 
-  return { HOMES, PAIRS, E, STARS, ctx, plan, vm, outcome, facts, goal, face, lface, legend, foe };
+  return { HOMES, PAIRS, E, STARS, PRIZES, career, ctx, plan, vm, outcome, facts, goal, face, lface, legend, foe };
 });
