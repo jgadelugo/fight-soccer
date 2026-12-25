@@ -268,6 +268,61 @@
     else rest();
   }
 
+  // ---------------------------------------------------------------- the moves
+  // docs/legends/powers-interface.md. Only a Rookie career has any.
+  const powerPage = (key, id, back) => {
+    const p = c.powers(key);
+    if (p) show('powers', { powers: p, card: c.profile(key).card, look: id || p.equipped, back: !!back });
+    else rest();
+  };
+  const powerBook = (back) => {
+    const a = c.powerAlbum();
+    if (a) show('powerAlbum', { powers: a, back: !!back });
+    else rest();
+  };
+  Road.openPowers = (key) => {
+    const from = V().screen;
+    if (from !== 'powers') aside(from, from === 'profile' && V().kit.S.extra.profile.card.key);
+    powerPage(key);
+  };
+  Road.openPowerAlbum = () => {
+    const from = V().screen;
+    if (from !== 'powerAlbum') aside(from);
+    powerBook();
+  };
+  Road.powerSeen = () => c.powerSeen();
+  // The new view, or null when he may not have it.
+  Road.equipMove = (key, id) => {
+    const p = c.equip(key, id);
+    if (p) V().refresh(c.view(), { powers: p, card: c.profile(key).card });
+    return p;
+  };
+  // A move in practice, earned or not, and back to the same card. The career is not in it.
+  let trying = null;
+  Road.tryMove = (key, id) => {
+    const App = FS.App;
+    const plan = c.tryMove(key, id);
+    App.noLegends();
+    const m = plan && FS.CareerMatch.start(plan, { fight: App.cfg.fight }, App.practiceWith());
+    if (!m) return false;
+    trying = { key, id, away };
+    m.trying = true;
+    own().leave();
+    App.tryOut(m, m.players.find((p) => p.team === 0 && (key === 'captain' ? p.look.legend : p.look.id === key)));
+    return true;
+  };
+  // Practice is over. true when it was one of these.
+  Road.tried = (m) => {
+    if (!m || !m.trying || !trying) return false;
+    const q = trying;
+    trying = null;
+    FS.CareerMatch.end();
+    calm();
+    away = q.away;
+    powerPage(q.key, q.id, true);
+    return true;
+  };
+
   // ---------------------------------------------------------------- your captain
   // Legends won along the way stand in front of the player's own shelf.
   const won = () => c.view().captain.offers || [];
@@ -361,7 +416,7 @@
   };
 
   // A screen somebody comes back to, with what it shows, on the page it was left on.
-  const AGAIN = { passport: () => ({ passport: c.passport(), back: true }), rivalry: () => ({ rivalry: c.rivalry(), back: true }) };
+  const AGAIN = { album: () => ({ album: c.album(), back: true }), powerAlbum: () => ({ powers: c.powerAlbum(), back: true }), passport: () => ({ passport: c.passport(), back: true }), rivalry: () => ({ rivalry: c.rivalry(), back: true }) };
   const again = (name) => show(name, AGAIN[name] && AGAIN[name]());
   // BACK from the next screen comes to `from` again. at: whose profile that was.
   function aside(from, at) {

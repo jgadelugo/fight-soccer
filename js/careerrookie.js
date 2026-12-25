@@ -170,7 +170,7 @@
         side.lv[key] = lv;
         if (picks.length) side.up[key] = picks;
         // The move he has switched to. One that is not his, or too early for him: his first.
-        const move = p ? p.mv : obj(who.mv) && t === 1 ? who.mv[key] : null;
+        const move = t === 1 && obj(who.mv) ? who.mv[key] : p ? p.mv : null;
         if (FS.MoveList.fits(key, move, lv)) side.mv[key] = move;
       }
     }

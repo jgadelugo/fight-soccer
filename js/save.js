@@ -18,9 +18,11 @@
   const ASIDE = FS.CareerSave.ASIDE; // the Rookie career the last new one replaced
   const OLD = FS.CareerSave.OLD; // version 1's own key: only read, or put back by UNDO
   const Col = FS.Collection;
-  // The album is put in with what is here, never in its place, so UNDO leaves it.
-  const KEYS = { legends: LEGENDS, career: CAREER, rookie: ROOKIE, practice: PRACTICE, album: Col.KEY };
-  const TITLES = { legends: 'Legends', career: 'Classic career', rookie: 'Rookie career', practice: 'Practice', album: 'Album' };
+  const Pow = FS.PowerAlbum;
+  // The two albums are put in with what is here, never in its place, so UNDO leaves them.
+  const KEYS = { legends: LEGENDS, career: CAREER, rookie: ROOKIE, practice: PRACTICE, album: Col.KEY, powers: Pow.KEY };
+  const TITLES = { legends: 'Legends', career: 'Classic career', rookie: 'Rookie career', practice: 'Practice', album: 'Album', powers: 'Power Album' };
+  const BOOKS = { album: Col, powers: Pow };
   const PARTS = Object.keys(KEYS);
   const SLOTS = { career: 'classic', rookie: 'rookie' }; // the parts that are careers
   const MOST = 400000; // characters: far more than a full shelf and a career
@@ -107,8 +109,14 @@
       const n = Col.count(Col.read(o));
       return n ? plural(n, 'star') + ' in the album' : '';
     },
+    powers(o) {
+      if (!isObject(o)) return null;
+      const n = Pow.count(Pow.read(o));
+      return n ? plural(n, 'move') + ' in the Power Album' : '';
+    },
   };
-  const albumOf = (a, b) => JSON.stringify(Col.merge(parse(a), parse(b)));
+  // Two of the same album in one. name: which of the two.
+  const joined = (name, a, b) => JSON.stringify(BOOKS[name].merge(parse(a), parse(b)));
   const sayPart = (data, name) => (data[name] === undefined ? '' : SAY[name](data[name]));
   const BAD = { legends: 'Legends', rookie: 'Rookie career' };
 
@@ -136,16 +144,17 @@
   function ahead(store) {
     const out = {};
     if (L.store && (unsaved || (hasLegends(L.store) && stored(store, LEGENDS) === null))) out.legends = JSON.stringify(L.store);
-    let album = stored(store, Col.KEY);
-    const was0 = albumOf(album);
+    const books = {};
+    for (const name in BOOKS) books[name] = stored(store, KEYS[name]);
+    const was0 = Object.assign({}, books);
     for (const name in SLOTS) {
       const live = FS.Career.lives[SLOTS[name]];
       const career = live && live.unsaved();
       if (career) out[name] = career;
-      const book = live && live.albumData();
-      if (book) album = albumOf(book, album);
+      const held = live ? { album: live.albumData(), powers: live.powerData() } : {};
+      for (const book in held) if (held[book]) books[book] = joined(book, held[book], books[book]);
     }
-    if (albumOf(album) !== was0) out.album = album;
+    for (const name in BOOKS) if (joined(name, books[name]) !== joined(name, was0[name])) out[name] = books[name];
     const prac = FS.App && FS.App.prac;
     const was = parse(stored(store, PRACTICE));
     if (prac && prac.best > ((was && was.best) || 0)) out.practice = JSON.stringify(Object.assign({}, was, prac));
@@ -167,7 +176,7 @@
 
   // ---------------------------------------------------------------- putting it back
   // Part by part, what a restore would do. here, copy: what each side holds, in words.
-  // use: the copy's takes the place of what is here (the album's stars join it). An
+  // use: the copy's takes the place of what is here (what is in an album joins it). An
   // empty one never does.
   S.plan = function (store, data) {
     const have = S.collect(store);
@@ -221,11 +230,11 @@
           const o = data[name];
           // An old career is moved over first, so it is the one that gets read.
           if (SLOTS[name]) next = JSON.stringify(o.v === 2 ? o : FS.CareerSave.read(o));
-          else if (name === 'album') next = albumOf(next || store.getItem(key), JSON.stringify(o));
+          else if (BOOKS[name]) next = joined(name, next || store.getItem(key), JSON.stringify(o));
           else next = JSON.stringify(name === 'legends' ? L.cleanStore(o) : o);
         }
         want[key] = next;
-        if (name === 'album') delete was[key];
+        if (BOOKS[name]) delete was[key];
       }
     } catch (e) {
       return false;
@@ -404,7 +413,7 @@
     const day = /^\d{4}-\d\d-\d\d$/.test(r.data.at) ? ' from ' + r.data.at : '';
     const span = (text) => '<span class="have">' + safe(text) + '</span>';
     const line = (p) => {
-      if (p.name === 'album' && p.use) return '<p>Album: the copy has ' + span(p.copy) + '. They join yours, nothing is lost.</p>';
+      if (BOOKS[p.name] && p.use) return '<p>' + p.title + ': the copy has ' + span(p.copy) + '. They join yours, nothing is lost.</p>';
       if (!p.use) return p.here ? '<p>' + p.title + ' stays as it is: ' + span(p.here) + '</p>' : '';
       return '<p>' + p.title + ': ' + span(p.copy) + (p.here ? ' takes the place of ' + span(p.here) : ', new on this device') + '</p>';
     };

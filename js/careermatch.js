@@ -121,9 +121,10 @@
         const n = squadOf[s];
         const key = n >= FS.LEGEND ? 'captain' : FS.STARS[n].id;
         const base = n >= FS.LEGEND ? p.look : FS.CareerRookie.star(key);
-        const move = (side.mv && has(side.mv, key) && side.mv[key]) || FS.MoveList.first(key);
-        const grown = G.grow(FS.Moves.arm(base, move) || base, has(up, key) && Array.isArray(up[key]) ? up[key] : [], side.lv[key]);
-        p.mv = { id: move, evo: grown.evo.length ? grown.evo[0].id : null };
+        // Without a move of his own choosing he plays with what the plan gave him.
+        const move = side.mv && has(side.mv, key) ? side.mv[key] : null;
+        const grown = G.grow((move && FS.Moves.arm(base, move)) || base, has(up, key) && Array.isArray(up[key]) ? up[key] : [], side.lv[key]);
+        p.mv = { id: move || FS.MoveList.first(key), evo: grown.evo.length ? grown.evo[0].id : null };
         def.players[s] = p.look = grown;
         p.perk = grown.perk;
         p.sig = grown.sig;
@@ -147,7 +148,8 @@
   }
 
   // prefs: { fight: index of UI.FIGHTS, replay: bool }
-  C.start = function (plan, prefs) {
+  // practice: the switches of a practice match, which has no clock and no result.
+  C.start = function (plan, prefs, practice) {
     try {
       const r = read(plan);
       if (!r) return fail();
@@ -167,6 +169,7 @@
         items: r.items,
         replay: !!o.replay,
         ending: plan.ending,
+        practice,
       });
       m.teams.forEach((team, t) => {
         const side = plan.sides[t];
@@ -180,6 +183,7 @@
         for (const k of KIT) def[k] = kit[k];
         (r.rookie ? raise : train)(m, side, t, r.squads[t]);
       });
+      if (practice) return m;
       begin(m, plan.start);
       m.career = plan.attempt; // the rest of the game leaves such a match alone
       m.boss = '';

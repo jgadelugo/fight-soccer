@@ -123,6 +123,8 @@
     if (App.cfg.mode === 2) App.cfg.mode = 0;
     noLegends();
     App.menu = false;
+    App.paused = false;
+    if (FS.Road.tried(App.match)) return newAttract(); // a move tried in practice goes back to its card
     App.state = 'title';
     App.t = 0;
     App.paused = false;
@@ -391,6 +393,30 @@
     if (D.ready(d)) App.startMatch(null, d.squads);
   }
 
+  // The practice switches as they stand now. power: his star meter is always full.
+  App.practiceWith = function (best) {
+    const practice = { best };
+    for (const r of UI.PRAC) if (r.k !== 'fight') practice[r.k] = App.prac[r.k];
+    return best === undefined ? Object.assign(practice, { best: App.prac.best, power: 1, opp: Math.min(practice.opp, 2), keeper: 0, targets: 0 }) : practice;
+  };
+  // A career player trying a move out: straight to playing. A keeper gets shots to face.
+  App.tryOut = function (m, p) {
+    App.match = m;
+    App.cfg.mode = 0;
+    FS.Input.solo = true;
+    m.setCtrl(m.teams[0], p.role === 'gk' ? m.players[1] : p);
+    m.pracBall();
+    if (p.role === 'gk') m.give(m.players[7]);
+    App.state = 'match';
+    App.paused = App.help = false;
+    App.prow = 0;
+    App.gave = null;
+    App.t = 0;
+    FS.Audio.sfx('ok');
+    FS.Audio.music(m.venueKey);
+    FS.Audio.crowd(0.6);
+  };
+
   // Practice: one player against the CPU with no clock. It opens on the practice menu.
   // o: only to try a Legend out: { squads, slot } with him in team 0, controlled and on the ball.
   App.startPractice = function (o) {
@@ -398,8 +424,7 @@
     const p = App.prac;
     c.mode = 0;
     FS.Input.solo = true;
-    const practice = { best: p.best };
-    for (const r of UI.PRAC) if (r.k !== 'fight') practice[r.k] = p[r.k];
+    const practice = App.practiceWith(p.best);
     const m = (App.match = new FS.Match({
       venue: FS.VENUE_ORDER[c.venue],
       teams: [c.t1, c.t2],
