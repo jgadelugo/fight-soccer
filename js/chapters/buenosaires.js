@@ -82,6 +82,8 @@
   const record = (r) => ({ won: r.won, score: r.score.slice(), pens: r.pens && r.pens.slice() });
   const list = (a) => (Array.isArray(a) ? a : []);
   const kit = (k) => Object.assign({}, k);
+  // The shirt they really wear against yours, so the screens show the one on the pitch.
+  const against = (k, ctx) => kit(FS.CareerChapters.kit(k, ctx.origin.kit));
   const found = (id) => (typeof id === 'string' && FS.STARS.find((s) => s.id === id)) || null;
   const isKeeper = (id) => !!found(id) && found(id).pos === 'gk';
   const isOut = (id) => !!found(id) && found(id).pos !== 'gk';
@@ -253,7 +255,7 @@
     const want = i === SCOUT ? targetOf(s, ctx) : null;
     const asked = FS.BueCast.squad(who, { you: ctx.you, rival: ctx.rival, want: want || undefined });
     const t = legal(ctx, asked.gk, want ? [want].concat(asked.out.filter((id) => id !== want)) : asked.out);
-    return { who, name: p.n, short: p.short, full: p.crew, kit: FS.BueCast.kit(who, ctx.origin.kit), captain: L.clean(FS.BueCast.legend(who)), gk: t.gk, out: t.out, want };
+    return { who, name: p.n, short: p.short, full: p.crew, kit: against(p.kit, ctx), captain: L.clean(FS.BueCast.legend(who)), gk: t.gk, out: t.out, want };
   }
 
   // ---------------------------------------------------------------- cards
@@ -319,7 +321,7 @@
   // ---------------------------------------------------------------- the screens
   function cupView(s, ctx) {
     const c = s.cup;
-    const person = (who) => ({ name: FS.BueCast.PEOPLE[who].n, kit: FS.BueCast.kit(who, ctx.origin.kit), you: false, known: true });
+    const person = (who) => ({ name: FS.BueCast.PEOPLE[who].n, kit: against(FS.BueCast.PEOPLE[who].kit, ctx), you: false, known: true });
     const me = { name: ctx.origin.name, kit: kit(ctx.origin.kit), you: true, known: true };
     const unknown = { name: '?', kit: kit(FS.BueCast.PEOPLE.primo.kit), you: false, known: false };
     const r = (q) => q && { score: q.score.slice(), pens: q.pens && q.pens.slice(), won: q.won ? 0 : 1 };

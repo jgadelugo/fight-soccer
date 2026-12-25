@@ -23,8 +23,8 @@ Development only, never loaded by the game:
 
 | File | Job |
 | --- | --- |
-| `tools/buenosaires-preview.js` | A small local server: the real `index.html` with the chapter and the dev host put in |
-| `tools/buenosaires-host.js` | The provisional engine: a sample career, saving under its own key, all in the browser |
+| `tools/buenosaires-preview.js` | A small local server: the real `index.html` with the preview helper put in |
+| `tools/buenosaires-host.js` | Makes a real career that has cleared Rio and opens it here, with shortcuts for looking around |
 | `tools/buenosaires-fixture.js` | One sample of each shape below |
 | `tools/buenosaires-load.js` | The whole game plus the chapter in Node, with no screen |
 
@@ -137,9 +137,9 @@ Safety: `state.last` is the last finished attempt, and `finish` returns null for
 ```js
 Ctx = {
   origin: Origin, rivalOrigin: Origin,        // as in career-interface.md
-  you: { captain: Legend, name, gk: starId, out: [starId, starId], bench: [starId], boost: { captain: 2, loco: 0 }, owned: [starId] },
+  you: { captain: Legend, name, gk: starId, out: [starId, starId], bench: [starId], owned: [starId] },
                                               // owned: everybody in the collection, fielded or not
-  rival: { id: captainId, captain: Legend, gk: starId, out: [starId, starId], boost: {}, signings: [starId] },   // as they are today
+  rival: { id: captainId, captain: Legend, gk: starId, out: [starId, starId], up, signings: [starId] },   // as they are today. up: their training
   meetings: [{ chapter: 'rio', n, won, score, pens }],   // every rival match ever, oldest first. The chapter ignores 'bue' ones and uses its own
   signing: null | { you: starId, rival: starId | null },  // Rio's pack
   saved: true, random: () => 0..1,
@@ -149,12 +149,13 @@ State = { v: 1, at: 0..8, last: '', played: 0,       // at: events behind you. p
   events: { dirt: { played, won, best: null | { score, pens }, stars: [bool, bool, bool] }, ... },  // only events played
   cup: { leg: 'semi' | 'final' | 'over', lost: 0, bye: false, won: false, semi: null | R, final: null | R },  // R = { won, score, pens }
   meetings: [{ e, won, score, pens }],               // first runs only: 'uninvited', 'revenge'
-  offer: null | { cards: [starId], target: starId, sharp: bool }, signed: null | starId, target: null | starId,
+  offer: null | { cards: [starId], target: starId, sharp: bool },   // one or two cards, as dealt
+  signed: null | starId, target: null | starId,
   mooLost: 0, claimed: [key], seen: [string] }
 
 Plan = career-interface.md's Plan (FS.CareerMatch.start takes it as it is), with
-  venue: 'bue', fixture: 1..8, kind: 'local' | 'rival' | 'cup' | 'boss', and
-  chapter: 'bue', e, leg: '' | 'semi' | 'final', foe: 'nina', fight: '' | 'moves',   // '' : the player's own setting
+  v: 2, venue: 'bue', fixture: 'dirt' .. 'cup-semi', 'cup-final' .. 'moo', n: 1..8, title, start: null, kind: 'local' | 'rival' | 'cup' | 'boss', and
+  chapter: 'bue', e, leg: '' | 'semi' | 'final', foe: 'nina', fight: null | 'moves',   // null: the player's own setting
   target: starId | null,   // the scout's match only: the star on offer
   rules: { coach, temper, short: { you, them }, heat, boss: { charge: 14, warn: 1.4, daze: 2.5, sulk: 15 } }   // only those that apply
 
@@ -232,42 +233,26 @@ The same shape as `FS.CareerView`: `open(screen, vm, extra)`, `refresh(vm, extra
 | `offer` | vm | the signing: one to three cards, SIGN asks once, or walk away | `{ a: 'sign', id }`, `{ a: 'walk' }`, `{ a: 'map' }` |
 | `champion` | vm | the celebration, then the Paris teaser | `{ a: 'map' }` |
 
-## Connecting it
+## How it is connected
 
-For whoever connects this to the shared career. The chapter is finished and registers itself. It needs `js/roadchapter.js`, which was not on main when this was written.
+Six script tags in `index.html`, straight before `js/touch.js`, `buenosaires.js` last. That is all: `js/roadchapter.js` opens the chapter once Rio is won, and `sw.js` reads its list from `index.html`, so it plays offline too. Take the six lines out and the game is as it was; a career that was here keeps its progress and shows Rio.
 
-1. **`index.html`**: these six lines, in this order, straight before `js/touch.js`:
+What to know before changing either side:
 
-```html
-<script src="js/chapters/buenosaires-cast.js"></script>
-<script src="js/chapters/buenosaires-track.js"></script>
-<script src="js/chapters/buenosaires-rules.js"></script>
-<script src="js/chapters/buenosaires-art.js"></script>
-<script src="js/chapters/buenosaires-view.js"></script>
-<script src="js/chapters/buenosaires.js"></script>
-```
+- **`start` stays null.** The opening sin bin and the half-full meters are put on by `dress`. The watcher knows who started short because `dress` sends them off after it began watching; done earlier, the `hold` star would be judged wrong.
+- **`finish` goes by `e` and `leg`**, never by `fixture`, and gives null for an attempt it has had.
+- **While the signing waits**, `view().stage` is `'offer'` and `plan` gives null. The map leads the player there.
+- **The offer is never rerolled.** Only a star who has signed elsewhere since (the rival signs players too) gives the place to the best one still free.
+- **Kits** go through `FS.CareerChapters.kit`, on the pitch and on every screen, so a local crew never looks like the player's, whatever their home.
+- **Grants** are given once a key by the career. The chapter keeps its own list as well.
 
-   Do not add them before the engine can open the chapter. `sw.js` reads its list from `index.html`, so playing offline needs nothing more.
-
-2. **Plan version 2.** The chapter builds version 1, which `FS.CareerMatch` on main reads. When version 2 lands, change only `plan` in `js/chapters/buenosaires.js` (and `opponent`, for `boost`), then the sample in `tools/buenosaires-fixture.js` and the plan lines in `tools/buenosaires-rulescheck.js`: `v: 2`, `fixture` a string (`e`, and `-semi` or `-final` for the cup), `n`, `title`, `fight: null` for the player's own setting, no `boost`. `finish` goes by `e` and `leg`, never by `fixture`.
-
-3. **`start` stays null.** The opening sin bin and the half-full meters are put on by `dress`. The watcher knows who started short because `dress` sends them off after it began watching; done earlier, the `hold` star would be judged wrong.
-
-4. **Order at full time**: `C.report(m)` once `m.done`, `C.finish(...)`, then the new state and the grants in one write. `finish` gives null for an attempt it has had.
-
-5. **Grants**: all kinds in [chapter-interface.md](chapter-interface.md) but `xp` for `'four'`. `bue:revenge:page:xp` is a grant of its own.
-
-6. **While the signing waits**, `view().stage` is `'offer'` and `plan` gives null. The map leads the player there.
-
-7. **Boost and `up`** are passed on as they come in `ctx.rival`; the player's `up` is left to the engine.
-
-### Trying it without the engine
+### Trying it without playing Rio
 
 ```
 node tools/buenosaires-preview.js
 ```
 
-Then http://localhost:8791. It serves the real game with the chapter and `tools/buenosaires-host.js` in the page. The game itself never loads those tools, and the preview saves under `fightsoccer.dev.bue`. In the address: `?new`, `?home=brazil`, `?custom`, `?big`, `?at=5` (events already done), `?auto` (the CPU plays your side), `?fast=8`, `?show=map:mid` (one screen with sample data). In a match `]` wins it and `[` loses it.
+Then http://localhost:8791. It is the real game with `tools/buenosaires-host.js` in the page, which makes a career that has won Rio and opens Buenos Aires. The game itself never loads that file, and the preview has an address of its own, so it cannot touch a real save. In the address: `?new`, `?home=milan`, `?custom` (your own captain), `?at=5` (events already done), `?auto` (the CPU plays your side), `?fast=8`, `?show=map:mid` (one screen with sample data). In a match `]` wins it and `[` loses it.
 
 ### Checks
 
@@ -276,10 +261,10 @@ Then http://localhost:8791. It serves the real game with the chapter and `tools/
 | `node tools/buenosaires-rulescheck.js` | Events, stars, cup, offers, rewards, damaged states, legal squads |
 | `node tools/buenosaires-matchcheck.js` | Cast, everything said, the match rules, every fixture to a result |
 | `node tools/buenosaires-viewcheck.js` | Every screen, button, key and tap |
-| `node tools/buenosaires-check.js` | The whole chapter from four homes, with reloads, losses and replays |
+| `node tools/buenosaires-check.js` | The whole chapter in the real career, with reloads, losses, replays and a full match of everything |
 | `node tools/buenosaires-balance.js 240` | How often a CPU wins each match. Numbers, no pass or fail |
 
-How often the player's side wins with the CPU playing it, 200 matches or more a line. Level is the CPU's, not a person's:
+How often the player's side wins with the CPU playing it, 200 matches or more a line. Level is the CPU's, not a person's. This is with nobody trained on either side:
 
 | Match | Normal | Easy |
 | --- | --- | --- |
@@ -294,4 +279,4 @@ How often the player's side wins with the CPU playing it, 200 matches or more a 
 | `moo` | 53% | 16% |
 | `moo`, with the sock in | 79% | 51% |
 
-Not tried: a real phone, a real gamepad, a person playing it from start to end, and the real career engine.
+Not tried: a real phone, a real gamepad, and a person playing it from start to end.

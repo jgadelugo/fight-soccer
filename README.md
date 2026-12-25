@@ -225,7 +225,7 @@ Legends are saved on that device, in that browser. A link is also a way to keep 
 
 ### Road to Legend
 
-A career for one player against the CPU, inside **LEGENDS**. This is the first chapter, in Rio.
+A career for one player against the CPU, inside **LEGENDS**. It starts in Rio and goes on to Buenos Aires.
 
 1. **Pick a home.** There are seven old rivalries, and you can take either side:
    - Barcelona and Madrid
@@ -241,6 +241,7 @@ A career for one player against the CPU, inside **LEGENDS**. This is the first c
 3. **Play on:** a pickup game, a match where only TURBO drops, then the rematch, with the player you passed up on the other side.
 4. **Your own captain.** After the rematch you can bring a Legend of your own, make a new one, or stay with the captain you have.
 5. **Beat Capt. Salsa** to win Rio. Lose and you can try again at once.
+6. **Buenos Aires: No Rules.** Eight events on the hostile end of the street: a crew that hits first, a scout with a player to offer, a match you start with somebody in the sin bin, a cup, two dates with your rival, and Big Moo, who charges. Each has three optional stars. You can replay any of them for the stars you missed.
 
 The matches are 90 seconds, with penalties if they are tied.
 
@@ -337,6 +338,7 @@ js/careerrival.js  Road to Legend: what the rival remembers, says and wants
 js/tally.js       Road to Legend: who did what in a career match
 js/careerview.js  Road to Legend: the career's screens
 js/road.js        Road to Legend: joins those three to the rest of the game
+js/chapters/       Road to Legend: Rio, and the eight events of Buenos Aires
 forge-server/     Legends: the optional AI server for typed powers
 js/magicview.js   star draft: Magic Juan's shot through his own eyes
 js/net.js         online play: connecting, snapshots from the host, controls from the guest
@@ -382,6 +384,7 @@ tools/tallycheck.js   Road to Legend: who did what, and that repeating it does n
 tools/careersavecheck.js  Road to Legend: old careers, two tabs and a browser that cannot save
 tools/roadcheck.js  Road to Legend from end to end: eight whole careers with a reload after every step
 LEGENDS.md        how the parts of Legends fit together
+tools/buenosaires-*.js  Road to Legend: Buenos Aires, its checks and a preview of its own
 docs/legends/career-interface.md  how the parts of Road to Legend fit together
 tools/seatcheck.js  several people a team: who controls whom, bins, fights, shootouts, snapshots
 tools/roomcheck.js  the family server with real connections, bad data and strangers (about 90 seconds)

@@ -36,11 +36,10 @@ const shirts = Object.values(FS.Career.ORIGINS).map((o) => o.kit).concat(Array.f
 for (let r = 0; r < 256; r += 51) for (let g = 0; g < 256; g += 51) for (let b = 0; b < 256; b += 51) shirts.push({ c1: '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('') });
 for (const id of IDS) {
   for (const s of shirts) {
-    const k = Cast.kit(id, s);
+    const k = FS.CareerChapters.kit(Cast.PEOPLE[id].kit, s);
     ok(apart(k.c1, s.c1) > 70, 'kits too alike: ' + id + ' ' + k.c1 + ' and ' + s.c1);
-    ok(apart(k.c1, k.c2) > 70 && Object.keys(k).length === 5, id + ' cannot be read in ' + k.c1);
+    ok(apart(k.c1, k.c2) > 70 && ['shorts', 'socks', 'gk'].every((q) => k[q]), id + ' cannot be read in ' + k.c1);
   }
-  same(Cast.kit(id), Cast.PEOPLE[id].kit, id + ' at home');
 }
 const others = Array.from(FS.Rivals).concat(FS.Ladder.BOSSES.map((b) => b.legend).filter((l) => l.n !== 'Big Moo'));
 const everyone = IDS.map(Cast.legend).concat(others);
