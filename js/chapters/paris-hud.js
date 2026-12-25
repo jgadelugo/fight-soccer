@@ -323,7 +323,7 @@
         text(ctx, (w < 300 ? 'WANTED: ' : 'THE CROWD WANTS: ') + q.text, x + 10, y + 50, 15, TEAL);
         ctx.fillStyle = TEAL;
         ctx.fillRect(bx, y + (touch ? 58 : 61), bw * clamp(q.t / q.of, 0, 1), touch ? 2 : 3);
-      } else text(ctx, on ? 'Chickens sit still for you' : 'Mix your moves. No repeats', x + 10, y + 50, 15, 'rgba(255,246,228,0.65)');
+      } else text(ctx, on ? 'Chickens sit still for you' : m.pens ? 'Penalties. Style can wait' : 'Mix your moves. No repeats', x + 10, y + 50, 15, 'rgba(255,246,228,0.65)');
     } else text(ctx, 'They have style too', x + 10, y + 50, 15, 'rgba(255,246,228,0.65)');
   }
 
@@ -404,10 +404,14 @@
       if (!S) continue;
       // Left of the scoreboard, clear of the pause button on a phone; or right of it.
       const left = t === tl;
-      const x = left ? (touch ? 104 : 14) : 950;
-      const w = left && touch ? 232 : 316;
-      meter(ctx, m, t, x, 8, w, touch);
-      pop(ctx, S, x, touch ? 138 : 82, Math.min(w, 260));
+      // With team chemistry in the game its duos have that place: go below them, and
+      // on a phone below the sin bin too.
+      const low = FS.ParisChem.shown(m);
+      const x = left ? (touch && !low ? 104 : 14) : 950;
+      const w = left && touch && !low ? 232 : 316;
+      const y = low ? (touch ? 134 : 72) : 8;
+      meter(ctx, m, t, x, y, w, touch && !low);
+      pop(ctx, S, x, low ? y + 74 : touch ? 138 : 82, Math.min(w, 260));
     }
     hint(ctx, m);
     card(ctx, m);

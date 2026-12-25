@@ -79,7 +79,7 @@ Aim for a first reward in minutes and career captain creation around the first 1
 | --- | --- | --- |
 | 1 · The Neighborhood, Rio | Start with local players, choose a captain, meet your rival, play pickup, open your first pack, sign a star, face Capt. Salsa | Your own career captain, Salsa's power and eyepatch |
 | 2 · No Rules, Buenos Aires | Survive an aggressive crew, score while a teammate is in the sin bin, win a neighborhood tournament, beat Big Moo in Block & Dodge | Advanced training and fighting abilities |
-| 3 · Under the Lights, Paris | Score a trick goal, beat speedsters, play a Chicken Ball championship against Lady Pigeon | A guided first fusion or a special fusion recipe |
+| 3 · [Under the Lights](paris.md), Paris | Score a trick goal, beat speedsters, play a Chicken Ball championship against Lady Pigeon | A guided first fusion or a special fusion recipe |
 | 4 · World Tour | Return to old streets, face Saint Selfie in 90 seconds and meet famous crews | New destinations and rare recruits |
 | 5 · Legends Cup | Knockout tournament, King Ribbit with no items, then a final showdown | Championship cards, harder tournaments and secret players |
 

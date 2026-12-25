@@ -225,7 +225,7 @@ Legends are saved on that device, in that browser. A link is also a way to keep 
 
 ### Road to Legend
 
-A career for one player against the CPU, inside **LEGENDS**. It starts in Rio and goes on to Buenos Aires.
+A career for one player against the CPU, inside **LEGENDS**. It starts in Rio and goes on to Buenos Aires and Paris.
 
 1. **Pick a home.** There are seven old rivalries, and you can take either side:
    - Barcelona and Madrid
@@ -242,6 +242,7 @@ A career for one player against the CPU, inside **LEGENDS**. It starts in Rio an
 4. **Your own captain.** After the rematch you can bring a Legend of your own, make a new one, or stay with the captain you have.
 5. **Beat Capt. Salsa** to win Rio. Lose and you can try again at once.
 6. **Buenos Aires: No Rules.** Eight events on the hostile end of the street: a crew that hits first, a scout with a player to offer, a match you start with somebody in the sin bin, a cup, two dates with your rival, and Big Moo, who charges. Each has three optional stars. You can replay any of them for the stars you missed.
+7. **Paris: Under the Lights.** A pirate TV channel, a metro line and eight stops where winning is not enough. Mix your moves to fill the flair meter and the city stands up for you; do the same thing twice and it yawns. A courier crew that rushes, a rooftop with one spotlight, a night of three shows, a first fused power, and Lady Pigeon, whose flock lands on whoever stays in the shadow. Walk out of it and they turn on her.
 
 The **LEGENDS** screen opens on your career: who you are up against, how far you have come and what is waiting. A finished chapter stays open: **MAP** in the career shows which stars you still miss, and takes you back and forth.
 
@@ -348,7 +349,7 @@ js/tally.js       Road to Legend: who did what in a career match
 js/careerview.js  Road to Legend: the career's screens
 js/careerreport.js  Road to Legend: what a chapter's match did for the career
 js/road.js        Road to Legend: joins those three to the rest of the game
-js/chapters/       Road to Legend: Rio, and the eight events of Buenos Aires
+js/chapters/       Road to Legend: Rio, and the eight events each of Buenos Aires and Paris
 forge-server/     Legends: the optional AI server for typed powers
 js/magicview.js   star draft: Magic Juan's shot through his own eyes
 js/net.js         online play: connecting, snapshots from the host, controls from the guest
@@ -397,6 +398,7 @@ tools/roadcheck.js  Road to Legend from end to end: eight whole careers with a r
 LEGENDS.md        how the parts of Legends fit together
 tools/legend21check.js  Road to Legend from the Legends menu through Buenos Aires and back: prizes, record, old saves
 tools/buenosaires-*.js  Road to Legend: Buenos Aires, its checks and a preview of its own
+tools/paris-*.js  Road to Legend: Paris, the same
 docs/legends/career-interface.md  how the parts of Road to Legend fit together
 tools/seatcheck.js  several people a team: who controls whom, bins, fights, shootouts, snapshots
 tools/roomcheck.js  the family server with real connections, bad data and strangers (about 90 seconds)

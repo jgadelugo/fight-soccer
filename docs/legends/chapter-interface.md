@@ -7,7 +7,7 @@ A chapter is one file in `js/chapters/` that calls `FS.CareerChapters.add(chapte
 | Kind | Example | The chapter brings | The career does |
 | --- | --- | --- | --- |
 | **Told** | `rio` | Data: fixtures, opponents, talk, rewards | Everything else: order, matches, screens |
-| **Runs itself** (has a `plan` function) | `bue` | Its own state, matches, rules and screens, as pure functions | Saving, awarding, attempts, going in and out |
+| **Runs itself** (has a `plan` function) | `bue`, `par` | Its own state, matches, rules and screens, as pure functions | Saving, awarding, attempts, going in and out |
 
 Use the first unless the chapter needs its own map, cup or match rules.
 
@@ -155,6 +155,16 @@ vm.career = { packs: 0, training: 0,                   // how many wait
 The map must offer the packs and the training when there are any, and the way to the next chapter once this one is cleared. A cleared chapter keeps its map: say how many stars are missing and where. **Draw without `vm.career` too:** a preview host may leave it out.
 
 The button in focus always leads on. A replay is there to be chosen, never where ENTER lands after a match is settled: whoever only presses ENTER must reach the end of the chapter.
+
+### Words and pictures of its own
+
+[Paris](paris.md) uses all of these. None is needed.
+
+- `SCREENS: ['night']` next to the other fields: more screen names that buttons, `outcome.next` and `to` may use.
+- `ACTS: ['sew']`: more actions that go to `act(state, ctx, q)`. Afterwards the map opens, or the screen in `q.to`. A screen name wins over an action.
+- `m.paint = { under, over, hud }`, set in `dress`: each `(ctx, m)`, any may be missing. On the ground under the players; over them; with the scoreboard. Not in replays or fights.
+- `ctx.claimed`: every reward key of the career so far. For talk, never as the only way to something.
+- A `power` grant never pushes out a power the player owns. Won powers have twenty places of their own.
 
 ## Report
 

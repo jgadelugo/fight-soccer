@@ -64,6 +64,8 @@
   // is a picture of a goal, and the goal has counted already.
   const yours = (m) => list(m && m.chem && m.chem.log).filter((e) => obj(e) && e.team === 0 && has(e.id));
   Chem.fired = (m) => yours(m).length;
+  // Whether duos have their badges beside the scoreboard (js/chemfx.js).
+  Chem.shown = (m) => list(m && m.chem && m.chem.duos).length > 0;
   // The two who did it last: [id, id], or [] when nobody has.
   Chem.last = (m) => {
     const e = yours(m).pop();

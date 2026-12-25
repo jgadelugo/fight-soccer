@@ -69,6 +69,8 @@ Your crew has a **flair** meter from 0 to 100 and it is about *variety*. Do some
 | 2 CHIC | 55 | |
 | 3 OVATION | 100 | the city stands up |
 
+The points are the *style* the judges count. On the meter a point is worth half (0.75 in a match of a minute or less), so an ovation is an event and not a habit.
+
 It never drops below the rank you have reached, so a beginner never loses ground. At 100: **OVATION**, 10 seconds. The lights come up, your star meter gets 0.35, your crew runs TURBO for 4 seconds, and a Chicken Ball does not struggle at your feet. Then flair goes back to 25.
 
 | Move `id` | Family | Points | What |
@@ -90,6 +92,7 @@ It never drops below the rank you have reached, so a beginner never loses ground
 - **The crowd wants…** One wish at a time on the screen ("THE CROWD WANTS: A CHIP"), 25 seconds, then another after 5. Granted, that move counts double and always fresh: MERCI! Never the same wish twice running. `wants: 1` asks only for `skill` (any `feet` move), `combo` and `green`; 2 adds `chip`, `special`; 3 adds `volley`, `assist`.
 - **Your look** (below) makes one family worth 1.5.
 - **A mark** from 1 to 10 for each goal of yours: `clamp(round(3 + 7 × (its goal points with extras, freshness applied, before look and gain, − 15) / 35), 1, 10)`. A tap-in is a 3.
+- Small print, so that nothing can be farmed: `boot` moves count from the attacking half only, one trick is one move, and the backflip counts only over a slide or a punch.
 - Nothing counts in a shootout. Knocking people over is worth nothing. Lulu shows it in slow motion anyway.
 - Some matches have flair for `both` sides. Theirs has no wishes and no look.
 
@@ -112,7 +115,7 @@ It never drops below the rank you have reached, so a beginner never loses ground
 
 **The night** (`night`) is three short shows, legs `chef`, `mime`, `ourlet`, in that order. Two of three wins the night. All three are always played. Items: `chef` `banana`, `playa`, `turbo`; `mime` `shield`, `gol`; `ourlet` usual, both sides have flair.
 
-**No walls.** Only Lady Pigeon must be won.
+**No walls.** Only Lady Pigeon must be won. Each of these is said on the screen, and it is for the story: replays are played as they are.
 
 - **Two matches lost in a row**, any two (`cold >= 2`): Lulu turns the lights up. `gain` 1.4 and easy wishes until you win.
 - **Two lost to Lady Pigeon**: Gérard is bribed with a croissant and tells Lulu where the flock will land. Her level is easy, her flocks take longer to arrive, and the screen says so. **After four**: beginner level. A weak CPU then wins 85% of the time, so nobody is kept from the ending.
@@ -135,7 +138,7 @@ It never drops below the rank you have reached, so a beginner never loses ground
 ### The rules in a match
 
 - **`coach`** tips as the thing happens for the first time, one at a time: what flair is, a wish, DÉJÀ VU, the rank reached.
-- **`critic`** After each goal of yours Monsieur Bof holds up the mark, large. 8 or more: he faints. He is dizzy for 3 seconds from the next kickoff.
+- **`critic`** After each goal of yours Monsieur Bof holds up the mark, large. 8 or more: he faints, and is dizzy for 3 seconds from the next kickoff.
 - **`rush: { every: 20, warn: 2, secs: 4.5 }`** The 6:42 runs under the pitch. The ground shakes and the doors beep for `warn` seconds, then every courier has TURBO for `secs`. *Counterplay:* a skill move that beats one of them during the rush makes that courier miss the stop: down for a moment, rush over for them.
 - **`spot: { r: 125 }`** One spotlight wanders slowly over a dark pitch. In it, flair counts double and, for whoever has the ball, the star meter fills. In the second half Jo turns the rest of the lamps down. Always dark enough for the mood, never so dark that a player, the ball or a goal is hard to see.
 - **`duo`** Three passes that arrive and the third receiver is IN TUNE: TURBO for 3 seconds and a little star meter. Both crews. `combo` and `goal:assist` count double.
@@ -353,6 +356,86 @@ As `FS.BueView`: `open(screen, vm, extra)`, `refresh`, `on`, `screen`, `step(M, 
 | `atelier` | vm | cloth, then cut, then wear it tonight or keep it in the box. Sewn already: what you made | `{ a: 'sew', cloth, cut, wear, to: 'atelier' }`, `{ a: 'wear', on, to: 'atelier' }`, `{ a: 'map' }` |
 | `champion` | vm | the tower, the crew, the numbers, then the teaser | `{ a: 'map' }` |
 
-The engine calls the after-match screen `paper`, so that is its name here too.
+The engine calls the after-match screen `paper`, so that is its name here too. After it comes the career's own report (update 2.1), which reads Paris through `summary`.
 
 **The ending.** The lights of the whole city come on, stop by stop. Lady Pigeon applauds, once. Then the picture breaks up: another channel, another city, no name, only two scarves on one hook and a voice: "Two crews. One street. Nobody sleeps." No place, no date, nothing more.
+
+## How it is connected
+
+The chapter registers itself, so the career finds it like any other. The nine scripts are in `index.html`, and `sw.js` takes its list from there. Everything else that had to change outside Paris's own files is one commit, `fe088a6`, and is there for any chapter:
+
+| File | What | Why |
+| --- | --- | --- |
+| `js/roadchapter.js` | a chapter's own `SCREENS`, `ACTS`, and `to` in an action | the night, the look, the atelier |
+| `js/render.js` | `m.paint { under, over, hud }` | shadows under the players, light over them |
+| `js/career.js` | `ctx.claimed` | Paris can speak of what happened in Buenos Aires |
+| `js/legends.js`, `js/road.js` | `keepPower(w, won)` and `WON_POWERS` | **a won power never pushes out one the player owns.** Won ones have twenty places of their own, far more than there are to win |
+
+`tools/legend21check.js` got two lines: its made-up third chapter now stands in for the real one.
+
+## Play it
+
+```
+node tools/paris-preview.js        then http://localhost:8792/?new
+```
+
+It is the real game with a career that has Rio and Buenos Aires behind it. It is never saved over a real one: the preview has its own address, and so its own storage.
+
+| In the address | |
+| --- | --- |
+| `?new` | start over. Without it the last career goes on, as after a reload |
+| `at=0` .. `at=8` | so many events done. 7 is the finale, 8 is all of it |
+| `home=turin`, `home=mine` | any of the fourteen homes, or one of your own |
+| `custom` | a captain of your own |
+| `lost=2`, `losing` | lost to Lady Pigeon so often; lost so far |
+| `look=feet`, `sewn` | look chosen, power sewn |
+| `auto`, `fast=8` | the CPU plays your side; faster |
+| `show=map:mid` | one screen with sample data: `screen:sample:home:event` |
+
+In a match: `]` wins it now, `[` loses it, `=` gives 30 flair.
+
+## Checks
+
+| | |
+| --- | --- |
+| `node tools/paris-check.js` | **the whole chapter in the real game.** All fourteen homes and one of your own on ENTER alone, with a reload after every match; every match played for real; losing everything; a controller alone and fingers alone; damaged and old saves; nothing left behind in other matches. About half a minute. `losing`, `odd`, `hands`, `leaks` run one part |
+| `node tools/paris-rulescheck.js` | events, stars, rewards once only, replays, help, damaged states |
+| `node tools/paris-matchcheck.js` | flair, each rule, the boss, the time there is to walk out of a shadow |
+| `node tools/paris-viewcheck.js` | every screen, button, key and tap; no text cut off or too small |
+| `node tools/paris-castcheck.js` | everybody's lines fit and are clean; every crew is legal |
+| `node tools/paris-chemcheck.js` | with chemistry, without it, and with a broken one |
+| `node tools/paris-balance.js [n] [event]` | the table below |
+
+## How hard it is
+
+240 matches a line. Your side is played by the CPU, which never tries to be stylish and does not know the rules, so a person who does will do better. *Beginner* is the CPU at easy, *trained* a crew at level 5, *helped* what losing twice gives.
+
+| | Wins: beginner | normal | trained | helped | Star 2 | Star 3 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `train` | 48% | 81% | 83% | 83% | 70% | 85% |
+| `critic` | 45% | 79% | 85% | 77% | 46% | 29% |
+| `rush` | 12% | 38% | 40% | 45% | 78% | 44% |
+| `roof` | 17% | 51% | 62% | 50% | 17% | 26% |
+| `guests` | 18% | 40% | 55% | 49% | 54% | 65% |
+| `duo` | 46% | 76% | 78% | 77% | 40% | 23% |
+| `night`: chef | 48% | 70% | 70% | 72% | | 7% |
+| `night`: mime | 54% | 77% | 84% | 81% | | 12% |
+| `night`: ourlet | 22% | 46% | 53% | 47% | | 2% |
+| `pigeon` | 26% | 48% | 51% | 62% | 69% | 32% |
+
+Stars are for the normal player, in one match. A beginner who loses to Lady Pigeon wins about half the time after two losses and 85% after four. Buenos Aires for comparison: its easy events 74% and 45%, its normal ones 47% and 16%.
+
+## Still to come together
+
+**Career 2.1** is in: this branch has `main` at `8c466b2` merged into it.
+
+**Chemistry 2.2** was tried on top of Paris (`codex/legend-22` at `793fe60`, before 2.1 was in either) and all nineteen checks of the two passed. What to know when it lands:
+
+- One line clashes, in `ctxFor` of `js/career.js`. Keep both: `claimed: s.claimed.slice(),` and `chem: chem.facts(s), saved, random,`.
+- 2.1 and 2.2 clash with each other in `index.html`, `js/career.js`, `js/road.js`, `js/roadchapter.js` and `tools/careershape.js`. That is not about Paris. In `js/roadchapter.js` keep `screen(k)`, `ch.ACTS` and `q.to`.
+- Nothing in Paris has to be switched on. `ctx.chem.you.duos` gives Dédé your real duo, `m.chem.log` pays the `duo` move, and when `m.chem.duos` has any the flair panels move down to make room for the badges. All of it is in `js/chapters/paris-chem.js`.
+- If the shape of `ctx.chem` or `m.chem` changes, change that file and `tools/paris-chemcheck.js`, nothing else. Should it stop fitting, Paris goes by the match reports and nothing breaks.
+
+**The Passport 2.3** can read a chapter's `summary(state)`, `stars`, and the trophies `par-pass`, `par-hanger`, `par-title`, `par-tower`. The state also keeps `style` (total, best match, ovations) for it.
+
+**The next chapter** opens with `after: 'par'`. The teaser promises only two crews and one street.
