@@ -94,7 +94,7 @@
   const captainLegend = (s) => (s.captain.kind === 'custom' ? L.clean(s.captain.legend) : C.ready(s.captain.id));
   const baseOf = (s, key) => (key === 'captain' ? L.star(captainLegend(s)) : star(key));
   const members = (s) => ['captain', s.team.gk].concat(s.team.out, s.team.bench);
-  const playing = (s) => ['captain', s.team.gk].concat(s.team.out);
+  const playing = (s) => [s.team.gk, 'captain'].concat(s.team.out);
   const mine = (s, key) =>
     key === 'captain'
       ? legendCard(s.captain.kind === 'custom' ? 'custom' : s.captain.id, captainLegend(s), s.people.captain)
@@ -231,19 +231,22 @@
   const rivalSide = (s) => ({ rival: true, captain: s.rival.captain, gk: s.rival.gk, out: s.rival.out, xp: (k) => (s.rival.people[k === 'captain' ? s.rival.captain : k] || {}).xp || 0 });
 
   // ---------------------------------------------------------------- rewards
-  const starsOf = (r) => (r.from ? r.from : null);
   function rewardText(list) {
     return (list || [])
       .map((r) => (r.k === 'xp' ? '+' + r.n + ' XP' : r.k === 'badge' ? r.name : r.k === 'captain' ? 'Your own captain' : r.k === 'star' ? (star(r.id) || {}).n : PACK_NAMES[r.pack] || ''))
       .filter(Boolean)
       .join(', ');
   }
+  // A star who has joined somebody is no longer on offer to you.
+  function offTheTable(s, id) {
+    for (const p of s.packs) p.offer = p.offer.filter((k) => k !== id);
+    s.packs = s.packs.filter((p) => p.offer.length);
+  }
   // Signs a star: onto the bench, with a Person he keeps for good.
   function recruit(s, id, how) {
     s.team.bench.push(id);
     s.people[id] = (has(s.people, id) && G.read(s.people[id])) || G.fresh(how);
-    for (const p of s.packs) p.offer = p.offer.filter((k) => k !== id);
-    s.packs = s.packs.filter((p) => p.offer.length);
+    offTheTable(s, id);
   }
   const addXp = (s, keys, n) => {
     for (const k of keys) s.people[k].xp += n;
@@ -264,7 +267,7 @@
   function give(s, r, at, random) {
     if (r.k === 'pack') {
       if (r.pack !== 'scout') return null; // the other packs come with a later update
-      const offer = draw(s, starsOf(r), random);
+      const offer = draw(s, r.from, random);
       if (!offer.length) return null;
       s.packs.push({ id: 'p' + s.seq + '-' + (s.packs.length + 1), kind: r.pack, offer, must: r.must === true, ch: at.ch, fx: at.fx });
       return { icon: '🎴', name: PACK_NAMES[r.pack], text: 'Waiting for you' };
@@ -401,7 +404,7 @@
       const best = [cap, gk].concat(out, bench).reduce((a, b) => (b.xp > a.xp ? b : a));
       summary = {
         record: record(s),
-        played: all.reduce((n, f) => n + f.lost + (played(f) && (f.won || !f.lost) ? 1 : 0), 0),
+        played: all.reduce((n, f) => n + f.lost + (played(f) ? 1 : 0), 0),
         won: all.filter((f) => f.won).length,
         favorite: g ? card(g.you) : best, team: [gk, cap].concat(out),
       };
@@ -588,6 +591,7 @@
     s.rival.out[i] = id;
     s.rival.bench.push(replaced);
     s.rival.people[id] = s.rival.people[id] || { xp: 0 };
+    offTheTable(s, id);
     return { id, replaced };
   }
 
@@ -923,7 +927,7 @@
         if (!got) return null;
         got.attempt = attempt;
         const side = got.sides[0];
-        const keys = ['captain', side.gk].concat(side.out).filter((k) => members(n).includes(k));
+        const keys = [side.gk, 'captain'].concat(side.out).filter((k) => members(n).includes(k));
         side.up = upFor(n, keys);
         if (!commit(n)) return null;
         open = { id: attempt, career: s.id, own: ch.id, plan: copy(got), keys, mark: JSON.stringify(progress(s, ch.id).state) };
