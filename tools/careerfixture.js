@@ -1,32 +1,14 @@
 'use strict';
 // Sample career data for the checks, one of each shape in
-// docs/legends/career-interface.md. Not a check itself.
+// docs/legends/career-interface.md. Not a check itself. tools/careershape.js
+// proves the shapes (tools/careerviewcheck.js runs them through it).
 //   const fx = require('./careerfixture.js')(FS);  // after the game's files are loaded
-//   fx.vm('hub')  fx.plan(4)  fx.outcome()  fx.origins()  fx.save()
+//   fx.vm('long')  fx.outcome('big')  fx.choice('trait')  fx.profile('full')  fx.origins()
+// plan() and save() are still in the version 1 shape: other checks compare with them.
 module.exports = function (FS) {
   const star = (id) => FS.STARS.find((s) => s.id === id);
   const NAMES = { mareo: 'DJ Mareo', chancla: 'Tía Chancla', siesta: 'Profe Siesta', beto: 'Yeti Beto', iman: 'Don Imán', nonna: 'Nonna Cañón' };
   const legend = (id) => (id === 'salsa' ? FS.Ladder.BOSSES[0].legend : Array.from(FS.Rivals).find((r) => r.n === NAMES[id]));
-
-  function growth(xp, gk) {
-    const level = xp >= 80 ? 3 : xp >= 40 ? 2 : 1;
-    return { level, xp, from: [0, 40, 80][level - 1], next: [40, 80, null][level - 1], boost: { stat: gk ? 'THROWING' : 'PASSING', plus: (level - 1) * 2 } };
-  }
-  function card(id, xp) {
-    const s = star(id);
-    const g = growth(xp || 0, s.pos === 'gk');
-    const stats = Object.assign({}, s.stats);
-    const k = s.pos === 'gk' ? 'thr' : 'pas';
-    stats[k] = Math.min(99, stats[k] + g.boost.plus);
-    return Object.assign({ key: id, id, n: s.n, num: s.num, pos: s.pos, legend: false, star: s, ovr: s.ovr, stats, special: { name: s.sig.name, tip: s.sig.tip, icon: '★' }, perk: s.perkT }, g);
-  }
-  function captain(id, xp) {
-    const l = legend(id);
-    const s = FS.Legends.star(FS.Legends.clean(l));
-    const g = growth(xp || 0, false);
-    const stats = Object.assign({}, s.stats, { pas: Math.min(99, s.stats.pas + g.boost.plus) });
-    return Object.assign({ key: 'captain', id, n: s.n, num: s.num, pos: s.pos, legend: true, star: s, ovr: s.ovr, stats, special: { name: s.sig.name, tip: s.sig.tip, icon: l.power.icon }, perk: s.perkT }, g);
-  }
 
   const kit = (c1, c2, shorts, socks, gk) => ({ c1, c2, shorts, socks, gk });
   const LOCAL_KIT = kit('#d43b2a', '#f2f2f2', '#22222c', '#f2f2f2', '#ffb703');
@@ -39,55 +21,126 @@ module.exports = function (FS) {
   const PAIRS = [['barcelona', 'madrid', 'mareo', 'chancla'], ['madrid', 'barcelona', 'chancla', 'mareo'], ['brazil', 'argentina', 'iman', 'beto'], ['argentina', 'brazil', 'beto', 'iman']];
   const origins = () => PAIRS.map((p) => ({ origin: ORIGINS[p[0]], rival: ORIGINS[p[1]], captain: captain(p[2]), rivalCaptain: captain(p[3]) }));
 
-  const TITLES = [['rival', 'FIRST MEETING'], ['local', 'THE PICKUP GAME'], ['twist', 'TURBO STREET'], ['derby', 'THE REMATCH'], ['boss', 'CAPT. SALSA']];
-  const BLURBS = [
-    'Rio, one cage, two crews. Madrid got here first.', 'Profe Siesta runs the morning game. Bring your new signing.', 'Nonna’s rules: only TURBO drops.',
-    'Madrid again, and this time they have your card.', 'The king of the neighbourhood. Beat him and Rio is yours.',
+  const XP = [0, 40, 100, 180, 280, 400, 540, 700, 880, 1080]; // where each level begins
+  const TRAINED = { 2: 0, 4: 1, 6: 0, 8: 1, 9: 2 }; // which of the ratings each stat level went into
+  const TRAITS = [
+    { id: 'poacher', name: 'POACHER', tip: 'Shots from close in fly harder', icon: '🎯' },
+    { id: 'engine', name: 'NEVER TIRED', tip: 'Gets the sprint back much faster', icon: '🔋' },
   ];
-  const TWISTS = ['', '', 'Only TURBO drops', '', 'Only FUEGO and TURBO drop'];
-  const RESULTS = [{ won: false, score: [1, 2], pens: null }, { won: true, score: [3, 1], pens: null }, { won: true, score: [1, 1], pens: [3, 2] }, { won: true, score: [2, 1], pens: null }, { won: true, score: [2, 0], pens: null }];
-  const XP = [0, 20, 50, 80, 110, 140];
-  const SQUADS = {
-    siesta: ['arana', 'capitano', 'diez'], nonna: ['arana', 'caroloca', 'zizou'], salsa: ['arana', 'juancho', 'kyky'],
-  };
+  const EVO = { id: 'long', name: 'LONGER', tip: 'The special move lasts a second more', icon: '⏳' };
+  const sum = (o) => Object.keys(o).reduce((a, k) => a + o[k], 0);
 
-  // name: 'new' (before match 1), 'signing', 'signed' (before match 2), 'twist', 'derby', 'captain', 'boss', 'retry', 'cleared'
-  function vm(name) {
-    name = name || 'signed';
-    const done = { new: 0, signing: 1, signed: 1, twist: 2, derby: 3, captain: 4, boss: 4, retry: 4, cleared: 5 }[name];
-    const stage = { signing: 'signing', captain: 'captain', cleared: 'cleared' }[name] || 'match';
-    const n = Math.min(5, done + 1);
-    const signed = done >= 1 && name !== 'signing';
-    const xp = XP[done] + (name === 'retry' ? 20 : 0);
-    const chipi = signed ? card('chipi', Math.max(0, xp - 20)) : null;
-    const theirs = signed ? ['bala', 'oscar'] : ['bala', 'rainha'];
-    const rivalTeam = [card('dibu'), captain('chancla')].concat(theirs.map((id) => card(id)));
-    const who = ['', 'siesta', 'nonna', '', 'salsa'][n - 1];
-    const meetings = RESULTS.filter((r, i) => i < done && (i === 0 || i === 3));
-    const record = { w: meetings.filter((r) => r.won).length, l: meetings.filter((r) => !r.won).length };
-    const last = meetings.length ? Object.assign({ n: meetings.length > 1 ? 4 : 1 }, meetings[meetings.length - 1]) : null;
-    const line = !last ? 'This cage is ours. Ask anybody.' : last.won ? 'Enjoy it. I am already counting the days.' : 'Two one. I had it printed on a shirt.';
-    const team = {
-      captain: captain('mareo', xp), gk: card('loco', xp), out: signed ? [card('tarzan', xp), chipi] : [card('tarzan', xp), card('becks', xp)],
-      bench: signed ? [card('becks', 20)] : [], suggested: signed ? ['tarzan', 'chipi'] : ['tarzan', 'becks'],
+  // o: level (1 to 10), pending, key, legend, rarity
+  function grown(key, id, s, icon, o) {
+    o = o || {};
+    const level = o.level || 1;
+    const from = XP[level - 1];
+    const next = level < 10 ? XP[level] : null;
+    const stats = Object.assign({}, s.stats);
+    const keys = Object.keys(stats);
+    for (const l of Object.keys(TRAINED)) if (level >= +l) stats[keys[TRAINED[l]]] = Math.min(99, stats[keys[TRAINED[l]]] + 3);
+    const c = {
+      key, id, n: s.n, num: s.num, pos: s.pos, legend: !!o.legend, star: s,
+      ovr: Math.min(99, s.ovr + Math.round((sum(stats) - sum(s.stats)) / keys.length)), stats, base: { ovr: s.ovr, stats: Object.assign({}, s.stats) },
+      special: { name: s.sig.name, tip: s.sig.tip, icon }, evo: level >= 5 ? [EVO] : [], perk: s.perkT, traits: TRAITS.slice(0, level >= 7 ? 2 : level >= 3 ? 1 : 0),
+      level, xp: o.xp === undefined ? (next ? from + Math.round((next - from) * 0.4) : from + 240) : o.xp, from, next, pending: o.pending || 0,
     };
+    if (o.rarity) c.rarity = o.rarity;
+    return c;
+  }
+  const card = (id, o) => grown(id, id, star(id), '★', o);
+  function captain(id, o) {
+    const l = legend(id);
+    return grown('captain', id, FS.Legends.star(FS.Legends.clean(l)), l.power.icon, Object.assign({ legend: true }, o));
+  }
+
+  const RIO = [
+    ['first', 'rival', 'FIRST MEETING', 'Rio, one cage, two crews. Madrid got here first.', ''],
+    ['pickup', 'local', 'THE PICKUP GAME', 'Profe Siesta runs the morning game. Bring your new signing.', ''],
+    ['turbo', 'twist', 'TURBO STREET', 'Nonna’s rules: only TURBO drops.', 'Only TURBO drops'],
+    ['rematch', 'derby', 'THE REMATCH', 'Madrid again, and this time they have your card.', ''],
+    ['salsa', 'boss', 'CAPT. SALSA', 'The king of the neighbourhood. Beat him and Rio is yours.', 'Only FUEGO and TURBO drop'],
+  ];
+  const EXTRA = [
+    ['rooftop', 'side', 'THE ROOFTOP DARE', 'No walls. Long way down. Somebody has to fetch the ball.', 'No walls up here'],
+    ['midnight', 'cup', 'MIDNIGHT CUP', 'One night, one net, no parents.', ''],
+    ['gulls', 'side', 'SEAGULL TROUBLE', 'The gulls want the ball more than you do.', 'Gulls steal loose balls'],
+    ['grudge', 'derby', 'THE LAST GRUDGE', 'Madrid. Again. Obviously.', 'Only FUEGO and TURBO drop'],
+  ];
+  const WHO = { pickup: 'siesta', turbo: 'nonna', salsa: 'salsa', rooftop: 'beto', midnight: 'iman', gulls: 'siesta' };
+  const SQUADS = { siesta: ['arana', 'capitano', 'diez'], nonna: ['arana', 'caroloca', 'zizou'], salsa: ['arana', 'juancho', 'kyky'], beto: ['arana', 'bala', 'kyky'], iman: ['dibu', 'migue', 'magic'] };
+  const RESULTS = [{ won: false, score: [1, 2], pens: null }, { won: true, score: [3, 1], pens: null }, { won: true, score: [1, 1], pens: [3, 2] }, { won: true, score: [2, 1], pens: null }, { won: true, score: [2, 0], pens: null }, { won: false, score: [10, 12], pens: null }, { won: true, score: [1, 1], pens: [11, 10] }, { won: true, score: [4, 0], pens: null }, { won: true, score: [2, 1], pens: null }];
+  const PLACES = [['rio', 'THE NEIGHBORHOOD', 'Rio'], ['baires', 'NO RULES', 'Buenos Aires'], ['paris', 'UNDER THE LIGHTS', 'Paris'], ['tour', 'WORLD TOUR', 'Everywhere'], ['cup', 'LEGENDS CUP', 'The big one']];
+  const goal = (id, text, got) => ({ id, text, got: !!got, reward: '+10 XP' });
+  const GOALS = [goal('clean', 'Keep a clean sheet'), goal('three', 'Score three goals'), goal('green', 'Score with a perfect green shot from your own half')];
+  const chapters = (name) => PLACES.map((p, i) => ({ id: p[0], n: i + 1, name: p[1], place: p[2], venue: 'rio', own: i === 1, state: i === 0 ? 'now' : i === 1 && name === 'cleared' ? 'open' : i === 1 && name === 'long' ? 'done' : i === 2 && name === 'long' ? 'open' : 'locked' }));
+
+  // name: 'new' (before match 1), 'pack', 'signed' (before match 2), 'twist', 'derby',
+  // 'captain', 'boss', 'retry', 'cleared', 'long' (as full as a career gets)
+  function vm(name) {
+    name = name === 'signing' ? 'pack' : name || 'signed'; // 'signing' was version 1's word for it
+    const long = name === 'long';
+    const done = { new: 0, pack: 1, signed: 1, twist: 2, derby: 3, captain: 4, boss: 4, retry: 4, cleared: 5, long: 7 }[name];
+    const stage = { pack: 'pack', captain: 'captain', cleared: 'cleared' }[name] || 'match';
+    const signed = done >= 1 && name !== 'pack';
+    const level = long ? 10 : Math.min(5, 1 + Math.floor(done / 2));
+    const o = (more) => Object.assign({ level }, more);
+    const list = long ? RIO.concat(EXTRA) : RIO;
+    const at = Math.min(list.length - 1, done);
+
+    const chipi = card('chipi', o({ level: Math.max(1, level - 1), rarity: long ? 'elite' : undefined }));
+    const team = {
+      captain: captain('mareo', o()), gk: card('loco', o()),
+      out: signed ? [card('tarzan', o({ pending: long || name === 'twist' ? 2 : 0 })), chipi] : [card('tarzan', o()), card('becks', o())],
+      bench: signed ? [card('becks')] : [], suggested: { gk: 'loco', out: signed ? ['tarzan', 'chipi'] : ['tarzan', 'becks'], why: 'Your best ratings are already on.' },
+    };
+    if (long) {
+      team.captain.n = 'WWWWWWWWWWWW';
+      team.captain.special.name = 'WWWWWWWWWWWWWWWWWW';
+      team.captain.rarity = 'legend';
+      team.gk.rarity = 'star';
+      team.bench = [card('dibu', { level: 10, rarity: 'common' }), card('migue', { level: 7, pending: 1, rarity: 'rising' }), card('caroloca', { level: 6 }), card('josedelu', { level: 9 }), card('becks', { level: 10 }), card('magic', { level: 4 })];
+      team.bench[3].stats.sho = 99;
+      team.suggested = { gk: 'dibu', out: ['migue', 'josedelu'], why: 'Dibu reads shots, and Migueldinho and Josedelu give you a special to shoot with and one to run with.' };
+    }
+
+    const rivalTeam = [card('dibu', o()), captain('chancla', o())].concat((signed ? ['bala', 'oscar'] : ['bala', 'rainha']).map((id) => card(id, o())));
+    const meetings = RESULTS.filter((r, i) => i < done && (i === 0 || i === 3));
+    const record = long ? { w: 123, l: 145 } : { w: meetings.filter((r) => r.won).length, l: meetings.filter((r) => !r.won).length };
+    const last = long ? RESULTS[6] : meetings.length ? meetings[meetings.length - 1] : null;
+    const line = !last ? 'This cage is ours. Ask anybody.' : last.won ? 'Enjoy it. I am already counting the days.' : 'Two one. I had it printed on a shirt.';
+
+    const f = list[at];
+    const who = WHO[f[0]];
+    const opponent = who
+      ? { name: captain(who).n, kit: LOCAL_KIT, line: who === 'salsa' ? FS.Ladder.BOSSES[0].taunt : 'Shoes on? Good. Let us play.', captain: captain(who), team: [card(SQUADS[who][0]), captain(who), card(SQUADS[who][1]), card(SQUADS[who][2])] }
+      : { name: 'Madrid', kit: ORIGINS.madrid.kit, line, captain: captain('chancla', o()), team: rivalTeam };
+
     return {
-      saved: true, origin: ORIGINS.barcelona, stage,
-      rival: { origin: ORIGINS.madrid, captain: captain('chancla'), line, record, last, team: rivalTeam, signed: signed ? card('oscar') : null },
-      fixtures: TITLES.map((t, i) => ({ n: i + 1, kind: t[0], title: t[1], state: i < done ? 'done' : i === done && stage === 'match' ? 'next' : 'locked', result: i < done ? RESULTS[i] : null })),
+      saved: !long, origin: ORIGINS.barcelona, stage,
+      chapter: { id: 'rio', n: 1, name: 'THE NEIGHBORHOOD', place: 'Rio', venue: 'rio', intro: 'One cage in Rio. One crew. One rival who will not let it go.', cleared: name === 'cleared', line: name === 'cleared' ? 'King of Rio? Fine. Next time, on our streets.' : '' },
+      chapters: chapters(name),
+      rival: { origin: ORIGINS.madrid, captain: captain('chancla', o()), line, record, last, team: rivalTeam, signed: signed ? card('oscar', o()) : null },
+      fixtures: list.map((t, i) => ({ id: t[0], n: i + 1, kind: t[1], title: t[2], state: i < done ? 'done' : i === done && stage === 'match' ? 'next' : 'locked', result: i < done ? RESULTS[i] : null, goals: { got: i < done && i % 2 ? 1 : 0, of: i ? 1 : 0 } })),
       fixture: {
-        n, kind: TITLES[n - 1][0], title: TITLES[n - 1][1], blurb: BLURBS[n - 1], twist: TWISTS[n - 1], retry: name === 'retry',
-        opponent: who
-          ? { name: captain(who).n, kit: LOCAL_KIT, line: who === 'salsa' ? FS.Ladder.BOSSES[0].taunt : 'Shoes on? Good. Let us play.', captain: captain(who), team: [card(SQUADS[who][0]), captain(who), card(SQUADS[who][1]), card(SQUADS[who][2])] }
-          : { name: 'Madrid', kit: ORIGINS.madrid.kit, line, captain: captain('chancla'), team: rivalTeam },
+        id: f[0], n: at + 1, kind: f[1], title: f[2], blurb: f[3], twist: f[4], retry: name === 'retry', must: f[1] === 'boss',
+        scene: name === 'derby' || long ? { who: captain('chancla', o()), lines: ['I signed him while you were still reading the card.', 'Bring tissues.'] } : null,
+        goals: long ? [GOALS[0], goal('three', 'Score three goals', true), GOALS[2]] : f[0] === 'pickup' ? [GOALS[0]] : f[0] === 'turbo' ? [GOALS[1]] : [],
+        opponent,
       },
       team,
-      offer: name === 'signing' ? [card('chipi'), card('oscar'), card('magic')] : null,
+      pack: name === 'pack' || long ? { id: 'p1', kind: 'scout', name: 'Scout Pack', must: !long, offer: [card('chipi'), card('oscar'), card('magic')] } : null,
+      packs: long ? 12 : name === 'pack' ? 1 : 0,
       signing: signed ? { you: chipi, rival: card('oscar'), replaced: card('rainha') } : null,
       captain: { unlocked: done >= 4, custom: false },
-      summary: name === 'cleared' ? { record, played: 5, won: 4, favorite: chipi, team: [team.gk, team.captain].concat(team.out) } : null,
+      training: long ? ['tarzan', 'migue'] : name === 'twist' ? ['tarzan'] : [],
+      badges: name === 'cleared' || long ? [{ id: 'rio', name: 'King of Rio', icon: '🏆' }] : [],
+      summary: name === 'cleared' || long ? { record, played: long ? 312 : 5, won: long ? 201 : 4, favorite: chipi, team: [team.gk, team.captain].concat(team.out) } : null,
     };
   }
+
+  const signing = () => vm('signed').signing;
+  const shelf = () => ['nonna', 'beto', 'iman', 'siesta', 'chancla', 'mareo'].map((id) => captain(id));
 
   // The plan for match n (1 to 5) with Chipi signed from match 2 on.
   function plan(n) {
@@ -99,7 +152,7 @@ module.exports = function (FS) {
       ? { name: legend(who).n, short: ['', 'SIE', 'NON', '', 'SAL'][n - 1], full: legend(who).n + '’s crew', kit: LOCAL_KIT, captain: FS.Legends.clean(legend(who)), gk: SQUADS[who][0], out: SQUADS[who].slice(1), boost: {} }
       : { name: 'Madrid', short: 'MAD', full: O.madrid.crew, kit: O.madrid.kit, captain: FS.Legends.clean(legend('chancla')), gk: 'dibu', out: n > 1 ? ['bala', 'oscar'] : ['bala', 'rainha'], boost: {} };
     return {
-      v: 1, attempt: 'c' + n, fixture: n, kind: TITLES[n - 1][0], replay: false, venue: 'rio', difficulty: n > 3 ? 'normal' : 'easy', duration: 90,
+      v: 1, attempt: 'c' + n, fixture: n, kind: RIO[n - 1][1], replay: false, venue: 'rio', difficulty: n > 3 ? 'normal' : 'easy', duration: 90,
       items: n === 3 ? ['turbo'] : n === 5 ? ['fuego', 'turbo'] : null, ending: 'pens',
       sides: [
         { name: 'Barcelona', short: 'BCN', full: O.barcelona.crew, kit: O.barcelona.kit, captain: FS.Legends.clean(legend('mareo')), gk: 'loco', out: n > 1 ? ['tarzan', 'chipi'] : ['tarzan', 'becks'], boost: { captain: up, loco: up, tarzan: up } },
@@ -110,20 +163,63 @@ module.exports = function (FS) {
 
   const result = (o) => Object.assign({ attempt: 'c1', score: [1, 2], pens: null, winner: 1 }, o);
 
-  // After match 1 (lost), or a won match 2 where three players reach level 2.
-  function outcome(won) {
-    const v = vm(won ? 'twist' : 'signing');
-    const gain = won ? 30 : 20;
+  // name: 'lost' (the first meeting), 'won' (match 2, with new levels), 'replay',
+  // 'big' (the most there can be to say). true and false are 'won' and 'lost'.
+  function outcome(name) {
+    name = name === true ? 'won' : name ? name : 'lost';
+    const won = name !== 'lost';
+    const big = name === 'big';
+    const v = vm(big ? 'long' : won ? 'twist' : 'pack');
+    const gain = name === 'replay' ? 0 : big ? 60 : won ? 34 : 22;
+    const players = [v.team.gk, v.team.captain].concat(v.team.out);
+    const gains = players.map((c, i) => {
+      const up = won && name !== 'replay' && (big ? i > 1 : i < 3);
+      const level = up ? Math.max(2, c.level) : c.level;
+      const card_ = Object.assign({}, c, up ? { level, from: XP[level - 1], next: XP[level] || null, xp: XP[level - 1] + 12, pending: 1 } : {});
+      return {
+        card: card_, gained: gain, parts: gain ? [{ text: 'Played', n: 20 }].concat(won ? [{ text: 'Won', n: 10 }] : []) : [],
+        before: { level: up ? level - 1 : level, xp: card_.xp - gain }, after: { level, xp: card_.xp }, up, marks: big && i === 1 ? [{ icon: '🎩', text: 'Hat trick!' }] : [],
+      };
+    });
+    const who = won ? captain('siesta') : captain('chancla');
     return {
-      attempt: won ? 'c2' : 'c1', fixture: won ? 2 : 1, kind: won ? 'local' : 'rival', replay: false, won: !!won, score: won ? [3, 1] : [1, 2], pens: null,
-      line: won ? 'Not bad. Class dismissed.' : 'Two one. I had it printed on a shirt.', headline: won ? 'CLASS DISMISSED' : 'MADRID TAKE THE FIRST ONE',
-      opponent: won ? { name: 'Profe Siesta', kit: LOCAL_KIT, captain: captain('siesta') } : { name: 'Madrid', kit: ORIGINS.madrid.kit, captain: captain('chancla') }, record: { w: 0, l: 1 },
-      gains: [v.team.gk, v.team.captain].concat(v.team.out).map((c) => {
-        const xp = c.xp - gain;
-        const was = xp >= 80 ? 3 : xp >= 40 ? 2 : 1;
-        return { card: c, gained: gain, before: { level: was, xp }, after: { level: c.level, xp: c.xp }, up: c.level > was };
-      }),
-      next: won ? 'match' : 'signing',
+      attempt: won ? 'c2' : 'c1', chapter: 'rio', fixture: won ? 'pickup' : 'first', n: won ? 2 : 1, kind: won ? 'local' : 'rival', title: won ? 'THE PICKUP GAME' : 'FIRST MEETING', replay: name === 'replay',
+      won, score: won ? [3, 1] : [1, 2], pens: null,
+      headline: big ? 'MADRID WILL NEVER LIVE THIS ONE DOWN' : won ? 'CLASS DISMISSED' : 'MADRID TAKE THE FIRST ONE',
+      line: big ? 'I have watched it back forty times and I still say the ball was flat, your keeper was offside and the sun was in my eyes.' : won ? 'Not bad. Class dismissed.' : 'Two one. I had it printed on a shirt.',
+      opponent: won ? { name: 'Profe Siesta', kit: LOCAL_KIT, captain: who } : { name: 'Madrid', kit: ORIGINS.madrid.kit, captain: who },
+      record: big ? { w: 124, l: 145 } : { w: 0, l: 1 }, gains,
+      goals: big ? GOALS.map((g) => Object.assign({}, g, { got: true, fresh: true })) : name === 'won' ? [Object.assign({ fresh: false }, GOALS[0])] : [],
+      rewards: big ? [{ icon: '🎁', name: 'Scout Pack', text: 'Sign one of three' }, { icon: '🏆', name: 'King of Rio', text: '' }, { icon: '⭐', name: 'Your own captain', text: 'Bring a Legend' }] : name === 'won' ? [{ icon: '🎁', name: 'Poach Pack', text: 'Take one of theirs' }] : [],
+      potm: name === 'replay' ? null : { name: big ? players[1].n : won ? players[3].n : who.n, you: won }, cleared: big, next: won ? 'match' : 'pack', training: gains.filter((g) => g.up).map((g) => g.card.key),
+    };
+  }
+
+  const opt = (id, name, icon, text, was, now, off) => ({ id, name, icon, text, was: was === undefined ? null : was, now: now === undefined ? null : now, off: !!off });
+  const CHOICES = {
+    stat: { level: 4, kind: 'stat', title: 'What did he work on?', left: 1, options: [opt('spd', 'SPEED', '👟', 'Gets there first', 84, 87), opt('sho', 'SHOOTING', '🥅', 'Harder, truer shots', 99, 99, true), opt('pas', 'PASSING', '🧵', 'Passes that find feet', 82, 85), opt('skl', 'SKILL', '✨', 'Quicker feet', 97, 99), opt('str', 'STRENGTH', '💪', 'Wins the shoving', 76, 79)] },
+    keeper: { level: 2, kind: 'stat', title: 'Gloves on. What gets better?', left: 0, options: [opt('ref', 'REFLEXES', '⚡', 'Reacts to close shots', 85, 88), opt('div', 'DIVING', '🤸', 'Reaches the corners', 82, 85), opt('thr', 'THROWING', '🤾', 'Longer, quicker throws', 78, 81)] },
+    trait: { level: 3, kind: 'trait', title: 'Pick a trait for good', left: 0, options: [opt('poacher', 'POACHER', '🎯', 'Shots from close in fly much harder. Lives for tap-ins.'), opt('engine', 'NEVER TIRED', '🔋', 'Gets the sprint back much faster than anyone else.')] },
+    evo: { level: 5, kind: 'evo', title: 'JUNGLE ROAR grows up. Which way?', left: 0, options: [opt('long', 'LONGER ROAR', '⏳', 'Everybody stays down for a whole second more'), opt('wide', 'WIDER ROAR', '📢', 'Knocks over players much further away'), opt('quick', 'READY SOONER', '⏩', 'The star meter fills faster for this move')] },
+    mastery: { level: 10, kind: 'mastery', title: 'A true master. One last gift.', left: 0, options: [opt('gold', 'GOLDEN TOUCH', '👑', 'Every rating that is not capped goes up by one. Forever.'), opt('crowd', 'CROWD FAVORITE', '📣', 'The star meter starts a quarter full in every match.')] },
+    six: { level: 7, kind: 'trait', title: 'So many ways to be unbearable', left: 3, options: ['POACHER', 'NEVER TIRED', 'IRON SHINS', 'SHOWBOAT', 'BIG ENGINE ROOM', 'ELBOWS OUT'].map((n, i) => opt('t' + i, n, '⭐', 'Wins the second fight of every match without even trying very hard', undefined, undefined, i === 5)) },
+  };
+  const choice = (name) => JSON.parse(JSON.stringify(CHOICES[name || 'stat']));
+
+  const COUNTED = ['Games', 'Wins', 'Goals', 'Assists', 'Saves', 'Steals', 'Blocks', 'Fights won', 'Skill moves', 'Specials', 'Special goals', 'Clean sheets', 'Best player', 'Hat tricks'];
+  // name: 'full' (everything, and more than a page of it), 'empty' (a new signing), 'keeper'
+  function profile(name) {
+    name = name || 'full';
+    const empty = name === 'empty';
+    const c = empty ? card('chipi') : name === 'keeper' ? card('loco', { level: 3 }) : vm('long').team.out[0];
+    const many = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+    return {
+      card: c, how: empty ? 'Signed from the first pack in Rio' : 'Signed from the first pack in Rio, while Madrid looked the other way and complained', since: empty ? '' : 'Match 2: THE PICKUP GAME', active: true,
+      picks: empty ? [] : many(9, (i) => ({ level: i + 2, name: i % 2 ? 'NEVER TIRED' : 'SPEED +3', icon: i % 2 ? '🔋' : '👟', text: i % 2 ? 'Gets the sprint back much faster than anyone else on the street' : 'Speed 84 → 87' })),
+      st: COUNTED.map((n, i) => ({ name: n, n: empty ? 0 : (i * 137) % 1000 })),
+      marks: empty ? [] : many(12, (i) => ({ icon: ['🎩', '🧤', '🥊', '⚽'][i % 4], text: i % 2 ? 'First derby winner, in extra time, with the whole street watching from the roof' : 'Hat trick!', when: 'Rio · FIRST MEETING · 2-1' })),
+      badges: empty ? [] : many(7, (i) => ({ icon: '🏅', name: ['SHARPSHOOTER', 'IRON WALL', 'PEACEMAKER'][i % 3], text: 'Fifty goals in a career, and only some of them off a shin' })),
+      cups: empty ? [] : [{ icon: '🏆', name: 'King of Rio' }, { icon: '🥇', name: 'Midnight Cup' }],
     };
   }
 
@@ -137,5 +233,5 @@ module.exports = function (FS) {
     offer: null, signing: { you: 'chipi', rival: 'oscar', replaced: 'rainha' }, captainDone: false,
   });
 
-  return { ORIGINS, card, captain, legend, origins, vm, plan, result, outcome, save };
+  return { ORIGINS, card, captain, legend, origins, vm, signing, shelf, plan, result, outcome, choice, profile, save };
 };
