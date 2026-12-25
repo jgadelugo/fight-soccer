@@ -150,7 +150,7 @@ module.exports = function (FS) {
   }
   const friends = () => ['oscar', 'magic', 'zizou', 'dibu', 'chipi', 'bala', 'rainha', 'arana', 'kyky', 'juancho', 'migue', 'diez'].map((id) => card(id));
 
-  const LEVELS = [['COLD', '🧊', 'They barely know your name.'], ['NEEDLE', '🌡', 'Somebody said something about your socks.'], ['HEATED', '🔥', 'The whole street is picking sides.'], ['BOILING', '🌋', 'Mothers have been told to stay indoors.'], ['WAR', '💥', 'Nobody remembers how it started. Nobody wants it to end.']].map((l, n) => ({ n, name: l[0], icon: l[1], text: l[2] }));
+  const LEVELS = [['COLD', '🧊', 'They barely know your name.'], ['NEEDLE', '🌡', 'Somebody said something about your socks.'], ['HEATED', '🔥', 'The whole street is picking sides.'], ['BOILING', '🌋', 'Mothers have been told to stay indoors.'], ['EPIC', '💥', 'Nobody remembers how it started. Nobody wants it to end.']].map((l, n) => ({ n, name: l[0], icon: l[1], text: l[2] }));
   const CHALLENGE = {
     revenge: () => ({ kind: 'revenge', title: 'DO IT AGAIN', text: 'Tía Chancla: "Lucky. Do it twice and I will believe it."', reward: 'A Rivalry Pack', star: null }),
     dare: () => ({ kind: 'dare', title: 'NO SPRINTING', text: 'They lost, so they make the rules: walk like you are late for nothing.', reward: '30 XP for the four who played', star: null }),

@@ -111,7 +111,7 @@
     }
     head('PERK', y + 4, '#5cc8ff', 22);
     y = text(c.perk, y + 30, 22, 2) + 8;
-    for (const t of c.traits.slice(0, 2)) {
+    for (const t of c.traits.slice(0, 3)) {
       head(t.icon + ' ' + t.name, y + 4, '#ffb703', 24);
       y = text(t.tip, y + 32, MIN, 2) + 6;
     }

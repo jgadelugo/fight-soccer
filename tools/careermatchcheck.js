@@ -217,7 +217,7 @@ section('power-up limits in fixtures 3 and 5');
       }
       const g = G.grow(base, picks);
       same(plain([p.look.stats, p.perk, p.sig, p.look.ovr]), plain([g.stats, g.perk, g.sig, g.ovr]), key + ' on the pitch is not what grow says');
-      ok(p.look !== base && p.perk !== base.perk && p.sig !== base.sig && p.look.traits.length === 2 && p.look.evo.length === 1 && p.look.mastery, key + ' is not trained');
+      ok(p.look !== base && p.perk !== base.perk && p.sig !== base.sig && p.look.traits.length === 3 && p.look.evo.length === 1 && p.look.mastery, key + ' is not trained');
       ok(m.teams[t].def.players[SQUAD(m, t).indexOf(p)] === p.look, key + ' card on the team sheet');
     }
   }

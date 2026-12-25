@@ -264,7 +264,13 @@ Two players with the same star can end up with quite different ones. All of it c
 
 **THE ALBUM** shows every star you ever signed, over all your careers. The others are shadows with a clue. Filling it brings rewards. A new career starts a new crew, but the album, your cups and your Legends stay, and nothing takes a star out of it.
 
-**The rivalry page** opens from your rival on the career's front page. It has the record, the goals, the fights, every match and the moments worth remembering.
+**Your rival** stays the same through the whole career, and remembers. A late winner, a thrashing, a brawl, a lost shootout or a long streak all come up again when they talk. They earn levels as you do, train in their own way and sometimes sign a star by themselves. Tap your rival on the career's front page for the record, the goals, the fights, every match and the moments worth remembering.
+
+Between matches they may have a challenge for you, on the same page. Losing one costs nothing.
+
+- **Revenge:** you lost the last one. Win for a Rivalry Pack.
+- **A dare:** they lost, so they pick a silly rule. Win for 30 XP each.
+- **A player on the line:** choose one of their stars. Win and that star joins you. If you keep losing, it gets easier.
 
 Leaving a match gives you nothing and costs you nothing: you play it again. The career saves itself on this device after every step. If the game is open in two tabs, the older one notices and picks up the newer career instead of saving over it. If the browser can't save, the game says so, and a backup still holds your latest progress. There is one career at a time, and starting a new one replaces it.
 
@@ -379,6 +385,7 @@ tools/careermatchcheck.js  Road to Legend: all five matches, what a level does, 
 tools/growthcheck.js  Road to Legend: levels, training, full skills, habits and upgrades
 tools/scoutcheck.js   Road to Legend: packs, and all 22 missions played by the CPU
 tools/collectioncheck.js  Road to Legend: the album, packs, a full bench, over many careers
+tools/rivaltalkcheck.js  Road to Legend: what the rival says, how they grow and what they dare
 tools/rivalcheck.js   Road to Legend: the rival over reloads, chapters, two tabs and damaged saves
 tools/tallycheck.js   Road to Legend: who did what, and that repeating it does not pay
 tools/careersavecheck.js  Road to Legend: old careers, two tabs and a browser that cannot save

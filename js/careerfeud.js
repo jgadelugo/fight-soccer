@@ -47,7 +47,7 @@
       }
     }
     const text = (v) => typeof v === 'string' && v.trim() !== '';
-    const HEAT = [['QUIET', '😐', 'Nothing personal. Yet.'], ['NEEDLE', '😏', 'Somebody said something.'], ['HEATED', '😤', 'Nobody shakes hands now.'], ['FEUD', '🔥', 'The whole street knows.'], ['WAR', '🌋', 'Hide the furniture.']];
+    const HEAT = [['QUIET', '😐', 'Nothing personal. Yet.'], ['NEEDLE', '😏', 'Somebody said something.'], ['HEATED', '😤', 'Nobody shakes hands now.'], ['FEUD', '🔥', 'The whole street knows.'], ['EPIC', '🌋', 'Hide the furniture.']];
     function heatLevel(heat) {
       const n = Math.min(4, Math.floor(heat / 20));
       const got = ask('level', null, heat);
@@ -98,6 +98,15 @@
       const got = ask('grow', null, copy(s.rival), ev, random);
       if (!obj(got) || !obj(got.people) || !Array.isArray(got.out)) return null;
       const next = Object.assign({}, s.rival, got, { bench: Array.isArray(got.bench) ? got.bench.slice() : [] });
+      // Whoever you passed up last keeps the shirt: you are meant to meet them again.
+      const passed = s.signing && s.signing.rival;
+      if (passed && s.rival.out.includes(passed) && !next.out.includes(passed)) {
+        const at = next.out.findIndex((id) => !s.rival.out.includes(id));
+        if (at < 0) return null;
+        next.out = next.out.slice();
+        next.bench = next.bench.filter((id) => id !== passed).concat(next.out[at]);
+        next.out[at] = passed;
+      }
       while (next.bench.length > Save.THEIR_BENCH && next.bench.every(star)) next.bench.splice(next.bench.indexOf(Save.weakest(next.bench)), 1);
       const all = [next.gk].concat(next.out, next.bench);
       const mine = squadOf(s);
@@ -109,6 +118,8 @@
       for (const k of Object.keys(next.people)) if (!obj(next.people[k]) || !Number.isInteger(next.people[k].xp)) next.people[k] = { xp: (s.rival.people[k] || {}).xp || 0 };
       for (const id of [next.captain].concat(all)) next.people[id] = next.people[id] || { xp: 0 };
       s.rival = next;
+      // Whoever you passed up may be gone from their crew by now.
+      if (s.signing && s.signing.rival && !all.includes(s.signing.rival)) s.signing = Object.assign({}, s.signing, { rival: null });
       const fresh = all.filter((id) => !was.includes(id));
       for (const id of fresh) {
         offTheTable(s, id);

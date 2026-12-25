@@ -41,7 +41,7 @@ const stats = (v, at, bad) => (v && Object.values(v).every((n) => Number.isInteg
 const RARITY = ['common', 'rising', 'star', 'elite', 'legend'];
 const card = {
   key: 'word', id: 'word', n: 'word', num: 'num', pos: ['gk', 'def', 'fwd'], legend: 'bool', star: 'any', ovr: 'int', stats, base: { ovr: 'int', stats },
-  special: { name: 'word', tip: 'word', icon: 'word' }, evo: list(extra, 0, 1), perk: 'word', traits: list(extra, 0, 2),
+  special: { name: 'word', tip: 'word', icon: 'word' }, evo: list(extra, 0, 1), perk: 'word', traits: list(extra, 0, 3),
   level: (v, at, bad) => (Number.isInteger(v) && v >= 1 && v <= 10 ? bad : say(bad, at, 'should be 1 to 10')), xp: 'int', from: 'int', next: maybe('int'), pending: 'int', 'rarity?': RARITY,
 };
 const STAGES = ['match', 'pack', 'captain', 'cleared'];

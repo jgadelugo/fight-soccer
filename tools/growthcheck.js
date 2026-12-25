@@ -132,8 +132,8 @@ for (const who of everyone) {
     }
     ok(n === 9 && G.pending(p) === 0, who.n + ' made ' + n + ' choices');
     const g = G.grow(who, p.picks);
-    ok(g.traits.length === 2 && g.traits[0].id !== g.traits[1].id && g.evo.length === 1 && g.mastery, who.n + ' is not fully trained');
-    ok(g.traits.concat(g.evo, g.mastery).every((t) => t.id && t.name && t.tip && t.icon), who.n + ': a trait without words');
+    ok(g.traits.length === 3 && g.traits[2] === g.mastery && g.traits[0].id !== g.traits[1].id && g.evo.length === 1 && g.mastery, who.n + ' is not fully trained');
+    ok(g.traits.concat(g.evo).every((t) => t.id && t.name && t.tip && t.icon), who.n + ': a trait without words');
     same(G.read(p).picks, p.picks, who.n + ': a save loses picks');
     const profile = G.profile(p, who);
     ok(profile.picks.length === p.picks.length && profile.picks.every((q) => q.name && q.icon && q.text), who.n + ' profile picks');

@@ -10,6 +10,7 @@
 // 6. Two tabs at once: the newer progress always wins, and the player is told.
 // 7. A chapter that runs itself: its screens, its matches, its rewards.
 // 9. Every home, a home of your own, and the rivalry screen.
+// 10. Revenge, dares, and a star of theirs on the line.
 // 8. The album, packs, a full bench and scouting matches, into a second career.
 //   node tools/roadcheck.js
 const game = require('./headless.js');
@@ -770,6 +771,84 @@ for (const key of [KEY, OLD]) {
     same([r.record, r.goals, r.matches.length], [{ w: 0, l: 1 }, [1, 2], 1], tag + ': the rivalry');
   }
   section('fourteen homes, and one of your own');
+}
+
+// ---------------------------------------------------------------- 10. the rival dares you
+{
+  const mem = {};
+  let w = device(mem);
+  const live = () => w.FS.Career.live;
+  const view = () => live().view();
+  const crew = () => ids([view().team.gk].concat(view().team.out, view().team.bench));
+  const theirs = () => ((r) => [r.gk].concat(r.out, r.bench))(JSON.parse(mem[KEY]).rival);
+  const settle = () => {
+    onward(w, true);
+    for (let i = 0; i < 9 && view().packs > 0; i++) {
+      w.FS.Road.open();
+      act(w, { a: 'open', pack: view().packList[0].id });
+      if (view().pack && !view().pack.offer) act(w, { a: 'theme', pack: view().pack.id, id: view().pack.themes[0].id });
+      if (view().pack) act(w, { a: 'choose', pack: view().pack.id, id: view().pack.offer[0].id, leaves: view().team.full ? view().team.bench[0].id : undefined });
+    }
+    if (view().stage === 'captain') act(w, { a: 'captain', how: 'stay' });
+    w.FS.Road.open();
+  };
+  w.FS.Road.open();
+  act(w, { a: 'start', origin: 'colombia' });
+  const kinds = {};
+  let sworn = null; // a star of theirs we go for
+  let won = 0;
+  let easy = 0;
+  for (let i = 0; i < 60 && (won < 2 || !kinds.dare || !kinds.revenge); i++) {
+    const ch = view().rivalry.challenge;
+    if (!ch) {
+      // A story match, or one again when the story is over. Some are lost.
+      if (view().stage === 'cleared') act(w, { a: 'replay', fx: i % 2 ? 'first' : 'rematch' });
+      else play(w);
+      at(w, 'match', 'round ' + i);
+      if (i % 3) finish(w, 2, 0);
+      else finish(w, 0, 2);
+      settle();
+      continue;
+    }
+    kinds[ch.kind] = (kinds[ch.kind] || 0) + 1;
+    act(w, { a: 'go', to: 'rivalry' });
+    at(w, 'career/rivalry', 'a ' + ch.kind);
+    if (ch.kind === 'stake' && !ch.star) {
+      act(w, { a: 'challenge' });
+      ok(where(w) !== 'match', 'a stake with nobody named was played');
+      w.FS.Road.open();
+      act(w, { a: 'go', to: 'rivalry' });
+      const stakes = ids(live().rivalry().stakes);
+      ok(stakes.length > 0 && stakes.every((id) => theirs().includes(id)), 'stakes: ' + stakes);
+      sworn = stakes[0];
+      act(w, { a: 'stake', id: sworn });
+      at(w, 'career/rivalry', 'after naming somebody');
+      w = reload(w);
+      same(view().rivalry.challenge.star.id, sworn, 'the name after a reload');
+    }
+    act(w, { a: 'challenge' });
+    at(w, 'match', 'the ' + ch.kind);
+    ok(names(w.FS.App.match, 1).includes(view().rival.captain.n), 'their captain takes up his own ' + ch.kind);
+    if (w.FS.App.match.diffKey === 'easy') easy++;
+    const before = [view().rival.record.w + view().rival.record.l, crew().length, view().fixture && view().fixture.id];
+    const lose = kinds[ch.kind] % 2 === 1;
+    finish(w, lose ? 0 : 3, lose ? 1 : 0, true);
+    same(view().rival.record.w + view().rival.record.l, before[0] + 1, 'the ' + ch.kind + ' counts once in the record');
+    same(view().fixture && view().fixture.id, before[2], 'a ' + ch.kind + ' moved the story on');
+    ok(!lose || crew().length === before[1], 'losing a ' + ch.kind + ' cost a player');
+    if (ch.kind === 'stake' && !lose) {
+      settle();
+      ok(!theirs().includes(sworn), sworn + ' still plays for them');
+      ok(crew().includes(sworn), sworn + ' was won and is not here');
+      won++;
+    } else settle();
+    ok(new Set(crew().concat(theirs())).size === crew().length + theirs().length, 'somebody plays for both');
+    w = reload(w);
+  }
+  ok(kinds.revenge && kinds.dare && kinds.stake && won >= 2, 'all three kinds, and two stars won: ' + JSON.stringify(kinds) + ' ' + won);
+  const r = plain(live().rivalry());
+  ok(r.matches.length >= 5 && r.moments.length > 0 && r.level.name !== '', 'a rivalry with a past');
+  section('the rival’s challenges: ' + JSON.stringify(kinds) + ', ' + won + ' of theirs won, heat ' + r.heat + ' ' + r.level.name + ', ' + r.record.w + '-' + r.record.l);
 }
 
 console.log(bad ? bad + ' PROBLEMS' : 'road: all good');
