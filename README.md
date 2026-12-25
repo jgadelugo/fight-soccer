@@ -223,7 +223,7 @@ A career for one player against the CPU, inside **LEGENDS**. This is the first c
 4. **Your own captain.** After the rematch you can bring a Legend of your own, make a new one, or stay with the captain you have.
 5. **Beat Capt. Salsa** to win Rio. Lose and you can try again at once.
 
-The matches are 90 seconds, with penalties if they are tied. Everyone who plays gets 20 XP, and 10 more for a win. At 40 and 80 XP a player goes up a level, up to level 3, and each level is 2 points of passing (throwing for a keeper). That only counts in the career. A player on the bench keeps his XP. Swap players under **MY TEAM** before any match.
+The matches are 90 seconds, with penalties if they are tied. Everyone who plays gets 20 XP, and 10 more for a win. At 40 and 80 XP a player goes up a level, up to level 3, and each level is 2 points of passing (throwing for a keeper). That only counts in the career. A player on the bench keeps his XP. Swap players under **MY CREW** before any match.
 
 Leaving a match gives you nothing and costs you nothing: you play it again. The career saves itself on this device after every step. There is one career at a time, and starting a new one replaces it.
 
