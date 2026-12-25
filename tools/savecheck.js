@@ -53,7 +53,7 @@ ok('an empty device has nothing', S.describe(S.collect(shelf())).say.length === 
 // Onto a new device.
 const fresh = shelf();
 ok('it goes onto a new device', S.restore(fresh, S.fromText(code).data) && snap(fresh) === snap(full), snap(fresh).slice(0, 200));
-ok('and can be undone', S.canUndo(fresh) && S.undo(fresh) && Object.keys(fresh.mem).length === 0 && !S.canUndo(fresh), fresh.mem);
+ok('and can be undone, but the album stays', S.canUndo(fresh) && S.undo(fresh) && Object.keys(fresh.mem).join() === FS.Collection.KEY && !S.canUndo(fresh), fresh.mem);
 
 // Over something else. Only what the copy has is replaced.
 const other = shelf({ [K.l]: JSON.stringify(L.cleanStore({ list: [legend('Old')] })), [K.c]: full.mem[K.c], 'fightsoccer.setup': '{"v":3}' });

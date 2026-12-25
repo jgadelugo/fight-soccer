@@ -15,8 +15,10 @@
   const BEFORE = 'fightsoccer.before-restore'; // what a restore replaced, for UNDO
   const CAREER = FS.CareerSave.KEY;
   const OLD = FS.CareerSave.OLD; // version 1's own key: only read, or put back by UNDO
-  const KEYS = { legends: LEGENDS, career: CAREER, practice: PRACTICE };
-  const TITLES = { legends: 'Legends', career: 'Career', practice: 'Practice' };
+  const Col = FS.Collection;
+  // The album is put in with what is here, never in its place, so UNDO leaves it.
+  const KEYS = { legends: LEGENDS, career: CAREER, practice: PRACTICE, album: Col.KEY };
+  const TITLES = { legends: 'Legends', career: 'Career', practice: 'Practice', album: 'Album' };
   const PARTS = Object.keys(KEYS);
   const MOST = 400000; // characters: far more than a full shelf and a career
 
@@ -94,7 +96,13 @@
     },
     career: careerOf,
     practice: (o) => (isObject(o) && o.best > 0 ? 'best target streak ' + Math.floor(o.best) : ''),
+    album(o) {
+      if (!isObject(o)) return null;
+      const n = Col.count(Col.read(o));
+      return n ? plural(n, 'star') + ' in the album' : '';
+    },
   };
+  const albumOf = (a, b) => JSON.stringify(Col.merge(parse(a), parse(b)));
   const sayPart = (data, name) => (data[name] === undefined ? '' : SAY[name](data[name]));
 
   // One line per thing worth keeping. Broken things are left out; bad: their names.
@@ -123,6 +131,8 @@
     const live = FS.Career.live;
     const career = live && live.unsaved();
     if (career) out.career = career;
+    const book = live && live.albumData();
+    if (book && albumOf(book, stored(store, Col.KEY)) !== albumOf(stored(store, Col.KEY))) out.album = albumOf(book, stored(store, Col.KEY));
     const prac = FS.App && FS.App.prac;
     const was = parse(stored(store, PRACTICE));
     if (prac && prac.best > ((was && was.best) || 0)) out.practice = JSON.stringify(Object.assign({}, was, prac));
@@ -144,7 +154,8 @@
 
   // ---------------------------------------------------------------- putting it back
   // Part by part, what a restore would do. here, copy: what each side holds, in words.
-  // use: the copy's takes the place of what is here. An empty one never does.
+  // use: the copy's takes the place of what is here (the album's stars join it). An
+  // empty one never does.
   S.plan = function (store, data) {
     const have = S.collect(store);
     return PARTS.map((name) => {
@@ -195,14 +206,16 @@
           const o = data[name];
           // An old career is moved over first, so it is the one that gets read.
           if (name === 'career') next = JSON.stringify(o.v === 2 ? o : FS.CareerSave.read(o));
+          else if (name === 'album') next = albumOf(next || store.getItem(key), JSON.stringify(o));
           else next = JSON.stringify(name === 'legends' ? L.cleanStore(o) : o);
         }
         want[key] = next;
+        if (name === 'album') delete was[key];
       }
     } catch (e) {
       return false;
     }
-    want[BEFORE] = JSON.stringify(was);
+    want[BEFORE] = Object.keys(was).length ? JSON.stringify(was) : null;
     return writeAll(store, want);
   };
   S.canUndo = function (store) {
@@ -358,6 +371,7 @@
     const day = /^\d{4}-\d\d-\d\d$/.test(r.data.at) ? ' from ' + r.data.at : '';
     const span = (text) => '<span class="have">' + safe(text) + '</span>';
     const line = (p) => {
+      if (p.name === 'album' && p.use) return '<p>Album: the copy has ' + span(p.copy) + '. They join yours, nothing is lost.</p>';
       if (!p.use) return p.here ? '<p>' + p.title + ' stays as it is: ' + span(p.here) + '</p>' : '';
       return '<p>' + p.title + ': ' + span(p.copy) + (p.here ? ' takes the place of ' + span(p.here) : ', new on this device') + '</p>';
     };
@@ -410,7 +424,6 @@
     el.remove();
     for (const k of ['keydown', 'keyup']) window.removeEventListener(k, keys, true);
   }
-  S.close = () => S.isOpen && close();
 
   // After a restore: say so. The rest of the game has loaded by then.
   window.addEventListener('load', () => {

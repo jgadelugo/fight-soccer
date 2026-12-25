@@ -9,6 +9,8 @@
 // 5. Damaged saves, and a browser that will not save.
 // 6. Two tabs at once: the newer progress always wins, and the player is told.
 // 7. A chapter that runs itself: its screens, its matches, its rewards.
+// 9. Every home, a home of your own, and the rivalry screen.
+// 8. The album, packs, a full bench and scouting matches, into a second career.
 //   node tools/roadcheck.js
 const game = require('./headless.js');
 
@@ -110,6 +112,12 @@ function onward(w, late) {
 const names = (m, t) => m.players.filter((p) => p.team === t).map((p) => p.name);
 const play = (w) => act(w, { a: 'play' });
 const ids = (list) => list.map((c) => c.id);
+// A scout pack shows its players once a theme is picked: the first one.
+function open(w) {
+  const p = read(w).pack;
+  if (p && !p.offer) act(w, { a: 'theme', pack: p.id, id: p.themes[0].id });
+  return read(w).pack;
+}
 
 // ---------------------------------------------------------------- 0. kits
 // The game writes a team's name in its trim colour when the shirt is dark: that has to show on black.
@@ -126,7 +134,7 @@ const ids = (list) => list.map((c) => c.id);
         ok(light(shown) > 0.45, s.name + ' cannot be read on a dark screen: ' + shown);
       }
       c.finish({ attempt: plan.attempt, score: [1, 0], pens: null, winner: 0, report: null });
-      if (c.view().stage === 'pack') c.choose(c.view().pack.offer[0].id);
+      if (c.view().stage === 'pack') c.theme(null, c.view().pack.themes[0].id) && c.choose(c.view().pack.offer[0].id);
       if (c.view().stage === 'captain') c.captain(null);
     }
   }
@@ -193,12 +201,24 @@ for (const [origin, foe] of [['barcelona', 'madrid'], ['madrid', 'barcelona'], [
     same([read(w).team.gk, read(w).team.captain, read(w).team.out[0], read(w).team.out[1]].map((c) => c.xp), xp, tag + ' XP once');
     ok(xp.every((n) => n >= (lose ? 20 : 30) && n <= (lose ? 45 : 55)), tag + ' XP for a first match: ' + xp);
     same(v.rival.record, lose ? { w: 0, l: 1 } : { w: 1, l: 0 }, tag + ' record');
-    ok(v.stage === 'pack' && v.pack.offer.length === 3, tag + ' an offer is saved at the whistle');
+    ok(v.stage === 'pack' && v.pack.offer === null && v.pack.themes.length === 3, tag + ' three scout packs to pick from');
     onward(w);
     at(w, 'career/pack', tag);
 
     // The offer survives a reload, and there is no way round it.
-    const offer = ids(v.pack.offer);
+    const doors = ids(v.pack.themes);
+    w = reload(w);
+    same(ids(read(w).pack.themes), doors, tag + ' a reload changed the three packs');
+    act(w, { a: 'go', to: 'pack' });
+    act(w, { a: 'choose', id: w.FS.STARS[0].id });
+    ok(read(w).pack && !read(w).signing, tag + ' nobody is signed from a closed pack');
+    act(w, { a: 'go', to: 'pack' });
+    act(w, { a: 'theme', pack: v.pack.id, id: doors[1] });
+    at(w, 'career/pack', 'after picking a theme');
+    const offer = ids(read(w).pack.offer);
+    act(w, { a: 'theme', pack: v.pack.id, id: doors[2] });
+    same(ids(read(w).pack.offer), offer, tag + ' a second theme');
+    ok(offer.length === 3, tag + ' three to choose from: ' + offer);
     w = reload(w);
     same(ids(read(w).pack.offer), offer, tag + ' a reload rerolled the pack');
     play(w);
@@ -220,9 +240,11 @@ for (const [origin, foe] of [['barcelona', 'madrid'], ['madrid', 'barcelona'], [
     const passed = v.signing.rival.n;
 
     // Swap the signing in and out.
-    const all = ids(v.team.out.concat(v.team.bench));
-    act(w, { a: 'lineup', gk: v.team.gk.id, out: [all[2], all[1]] });
-    same(ids(read(w).team.out), [all[2], all[1]], tag + ' line-up');
+    const all = ids(v.team.out);
+    const keeper = v.signing.you.pos === 'gk';
+    const want = keeper ? { gk: offer[1], out: all } : { gk: v.team.gk.id, out: [offer[1], all[1]] };
+    act(w, Object.assign({ a: 'lineup' }, want));
+    same([read(w).team.gk.id, ids(read(w).team.out)], [want.gk, want.out], tag + ' line-up');
     act(w, { a: 'lineup', gk: v.team.suggested.gk, out: v.team.suggested.out });
     same(ids(read(w).team.out).sort(), v.team.suggested.out.slice().sort(), tag + ' suggested');
 
@@ -300,7 +322,7 @@ function waiting(full) {
     finish(w, 2, 1);
     onward(w);
     if (n === 1) {
-      w.FS.CareerView.on({ a: 'choose', id: read(w).pack.offer[0].id });
+      w.FS.CareerView.on({ a: 'choose', id: open(w).offer[0].id });
       act(w, { a: 'next' });
       act(w, { a: 'back' });
     }
@@ -431,7 +453,7 @@ for (const key of [KEY, OLD]) {
   play(b);
   finish(b, 2, 1);
   onward(b);
-  b.FS.CareerView.on({ a: 'choose', id: read(b).pack.offer[0].id });
+  b.FS.CareerView.on({ a: 'choose', id: open(b).offer[0].id });
   const kept = mem[KEY];
   play(a);
   at(a, 'career/hub', 'the older tab does not start an old match');
@@ -511,7 +533,7 @@ for (const key of [KEY, OLD]) {
     finish(w, 2, 0);
     onward(w);
     const v = read(w);
-    if (v.stage === 'pack') act(w, { a: 'choose', id: v.pack.offer[0].id });
+    if (v.stage === 'pack') act(w, { a: 'go', to: 'pack' }), act(w, { a: 'choose', id: open(w).offer[0].id });
     if (v.stage === 'captain') act(w, { a: 'captain', how: 'stay' });
     w.FS.Road.open();
   }
@@ -568,6 +590,186 @@ for (const key of [KEY, OLD]) {
   act(w, { a: 'travel', id: 'own' });
   same(shown[shown.length - 1][1].at, 1, 'its progress was kept');
   section('a chapter that runs itself');
+}
+
+// ---------------------------------------------------------------- 8. the album, packs and scouting
+{
+  const mem = {};
+  let w = device(mem);
+  const live = () => w.FS.Career.live;
+  const view = () => live().view();
+  const album = () => plain(live().album());
+  const crew = () => ids([view().team.gk].concat(view().team.out, view().team.bench));
+  const theirs = () => { const r = JSON.parse(mem[KEY]).rival; return [r.gk].concat(r.out, r.bench); };
+  const twice = () => {
+    const all = crew().concat(theirs());
+    ok(new Set(all).size === all.length, 'somebody plays for both: ' + all);
+  };
+  // Opens every waiting pack through the screens. Who makes room when the bench is full: the first one there.
+  function packs() {
+    for (let i = 0; i < 12 && view().packs > 0; i++) {
+      w.FS.Road.open();
+      act(w, { a: 'go', to: 'packs' });
+      const list = plain(view().packList);
+      act(w, { a: 'open', pack: list[list.length - 1].id });
+      at(w, 'career/pack', 'a pack from the list');
+      if (!view().pack.offer) act(w, { a: 'theme', pack: view().pack.id, id: view().pack.themes[0].id });
+      if (!view().pack) continue;
+      const p = plain(view().pack);
+      const had = view().team.bench.length;
+      const out = view().team.full && p.kind !== 'training' ? view().team.bench[0].id : undefined;
+      if (out) {
+        act(w, { a: 'choose', pack: p.id, id: p.offer[0].id });
+        ok(!crew().includes(p.offer[0].id), 'a full bench took one more');
+        w.FS.Road.open();
+        act(w, { a: 'open', pack: p.id });
+      }
+      act(w, { a: 'choose', pack: p.id, id: p.offer[0].id, leaves: out });
+      if (p.kind === 'training') {
+        for (let k = 0; k < 9 && where(w) === 'career/train'; k++) act(w, { a: 'later' });
+        at(w, 'career/hub', 'after a training pack');
+        same(view().team.bench.length, had, 'a training pack signed somebody');
+      } else {
+        at(w, 'career/news', 'after ' + p.kind);
+        ok(crew().includes(p.offer[0].id), p.kind + ' signed nobody');
+        ok(!out || !crew().includes(out), 'nobody left for ' + p.offer[0].id);
+      }
+      ok(view().team.bench.length <= 6, 'the bench: ' + view().team.bench.length);
+      twice();
+    }
+    w.FS.Road.open();
+    same(view().packs, 0, 'packs left');
+  }
+  w.FS.Road.open();
+  act(w, { a: 'start', origin: 'argentina' });
+  act(w, { a: 'go', to: 'album' });
+  at(w, 'career/album');
+  same(album().got, 4 - 1, 'the first three in the album');
+  act(w, { a: 'card', id: 'rei' });
+  act(w, { a: 'back' });
+
+  // Scouting: pick somebody, lose, try again, win him over.
+  play(w);
+  finish(w, 2, 0);
+  onward(w);
+  packs();
+  const free = () => w.FS.STARS.map((q) => q.id).filter((id) => !crew().concat(theirs()).includes(id));
+  let wins = 0;
+  const got = [];
+  // Always somebody the album does not have yet, until only the rival's own are left.
+  const wanted = () => free().filter((id) => !album().stars.find((q) => q.id === id).got);
+  while (wanted().length && wins < 40) {
+    const id = wanted()[0];
+    w.FS.Road.open();
+    act(w, { a: 'go', to: 'album' });
+    act(w, { a: 'go', to: 'scouting' });
+    at(w, 'career/scouting');
+    act(w, { a: 'target', id });
+    at(w, 'career/scouting', 'after picking');
+    const story = view().fixture && view().fixture.id;
+    act(w, { a: 'scout' });
+    at(w, 'match', 'scouting ' + id);
+    ok(names(w.FS.App.match, 1).includes(w.FS.STARS.find((q) => q.id === id).n), id + ' plays in his own scouting match: ' + names(w.FS.App.match, 1));
+    if (!wins) {
+      finish(w, 0, 1);
+      ok(!crew().includes(id), 'a lost scouting match signed ' + id);
+      w.press('rematch'); // TRY AGAIN
+      at(w, 'match', 'TRY AGAIN after scouting');
+    }
+    // A plain 3-0 is not every mission. After three tries a win is enough, whoever it is.
+    for (let k = 0; ; k++) {
+      finish(w, 3, 0, true);
+      if (view().scouting === null || k === 4) break; // won over: nobody is being scouted now
+      w.press('rematch'); // TRY AGAIN
+      at(w, 'match', 'another try at ' + id);
+    }
+    wins++;
+    same(view().fixture && view().fixture.id, story, 'scouting moved the story on');
+    onward(w, true);
+    w = reload(w);
+    packs();
+    if (album().stars.find((q) => q.id === id).got) got.push(id);
+    else ok(false, id + ' was won over and is not in the album');
+    twice();
+    if (view().team.full && wanted().length) act(w, { a: 'drop', id: view().team.bench[0].id });
+  }
+  const left = album().stars.filter((q) => !q.got).map((q) => q.id);
+  ok(left.every((id) => theirs().includes(id)), 'no way to win ' + left + ' while the rival has ' + theirs());
+  ok(got.length === wins, 'every won scouting match brings its star: ' + got.length + ' of ' + wins);
+
+  // Nobody plays against himself, whoever is scouted from whichever home.
+  for (const { origin } of w.FS.Career.origins()) {
+    const c = w.FS.Career.create({ storage: { getItem: () => null, setItem() {} } });
+    c.start(origin.id);
+    for (const q of w.FS.STARS) {
+      if (!c.target(q.id)) continue;
+      const plan = c.begin({ scout: true });
+      const [a, b] = plan.sides.map((s) => s.captain.n);
+      ok(a !== b && b !== c.view().rival.captain.n, origin.name + ' scouting ' + q.id + ': ' + a + ' against ' + b);
+      ok(w.FS.CareerChapters.apart(plan.sides[0].kit.c1, plan.sides[1].kit.c1) >= 150, origin.name + ' and ' + b + ' wear the same colours');
+      c.quit(plan.attempt);
+    }
+  }
+
+  // The rival signs somebody you passed up, but never the one you are scouting.
+  for (let i = 0, n = 0; n < 12 && i < 200; i++) {
+    const c = w.FS.Career.create({ storage: { getItem: () => null, setItem() {} } });
+    c.start('brazil');
+    const plan = c.begin();
+    c.finish({ attempt: plan.attempt, score: [1, 0], pens: null, winner: 0, report: null });
+    c.theme(null, c.view().pack.themes[i % 3].id);
+    const offer = ids(c.view().pack.offer.filter((q) => q.pos !== 'gk'));
+    if (offer.length < 3) continue; // the rival never signs a keeper from a pack
+    n++;
+    const best = offer.slice().sort((a, b) => w.FS.STARS.find((q) => q.id === b).ovr - w.FS.STARS.find((q) => q.id === a).ovr);
+    c.target(best[0]);
+    const s = c.choose(best[2]);
+    ok(s.rival && s.rival.id === best[1], 'the rival signed ' + (s.rival && s.rival.id) + ' while you scout ' + best[0]);
+    ok(c.missions()[0].state === 'on' && c.missions()[0].star.id === best[0], 'the scouting target was lost');
+  }
+
+  // A new career: the crew starts again, the album does not.
+  const had = album();
+  act(w, { a: 'go', to: 'origin' });
+  const friend = live().friends()[0].id;
+  act(w, { a: 'start', origin: 'madrid', friend });
+  at(w, 'career/hub', 'with a friend');
+  ok(crew().includes(friend) && crew().length === 4, 'the friend came along: ' + crew());
+  ok(had.stars.every((q) => !q.got || album().stars.find((k) => k.id === q.id).got), 'a new career took something out of the album');
+  ok(album().got >= had.got, 'the album shrank');
+  w = reload(w);
+  same(album().got, had.got, 'the album after a reload');
+  section('the album, packs and scouting: ' + album().got + ' of ' + album().of + ' after ' + wins + ' scouting wins');
+}
+
+// ---------------------------------------------------------------- 9. every home, and one of your own
+{
+  const mine = { name: 'Alba', crew: 'Roof Cats', kit: 0, rival: 'Soto', rivalCrew: 'Pond Ducks', rivalKit: 3 };
+  const homes = Array.from(device({}).FS.Career.origins(), (o) => o.origin.id);
+  same([homes.length, new Set(homes).size], [14, 14], 'fourteen homes');
+  for (const origin of homes.concat({ custom: mine })) {
+    const tag = origin.custom ? 'a home of your own' : origin;
+    let w = device({});
+    w.FS.Road.open();
+    act(w, { a: 'start', origin });
+    at(w, 'career/hub', tag);
+    act(w, { a: 'go', to: 'rivalry' });
+    at(w, 'career/rivalry', tag);
+    act(w, { a: 'back' });
+    play(w);
+    at(w, 'match', tag);
+    const v0 = read(w);
+    ok(names(w.FS.App.match, 1).includes(v0.rival.captain.n) && names(w.FS.App.match, 0).includes(v0.team.captain.n), tag + ': captains');
+    finish(w, 1, 2, true);
+    w = reload(w);
+    const v = read(w);
+    same([v.rival.record, v.origin.name, v.rival.origin.name], [{ w: 0, l: 1 }, v0.origin.name, v0.rival.origin.name], tag + ': the rival after a reload');
+    if (origin.custom) same([v.origin.name, v.rival.origin.name], ['Alba', 'Soto'], 'names of your own');
+    act(w, { a: 'go', to: 'rivalry' });
+    const r = plain(w.FS.Career.live.rivalry());
+    same([r.record, r.goals, r.matches.length], [{ w: 0, l: 1 }, [1, 2], 1], tag + ': the rivalry');
+  }
+  section('fourteen homes, and one of your own');
 }
 
 console.log(bad ? bad + ' PROBLEMS' : 'road: all good');

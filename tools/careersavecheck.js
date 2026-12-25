@@ -38,15 +38,19 @@ function tab(mem, seed) {
   return { w, c, FS: w.FS };
 }
 const plain = (o) => JSON.parse(J(o)); // out of the tab's own world
-const offerOf = (v) => (v.pack ? v.pack.offer : v.offer) || [];
+// The cards on offer, picking a scout pack's theme first.
+const offered = (c) => {
+  let p = c.view().pack;
+  if (p && !p.offer && c.theme(p.id, p.themes[0].id)) p = c.view().pack;
+  return (p && p.offer) || [];
+};
 const play = (c, won, what) => {
   const p = c.begin(what);
   return p && c.finish({ attempt: p.attempt, score: won ? [2, 1] : [1, 2], pens: null, winner: won ? 0 : 1, report: null });
 };
 const choose = (c) => {
-  const v = c.view();
-  const q = offerOf(v)[0];
-  return q && c.choose(q.id, v.pack && v.pack.id);
+  const q = offered(c)[0];
+  return q && c.choose(q.id, c.view().pack.id);
 };
 // Rio from the start to the end, one move at a time.
 const MOVES = [(c) => play(c, true), choose, (c) => play(c, true), (c) => play(c, true), (c) => play(c, true), (c) => c.captain(null), (c) => play(c, true)];
@@ -150,7 +154,7 @@ part('preview', () => {
   const S = a.FS.Save;
   const plan = S.plan ? plain(S.plan(a.w.localStorage, copy)) : [];
   const at = (n) => plan.find((q) => q.name === n) || {};
-  ok('the preview accounts for every part', plan.length === 3, plan);
+  ok('the preview accounts for every part', plan.length === 4, plan);
   ok('an empty shelf in a copy is shown as leaving yours', at('legends').use === false && /2 Legends/.test(at('legends').here), at('legends'));
   S.restore(a.w.localStorage, copy);
   ok('and it does leave yours', JSON.parse(mem['fightsoccer.legends']).list.length === 2);
@@ -167,14 +171,13 @@ part('suggested', () => {
     const origin = Object.keys(C.ORIGINS)[seed % 4];
     c.start(origin);
     play(c, true);
-    const v = c.view();
-    for (const [i, q] of offerOf(v).entries()) {
+    for (const [i, q] of offered(c).entries()) {
       if (seen.has(origin + q.id)) continue;
       const m2 = Object.assign({}, mem);
       const w2 = game({ store: m2 });
       const d = w2.FS.Career.create({ storage: w2.localStorage, random: seeded(seed) });
       d.load();
-      d.choose(offerOf(d.view())[i].id, d.view().pack && d.view().pack.id);
+      d.choose(offered(d)[i].id, d.view().pack.id);
       const t = d.view().team;
       const out = Array.from(t.suggested.out || t.suggested);
       const sits = t.out.concat(t.bench).map((x) => x.id).filter((id) => !out.includes(id));

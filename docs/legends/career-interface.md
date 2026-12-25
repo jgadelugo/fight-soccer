@@ -8,7 +8,9 @@ Files with one job each. They share the shapes below. `tools/careershape.js` che
 | --- | --- | --- | --- |
 | `js/careerchapters.js`, `js/chapters/*.js` | `FS.CareerChapters` | What a chapter is | Progress |
 | `js/careergrowth.js` | `FS.CareerGrowth` | Levels, XP, training, traits, special move evolutions, achievements. Pure functions on a Person | Storage, drawing, the rest of the career |
+| `js/careerorigins.js` | part of `FS.Career` | The homes, their crews, kits and ready-made captains, and a home of your own | Progress |
 | `js/careersave.js` | `FS.CareerSave` | The save's shape: reading, checking, moving old ones over, and never overwriting a newer one | Rules of play |
+| `js/careerfeud.js` | `FS.CareerFeud` | The rivalry's rules: heat, meetings, their signings, challenges. `js/career.js` hands it what it needs | Save anything |
 | `js/career.js` | `FS.Career` | The career's rules. The only thing that awards progress | Draw, touch `FS.App`, a match or `FS.Legends.store` |
 | `js/tally.js` | `FS.Tally` | Who did what in one career match | Change the match |
 | `js/careermatch.js` | `FS.CareerMatch` | A plan into a real `FS.Match`, a finished match into a result | Read or write the save, change `FS.App.cfg` or a shared star |
@@ -18,7 +20,7 @@ Files with one job each. They share the shapes below. `tools/careershape.js` che
 | `js/roadchapter.js` | `FS.RoadChapter` | Goes between the career and a chapter that runs itself | Decide rules |
 | `js/road.js` | `FS.Road` | The only one that passes things between the others, `js/main.js` and the creator | Decide rules, draw screens |
 
-Load order: `careerchapters`, `chapters/rio`, `careergrowth`, `careersave`, `career` after `forge.js`. `tally`, `careermatch`, `careercards`, `careerview`, `careerprofile`, `road`, `roadchapter` after `offline.js`, before `touch.js`. `FS.Ladder`, `FS.UI` and `FS.Render` load after `career.js`: read them inside functions.
+Load order: `careerchapters`, `chapters/rio`, `careergrowth`, `careerorigins`, `careersave`, `careerfeud`, `career` after `forge.js`. `tally`, `careermatch`, `careercards`, `careerview`, `careerprofile`, `road`, `roadchapter` after `offline.js`, before `touch.js`. `FS.Ladder`, `FS.UI` and `FS.Render` load after `career.js`: read them inside functions.
 
 Plain scripts, `'use strict'`, one IIFE each, no build step, no modules, no new libraries. Everything on screen is original: no real clubs, crests or kits.
 
@@ -302,3 +304,73 @@ VM adds: `team.full: bool`, `pack.themes: null | [{ id, name, icon, text }]`, `p
 | `album` | `extra.album` | silhouettes and clues, frames, progress and rewards | `{ a: 'card', id }`, `{ a: 'go', to: 'scouting' }`, `back` |
 | `scouting` | `extra.missions` | the board: pick a target, play for him | `{ a: 'target', id }`, `{ a: 'scout' }`, `back` |
 | `lineup` | | LET GO for a bench player, asked once | `{ a: 'drop', id }` |
+
+## Update 1.4: rivalries
+
+| File | Object | Job | Never does |
+| --- | --- | --- | --- |
+| `js/careerrival.js` | `FS.CareerRival` | What the rival remembers, says, becomes and wants. Pure functions | Storage, drawing |
+| `js/careerrivalry.js` | part of `FS.CareerView` | The rivalry screen | Storage, rules |
+
+`careerrival` loads after `careerscout`, `careerrivalry` after `careerprofile`.
+
+### Origins
+
+`C.ORIGINS` holds fourteen crews in seven pairs: Barcelona and Madrid, Brazil and Argentina, Portugal and Spain, Mexico and USA, Colombia and Venezuela, Milan and Turin, London and Manchester. All are made-up street crews with kits and captains of our own, and no pair is stronger than another. `C.origins()` gives all fourteen, each pair next to each other.
+
+A home of your own: `c.start({ custom: { name, crew, kit, rival, rivalCrew, rivalKit } }, friendId)`. Names go through `C.cleanName` (12 characters, crews 18, the creator's word list). Kits are indexes into `C.KITS`, which hold eight each easy to tell from the others. In the save, `origin` is that object, and its `id` on screen is `'custom'`.
+
+The rival stays the same person in every chapter.
+
+### FS.CareerRival
+
+```js
+R.HEAT                        // five steps: [{ at: 0, name, icon, text }]
+R.level(heat)                 // { n: 0..4, name, icon, text }
+R.tags(report, won, pens)     // what was memorable, strongest first: ids of R.TAGS. Works without a report, from the score
+R.TAGS[id]                    // { icon, text, you: bool }   you: it flatters you
+R.heatAfter(heat, meeting)    // 0..100. Cools a little with every match against somebody else
+R.grow(rival, ev, random)     // a new rival after one of your matches: XP, now and then a signing of their own, and who starts.
+                              // ev: { story: bool, meeting: bool, yourLevel, free: [starId], chapter }
+R.up(rival, key, base)        // picks for one of theirs: the way that crew trains
+R.talk(when, ctx)             // when: 'hub' | 'hello' | 'won' | 'lost' | 'signed' | 'challenge'. won, lost: how it went for you
+                              // ctx: { you, rival, captain, meetings, heat, signing, tries, chapter, seq }
+R.challenge(ctx)              // null, or { id, kind: 'revenge' | 'dare' | 'stake', title, text, reward, star: starId | null, fixture: Fixture }
+R.profile(ctx)                // the parts of Rivalry that are words and counts
+Meeting = { ch, fx, n, seq, won, score, pens, tags: [tagId], hero: key | null, fights: [2, 1], cards: [1, 0], challenge: null | kind }
+```
+
+What they say comes from what happened: thrashings, late winners, penalties, fights, red cards, hat-tricks, signings, streaks, a comeback, a clean sheet. Never the same line twice running.
+
+**The rival grows with you.** They earn XP for every story match you play, stay within a level or two of your crew, and train to a plan of their own. Now and then they sign a free star by themselves (never your scouting target) and the best three start.
+
+**Challenges.** One at a time, and a new one only after another match in between:
+
+- `revenge`: you lost the last one and want it back. A win gives a rivalry pack.
+- `dare`: they lost, and pick a silly rule. A win gives 30 XP for the four who played.
+- `stake`: win, and one of their stars joins you. You name him. After three tries they play a level down. This is how a star with the rival can always be had.
+
+Losing one costs nothing but pride. XP counts as for a scouting match.
+
+### New in FS.Career
+
+```js
+c.rivalry()                 // Rivalry
+c.stake(starId | null)      // whom you want from them. true or false
+c.begin({ challenge: true })
+```
+
+VM adds `rivalry: { heat, level: { n, name, icon, text }, streak: { you: bool, n }, challenge: null | { kind, title, text, reward, star: null | Card } }`. Outcome adds `rivalry: null | { before, after, level, tags: [{ icon, text }], signed: null | Card, theirs: null | Card }` (signed: a star you won from them; theirs: a signing of their own). `kind: 'challenge'` is such a match.
+
+```js
+Rivalry = { origin, rival: Origin, captains: [Card, Card], heat, level, record: { w, l }, goals: [9, 7], fights: [3, 2], pens: { w, l }, streak: { you, n },
+            best: null | { score, place }, worst: null | { score, place },
+            matches: [{ place, title, won, score, pens, tags: [{ icon, text }], hero: name | '' }],   // newest first
+            moments: [{ icon, text, when }], team: [Card x4], bench: [Card], signings: [{ card: Card, text }],
+            challenge: as in VM, stakes: [Card] }                                                     // stakes: who may be asked for
+```
+
+| Screen | Needs | Shows | Actions |
+| --- | --- | --- | --- |
+| `rivalry` | `extra.rivalry` | heat, the record, matches, moments, their crew, the challenge | `{ a: 'challenge' }`, `{ a: 'stake', id }`, `back` |
+| `origin` | `extra.origins` | seven rivalries, then which side; or a home of your own | `{ a: 'start', origin: id \| { custom }, friend }` |

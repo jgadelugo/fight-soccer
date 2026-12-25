@@ -72,9 +72,19 @@ const play = (c, won, o, what) => {
   const p = c.begin(what);
   return p && finish(c, res(p, won, o));
 };
-const choose = (c, i) => {
+// The waiting pack with its cards out: a scout pack needs a theme first.
+const opened = (c) => {
   const p = view(c).pack;
-  return p && shaped('signing', c.choose(p.offer[i || 0].id, p.id));
+  if (!p || p.offer) return p;
+  c.theme(p.id, p.themes[0].id);
+  return view(c).pack;
+};
+const choose = (c, i) => {
+  const p = opened(c);
+  if (!p) return p;
+  // An outfield star where there is one, so the line-up checks can field him.
+  const cards = p.offer.filter((q) => q.pos !== 'gk');
+  return shaped('signing', c.choose((cards[i || 0] || p.offer[i || 0]).id, p.id));
 };
 const MOVES = [(c, won) => play(c, won), (c) => choose(c), (c, won) => play(c, won), (c, won) => play(c, won), (c, won) => play(c, won), (c) => c.captain(null), (c, won) => play(c, won)];
 // A career taken `steps` of the way: 1 match 1, 2 the pack, 3 to 5 matches 2 to 4,
@@ -108,30 +118,48 @@ function report(score, did) {
 }
 
 // ------------------------------------------------------------------- origins
-const PAIRS = { barcelona: ['madrid', 'mareo', 'chancla'], madrid: ['barcelona', 'chancla', 'mareo'], brazil: ['argentina', 'iman', 'beto'], argentina: ['brazil', 'beto', 'iman'] };
+const RIVALS = [['barcelona', 'madrid'], ['brazil', 'argentina'], ['portugal', 'spain'], ['mexico', 'usa'], ['colombia', 'venezuela'], ['milan', 'turin'], ['london', 'manchester']];
+const PAIRS = {};
+for (const [a, b] of RIVALS) {
+  PAIRS[a] = [b];
+  PAIRS[b] = [a];
+}
+const ALL = RIVALS.flat();
 part('origins', () => {
   const list = C.origins();
   list.forEach((o) => {
     shaped('origin', o.origin);
     shaped('card', o.captain);
   });
-  ok('four origins, each with the right rival and captains', list.length === 4 && list.every((o, i) => {
-    const p = PAIRS[ORIGINS[i]];
-    return o.origin.id === ORIGINS[i] && o.rival.id === p[0] && o.captain.id === p[1] && o.rivalCaptain.id === p[2] && o.origin.kind === o.rival.kind;
+  ok('fourteen origins, seven rivalries, each pair side by side', J(list.map((o) => o.origin.id)) === J(ALL) && list.every((o) => {
+    const other = list.find((q) => q.origin.id === PAIRS[o.origin.id][0]);
+    return o.rival.id === other.origin.id && o.rivalCaptain.n === other.captain.n && o.origin.kind === o.rival.kind;
   }));
+  // Nobody starts ahead: the same budget, and ratings and power within a whisker.
+  const worth = (id) => {
+    const l = C.ready(C.PAIRS[id][0]);
+    return { stats: L.statPts(l.stats), power: L.powerPts(l.power), ovr: L.star(l).ovr, left: L.left(l) };
+  };
+  const uneven = RIVALS.filter(([x, y]) => {
+    const p = worth(x);
+    const q = worth(y);
+    return Math.abs(p.stats - q.stats) > 6 || Math.abs(p.power - q.power) > 6 || Math.abs(p.ovr - q.ovr) > 1;
+  });
+  ok('no pair is stronger than the other', !uneven.length && ALL.every((id) => worth(id).left === 0 && worth(id).ovr >= 85 && worth(id).ovr <= 87), [uneven, ALL.map(worth)]);
+  ok('fourteen captains, fourteen crews, two kits to a rivalry', new Set(list.map((o) => o.captain.n)).size === 14 && new Set(list.map((o) => o.origin.crew)).size === 14 && list.every((o) => o.origin.kit.c1 !== o.rival.kit.c1));
   ok('the pairings reverse', ORIGINS.every((id) => C.ORIGINS[C.ORIGINS[id].rivalOrigin].rivalOrigin === id));
   ok('every captain id names an outfield Legend', Object.keys(C.CAPTAINS).every((id) => C.ready(id) && C.ready(id).pos !== 'gk'));
-  for (const id of ORIGINS) {
+  for (const id of ALL) {
     const st = box();
     const c = make(st);
     c.start(id);
     const v = view(reload(st));
     const p = c.begin();
-    ok(id + ': starts, survives a reload, first match is legal', v.origin.id === id && v.rival.origin.id === PAIRS[id][0] && v.team.captain.id === PAIRS[id][1] && v.rival.captain.id === PAIRS[id][2] && J(v) === J(c.view()) && legal(p) && p.v === 2 && p.fixture === 'first' && p.n === 1 && p.chapter === 'rio');
+    ok(id + ': starts, survives a reload, first match is legal', v.origin.id === id && v.rival.origin.id === PAIRS[id][0] && v.team.captain.id === C.PAIRS[id][0] && v.rival.captain.id === C.PAIRS[id][1] && J(v) === J(c.view()) && legal(p) && p.v === 2 && p.fixture === 'first' && p.n === 1 && p.chapter === 'rio');
   }
   const st = box();
   const c = make(st);
-  ok('an unknown origin is refused and nothing is written', !c.start('milan') && !c.start('toString') && !c.start(undefined) && !c.exists() && st.writes === 0 && c.view() === null && c.begin() === null);
+  ok('an unknown origin is refused and nothing is written', !c.start('atlantis') && !c.start('toString') && !c.start(undefined) && !c.exists() && st.writes === 0 && c.view() === null && c.begin() === null);
   ok('a new device has no career, and saved is true', c.load() === 'none' && c.saved === true);
 });
 
@@ -160,7 +188,7 @@ function run(origin, wins, seed) {
   };
   step('start', () => c.start(origin));
   match(wins[0]);
-  const offer = view(c).pack.offer;
+  const offer = step('theme', () => opened(c)).offer;
   const signed = step('choose', () => choose(c, 1));
   match(wins[1]);
   step('lineup', () => c.lineup(c.view().team.suggested));
@@ -186,7 +214,11 @@ part('runs', () => {
     ok(name + ': difficulty, items and ending', J(r.plans.map((p) => p.difficulty)) === J(['easy', 'easy', 'easy', 'normal', 'normal']) && J(r.plans.map((p) => p.items)) === J([null, null, ['turbo'], null, ['fuego', 'turbo']]) && r.plans.every((p) => p.venue === 'rio' && p.duration === 90 && p.ending === 'pens' && !p.replay));
     ok(name + ': attempt ids are all different', new Set(r.plans.map((p) => p.attempt)).size === 5);
     ok(name + ': the chapter badge, once', v.badges.length === 1 && v.badges[0].id === 'rio' && r.outs[4].cleared && r.outs[4].rewards.some((q) => q.name === v.badges[0].name));
-    ok(name + ': no pack is left waiting', v.packs === 0 && v.pack === null);
+    // The story's own, one for every third win and the champion's.
+    const kinds = v.packList.map((q) => q.kind).sort().join(' ');
+    const won = wins.filter(Boolean).length + 1;
+    const want = ['boss', 'champion', 'training'].concat(wins[1] ? ['poach'] : [], wins[3] ? ['rivalry'] : [], Array(Math.floor(won / 3)).fill('victory'));
+    ok(name + ': the packs the run earned are waiting, none of them a must', kinds === want.sort().join(' ') && !v.pack.must, [kinds, want]);
   }
   const a = view(upTo(1, { won: [false] }).c).rival.line;
   const b = view(upTo(1, { won: [true] }).c).rival.line;
@@ -225,19 +257,24 @@ part('pack', () => {
     c.start('barcelona');
     const p = c.begin();
     c.finish(res(p, seed % 2 === 0));
+    const themes = c.view().pack.themes;
+    c.theme(c.view().pack.id, themes[seed % 3].id);
     const offer = c.view().pack.offer.map((q) => q.id);
     if (offer.length !== 3 || new Set(offer).size !== 3) fine = false;
     for (const id of offer) count[id] = (count[id] || 0) + 1;
   }
   const taken = ['tarzan', 'becks', 'bala', 'rainha'];
-  const eligible = FS.STARS.filter((s) => s.pos !== 'gk' && !taken.includes(s.id)).map((s) => s.id);
-  const each = (N * 3) / eligible.length;
+  const eligible = FS.STARS.filter((s) => !taken.includes(s.id) && s.id !== 'loco' && s.id !== 'dibu').map((s) => s.id);
   ok('the offer is three different stars', fine);
-  ok('each eligible star about equally likely, never one in a crew', J(Object.keys(count).sort()) === J(eligible.slice().sort()) && eligible.every((id) => Math.abs(count[id] - each) < each * 0.17), count);
+  ok('every free star turns up, never one in a crew', J(Object.keys(count).sort()) === J(eligible.slice().sort()), count);
 
   const { c, st } = upTo(1);
-  const pack = view(c).pack;
+  const themed = view(c).pack;
+  ok('three themes first, and no cards yet', themed.offer === null && themed.themes.length === 3 && c.choose('zizou') === null && !c.theme(themed.id, 'nope') && !c.theme('nope', themed.themes[0].id));
+  ok('the themes survive a reload', J(reload(st, 9).view().pack.themes) === J(themed.themes));
+  const pack = opened(c);
   const offer = J(pack.offer);
+  ok('the theme is picked once', !c.theme(pack.id, themed.themes[1].id) && J(view(c).pack.offer) === offer);
   ok('a must pack is the next thing', c.view().stage === 'pack' && pack.must && pack.name === 'SCOUT PACK' && c.view().packs === 1);
   ok('a refresh before the choice cannot reroll', [2, 3, 4].every((seed) => J(reload(st, seed).view().pack.offer) === offer));
   const writes = st.writes;
@@ -406,16 +443,16 @@ part('captain', () => {
 // ------------------------------------------------------------- a short star list
 part('short list', () => {
   const stars = FS.STARS.slice();
-  const crews = ['tarzan', 'becks', 'bala', 'rainha'];
+  const crews = ['tarzan', 'becks', 'bala', 'rainha', 'loco', 'dibu'];
   for (const extra of [2, 1, 0]) {
     const spare = stars.filter((s) => s.pos !== 'gk' && !crews.includes(s.id)).slice(0, extra);
-    FS.STARS.splice(0, FS.STARS.length, ...stars.filter((s) => s.pos === 'gk' || crews.includes(s.id) || spare.includes(s)));
+    FS.STARS.splice(0, FS.STARS.length, ...stars.filter((s) => crews.includes(s.id) || spare.includes(s)));
     const st = box();
     const c = make(st);
     c.start('argentina');
     play(c, true);
-    const pack = c.view().pack;
-    let fine = extra ? pack.offer.length === extra : pack === null && c.view().stage === 'match';
+    const pack = opened(c);
+    let fine = extra ? pack.offer.length === extra : pack === null && c.view().stage === 'match' && c.view().team.gk.xp === 60;
     if (extra) {
       const got = choose(c);
       fine = fine && !!got && (extra > 1 ? !!got.rival && !!got.replaced : got.rival === null && got.replaced === null);
@@ -493,7 +530,8 @@ part('chapters', () => {
     const out = finish(c, res(p, true));
     v = view(c);
     ok('rewards: XP, a star, the badge', out.cleared && v.team.bench.some((q) => q.id === 'pulga') && v.badges.some((b) => b.id === 'test') && out.gains[0].parts.some((q) => q.text === 'Reward' && q.n === 7) && v.team.gk.xp === xp + out.gains[0].gained);
-    ok('a pack of a later kind is not given, and its key is left out', v.packs === 0 && !JSON.parse(st.text).claimed.includes('test:one:win:2'));
+    const claimed = JSON.parse(st.text).claimed;
+    ok('a reward’s pack and the champion’s wait in the hub', claimed.includes('test:one:win:2') && claimed.includes('test:chapter:champion:0') && v.packList.filter((q) => q.kind === 'champion').length === 2 && out.rewards.some((q) => q.name === 'CHAMPION PACK' || /CHAMPION/i.test(q.name)), [claimed, v.packList]);
     ok('back to Rio and on again', c.travel('rio') && view(c).stage === 'cleared' && c.travel('test') && c.travel('own'));
     v = view(c);
     ok('a chapter that runs itself: nothing to play from the hub', v.chapter.id === 'own' && v.fixtures.length === 0 && c.begin() === null && c.own.view('own').wins === 0);
@@ -507,7 +545,7 @@ part('chapters', () => {
     ok('a second finish is nothing', c.own.finish(res(q, true), {}) === null);
     const r = c.own.begin('own');
     const again = c.own.finish(res(r, true), {});
-    ok('a grant is given once per key', again.rewards.length === 0 && c.view().badges.filter((b) => b.id === 'cup').length === 1 && c.view().chapter.cleared && view(c).stage === 'cleared');
+    ok('a grant is given once per key', again.rewards.every((q) => / PACK$/.test(q.name)) && c.view().badges.filter((b) => b.id === 'cup').length === 1 && c.view().chapter.cleared && view(c).stage === 'cleared');
     const theirs = JSON.parse(st.text).rival.out;
     ok('act: signs, the rival takes the best passed over', c.own.act('own', { a: 'sign', id: 'zizou' }) && view(c).team.bench.some((k) => k.id === 'zizou') && JSON.parse(st.text).rival.out.includes('kyky') && !theirs.includes('kyky') && c.own.act('own', { a: 'what' }) === false);
     const d = reload(st);
@@ -570,7 +608,7 @@ part('bad saves', () => {
             if (c.exists() || c.view() !== null || c.begin() !== null || st.text !== bent) wrong.push([at.join('.'), 'broken but used']);
           } else {
             let v = c.view();
-            if (v.stage === 'pack' && c.choose(v.pack.offer[0].id)) v = c.view();
+            if (v.stage === 'pack' && choose(c)) v = c.view();
             if (v.stage === 'captain' && c.captain(null)) v = c.view();
             v.training.forEach((key) => c.choice(key));
             c.profile('captain');
@@ -634,7 +672,7 @@ part('storage', () => {
   ok('storage that throws on read only does not break loading', c.load() === 'none' && c.start('barcelona') && c.load() === 'ok' && c.saved);
   const d = C.create();
   d.start('brazil');
-  ok('the default storage is localStorage, under its own key, and it is the live one', J(Object.keys(mem)) === J([KEY]) && KEY === 'fightsoccer.career.v2' && C.live === d && C.newest() === mem[KEY]);
+  ok('the default storage is localStorage, under its own key, and it is the live one', J(Object.keys(mem).sort()) === J([KEY, FS.Collection.KEY]) && KEY === 'fightsoccer.career.v2' && C.live === d && C.newest() === mem[KEY]);
   w.breakStore = true;
   play(d, true);
   ok('newest() is what is in memory when it would not store', C.newest() !== mem[KEY] && JSON.parse(C.newest()).meetings.length === 1);
