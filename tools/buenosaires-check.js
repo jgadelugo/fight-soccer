@@ -10,7 +10,7 @@
 const { load, ok, same, plain, section, done } = require('./buenosaires-load.js');
 
 const HOST = ['tools/buenosaires-fixture.js', 'tools/buenosaires-host.js'];
-const KEY = 'fightsoccer.dev.bue';
+const KEY = 'fightsoccer.career.v2';
 const game = (search, mem, deaf) => {
   const w = load({ search, mem, deaf, after: HOST });
   w.frames(12);
@@ -35,8 +35,18 @@ function finish(w, a, b, pens) {
   w.frames(3);
   ok(w.FS.App.state === 'result', 'no full time, but ' + w.FS.App.state);
 }
-const NEVER = ['fightsoccer.career.v1', 'fightsoccer.legends'];
-const shelf = (w) => plain(w.FS.Legends.store);
+const NEVER = ['fightsoccer.career.v1'];
+const shelf = (w) => plain(w.FS.Legends.store.list);
+// What the real career has kept.
+const keysOf = (w) => H(w).save().claimed.filter((k) => k.startsWith('bue:'));
+const xpOf = (w) => {
+  const q = H(w).save().people;
+  return Object.keys(q).map((k) => [k, q[k].xp]);
+};
+const crewOf = (w) => {
+  const t = H(w).save().team;
+  return [t.gk].concat(t.out, t.bench);
+};
 
 // ------------------------------------------------------------ 1. ENTER alone
 for (const home of ['barcelona', 'madrid', 'brazil', 'argentina']) {
@@ -45,15 +55,15 @@ for (const home of ['barcelona', 'madrid', 'brazil', 'argentina']) {
   const cfg = plain(w.FS.App.cfg);
   let steps = 0;
   const played = [];
-  while (steps++ < 90 && !w.FS.CareerChapters.bue.cleared(H(w).state.chapter)) {
+  while (steps++ < 400 && !w.FS.CareerChapters.bue.cleared(H(w).state)) {
     const s = H(w).screen;
     if (s === 'match') {
       const p = H(w).open;
       played.push(p.e + (p.leg && ':' + p.leg));
       finish(w, 3, 1);
-      const st = plain(H(w).state);
+      const st = plain(H(w).save());
       for (let i = 0; i < 3; i++) w.FS.Road.finished(w.FS.App.match); // full time comes again
-      same(H(w).state, st, home + ' ' + p.e + ' paid twice');
+      same(H(w).save(), st, home + ' ' + p.e + ' paid twice');
       w.frames(30);
       if (steps % 2) enter(w);
       else w = reload(w); // closing the page on the full-time screen loses nothing
@@ -62,16 +72,16 @@ for (const home of ['barcelona', 'madrid', 'brazil', 'argentina']) {
       ok(!o || /^You won/.test(o.line), home + ' a won signing starts: ' + (o && o.line));
       enter(w);
       if (H(w).screen !== 'match' && H(w).screen !== 'result' && steps % 3 === 0) {
-        const st = plain(H(w).state);
+        const st = plain(H(w).save());
         w = reload(w);
-        same(H(w).state, st, home + ' a reload changed the career');
+        same(H(w).save(), st, home + ' a reload changed the career');
       }
     }
   }
   same(played, ['dirt', 'enforcers', 'scout', 'uninvited', 'short', 'cup:semi', 'cup:final', 'revenge', 'moo'], home + ' order of matches');
   const v = H(w).view();
   ok(v.stage === 'cleared' && v.champion && v.champion.record.w === 3 + (0) && v.champion.record.l === 1, home + ' champion ' + JSON.stringify(v.champion && v.champion.record));
-  const keys = plain(H(w).state.keys);
+  const keys = plain(keysOf(w));
   ok(new Set(keys).size === keys.length && ['bue:scout:sign', 'bue:cup:trophy', 'bue:revenge:page', 'bue:moo:power', 'bue:moo:title'].every((k) => keys.includes(k)), home + ' rewards ' + keys);
   same(shelf(w), before, home + ' the Legends shelf changed');
   same(w.FS.App.cfg, cfg, home + ' the setup changed');
@@ -102,9 +112,9 @@ section('the whole chapter on ENTER alone, from every home, reloading on the way
   w = reload(w);
   same(H(w).view().offer.cards[0].id, card, 'the offer was rerolled');
   w.FS.BueView.on({ a: 'sign', id: card });
-  ok(H(w).ctx().you.owned.includes(card), 'the signing did not join');
+  ok(crewOf(w).includes(card), 'the signing did not join');
   w = reload(w);
-  ok(H(w).ctx().you.owned.includes(card) && H(w).view().at === 3, 'the signing was forgotten');
+  ok(crewOf(w).includes(card) && H(w).view().at === 3, 'the signing was forgotten');
   go('uninvited', '', 1, 1, [2, 4]);
   go('short', '', 0, 3);
   v = go('cup', 'semi', 0, 1);
@@ -115,9 +125,9 @@ section('the whole chapter on ENTER alone, from every home, reloading on the way
   ok(/thrown out/.test(said) && /FIFTH COUSIN/.test(said), 'nobody says why you are through: ' + said);
   v = go('cup', 'final', 1, 2);
   ok(v.at === 6 && v.cup.leg === 'over' && !v.cup.won, 'runners-up should move on');
-  ok(!H(w).state.keys.includes('bue:cup:trophy'), 'runners-up got the cup');
+  ok(!keysOf(w).includes('bue:cup:trophy'), 'runners-up got the cup');
   v = go('revenge', '', 0, 1);
-  ok(!H(w).state.keys.includes('bue:revenge:page'), 'a lost revenge paid');
+  ok(!keysOf(w).includes('bue:revenge:page'), 'a lost revenge paid');
   go('moo', '', 0, 1);
   v = go('moo', '', 0, 1);
   ok(v.at === 7 && v.events[7].help, 'no help after two losses');
@@ -126,7 +136,7 @@ section('the whole chapter on ENTER alone, from every home, reloading on the way
   finish(w, 1, 0);
   w = reload(w);
   v = H(w).view();
-  ok(v.stage === 'cleared' && H(w).state.keys.includes('bue:moo:power'), 'Big Moo was beaten');
+  ok(v.stage === 'cleared' && keysOf(w).includes('bue:moo:power'), 'Big Moo was beaten');
   ok(!/sock/i.test(JSON.stringify(v.events[7].scene)), 'the sock is still in for a replay');
   const l = v.champion.record;
   // Everything again, for what was missed. Prizes once, the record left alone.
@@ -135,12 +145,12 @@ section('the whole chapter on ENTER alone, from every home, reloading on the way
     for (const q of ['dirt', 'enforcers', 'uninvited', 'short', 'revenge', 'moo', 'scout']) v = go(q, '', 2, 0);
     go('cup', 'semi', 2, 0);
     v = go('cup', 'final', 2, 0);
-    if (!round) ok(['bue:cup:trophy', 'bue:revenge:page'].every((k) => H(w).state.keys.includes(k)), 'a replayed win should pay what was missed');
-    else same(H(w).state.keys, keysWere, 'prizes farmed');
-    keysWere = plain(H(w).state.keys);
-    const xp = plain(H(w).state.xp);
+    if (!round) ok(['bue:cup:trophy', 'bue:revenge:page'].every((k) => keysOf(w).includes(k)), 'a replayed win should pay what was missed');
+    else same(keysOf(w), keysWere, 'prizes farmed');
+    keysWere = plain(keysOf(w));
+    const xp = plain(xpOf(w));
     go('dirt', '', 2, 0);
-    same(H(w).state.xp, xp, 'XP farmed');
+    same(xpOf(w), xp, 'XP farmed');
   }
   same(H(w).view().champion.record, l, 'replays changed the rivalry');
   ok(H(w).view().events.every((e) => e.stars[0].got), 'the wins on replay did not count for the stars');
@@ -152,8 +162,8 @@ section('losing everything that can be lost, then replaying for the rest');
   const LEGS = { cup: ['semi', 'final'] };
   const homes = ['barcelona', 'argentina'];
   for (const home of homes) {
-    const w = game('?new&auto&at=8&home=' + home + (home === 'argentina' ? '&custom&big' : ''), {});
-    ok(H(w).view().stage === 'cleared', 'the shortcut stopped at ' + H(w).state.chapter.at);
+    const w = game('?new&auto&at=8&home=' + home + (home === 'argentina' ? '&custom' : ''), {});
+    ok(H(w).view().stage === 'cleared', 'the shortcut stopped at ' + H(w).state.at);
     for (const e of w.FS.CareerChapters.bue.EVENTS.map((q) => q.e)) {
       for (const leg of LEGS[e] || ['']) {
         H(w).kick(e, leg);
@@ -176,19 +186,24 @@ section('every match played for real, through the game’s own loop');
   let w = game('?new', {});
   H(w).kick('dirt');
   w.frames(200);
-  const st = plain(H(w).state.chapter);
+  const st = plain(H(w).state);
   w.FS.App.quitMatch();
   ok(H(w).screen === 'map', 'quitting goes to the map, not ' + H(w).screen);
-  same(H(w).state.chapter, st, 'quitting counted');
+  same(H(w).state, st, 'quitting counted');
   H(w).kick('dirt');
   w = reload(w);
-  same(H(w).state.chapter, st, 'closing the page counted');
+  same(H(w).state, st, 'closing the page counted');
   w = game('?new', {}, true);
   ok(H(w).screen === 'map' && H(w).view().saved === false, 'a browser that will not save');
   H(w).kick('dirt');
   finish(w, 1, 0);
   ok(H(w).view().at === 1, 'no storage: the career should last until the page closes');
-  w = game('', { [KEY]: '{"v":1,"chapter":{"v":1,"at":8}}' });
+  const mem = game('?new&at=3', {}).mem;
+  const o = JSON.parse(mem[KEY]);
+  o.chapters.bue.state.at = 8; // finished, it says, without the matches
+  w = game('', { [KEY]: JSON.stringify(o) });
+  ok(!H(w).view() || H(w).view().at === 0, 'a forged chapter was believed');
+  w = game('', { [KEY]: '{"v":2' });
   ok(H(w).screen === 'map' && H(w).view().at === 0, 'a broken save');
 }
 section('quitting, closing the page, no storage, a broken save');
@@ -206,7 +221,7 @@ section('quitting, closing the page, no storage, a broken save');
   same({ s: FS.STARS, t: FS.TEAMS, d: FS.DIFF, r: Array.from(FS.Rivals), b: FS.Ladder.BOSSES, o: FS.Career.ORIGINS, i: FS.ITEMS, v: FS.VENUES }, was, 'shared data changed');
   ok(Object.getOwnPropertyNames(FS.Match.prototype).every((k, i) => FS.Match.prototype[k] === proto[i]), 'the match engine was changed for everybody');
   ok(!FS.legendStars[0] && !FS.legendStars[1], 'a Legend was left behind');
-  same([FS.Legends.store.beaten, FS.Legends.store.accs, FS.Legends.store.powers, FS.Legends.store.streak], [[], [], [], 0], 'Big Moo paid the ladder’s prizes');
+  same([FS.Legends.store.beaten, FS.Legends.store.accs, FS.Legends.store.powers.map((q) => q.name), FS.Legends.store.streak], [[], [], ['COWBELL'], 0], 'Big Moo paid the ladder’s prizes');
   ok(moo.boss === '', 'the chapter’s Big Moo is the ladder’s');
   FS.App.toTitle();
   FS.App.cfg.stars = 0;

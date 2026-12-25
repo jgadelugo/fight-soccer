@@ -9,7 +9,7 @@
   const L = FS.Legends;
 
   // ---------------------------------------------------------------- the events
-  const event = (e, title, icon, who, kind, o) => Object.assign({ e, title, icon, who, kind, difficulty: 'easy', duration: 90, items: null, rules: {}, fight: '', twist: '', reward: '' }, o);
+  const event = (e, title, icon, who, kind, o) => Object.assign({ e, title, icon, who, kind, difficulty: 'easy', duration: 90, items: null, rules: {}, fight: null, twist: '', reward: '' }, o);
   const star = (id, text) => ({ id, text });
   const EVENTS = [
     event('dirt', 'WELCOME TO THE DIRT', '🌪️', 'nina', 'local', {
@@ -238,13 +238,13 @@
     if (who === 'rival') {
       const O = ctx.rivalOrigin;
       const t = legal(ctx, ctx.rival.gk, ctx.rival.out);
-      return { who, name: O.name, short: O.short, full: O.crew, kit: kit(O.kit), captain: L.clean(ctx.rival.captain), gk: t.gk, out: t.out, boost: Object.assign({}, ctx.rival.boost) };
+      return { who, name: O.name, short: O.short, full: O.crew, kit: kit(O.kit), captain: L.clean(ctx.rival.captain), gk: t.gk, out: t.out };
     }
     const p = FS.BueCast.PEOPLE[who];
     const want = i === SCOUT ? targetOf(s, ctx) : null;
     const asked = FS.BueCast.squad(who, { you: ctx.you, rival: ctx.rival, want: want || undefined });
     const t = legal(ctx, asked.gk, want ? [want].concat(asked.out.filter((id) => id !== want)) : asked.out);
-    return { who, name: p.n, short: p.short, full: p.crew, kit: kit(p.kit), captain: L.clean(FS.BueCast.legend(who)), gk: t.gk, out: t.out, boost: {}, want };
+    return { who, name: p.n, short: p.short, full: p.crew, kit: kit(p.kit), captain: L.clean(FS.BueCast.legend(who)), gk: t.gk, out: t.out, want };
   }
 
   // ---------------------------------------------------------------- cards
@@ -395,14 +395,15 @@
     const other = opponent(s, ctx, i, leg);
     const me = ctx.origin;
     const out = {
-      v: 1, attempt, fixture: i + 1, kind: q.kind, replay, venue: 'bue',
+      v: 2, attempt, chapter: 'bue', fixture: q.e + (leg && '-' + leg), n: i + 1, title: q.title, kind: q.kind, replay, venue: 'bue',
       // A sock in the bell: after two losses he is not so fierce.
       difficulty: i === MOO && !replay && s.mooLost >= HELP_AFTER ? 'easy' : f.difficulty,
-      duration: q.duration, items: f.items && f.items.slice(), ending: 'pens', chapter: 'bue', e: q.e, leg, foe: other.who, fight: q.fight,
+      duration: q.duration, items: f.items && f.items.slice(), ending: 'pens', fight: q.fight, start: null, // what is special about the start is put on by dress
+      e: q.e, leg, foe: other.who,
       rules: JSON.parse(JSON.stringify(q.rules)),
       sides: [
-        { name: me.name, short: me.short, full: me.crew, kit: kit(me.kit), captain: L.clean(ctx.you.captain), gk: ctx.you.gk, out: ctx.you.out.slice(), boost: Object.assign({}, ctx.you.boost) },
-        { name: other.name, short: other.short, full: other.full, kit: other.kit, captain: other.captain, gk: other.gk, out: other.out, boost: other.boost },
+        { name: me.name, short: me.short, full: me.crew, kit: kit(me.kit), captain: L.clean(ctx.you.captain), gk: ctx.you.gk, out: ctx.you.out.slice() },
+        { name: other.name, short: other.short, full: other.full, kit: other.kit, captain: other.captain, gk: other.gk, out: other.out },
       ],
     };
     if (i === SCOUT) out.target = other.want;
@@ -412,7 +413,6 @@
   }
 
   function dress(m, p) {
-    if (p.fight) m.fightStyle = p.fight;
     // Watching first, so the watcher sees what the rules do.
     if (FS.BueTrack) FS.BueTrack.watch(m, p);
     if (FS.BueRules) FS.BueRules.apply(m, p);

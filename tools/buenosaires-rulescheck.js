@@ -152,7 +152,7 @@ for (const home of fx.HOMES) {
       ok(!!v.champion === (i === 8), 'champion only when cleared');
       if (i === 8) break;
       const p = C.plan(c.s, c.ctx, 'p');
-      same([p.fixture, p.venue, p.ending, p.chapter, p.e, p.replay], [i + 1, 'bue', 'pens', 'bue', C.EVENTS[i].e, false], home + ' plan');
+      same([p.v, p.n, p.title, p.fixture, p.start, p.venue, p.ending, p.chapter, p.e, p.replay], [2, i + 1, C.EVENTS[i].title, C.EVENTS[i].e + (C.EVENTS[i].e === 'cup' ? '-semi' : ''), null, 'bue', 'pens', 'bue', C.EVENTS[i].e, false], home + ' plan');
       const agreed = fx.plan(p.e, { ctx: c.ctx });
       same([p.kind, p.difficulty, p.duration, p.items, p.rules, p.fight, p.foe], [agreed.kind, agreed.difficulty, agreed.duration, agreed.items, agreed.rules, agreed.fight, agreed.foe], home + ' ' + p.e + ' as agreed');
       starts(p, home + ' ' + p.e);
@@ -176,7 +176,8 @@ for (const home of fx.HOMES) {
   c.ctx.unknown = { anything: 1 };
   c.ctx.meetings.push({ chapter: 'bue', n: 4, won: false, score: [0, 9], pens: null });
   let p = C.plan(c.s, c.ctx, 'u');
-  same([p.sides[1].up, p.sides[0].up, p.sides[0].boost], [up, undefined, c.ctx.you.boost], 'training in the plan');
+  same([p.sides[1].up, p.sides[0].up], [up, undefined], 'training in the plan');
+  ok(!p.sides.some((q) => 'boost' in q), 'boost went with version 1');
   ok(p.sides[1].up !== up, 'a copy of it');
   starts(p, 'with training');
   ok(C.view(c.s, c.ctx).rival.record.l === 1, 'the chapter keeps its own meetings');
@@ -185,7 +186,7 @@ for (const home of fx.HOMES) {
   delete c.ctx.rival.up;
   delete c.ctx.signing;
   p = C.plan(c.s, c.ctx, 'v');
-  same([p.sides[0].boost, p.sides[1].boost, p.sides[1].up], [{}, {}, undefined], 'no boost, no up');
+  same([p.sides[0].up, p.sides[1].up], [undefined, undefined], 'no up');
   starts(p, 'without boost');
   ok(!!C.view(c.s, c.ctx), 'and it shows');
 }

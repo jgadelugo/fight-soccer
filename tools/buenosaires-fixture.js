@@ -91,13 +91,13 @@
     const items = { enforcers: ['fist', 'shield', 'turbo'], moo: ['turbo', 'shield', 'banana'] }[e] || (leg === 'final' ? ['turbo', 'gol', 'banana'] : null);
     const O = c.rivalOrigin;
     return {
-      v: 1, attempt: o.attempt || 'b' + n, fixture: n, kind: E[n - 1][4], replay: false, venue: 'bue', difficulty: ['uninvited', 'revenge', 'moo'].includes(e) || leg === 'final' ? 'normal' : 'easy', duration: e === 'revenge' ? 120 : 90,
-      items, ending: 'pens', chapter: 'bue', e, leg, foe: who, fight: e === 'moo' ? 'moves' : '', rules: Object.assign({}, RULES[e]),
+      v: 2, attempt: o.attempt || 'b' + n, chapter: 'bue', fixture: e + (leg && '-' + leg), n, title: E[n - 1][1], kind: E[n - 1][4], replay: false, venue: 'bue', difficulty: ['uninvited', 'revenge', 'moo'].includes(e) || leg === 'final' ? 'normal' : 'easy', duration: e === 'revenge' ? 120 : 90,
+      items, ending: 'pens', start: null, e, leg, foe: who, fight: e === 'moo' ? 'moves' : null, rules: Object.assign({}, RULES[e]),
       sides: [
-        { name: c.origin.name, short: c.origin.short, full: c.origin.crew, kit: c.origin.kit, captain: c.you.captain, gk: c.you.gk, out: c.you.out.slice(), boost: Object.assign({}, c.you.boost) },
+        { name: c.origin.name, short: c.origin.short, full: c.origin.crew, kit: c.origin.kit, captain: c.you.captain, gk: c.you.gk, out: c.you.out.slice() },
         who === 'rival'
-          ? { name: O.name, short: O.short, full: O.crew, kit: O.kit, captain: l, gk: c.rival.gk, out: c.rival.out.slice(), boost: Object.assign({}, c.rival.boost) }
-          : { name: l.n, short: who.slice(0, 3).toUpperCase(), full: l.n + '’s crew', kit: kitOf(who), captain: l, gk: SQUAD[who][0], out: SQUAD[who].slice(1), boost: {} },
+          ? { name: O.name, short: O.short, full: O.crew, kit: O.kit, captain: l, gk: c.rival.gk, out: c.rival.out.slice() }
+          : { name: l.n, short: who.slice(0, 3).toUpperCase(), full: l.n + '’s crew', kit: kitOf(who), captain: l, gk: SQUAD[who][0], out: SQUAD[who].slice(1) },
       ],
     };
   }

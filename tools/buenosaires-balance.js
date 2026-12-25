@@ -16,14 +16,13 @@ function makePlan(FS, fx, e, o) {
     const who = C.PEOPLE[p.foe];
     const want = e === 'scout' ? C.free(c)[0] : '';
     const q = C.squad(p.foe, { you: c.you, rival: c.rival, want });
-    p.sides[1] = { name: who.n, short: who.short, full: who.crew, kit: Object.assign({}, who.kit), captain: C.legend(p.foe), gk: q.gk, out: q.out, boost: {} };
+    p.sides[1] = { name: who.n, short: who.short, full: who.crew, kit: Object.assign({}, who.kit), captain: C.legend(p.foe), gk: q.gk, out: q.out };
   }
   if (o.help) p.difficulty = 'easy';
   return p;
 }
 function start(FS, plan) {
-  const fight = plan.fight ? FS.UI.FIGHTS.findIndex((f) => f.style === plan.fight) : 0;
-  const m = FS.CareerMatch.start(plan, { fight, replay: false });
+  const m = FS.CareerMatch.start(plan, { fight: 0, replay: false });
   if (m) FS.BueRules.apply(m, plan);
   return m;
 }
