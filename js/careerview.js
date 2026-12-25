@@ -705,33 +705,50 @@
     const more = got.length > 2 ? '  +' + (got.length - 2) + ' more' : '';
     const earned = got.length ? got.slice(0, 2).join('    ') + more : '';
     const potm = o.potm ? '★ PLAYER OF THE MATCH: ' + o.potm.name.toUpperCase() + (o.potm.you ? '' : ' (THEIRS)') : '';
+    // They signed somebody of their own while you played.
+    const theirs = feud && feud.theirs ? 'YOUR RIVAL SIGNED ' + feud.theirs.n.toUpperCase() + '!' : '';
     if (hunt) {
       // What the match was played for comes first.
       const news = hunt.signed ? '✍ ' + hunt.star.n.toUpperCase() + ' SIGNS FOR YOU!' : (hunt.met ? '✓ ' : '✗ ') + hunt.text;
       say(ctx, news, 640, 567, 26, hunt.signed || hunt.met ? GREEN : PINK, 748);
-      say(ctx, hunt.signed ? hunt.text : earned || potm, 640, 592, MIN, SOFT, 748, { font: SANS });
+      say(ctx, theirs || (hunt.signed ? hunt.text : earned || potm), 640, 592, MIN, theirs ? PINK : SOFT, 748, { font: SANS });
       return;
     }
     say(ctx, earned || (o.replay ? 'A replay is for fun: no XP.' : o.won ? 'Nothing extra this time.' : 'Even losing counts: everybody learned something.'), 640, 568, 22, got.length ? GREEN : SOFT, 748, { font: SANS });
     // What the two of you will remember goes before who played best.
     const tags = feud ? feud.tags.slice(0, 3).map((q) => q.icon + ' ' + q.text).join('    ') : '';
-    if (tags) say(ctx, tags, 640, 592, 22, '#ffa23a', 748);
+    if (theirs) say(ctx, theirs, 640, 592, 22, PINK, 748);
+    else if (tags) say(ctx, tags, 640, 592, 22, '#ffa23a', 748);
     else if (potm) say(ctx, potm, 640, 592, 22, o.potm.you ? YELLOW : PINK, 748);
   };
 
   // ---------------------------------------------------------------- captain
   const shelfBox = (i) => [356 + (i % 3) * 304, 168 + Math.floor(i / 3) * 222, 292, 210];
+  // Legends won in chapters come first on the shelf, then the player's own six.
+  const wonCount = () => ((S.vm.captain && S.vm.captain.offers) || []).length;
+  const shelfPages = () => Math.max(1, Math.ceil((S.extra.shelf || []).length / 6));
+  const shelfPage = () => S.page % shelfPages();
+  function shelfTile(ctx, c, it, hot, won) {
+    C.tile(ctx, c, it.x, it.y, it.w, it.h, { kit: mine(), hot, t: S.t });
+    if (!won) return;
+    box(ctx, it.x + it.w - 74, it.y + 48, 66, 32, YELLOW, '#111111', 2, 8);
+    say(ctx, 'WON', it.x + it.w - 41, it.y + 65, MIN, '#111111', 60);
+  }
   function captainItems() {
     const now = S.vm.team.captain;
     const shelf = S.extra.shelf || [];
     const act = (how, i) => () => send(i === undefined ? { a: 'captain', how } : { a: 'captain', how, i });
     const out = [backItem()];
-    shelf.slice(0, 6).forEach((c, i) => {
-      const b = shelfBox(i);
-      out.push(item('shelf:' + i, b[0], b[1], b[2], b[3], c.n, act('shelf', i), { first: i === 0, draw: (ctx, it, hot) => C.tile(ctx, c, it.x, it.y, it.w, it.h, { kit: mine(), hot, t: S.t }) }));
+    const from = shelfPage() * 6;
+    shelf.slice(from, from + 6).forEach((c, k) => {
+      const b = shelfBox(k);
+      const i = from + k; // the place in the whole list
+      out.push(item('shelf:' + i, b[0], b[1], b[2], b[3], c.n, act('shelf', i), { first: k === 0, draw: (ctx, it, hot) => shelfTile(ctx, c, it, hot, i < wonCount()) }));
     });
+    const n = shelfPages();
+    if (n > 1) out.push(item('more', 1034, 628, 230, 80, 'MORE ' + (shelfPage() + 1) + '/' + n + ' ▶', () => ((S.page = (shelfPage() + 1) % n), moved('more', 'menu'))));
     out.push(item('stay', 16, 628, 324, 80, 'KEEP ' + now.n.toUpperCase(), act('stay'), { size: 30, fill: '#1f7a4c' }));
-    out.push(main('create', 356, 628, 908, 80, '✚ MAKE A NEW LEGEND', act('create'), { first: !shelf.length }));
+    out.push(main('create', 356, 628, n > 1 ? 662 : 908, 80, '✚ MAKE A NEW LEGEND', act('create'), { first: !shelf.length }));
     return out;
   }
   function captainBg(ctx) {
@@ -739,17 +756,17 @@
     const shelf = S.extra.shelf || [];
     backdrop(ctx);
     title(ctx, 'PICK YOUR CAPTAIN', 700);
-    say(ctx, 'XP stays with the armband: level ' + now.level, 1264, 44, 26, '#ffffff', 440, { align: 'right', font: SANS });
+    say(ctx, 'Your new captain keeps level ' + now.level, 1264, 44, 26, '#ffffff', 440, { align: 'right', font: SANS });
     say(ctx, 'CAPTAIN NOW', 178, 126, 26, GREEN, 300);
     C.front(ctx, now, 16, 148, 324, 462, { kit: mine(), edge: GREEN, stats: true, t: S.t });
-    say(ctx, shelf.length >= 6 ? 'SHELF FULL: PICK ONE, OR STAY' : 'YOUR SHELF', 810, 126, 26, SOFT, 880);
+    say(ctx, shelf.length - wonCount() >= 6 ? 'SHELF FULL: PICK ONE, OR STAY' : wonCount() ? 'WON ON THE ROAD, AND YOUR SHELF' : 'YOUR SHELF', 810, 126, 26, SOFT, 880);
     if (!shelf.length) {
       panel(ctx, 356, 168, 908, 432);
       say(ctx, '?', 810, 300, 110, SOFT, 200, { italic: true });
       wrap(ctx, 'No Legends on your shelf yet. Make one, or stay with ' + now.n + '.', 810, 430, 30, '#ffffff', 640, 3);
       return;
     }
-    for (let i = shelf.length; i < 6; i++) {
+    for (let i = shelf.length; i < 6 && shelfPages() === 1; i++) {
       const b = shelfBox(i);
       box(ctx, b[0], b[1], b[2], b[3], 'rgba(255,255,255,0.04)', 'rgba(255,255,255,0.16)', 2);
       say(ctx, 'EMPTY', b[0] + b[2] / 2, b[1] + b[3] / 2, 22, 'rgba(255,255,255,0.4)', 200);

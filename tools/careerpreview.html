@@ -37,6 +37,12 @@
     'news:theirs': (fx) => ['news', fx.vm('long'), { signing: { you: null, rival: fx.card('kyky'), replaced: null } }],
     'lineup:freshlong': (fx) => ['lineup', fx.vm('long'), { fresh: 'migue' }],
     'result:derby': (fx) => ['result', null, fx.outcome('derby')],
+    'result:theirs': (fx) => {
+      const o = fx.outcome('derby');
+      o.rivalry.signed = null;
+      o.rivalry.theirs = fx.card('kyky');
+      return ['result', null, o];
+    },
     'result:challenge': (fx) => ['result', null, fx.outcome('challenge')],
     'hub:new': (fx) => ['hub', fx.vm('new')],
     'hub:pack': (fx) => ['hub', fx.vm('pack')],
@@ -95,6 +101,11 @@
     'train:mastery': (fx) => trainCase(fx, 'mastery', []),
     'train:six': (fx) => trainCase(fx, 'six', []),
     'captain': (fx) => ['captain', fx.vm('captain'), { shelf: fx.shelf() }],
+    'captain:won': (fx) => {
+      const v = fx.vm('captain');
+      v.captain.offers = fx.offers();
+      return ['captain', v, { shelf: fx.offers().concat(fx.shelf()) }];
+    },
     'captain:empty': (fx) => ['captain', fx.vm('captain'), { shelf: [] }],
     'summary': (fx) => ['summary', fx.vm('cleared')],
     'result:lost': (fx) => ['result', null, fx.outcome('lost')],

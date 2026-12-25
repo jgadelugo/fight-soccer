@@ -217,7 +217,7 @@
       return;
     }
     title(ctx, S.pair >= 0 ? 'WHICH SIDE ARE YOU ON?' : 'PICK YOUR RIVALRY', 1060);
-    const warn = S.extra.broken ? 'Your saved career could not be read. A new one replaces it.' : S.extra.replace ? GOES + ' ' + STAYS : S.pair >= 0 ? 'The other one becomes your rival. For good.' : 'Seven old grudges, or start your own.';
+    const warn = S.extra.broken ? 'Your saved career could not be read. A new one replaces it.' : S.extra.replace ? GOES + ' ' + STAYS : S.pair >= 0 ? 'The other one becomes your rival. For good.' : 'Pick one of seven, or make your own.';
     say(ctx, warn, 640, 674, 26, S.extra.broken || S.extra.replace ? PINK : SOFT, 1220, { font: SANS });
   }
   function originConfirm(ctx) {
@@ -448,9 +448,9 @@
     say(ctx, 'BEST WIN', 202, 584, MIN, GREEN, 340);
     say(ctx, worstOrBest(d.best), 202, 620, 30, '#ffffff', 340);
     box(ctx, 382, 566, 352, 78, 'rgba(255,107,90,0.1)');
-    say(ctx, 'WORST DEFEAT', 558, 584, MIN, PINK, 340);
+    say(ctx, 'WORST LOSS', 558, 584, MIN, PINK, 340);
     say(ctx, worstOrBest(d.worst), 558, 620, 30, '#ffffff', 340);
-    say(ctx, 'Goals and fights: yours first.', 380, 678, 22, SOFT, 690, { font: SANS });
+    say(ctx, 'Your number is the first one.', 380, 678, 22, SOFT, 690, { font: SANS });
   }
   function challengeSide(ctx, d) {
     const ch = d.challenge;
@@ -458,7 +458,7 @@
     if (!ch) {
       say(ctx, 'NO CHALLENGE', 1012, 140, 40, SOFT, 470, { italic: true });
       R().emoji(ctx, '⚔', 1012, 280, 100);
-      wrap(ctx, d.matches.length ? 'They are thinking of one. Play another match first.' : 'They will find their nerve after your first meeting.', 1012, 420, 30, '#ffffff', 440, 3);
+      wrap(ctx, d.matches.length ? 'They are thinking of one. Play another match first.' : 'They will be ready after you play them once.', 1012, 420, 30, '#ffffff', 440, 3);
       return;
     }
     const stake = ch.kind === 'stake';
@@ -513,7 +513,7 @@
       }
     }
     panel(ctx, 16, 316, 1248, 300, RED);
-    say(ctx, 'WHOM THEY SIGNED, AND HOW', 640, 342, 28, '#ffffff', 900, { italic: true });
+    say(ctx, 'WHO THEY SIGNED, AND HOW', 640, 342, 28, '#ffffff', 900, { italic: true });
     if (!list.length) return say(ctx, 'Nobody yet. They are still the crew you met.', 640, 460, 30, SOFT, 900, { font: SANS });
     list.forEach((s, i) => {
       const y = 366 + i * 62;

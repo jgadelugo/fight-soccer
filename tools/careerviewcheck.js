@@ -230,6 +230,11 @@ function choose(setup, id) {
   press('ok');
 }
 
+const allWords = () => {
+  const p = paper();
+  V.draw(p);
+  return p.words.map((w) => w.s);
+};
 // ------------------------------------------------------------ the screens
 const clone = (v) => JSON.parse(JSON.stringify(v === undefined ? null : v));
 // A screen with its sample, `sec` seconds in, after tapping through `taps`.
@@ -314,6 +319,10 @@ cases.push(['train, picked', training('trait', ['opt:engine'])]);
 add('train, nothing to train', 'train', fx.vm('signed'), { key: trainee.key, card: trainee, choice: null });
 add('captain, empty shelf', 'captain', fx.vm('captain'), { shelf: [] });
 add('captain, full shelf', 'captain', fx.vm('captain'), { shelf: fx.shelf() });
+const winner = fx.vm('captain');
+winner.captain.offers = fx.offers();
+add('captain, won and own', 'captain', winner, { shelf: fx.offers().concat(fx.shelf()) });
+add('captain, the second page', 'captain', winner, { shelf: fx.offers().concat(fx.shelf()) }, ['more']);
 add('captain, long names', 'captain', fx.vm('long'), { shelf: [fx.captain('beto')] });
 add('summary', 'summary', fx.vm('cleared'));
 add('summary, long', 'summary', fx.vm('long'));
@@ -674,11 +683,6 @@ for (const g of ['common', 'rising', 'star', 'elite', 'legend']) {
   }
 }
 ok('every one of the ' + fx.album().stars.length + ' stars has a place in the album', seenStars.size === fx.album().stars.length, seenStars.size);
-const allWords = () => {
-  const p = paper();
-  V.draw(p);
-  return p.words.map((w) => w.s);
-};
 const albumWords = () => (V.draw(paper()), allWords().join(' | '));
 screen('album', fx.vm('long'), { album: fx.album() }, ['group:' + fx.album().stars.find((q) => !q.got).rarity])();
 ok('the album says it is for good, and the crew is not', /for good/.test(albumWords()) && /every career/.test(albumWords()) && /only this one/.test(albumWords()), albumWords());
@@ -765,6 +769,16 @@ const cap = screen('captain', fx.vm('captain'), { shelf: fx.shelf() });
 sends('captain make one', cap, ['create'], { a: 'captain', how: 'create' });
 sends('captain stay', cap, ['stay'], { a: 'captain', how: 'stay' });
 for (const i of [0, 4, 5]) sends('captain from the shelf, ' + i, cap, ['shelf:' + i], { a: 'captain', how: 'shelf', i });
+const paged = screen('captain', winner, { shelf: fx.offers().concat(fx.shelf()) });
+sends('captain from the second page, by the place in the whole list', paged, ['more', 'shelf:7'], { a: 'captain', how: 'shelf', i: 7 });
+ok('only the ones won are marked', (paged(), allWords().filter((s) => s === 'WON').length === 2));
+ok('and none of them on the second page', (tap('more'), wait(0.4), !allWords().includes('WON')));
+const some = screen('captain', winner, { shelf: fx.offers().concat(fx.shelf().slice(0, 4)) });
+ok('a shelf is full only with six of your own', (some(), !allWords().some((s) => /SHELF FULL/.test(s))) && (paged(), allWords().some((s) => /SHELF FULL/.test(s))));
+const beaten = fx.outcome('derby');
+beaten.rivalry.signed = null;
+beaten.rivalry.theirs = fx.card('kyky');
+ok('full time says when they signed somebody of their own', said2(beaten, 3).includes('YOUR RIVAL SIGNED KYKY!'), said2(beaten, 3));
 sends('captain back', cap, ['back'], { a: 'back' });
 const cup = screen('summary', fx.vm('cleared'));
 sends('summary replay', cup, ['replay'], { a: 'replay', fx: 'salsa' });

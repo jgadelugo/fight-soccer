@@ -253,6 +253,8 @@ module.exports = function (FS) {
 
   const signing = () => vm('signed').signing;
   const shelf = () => ['nonna', 'beto', 'iman', 'siesta', 'chancla', 'mareo'].map((id) => captain(id));
+  // Two Legends won in chapters, then a full shelf of the player's own.
+  const offers = () => ['beto', 'nonna'].map((id) => captain(id));
 
   // The plan for match n (1 to 5) with Chipi signed from match 2 on.
   function plan(n) {
@@ -366,5 +368,5 @@ module.exports = function (FS) {
     offer: null, signing: { you: 'chipi', rival: 'oscar', replaced: 'rainha' }, captainDone: false,
   });
 
-  return { KITS, rivalry, ORIGINS, card, captain, legend, origins, vm, signing, shelf, plan, result, outcome, choice, profile, save, pack, packList, album, look, missions, friends };
+  return { offers, KITS, rivalry, ORIGINS, card, captain, legend, origins, vm, signing, shelf, plan, result, outcome, choice, profile, save, pack, packList, album, look, missions, friends };
 };
