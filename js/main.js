@@ -1311,7 +1311,10 @@
         FS.Lobby.draw(ctx);
         break;
       case 'match':
-        if (!FS.Replay.draw(ctx, App.match)) FS.Render.match(ctx, App.match, {});
+        if (!FS.Replay.draw(ctx, App.match)) {
+          FS.Render.match(ctx, App.match, {});
+          if (App.match.career) FS.ChemFx.draw(ctx, App.match);
+        }
         if (inRoom()) {
           if (held) FS.Lobby.trouble(ctx);
           else if (App.paused || App.menu) FS.Lobby.pause(ctx, App);

@@ -11,6 +11,7 @@ Files with one job each. They share the shapes below. `tools/careershape.js` che
 | `js/careerorigins.js` | part of `FS.Career` | The homes, their crews, kits and ready-made captains, and a home of your own | Progress |
 | `js/careersave.js` | `FS.CareerSave` | The save's shape: reading, checking, moving old ones over, and never overwriting a newer one | Rules of play |
 | `js/careerfeud.js` | `FS.CareerFeud` | The rivalry's rules: heat, meetings, their signings, challenges. `js/career.js` hands it what it needs | Save anything |
+| `js/chemistry.js`, `js/careerchem.js`, `js/chemmatch.js`, `js/chemfx.js`, `js/chemview.js` | `FS.Chemistry` and others | Who gets on with whom, and signature duos: [its own page](chemistry.md) | |
 | `js/career.js` | `FS.Career` | The career's rules. The only thing that awards progress | Draw, touch `FS.App`, a match or `FS.Legends.store` |
 | `js/tally.js` | `FS.Tally` | Who did what in one career match | Change the match |
 | `js/careermatch.js` | `FS.CareerMatch` | A plan into a real `FS.Match`, a finished match into a result | Read or write the save, change `FS.App.cfg` or a shared star |
@@ -21,7 +22,7 @@ Files with one job each. They share the shapes below. `tools/careershape.js` che
 | `js/roadchapter.js` | `FS.RoadChapter` | Goes between the career and a chapter that runs itself | Decide rules |
 | `js/road.js` | `FS.Road` | The only one that passes things between the others, `js/main.js` and the creator | Decide rules, draw screens |
 
-Load order: `careerchapters`, `chapters/rio`, `careergrowth`, `careerorigins`, `careersave`, `careerfeud`, `career` after `forge.js`. `tally`, `careermatch`, `careercards`, `careerview`, `careerprofile`, `road`, `roadchapter` after `offline.js`, before `touch.js`. `FS.Ladder`, `FS.UI` and `FS.Render` load after `career.js`: read them inside functions.
+Load order: `careerchapters`, `chapters/rio`, `careergrowth`, `careerorigins`, `chemistry`, `careersave`, `careerfeud`, `careerchem`, `career` after `forge.js`. `tally`, `chemmatch`, `careermatch`, `chemfx`, `careercards`, `careerview`, `careerprofile`, `chemview`, `road`, `roadchapter` after `offline.js`, before `touch.js`. `FS.Ladder`, `FS.UI` and `FS.Render` load after `career.js`: read them inside functions.
 
 Plain scripts, `'use strict'`, one IIFE each, no build step, no modules, no new libraries. Everything on screen is original: no real clubs, crests or kits.
 
