@@ -122,20 +122,24 @@
     const mixed = (a, b) => [cap, a, b].some((q) => q.pos === 'def') && [cap, a, b].some((q) => q.pos === 'fwd');
     const timings = (a, b) => new Set([cap, a, b].map((q) => q.star.sig.when)).size;
     let best = null;
+    let plain = null; // the same without the bonds, to know when they decided it
     const bond = (a, b) => chem.worth(s, gk.id, [a.id, b.id]); // duos they would play with
     for (let i = 0; i < outs.length; i++) {
       for (let j = i + 1; j < outs.length; j++) {
         const [a, b] = [outs[i], outs[j]];
-        const score = worth(a) + worth(b) + (mixed(a, b) ? MIX : 0) + TIMING * timings(a, b) + bond(a, b);
+        const alone = worth(a) + worth(b) + (mixed(a, b) ? MIX : 0) + TIMING * timings(a, b);
+        const score = alone + bond(a, b);
         if (!best || score > best.score) best = { a, b, score };
+        if (!plain || alone > plain.score) plain = { a, b, score: alone };
       }
     }
+    const decided = plain.a !== best.a || plain.b !== best.b;
     const pick = [best.a.id, best.b.id];
     // Whoever is picked and already playing stays where he stands.
     const stay = s.team.out.map((id) => (pick.includes(id) ? id : null));
     const rest = pick.filter((id) => !stay.includes(id));
     const out = stay.map((id) => id || rest.shift());
-    return { gk: gk.id, out, why: chem.why(s, gk.id, pick) || why(s, outs, [best.a, best.b], mixed, timings) };
+    return { gk: gk.id, out, why: (decided && chem.why(s, gk.id, pick)) || why(s, outs, [best.a, best.b], mixed, timings) };
   }
   // In a few words, the thing that decided it.
   function why(s, outs, pick, mixed, timings) {
