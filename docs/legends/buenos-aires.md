@@ -279,4 +279,6 @@ How often the player's side wins with the CPU playing it, 200 matches or more a 
 | `moo` | 53% | 16% |
 | `moo`, with the sock in | 79% | 51% |
 
+In the real career, with a crew that won Rio and trained on the way, the normal CPU wins 87, 81, 76, 50, 87, 88 (the semifinal), 51 and 59% of the eight events, 160 matches each.
+
 Not tried: a real phone, a real gamepad, and a person playing it from start to end.
