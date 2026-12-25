@@ -488,7 +488,7 @@
     };
   }
 
-  function view(s, album) {
+  function view(s, album, looked) {
     const stage = stageOf(s);
     const ch = current(s);
     const info = Ch.info(ch);
@@ -539,7 +539,8 @@
       };
     }
 
-    const p = waiting(s);
+    // A pack that has to be opened comes first, then the one being looked at.
+    const p = s.packs.find((q) => q.must) || s.packs.find((q) => q.id === looked) || waiting(s);
     return {
       origin: me(s), stage,
       chapter: {
@@ -752,6 +753,7 @@
       gains: gainsFrom(s, keys, got.before, got.parts, got.marks),
       goals: goalsOf(s, ch, fx).map((g) => Object.assign(g, { fresh: fresh.includes(g.id) })),
       rewards, potm: potmOf(r, names), cleared: moved && !nextFixture(s, ch), next: stageOf(s), training: training(s),
+      scouting: null,
     };
   }
 
@@ -881,6 +883,7 @@
     let open = null; // the attempt being played
     let message = '';
     let ownRewards = [];
+    let looked = null; // the pack picked in the list
     const c = { saved: true }; // false once a write has failed
     if (opts.storage === undefined) C.live = c;
 
@@ -1002,6 +1005,12 @@
       });
 
     const packOf = (n, packId) => (packId === undefined || packId === null ? waiting(n) : n.packs.find((q) => q.id === packId));
+    // Picks which waiting pack the view shows. Nothing is saved.
+    c.open = (packId) => {
+      if (!s || !s.packs.some((q) => q.id === packId)) return false;
+      looked = packId;
+      return true;
+    };
     // Draws the cards of a scout pack, from the theme picked.
     c.theme = (packId, themeId) =>
       !!change((n) => {
@@ -1163,7 +1172,7 @@
       open = null;
       return true;
     };
-    c.view = () => (s ? Object.assign({ saved: c.saved }, view(s, album.summary())) : null);
+    c.view = () => (s ? Object.assign({ saved: c.saved }, view(s, album.summary(), looked)) : null);
 
     c.profile = function (key) {
       if (!s || !has(s.people, key) || (key !== 'captain' && !star(key))) return null;
