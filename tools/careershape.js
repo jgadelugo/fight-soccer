@@ -151,6 +151,7 @@ const milestone = { id: 'word', icon: 'word', title: 'word', text: 'word', key: 
 const passport = {
   'saved?': 'bool', origin, captain: card, rival: { origin, captain: card, record }, captains: list({ name: 'word', day: 'str' }, 1, 8), since: 'str', old: ['', 'v1', 'v2'], unknown: 'str', counted: 'int',
   totals: { games: 'int', wins: 'int', losses: 'int', goals: 'int', assists: 'int', saves: 'int', fights: 'int', clean: 'int', specials: 'int', hats: 'int' },
+  blank: list(['games', 'wins', 'losses', 'clean', 'goals', 'assists', 'saves', 'fights', 'specials', 'hats'], 0, 10),
   highlights: list({ icon: 'word', label: 'word', value: 'word', text: 'word', match: maybe(match) }, 0, 6),
   stamps: list({ id: 'word', n: 'int', name: 'word', place: 'word', venue: 'word', state: ['won', 'visited', 'ahead'], now: 'bool', first: 'str', won: 'str', old: 'bool', done: 'int', of: 'int', stars: maybe(stars), trophies: list({ icon: 'word', name: 'word' }), match: maybe(match) }, 1),
   timeline: list(moment, 1, 200), trophies: list(trophy, 0, 99), records: list({ id: 'word', icon: 'word', label: 'word', key: 'word', name: 'word', n: 'int', here: 'bool', text: 'word' }),

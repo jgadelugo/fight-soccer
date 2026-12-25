@@ -28,6 +28,7 @@ c.passport() → {
   since, old: '' | 'v1' | 'v2', unknown,      // unknown: what is missing from before, in words, or ''
   counted,                                    // matches in the record
   totals: { games, wins, losses, goals, assists, saves, fights, clean, specials, hats },
+  blank: ['goals'],                           // totals an older save never counted: shown as a dash, not as none
   highlights: [{ icon, label, value, text, match }],
   stamps: [{ id, n, name, place, venue, state: 'won' | 'visited' | 'ahead', now, first, won, old, done, of, stars, trophies, match }],
   timeline: [Moment],                         // oldest first
@@ -95,6 +96,8 @@ A stamp is `{ n, d, ch, o }`: match number, day (days since 1970, on the player'
 
 `H.read` builds a past from what the old save says, and only from that: chapters visited and won, the scores of Rio's fixtures, the meetings the rivalry still lists with their tags, trophies, who came from where, and who the rival signed. All of it is marked `o: 1`: no day, no scorer, no line-up. The Passport says in one sentence what is missing. Things that must have happened already (a first goal, a first win) are ticked off, so they are never celebrated as firsts. The same save gives the same past every time, and it is written with the next thing that is saved.
 
+Totals that save never counted show a dash, not a nought (`blank` in the view), until the first one is counted.
+
 A damaged piece is dropped and the rest kept. A `past` with a higher `v` than this game knows is left exactly as it is, and the Passport shows what it can from the rest of the career.
 
 A backup code carries the career with its past. The album stays the device's own and is not in here: a new career starts an empty Passport and keeps the album.
@@ -130,6 +133,7 @@ A save that has been in a chapter this game does not know keeps its places and t
 | --- | --- |
 | `node tools/passportcheck.js` | The memory itself: new and old careers, repeats, reloads, two tabs, a full device, replays, side matches, departures, own captains, damage, a newer game, backup, a made-up chapter, chemistry, 600 matches |
 | `node tools/passportviewcheck.js` | Every page of the Passport with those careers and with far too much of everything |
+| `node tools/passportroadcheck.js` | The whole game, only tapped and typed at: in and out, profiles and tickets and back to the same page, full time in both cities, a reload |
 | `node tools/legacyviewcheck.js` | Every player's profile and the rivalry, the same way |
 | `node tools/passportpreview.js <folder> done/passport/tab:trophies` | Pictures, at three sizes |
 

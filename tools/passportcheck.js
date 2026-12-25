@@ -60,7 +60,7 @@ const past = (p) => p.raw().past;
   const m = w.timeline.find((e) => e.match).match;
   same('the score', m.score, [2, 1]);
   ok('who scored, who decided it, who saved', m.goals.map((g) => g.key).join() === 'tarzan,becks' && m.goals[0].assist !== '' && m.winner.key === 'becks' && m.keeper.key === 'loco' && m.keeper.saves === 5, m);
-  ok('the totals are the career\'s own', w.totals.games === 1 && w.totals.goals === 2 && w.totals.saves === 5 && w.totals.assists === 1, w.totals);
+  ok('the totals are the career\'s own', w.totals.games === 1 && w.totals.goals === 2 && w.totals.saves === 5 && w.totals.assists === 1 && !w.blank.length && !v.blank.length, w.totals);
   ok('the first goal is somebody\'s', past(q).miles.find((e) => e.id === 'goal').w === 'tarzan');
 }
 section('a new career, and its first match');
@@ -217,6 +217,9 @@ for (const name of ['old1', 'old1done', 'old2', 'old2done', 'old2rio']) {
   ok(name + ': nothing recovered has a day', v.timeline.every((m) => m.day === '' && m.old) && v.trophies.every((t) => t.day === '' && t.old), v.timeline.filter((m) => m.day));
   ok(name + ': no match says who scored', v.timeline.every((m) => !m.match || (!m.match.goals.length && !m.match.cast.length && !m.match.winner)));
   ok(name + ': no first is claimed', !v.trophies.some((t) => t.kind === 'feat') && !v.timeline.some((m) => /^FIRST (GOAL|WIN|CLEAN|DERBY)/.test(m.title)), v.timeline.map((m) => m.title));
+  const won = v.stamps.some((q) => q.state === 'won') || v.totals.wins > 0;
+  ok(name + ': what was never counted is not called none', !won || v.totals.goals > 0 || v.blank.includes('goals'), [v.totals, v.blank]);
+  ok(name + ': what was counted is shown', v.blank.every((k) => v.totals[k] === 0), [v.totals, v.blank]);
   // Old matches are ones the save lists.
   const s = p.raw && mem[KEY] ? JSON.parse(mem[KEY]) : null;
   if (s) {

@@ -404,6 +404,7 @@ docs/legends/career-interface.md  how the parts of Road to Legend fit together
 docs/legends/chemistry.md         team chemistry and signature duos
 docs/legends/career-passport.md   the Career Passport and what a career remembers
 tools/passportcheck.js  Road to Legend: the career's memory: old saves, repeats, two tabs, damage, years of matches
+tools/passportroadcheck.js  Road to Legend: in and out of the Passport through the whole game
 tools/passportviewcheck.js, tools/legacyviewcheck.js  Road to Legend: the Passport, the profiles and the rivalry's past, with no browser
 tools/seatcheck.js  several people a team: who controls whom, bins, fights, shootouts, snapshots
 tools/roomcheck.js  the family server with real connections, bad data and strangers (about 90 seconds)

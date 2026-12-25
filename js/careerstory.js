@@ -425,6 +425,14 @@
       if (t.pens[0] + t.pens[1]) add('🎯', 'SHOOTOUTS', t.pens[0] + '-' + t.pens[1], 'won and lost');
       return out;
     }
+    // The totals an older save never counted: a nought there would be a claim, so the
+    // screen shows a dash until the first one is counted.
+    const FEATS = ['goals', 'assists', 'saves', 'fights', 'specials', 'hats'];
+    function blank(p, t) {
+      if (!p.from.old || !(t.wins || Object.keys(p.places).some((k) => p.places[k].c))) return [];
+      const none = (keys) => (keys.some((k) => t[k]) ? [] : keys);
+      return none(FEATS).concat(t.games ? [] : ['games', 'wins', 'losses', 'clean']);
+    }
     const UNKNOWN = { '': '', v2: 'Older memories have no dates, and some are gone for good.', v1: 'Your first matches were played before anybody kept count. Their numbers are not in here.' };
     function passport(s) {
       const p = past(s);
@@ -434,10 +442,11 @@
       const held = records(s);
       const shelf = trophies(s);
       const sum = (k) => H.sum(s, k);
+      const totals = { games, wins, losses: games - wins, goals: sum('goals'), assists: sum('assists'), saves: sum('saves'), fights: sum('fights'), clean: count(captain.clean), specials: sum('specials'), hats: sum('hat') };
       return {
         origin: me(s), captain: mine(s, 'captain'), rival: { origin: them(s), captain: theirCaptain(s), record: record(s) },
         captains: p.captains.map((q) => ({ name: q.name, day: day(q.d) })), since: day((p.captains[0] || {}).d), old: p.from.old, unknown: UNKNOWN[p.from.old] || '', counted: count(p.sums.n),
-        totals: { games, wins, losses: games - wins, goals: sum('goals'), assists: sum('assists'), saves: sum('saves'), fights: sum('fights'), clean: count(captain.clean), specials: sum('specials'), hats: sum('hat') },
+        totals, blank: blank(p, totals),
         highlights: highlights(s), stamps: stamps(s, shelf), timeline: timeline(s), trophies: shelf, records: held, people: people(s, held),
       };
     }

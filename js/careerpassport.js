@@ -185,10 +185,11 @@
     const code = (s) => (s + '<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<').slice(0, 38);
     const mono = { align: 'left', font: '"Courier New", monospace' };
     if (!P.unknown) say(ctx, code('P<' + plain(P.origin.crew) + '<<' + plain(P.captain.n)), 36, 640, 22, FADED, 574, mono);
-    say(ctx, code(plain(P.origin.name) + '<<' + P.totals.games + '<GAMES<<' + P.totals.goals + '<GOALS'), 36, 678, 22, FADED, 574, mono);
+    say(ctx, code(plain(P.origin.name) + ['games', 'goals'].filter((k) => !P.blank.includes(k)).map((k) => '<<' + P.totals[k] + '<' + k.toUpperCase()).join('')), 36, 678, 22, FADED, 574, mono);
 
     heading(ctx, 'THE NUMBERS', 662, 112, 582);
-    const t = P.totals;
+    const t = Object.assign({}, P.totals);
+    for (const k of P.blank) t[k] = '–'; // never counted, which is not the same as none
     const cells = [['GAMES', t.games], ['WINS', t.wins], ['LOSSES', t.losses], ['GOALS', t.goals], ['ASSISTS', t.assists], ['SAVES', t.saves], ['FIGHTS WON', t.fights], ['CLEAN SHEETS', t.clean], ['SPECIALS', t.specials], ['HAT-TRICKS', t.hats]];
     cells.forEach(([label, n], i) => {
       const x = 662 + (i % 5) * 117.5;
@@ -201,7 +202,7 @@
     if (!P.highlights.length) {
       box(ctx, 662, 370, 582, 320, null, 'rgba(42,28,20,0.25)', 2, 12);
       emoji(ctx, '📸', 953, 470, 72);
-      wrap(ctx, 'Nothing to brag about yet. Go play, and come back with stories.', 953, 560, 28, INK, 480, 3);
+      wrap(ctx, P.unknown ? 'Your glory days came before the Passport. Go make some new ones.' : 'Nothing to brag about yet. Go play, and come back with stories.', 953, 560, 28, INK, 480, 3);
     }
     P.highlights.slice(0, 6).forEach((h, i) => {
       if (h.match) return;
