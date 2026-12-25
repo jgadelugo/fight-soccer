@@ -516,6 +516,7 @@ const OWN = {
   cleared: (s) => s.wins >= 2,
 };
 part('chapters', () => {
+  for (const q of Array.from(Ch.list())) if (q.id !== 'rio') Ch.drop(q.id); // only Rio and the two made up here
   if (!Ch.add(TOLD) || !Ch.add(OWN)) return ok('the test chapters are accepted', false);
   try {
     const early = upTo(2).c;
