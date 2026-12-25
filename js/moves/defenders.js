@@ -46,7 +46,9 @@
         const o = b.owner || K.near(K.foes(m, p), b.x, b.y);
         if (!o || o.team === p.team || o.role === 'gk' || (o.trick && o.trick !== 4) || (!b.owner && K.dist(o, b) > 90)) return null;
         const d = K.dist(p, o);
-        return d > 55 && d < Math.max(165, sp * run * 0.55) ? { mx: 0, my: 0 } : null;
+        // Not at a man running across him: he would be gone.
+        const across = Math.abs((o.vx || 0) * (o.y - p.y) - (o.vy || 0) * (o.x - p.x)) / (d || 1);
+        return d > 55 && d < Math.max(165, sp * run * 0.5) && across < 150 ? { mx: 0, my: 0 } : null;
       },
     };
   };
@@ -65,7 +67,7 @@
         p.mvDo = { lock: true, vx: e.dx * e.sp, vy: e.dy * e.sp * 0.82 };
         m.puff('dust', p.x, p.y, 0, 1, '#d8d2c4');
         for (const o of m.players) {
-          if (!K.open(o, p) || o.z > 30 || K.dist(o, p) > 40) continue;
+          if (!K.open(o, p) || o.z > 30 || K.dist(o, p) > 52) continue;
           const had = m.ball.owner === o;
           if (!K.knock(m, p, o, e.knock, e.dx * 240, e.dy * 200)) continue;
           m.shake = Math.max(m.shake, 9);

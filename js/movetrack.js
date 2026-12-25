@@ -84,6 +84,7 @@
       if (!shot || shot.kick !== m.ball.kickId || counted === shot.kick) return;
       counted = shot.kick;
       lines[shot.i].target++;
+      if (state[shot.i].shot === shot.kick) good(shot.i); // his move's shot made the keeper work
     }
     // A goal or an assist within five seconds of the captain's special.
     function captain(i) {

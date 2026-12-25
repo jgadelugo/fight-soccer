@@ -51,8 +51,20 @@
     };
   };
   Mv.KINDS.guard = {
-    step(m, e, p) {
+    step(m, e, p, dt) {
       if (p.state !== 'free') return false;
+      // He shuffles along with the lane while the same man still has it.
+      const a = m.players[e.from];
+      if (m.ball.owner === a) {
+        const c = m.players[e.to];
+        const at = e.at === undefined ? (e.at = K.seg(e.x, e.y, a.x, a.y, c.x, c.y).t) : e.at;
+        const x = a.x + (c.x - a.x) * at;
+        const y = a.y + (c.y - a.y) * at;
+        const l = hyp(x - e.x, y - e.y);
+        const go = Math.min(1, (170 * dt) / (l || 1));
+        e.x += (x - e.x) * go;
+        e.y += (y - e.y) * go;
+      }
       const d = hyp(e.x - p.x, e.y - p.y);
       const v = Math.min(e.v, d * 12);
       p.mvDo = d > 3 ? { lock: true, vx: ((e.x - p.x) / d) * v, vy: ((e.y - p.y) / d) * v } : { lock: true, vx: 0, vy: 0 };
@@ -72,7 +84,7 @@
       p.mvDo = null;
     },
   };
-  Mv.DEFS['c.lane'] = K.guard({ r: 44, time: 2.4, reach: 150, shout: 'GUARD DOG!' });
+  Mv.DEFS['c.lane'] = K.guard({ r: 70, time: 3.2, reach: 140, shout: 'GUARD DOG!' });
 
   // ---------------------------------------------------------------- the wall shot
   // Off the side of the cage and in. The wall spot and the whole line are drawn, and
