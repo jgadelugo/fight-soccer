@@ -1,18 +1,15 @@
 'use strict';
 // Fight Soccer — Road to Legend: the career's screens. docs/legends/career-interface.md
 // It draws what it is given and turns taps and keys into actions. Nothing else.
-// The two screens about one player, profile and train, are in js/careerprofile.js.
+// The two screens about one player, profile and train, are in js/careerprofile.js,
+// the album and the scouting board in js/careeralbum.js, the packs in
+// js/careerpack.js, and choosing a rivalry and looking at it in
+// js/careerrivalry.js.
 (function () {
   const FS = window.FS;
   const C = FS.CareerCards;
   const { SANS, LOUD, MIN, YELLOW, GREEN, RED, PINK, SOFT, POS, LONG, box, panel, say, lines, wrap, shout, bar, person, special } = C;
 
-  // When the pack does what, in seconds.
-  const BURST = 0.9;
-  const FLIP = 1.25;
-  const GAP = 0.4;
-  const TURN = 0.3;
-  const REVEAL = FLIP + GAP * 2 + TURN;
   // When the full-time bars start and stop filling.
   const FILL = 0.35;
   const FILLED = 1.5;
@@ -27,9 +24,18 @@
     keys: false,
     sent: false, // an action has gone, and nobody has answered yet
     pick: null, // something on top of the screen, waiting for an answer
+    offerKey: null, // which cards the reveal is showing
+    revealAt: 0,
+    shown: false, // the cards are all face up
+    looked: null, // the album's close-up that has been closed
+    group: '', // the album's page of one rarity, or 'prizes'
+    viewing: '', // the scouting board's open file
+    rtab: '', // the rivalry's open page
+    pair: -1, // origin: the rivalry whose sides are on show
+    making: null, // origin: the home being made up
     sel: null, // the bench player waiting for a place, or the training not yet locked in
     skip: false,
-    done: false, // the new signing has had his answer
+    done: false, // the new signing has had an answer
     noticed: '', // the notice that has been read
     heard: {},
     flip: false, // profile: which side
@@ -53,9 +59,13 @@
     S.sel = null;
     const note = S.extra.notice;
     if (note && note !== S.noticed) S.pick = 'notice';
+    else if (S.screen === 'album' && S.extra.look && S.extra.look !== S.looked) S.pick = 'look';
+    const sc = SCREENS[S.screen];
+    if (sc && sc.fresh) sc.fresh();
   }
   V.open = function (screen, vm, extra) {
-    const again = screen === 'profile' && S.screen === 'profile';
+    // The next player, or the album with a card held up: the same place, still.
+    const again = screen === S.screen && (screen === 'profile' || screen === 'album' || screen === 'rivalry');
     S.screen = V.screen = screen;
     S.vm = vm || null;
     S.extra = extra || {};
@@ -65,12 +75,20 @@
     S.done = false;
     S.noticed = '';
     S.heard = {};
-    S.page = 0;
+    S.offerKey = null;
+    S.looked = null;
+    S.pair = -1;
+    S.making = null;
     if (!again) {
+      S.rtab = '';
       S.flip = false;
       S.tab = 'stats';
+      S.page = 0;
+      S.group = '';
+      S.viewing = '';
     }
     fresh();
+    K.fit();
   };
   V.refresh = function (vm, extra) {
     S.vm = vm || S.vm;
@@ -83,7 +101,14 @@
   const theirs = () => (S.vm && S.vm.rival && S.vm.rival.origin.kit) || FS.TEAMS[1];
   const rivalName = () => (S.vm && S.vm.rival ? S.vm.rival.origin.name : 'Your rival');
   // The kit's colour that can be read on a dark screen, picked as the sin bin does it.
-  const bright = (k) => (R().ink(k.c1) === '#ffffff' ? k.c2 : k.c1);
+  const dark = (c) => {
+    const n = parseInt(c.slice(1), 16);
+    return 0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255) < 80;
+  };
+  const bright = (k) => {
+    const c = R().ink(k.c1) === '#ffffff' ? k.c2 : k.c1;
+    return dark(c) ? '#ffffff' : c;
+  };
   const scoreOf = (r) => r.score[0] + '-' + r.score[1] + (r.pens ? ' PENS ' + r.pens[0] + '-' + r.pens[1] : '');
 
   // A speech bubble; `tail` is the x its point is under.
@@ -177,6 +202,7 @@
 
   function send(a) {
     S.sent = true;
+    K.fit(); // the typing boxes go before anybody else draws
     sfx(a.a === 'back' ? 'back' : 'ok');
     V.on(a);
   }
@@ -184,6 +210,7 @@
   function moved(focus, sound) {
     S.since = S.t;
     S.focus = focus || '';
+    K.fit();
     sfx(sound || 'ok');
   }
   function ask(what, focus) {
@@ -192,6 +219,7 @@
   }
   function cancel() {
     if (S.pick === 'notice') S.noticed = S.extra.notice;
+    if (S.pick === 'look') S.looked = S.extra.look;
     S.pick = null;
     S.sel = null;
     moved('', 'back');
@@ -204,69 +232,16 @@
   }
   const open = (key) => () => send({ a: 'profile', key });
 
-  // ---------------------------------------------------------------- origin
-  const originBox = (i) => [24 + i * 312, 92, 296, 536];
-  function originCard(ctx, o, b, hot) {
-    const { x, y, w, h } = b;
-    const k = o.origin.kit;
-    box(ctx, x + 4, y + 6, w, h, 'rgba(0,0,0,0.5)');
-    box(ctx, x, y, w, h, hot ? '#2e2a52' : '#1c1a32');
-    ctx.save();
-    ctx.clip();
-    ctx.fillStyle = k.c1;
-    ctx.fillRect(x, y, w, 76);
-    ctx.fillStyle = k.c2;
-    ctx.fillRect(x, y + 76, w, 7);
-    rays(ctx, x + w / 2, y + 220, 190, 'rgba(255,255,255,0.05)', hot ? S.t : 0);
-    ctx.restore();
-    say(ctx, o.origin.name.toUpperCase(), x + w / 2, y + 40, 48, R().ink(k.c1), w - 24, { italic: true });
-    person(ctx, o.captain, x + w / 2, y + 300, 2.3, k, hot ? 'cheer' : 'idle', S.t + o.captain.num);
-    say(ctx, o.captain.n.toUpperCase(), x + w / 2, y + 336, 36, '#ffffff', w - 24, { italic: true });
-    say(ctx, o.origin.crew, x + w / 2, y + 372, 24, bright(k), w - 24);
-    box(ctx, x + 10, y + 396, w - 20, 130, 'rgba(255,80,60,0.16)', 'rgba(255,107,90,0.6)', 2);
-    person(ctx, o.rivalCaptain, x + 50, y + 514, 1.1, o.rival.kit, 'guard', S.t);
-    say(ctx, 'RIVAL', x + 188, y + 418, 22, RED, 178);
-    say(ctx, o.rival.name.toUpperCase(), x + 188, y + 456, 34, '#ffffff', 178, { italic: true });
-    say(ctx, o.rivalCaptain.n, x + 188, y + 496, 24, YELLOW, 178);
-    box(ctx, x, y, w, h, null, hot ? YELLOW : 'rgba(255,255,255,0.22)', hot ? 5 : 2);
+  // ---------------------------------------------------------------- what a pack is for
+  // The rival signs the best of those left behind from these.
+  const contested = (p) => !!p && ['scout', 'boss', 'champion'].includes(p.kind);
+  function hintFor(p) {
+    if (!p) return '';
+    if (p.text) return p.text;
+    if (p.kind === 'training') return 'Who trains extra? +30 XP.';
+    if (contested(p)) return 'Sign one. ' + rivalName() + ' takes one of the others.';
+    return 'Sign one of them.';
   }
-  function originItems() {
-    const list = S.extra.origins || [];
-    if (S.pick !== null) {
-      const replace = !!S.extra.replace;
-      return [
-        item('no', 220, 590, 360, 72, 'NOT YET', cancel, { first: replace }),
-        main('yes', 700, 590, 360, 72, replace ? 'ERASE AND START' : "LET'S GO!", () => send({ a: 'start', origin: list[S.pick].origin.id }), { first: !replace, size: 34 }),
-      ];
-    }
-    return [backItem()].concat(list.map((o, i) => {
-      const b = originBox(i);
-      return item('origin:' + o.origin.id, b[0], b[1], b[2], b[3], o.origin.name, () => ask(i), { first: i === 0, draw: (ctx, it, hot) => originCard(ctx, o, it, hot) });
-    }));
-  }
-  function originBg(ctx) {
-    backdrop(ctx, '#ff7a1a');
-    title(ctx, 'WHERE ARE YOU FROM?', 1060);
-    const warn = S.extra.broken ? 'Your saved career could not be read. A new one replaces it.' : S.extra.replace ? 'A new career erases the one you have.' : 'One cage. One crew. One rival who will not let it go.';
-    say(ctx, warn, 640, 674, 26, S.extra.broken || S.extra.replace ? PINK : SOFT, 1200, { font: SANS });
-  }
-  function originConfirm(ctx) {
-    const o = (S.extra.origins || [])[S.pick];
-    dim(ctx, 0.88);
-    panel(ctx, 100, 30, 1080, 660, YELLOW);
-    shout(ctx, o.origin.name.toUpperCase() + ' v ' + o.rival.name.toUpperCase(), 640, 84, 58, 1000);
-    [[o.captain, o.origin, 370, 'YOUR CAPTAIN', GREEN, 'cheer'], [o.rivalCaptain, o.rival, 910, 'YOUR RIVAL', RED, 'guard']].forEach((p) => {
-      const c = p[0];
-      say(ctx, p[3], p[2], 140, 28, p[4], 440);
-      person(ctx, c, p[2], 370, 2.3, p[1].kit, p[5], S.t + c.num);
-      say(ctx, c.n.toUpperCase(), p[2], 408, 44, '#ffffff', 440, { italic: true });
-      special(ctx, c, p[2], 452, 28, YELLOW, 440);
-      wrap(ctx, c.special.tip, p[2], 490, 22, '#ffffff', 440, 3);
-    });
-    say(ctx, 'VS', 640, 280, 76, YELLOW, 100, { italic: true, stroke: '#111111' });
-    if (S.extra.replace) say(ctx, 'This erases your career. There is no getting it back.', 640, 568, 24, PINK, 1000, { font: SANS });
-  }
-
   // ---------------------------------------------------------------- hub
   const openOnes = () => (S.vm.chapters || []).filter((c) => c.state === 'open');
   function mapRow(c, i, n) {
@@ -283,13 +258,22 @@
     };
     return { can, id: 'travel:' + c.id, x: 260, y, w: 760, h, label: c.name, draw };
   }
+  // One pack is opened; several are looked over first.
+  const toPacks = () => send({ a: 'go', to: S.vm.packs > 1 ? 'packs' : 'pack' });
+  // A button with a second, smaller line.
+  function two(ctx, b, hot, top, under, color) {
+    box(ctx, b.x + 4, b.y + 5, b.w, b.h, 'rgba(0,0,0,0.5)');
+    box(ctx, b.x, b.y, b.w, b.h, '#2c2a46', hot ? YELLOW : '#111111', 4);
+    say(ctx, top, b.x + b.w / 2, b.y + 30, 32, '#ffffff', b.w - 16, { italic: true });
+    say(ctx, under, b.x + b.w / 2, b.y + 61, 22, color, b.w - 16);
+  }
   function hubItems() {
     const vm = S.vm;
     const go = (to, key) => () => send(key ? { a: 'go', to, key } : { a: 'go', to });
     if (S.pick === 'notice') return [main('ok', 500, 500, 280, 76, 'OK', cancel)];
     if (S.pick === 'map') {
       const rows = vm.chapters.map((c, i) => mapRow(c, i, vm.chapters.length));
-      return rows.filter((r) => r.can).map((r) => item(r.id, r.x, r.y, r.w, r.h, r.label, () => send({ a: 'travel', id: r.id.slice(7) }), { draw: r.draw })).concat([item('no', 490, 612, 300, 70, 'CLOSE', cancel, { first: true })]);
+      return rows.filter((r) => r.can).map((r) => item(r.id, r.x, r.y, r.w, r.h, r.label, () => send({ a: 'travel', id: r.id.slice(7) }), { draw: r.draw })).concat([item('no', 490, 624, 300, 66, 'CLOSE', cancel, { first: true })]);
     }
     if (S.pick !== null) {
       return [
@@ -298,7 +282,9 @@
       ];
     }
     const out = [backItem()];
-    if ((vm.chapters || []).length > 1) out.push(item('map', 884, 10, 160, 64, '🗺 MAP', () => ask('map'), { size: 28 }));
+    if (vm.rivalry) out.push(item('rivalry', 16, 86, 302, 524, 'RIVALRY', go('rivalry'), { draw: (ctx, b, hot) => rivalPanel(ctx, vm, hot) }));
+    if (vm.captain.unlocked && vm.stage === 'match') out.push(item('captain', 712, 10, 164, 64, 'CAPTAIN', go('captain'), { size: 26 }));
+    if ((vm.chapters || []).length > 1) out.push(item('map', 884, 10, 164, 64, '🗺 MAP', () => ask('map'), { size: 28 }));
     out.push(item('new', 1056, 10, 208, 64, 'NEW CAREER', go('origin'), { size: 24 }));
 
     vm.fixtures.forEach((f, i) => {
@@ -307,38 +293,53 @@
       out.push(item('fx:' + f.id, b[0], b[1], b[2], b[3], f.title, () => ask(f), { draw: (ctx, it, hot) => chip(ctx, f, it, hot) }));
     });
 
-    // The bottom row. The gap in the middle is for ALBUM and RIVALRY, later.
+    // The bottom row.
     const y = 626;
-    out.push(item('crew', 16, y, 210, 80, 'MY CREW', go('lineup'), { size: 30 }));
-    if (vm.captain.unlocked && vm.stage === 'match') out.push(item('captain', 238, y, 170, 80, 'CAPTAIN', go('captain'), { size: 28 }));
-    if (vm.training.length) out.push(item('train', 716, y, 146, 80, '▲ TRAIN ' + vm.training.length, go('train', vm.training[0]), { size: 30, fill: GREEN, fg: '#111111' }));
-    if (vm.packs > 0 && vm.stage !== 'pack') out.push(item('packs', 874, y, 138, 80, '🎁 ' + vm.packs, go('pack'), { size: 32, fill: '#7a3ff2' }));
+    out.push(item('crew', 16, y, 172, 80, 'MY CREW', go('lineup'), { size: 30 }));
+    if (vm.album) {
+      const fresh = vm.album.fresh.length;
+      out.push(item('album', 198, y, 172, 80, 'ALBUM', go('album'), { draw: (ctx, b, hot) => two(ctx, b, hot, 'ALBUM', vm.album.got + ' / ' + vm.album.of + (fresh ? '  ·  ' + fresh + ' NEW' : ''), fresh ? GREEN : YELLOW) }));
+    }
+    if (vm.scouting) out.push(item('scouting', 380, y, 172, 80, 'SCOUTING', go('scouting'), { draw: (ctx, b, hot) => two(ctx, b, hot, 'SCOUTING', vm.scouting.star.n, '#19e6ff') }));
+    if (vm.training.length) out.push(item('train', 718, y, 150, 80, '▲ TRAIN ' + vm.training.length, go('train', vm.training[0]), { size: 30, fill: GREEN, fg: '#111111' }));
+    if (vm.packs > 0 && vm.stage !== 'pack') out.push(item('packs', 878, y, 136, 80, '🎁 ' + vm.packs, toPacks, { size: 32, fill: '#7a3ff2' }));
     const next = openOnes()[0];
     const big = (id, label, act) => main(id, 1024, y, 240, 80, label, act, { size: 34 });
-    if (vm.stage === 'pack') out.push(big('pack', 'OPEN PACK', go('pack')));
+    if (vm.stage === 'pack') out.push(big('pack', vm.packs > 1 ? 'OPEN ' + vm.packs + ' PACKS' : 'OPEN PACK', toPacks));
     else if (vm.stage === 'captain') out.push(big('captain', 'CAPTAIN ▶', go('captain')));
     else if (vm.stage === 'cleared') {
       out.push(big('summary', '🏆 YOUR CUP', go('summary')));
       if (next) out.push(item('next', 610, 510, 390, 76, 'GO TO ' + next.place.toUpperCase() + ' ▶', () => send({ a: 'travel', id: next.id }), { size: 32, fill: '#1f7a4c' }));
-    } else out.push(big('play', vm.fixture.retry ? '▶ RUN IT BACK' : '▶ PLAY', () => send({ a: 'play' })));
+    } else if (derbyDay(vm)) out.push(main('play', 1024, y, 240, 80, vm.fixture.retry ? '▶ RUN IT BACK' : '⚔ FACE THEM', () => send({ a: 'play' }), { size: 32, fill: '#d4202a', fg: '#ffffff' }));
+    else out.push(big('play', vm.fixture.retry ? '▶ RUN IT BACK' : '▶ PLAY', () => send({ a: 'play' })));
     return out;
   }
 
-  function rivalPanel(ctx, vm) {
+  // The panel is the way into the rivalry, once there is one to look at.
+  function rivalPanel(ctx, vm, hot) {
     const r = vm.rival;
     const k = r.origin.kit;
-    panel(ctx, 16, 86, 302, 524, RED);
-    say(ctx, 'YOUR RIVAL', 167, 112, 26, RED, 270, { italic: true });
-    person(ctx, r.captain, 167, 262, 1.5, k, 'guard', S.t);
-    say(ctx, r.captain.n.toUpperCase(), 167, 292, 32, '#ffffff', 282, { italic: true });
-    say(ctx, r.origin.name.toUpperCase() + ' · ' + r.origin.crew, 167, 324, 22, bright(k), 282);
-    box(ctx, 30, 344, 274, 80, 'rgba(255,255,255,0.08)');
-    say(ctx, 'YOU', 70, 372, 24, GREEN, 70);
-    say(ctx, r.record.w + ' - ' + r.record.l, 167, 372, 44, '#ffffff', 110);
-    say(ctx, 'THEM', 264, 372, 24, RED, 70);
+    const feud = vm.rivalry;
+    const call = feud && feud.challenge;
+    panel(ctx, 16, 86, 302, 524, hot ? YELLOW : RED);
+    if (call) box(ctx, 24, 94, 286, 36, Math.floor(S.t * 2) % 2 ? '#a3282f' : '#7a3ff2', '#ffffff', 2, 8);
+    say(ctx, call ? '⚔ CHALLENGE! ▸' : feud ? 'YOUR RIVAL ▸' : 'YOUR RIVAL', 167, 112, 26, call ? '#ffffff' : RED, 270, { italic: true });
+    person(ctx, r.captain, 167, 244, 1.3, k, 'guard', S.t);
+    say(ctx, r.captain.n.toUpperCase(), 167, 270, 32, '#ffffff', 282, { italic: true });
+    say(ctx, r.origin.name.toUpperCase() + ' · ' + r.origin.crew, 167, 300, 22, bright(k), 282);
+    box(ctx, 30, 320, 274, 76, 'rgba(255,255,255,0.08)');
+    say(ctx, 'YOU', 70, 346, 24, GREEN, 70);
+    say(ctx, r.record.w + ' - ' + r.record.l, 167, 346, 44, '#ffffff', 110);
+    say(ctx, 'THEM', 264, 346, 24, RED, 70);
     const last = r.last;
-    say(ctx, last ? 'Last: you ' + (last.won ? 'won ' : 'lost ') + scoreOf(last) : 'Never played', 167, 408, MIN, last ? (last.won ? GREEN : PINK) : SOFT, 262, { font: SANS });
-    wrap(ctx, '"' + r.line + '"', 167, 450, 22, '#ffd7a8', 280, 3);
+    say(ctx, last ? 'Last: you ' + (last.won ? 'won ' : 'lost ') + scoreOf(last) : 'Never played', 167, 381, MIN, last ? (last.won ? GREEN : PINK) : SOFT, 262, { font: SANS });
+    if (feud) {
+      const n = feud.level.n;
+      const step = C.HEAT()[n];
+      say(ctx, step.icon + ' ' + step.name, 167, 420, 28, step.color, 274);
+      for (let i = 0; i < 5; i++) box(ctx, 32 + i * 55, 440, 50, 12, i <= n ? C.HEAT()[i].color : 'rgba(255,255,255,0.14)', null, 0, 5);
+    }
+    wrap(ctx, '"' + r.line + '"', 167, feud ? 476 : 440, 22, '#ffd7a8', 280, 2);
     const c = r.signed;
     box(ctx, 30, 530, 274, 72, c ? 'rgba(255,80,60,0.2)' : 'rgba(255,255,255,0.05)', c ? RED : null, 2);
     if (!c) return say(ctx, 'No signings yet', 167, 567, 22, SOFT, 254, { font: SANS });
@@ -346,6 +347,8 @@
     say(ctx, 'THEY SIGNED', 195, 550, MIN, RED, 200);
     say(ctx, c.n.toUpperCase(), 195, 580, 28, '#ffffff', 204, { italic: true });
   }
+  // The next match is the one against them.
+  const derbyDay = (vm) => vm.stage === 'match' && ['rival', 'derby'].includes(vm.fixture.kind);
 
   // One to nine fixtures in a row.
   const chipBox = (i, n) => {
@@ -388,13 +391,14 @@
   }
   function nextPanel(ctx, vm) {
     const f = vm.fixture;
-    panel(ctx, 332, 180, 932, 430);
+    const derby = derbyDay(vm);
+    panel(ctx, 332, 180, 932, 430, derby ? RED : undefined);
     const mid = 798;
     if (vm.stage === 'pack') {
       rays(ctx, 520, 395, 180, 'rgba(255,230,0,0.09)', S.t);
-      foil(ctx, 520, 398 + Math.sin(S.t * 3) * 6, 0.72, Math.sin(S.t * 2) * 0.05, vm.pack);
+      C.wrapper(ctx, vm.pack && vm.pack.kind, vm.pack && vm.pack.name, 520, 398 + Math.sin(S.t * 3) * 6, 0.72, Math.sin(S.t * 2) * 0.05);
       shout(ctx, 'A PACK IS HERE!', 960, 300, 56, 540);
-      wrap(ctx, 'Sign one. ' + rivalName() + ' takes one of the others.', 960, 390, 30, '#ffffff', 520, 3);
+      wrap(ctx, hintFor(vm.pack), 960, 390, 30, '#ffffff', 520, 3);
       return;
     }
     if (vm.stage === 'cleared') {
@@ -404,7 +408,7 @@
       wrap(ctx, vm.chapter.line || 'Tap a match above to play it again.', mid, 445, 24, SOFT, 800, 2);
       return;
     }
-    say(ctx, 'MATCH ' + f.n + '  ·  ' + f.title, 350, 212, 34, YELLOW, f.twist ? 520 : 896, { align: 'left', italic: true });
+    say(ctx, (derby ? '⚔ DERBY DAY' : 'MATCH ' + f.n) + '  ·  ' + f.title, 350, 212, 34, derby ? '#ff6b5a' : YELLOW, f.twist ? 520 : 896, { align: 'left', italic: true });
     if (f.twist) {
       box(ctx, 894, 192, 356, 42, '#c93a20', '#111111', 3, 10);
       say(ctx, '⚡ ' + f.twist, 1072, 214, 22, '#ffffff', 340);
@@ -438,10 +442,15 @@
     const vm = S.vm;
     backdrop(ctx);
     const ch = vm.chapter;
-    shout(ctx, ch.name, 182, 32, 40, 680, { align: 'left' });
-    if (vm.saved === false) say(ctx, '⚠ NOT SAVING: closing the page loses it', 182, 68, 22, PINK, 680, { align: 'left', font: SANS });
-    else say(ctx, ch.place.toUpperCase() + '  ·  ' + vm.origin.crew, 182, 68, 22, bright(vm.origin.kit), 680, { align: 'left' });
-    rivalPanel(ctx, vm);
+    if (derbyDay(vm)) {
+      // The night turns red.
+      ctx.fillStyle = 'rgba(212,32,42,' + (0.16 + Math.sin(S.t * 2.4) * 0.05) + ')';
+      ctx.fillRect(0, 0, FS.W, FS.H);
+    }
+    shout(ctx, ch.name, 182, 32, 40, 510, { align: 'left' });
+    if (vm.saved === false) say(ctx, '⚠ NOT SAVING: closing the page loses it', 182, 68, 22, PINK, 510, { align: 'left', font: SANS });
+    else say(ctx, ch.place.toUpperCase() + '  ·  ' + vm.origin.crew, 182, 68, 22, bright(vm.origin.kit), 510, { align: 'left' });
+    if (!vm.rivalry) rivalPanel(ctx, vm);
     fixtureRow(ctx, vm);
     nextPanel(ctx, vm);
   }
@@ -494,6 +503,12 @@
     const sel = S.sel || fresh;
     const coming = t.bench.find((c) => c.id === sel);
     const starters = t.out.map((c) => c.id);
+    if (S.pick !== null) {
+      return [
+        item('no', 300, 480, 320, 80, 'KEEP THEM', cancel, { first: true, size: 32 }),
+        item('gone', 660, 480, 320, 80, 'LET GO', () => send({ a: 'drop', id: S.pick }), { size: 34, fill: '#a3282f' }),
+      ];
+    }
     const out = [backItem()];
     const four = [t.gk, t.captain].concat(t.out);
     four.forEach((c, i) => {
@@ -518,6 +533,11 @@
     });
     if (coming) {
       out.push(item('look', 16, 628, 340, 80, "SEE " + coming.n.toUpperCase() + "'S CARD", open(coming.key), { size: 30 }));
+      if (fresh) {
+        const same = wanted(t.suggested.gk, t.suggested.out) === wanted(t.gk.id, starters);
+        out.push(item('suggested', 372, 628, 412, 80, same ? '✓ BEST CREW ON' : '⚡ SUGGESTED CREW', () => arrange(t.suggested.gk, t.suggested.out.slice()), { off: same, fill: '#1f7a4c', size: 32 }));
+      }
+      if (!fresh) out.push(item('drop', 372, 628, 180, 80, 'LET GO', () => ask(coming.id), { size: 30, fill: '#6b2a34' }));
       if (fresh) out.push(item('keep', 800, 628, 464, 80, 'START ON THE BENCH', () => send({ a: 'back' }), { size: 34, fill: '#1f7a4c' }));
       else out.push(item('no', 944, 628, 320, 80, 'CANCEL', cancel, { size: 32 }));
     } else {
@@ -540,116 +560,18 @@
       box(ctx, b[0], b[1], b[2], b[3], 'rgba(255,255,255,0.04)', 'rgba(255,255,255,0.16)', 2);
       say(ctx, 'EMPTY', b[0] + b[2] / 2, b[1] + b[3] / 2, 22, 'rgba(255,255,255,0.4)', 160);
     }
-    if (coming) wrap(ctx, fresh ? 'New signing! The bench is fine too.' : 'Keepers swap with keepers.', fresh ? 578 : 650, fresh ? 655 : 668, 22, SOFT, fresh ? 420 : 560, 2);
-    else wrap(ctx, t.suggested.why, 650, lines(ctx, t.suggested.why, 22, 540, 2).out.length > 1 ? 655 : 668, 22, SOFT, 540, 2);
+    if (coming && !fresh) wrap(ctx, 'Keepers swap with keepers.', 748, 655, 22, SOFT, 360, 2);
+    else if (!coming) wrap(ctx, t.suggested.why, 650, lines(ctx, t.suggested.why, 22, 540, 2).out.length > 1 ? 655 : 668, 22, SOFT, 540, 2);
   }
 
-  // ---------------------------------------------------------------- pack
-  const offer = () => (S.vm.pack ? S.vm.pack.offer : []);
-  const revealed = () => S.skip || S.t >= REVEAL || !offer().length;
-  const offerBox = (i, n) => [640 - (n * 340 + (n - 1) * 50) / 2 + i * 390, 90, 340, 548];
-  function skip() {
-    S.skip = true;
-    S.since = S.t;
-  }
-  const packCard = (ctx, c, x, y, w, h, hot) => C.front(ctx, c, x, y, w, h, { kit: mine(), hot, stats: true, tip: true, t: S.t });
-  function packItems() {
-    const list = offer();
-    if (!revealed()) return [backItem('◀ LATER')];
-    if (S.pick !== null) {
-      return [
-        item('no', 600, 570, 260, 80, 'NOT YET', cancel),
-        main('yes', 880, 570, 370, 80, 'SIGN ' + list[S.pick].n.toUpperCase() + '!', () => send({ a: 'choose', id: list[S.pick].id, pack: S.vm.pack.id }), { size: 36 }),
-      ];
-    }
-    return [backItem('◀ LATER')].concat(list.map((c, i) => {
-      const b = offerBox(i, list.length);
-      return item('card:' + c.id, b[0], b[1], b[2], b[3], c.n, () => ask(i), { first: i === 0, lift: 8, draw: (ctx, it, hot) => packCard(ctx, c, it.x, it.y - (hot ? 8 : 0), it.w, it.h, hot) });
-    }));
-  }
-  // The wrapper, centred on x, y.
-  function foil(ctx, x, y, sc, tilt, pack) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(tilt);
-    ctx.scale(sc, sc);
-    const k = mine();
-    const teeth = (edge, d) => {
-      for (let i = 0; i <= 12; i++) ctx.lineTo(d * (-140 + i * (280 / 12)), edge + (i % 2 ? 0 : d * 16));
-    };
-    ctx.beginPath();
-    teeth(-205, 1);
-    teeth(205, -1);
-    ctx.closePath();
-    const g = ctx.createLinearGradient(-140, -200, 140, 200);
-    g.addColorStop(0, k.c1);
-    g.addColorStop(0.45, '#fff3b0');
-    g.addColorStop(0.55, k.c1);
-    g.addColorStop(1, '#2a1c4e');
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.strokeStyle = '#111111';
-    ctx.lineWidth = 6;
-    ctx.stroke();
-    box(ctx, -122, -80, 244, 160, 'rgba(10,8,24,0.88)', YELLOW, 4);
-    const words = ((pack && pack.name) || 'SCOUT PACK').toUpperCase().split(' ');
-    const last = words.pop();
-    say(ctx, words.join(' ') || last, 0, words.length ? -34 : 0, 52, YELLOW, 220, { italic: true });
-    if (words.length) say(ctx, last, 0, 30, 52, '#ffffff', 220, { italic: true });
-    ctx.restore();
-  }
-  function packBg(ctx) {
-    backdrop(ctx, '#c79bff');
-    const done = revealed();
-    if (!done && S.t < BURST) {
-      const k = S.t / BURST;
-      rays(ctx, 640, 370, 300 + k * 500, 'rgba(255,230,0,' + (0.05 + k * 0.2) + ')', S.t * 4);
-      foil(ctx, 640 + Math.sin(S.t * 55) * k * k * 18, 370, 1 + k * 0.18, Math.sin(S.t * 41) * k * 0.09, S.vm.pack);
-    } else rays(ctx, 640, 370, 800, 'rgba(255,230,0,0.06)', S.t);
-    shout(ctx, ((S.vm.pack && S.vm.pack.name) || 'PACK').toUpperCase(), 640, 44, 50, 700);
-    if (!done) say(ctx, 'Tap to skip', 640, 690, 26, SOFT, 400, { font: SANS });
-  }
-  // The cards on their way out of the wrapper.
-  function packReveal(ctx) {
-    const list = offer();
-    if (revealed() || S.t < BURST) return;
-    const fly = FS.clamp((S.t - BURST) / (FLIP - BURST), 0, 1);
-    list.forEach((c, i) => {
-      const b = offerBox(i, list.length);
-      const x = FS.lerp(640 - b[2] / 2, b[0], fly);
-      const flip = FS.clamp((S.t - FLIP - i * GAP) / TURN, 0, 1);
-      const squash = Math.max(0.03, Math.abs(Math.cos(flip * Math.PI)));
-      ctx.save();
-      ctx.translate(x + b[2] / 2, b[1] + b[3] / 2);
-      ctx.scale(squash * (0.6 + fly * 0.4), 0.6 + fly * 0.4);
-      ctx.translate(-b[2] / 2, -b[3] / 2);
-      if (flip < 0.5) C.back(ctx, null, 0, 0, b[2], b[3]);
-      else packCard(ctx, c, 0, 0, b[2], b[3], flip < 1);
-      ctx.restore();
-    });
-    const flash = 1 - (S.t - BURST) / 0.35;
-    if (flash > 0) {
-      ctx.fillStyle = 'rgba(255,255,255,' + flash * 0.9 + ')';
-      ctx.fillRect(0, 0, FS.W, FS.H);
-    }
-  }
-  function packHint(ctx) {
-    const n = offer().length;
-    if (!revealed()) return;
-    if (!n) return say(ctx, 'No pack to open.', 640, 360, 40, '#ffffff', 1100);
-    say(ctx, n > 1 ? 'Pick one. ' + rivalName() + ' takes one of the others.' : 'One left in town. Tap to sign.', 640, 682, 28, '#ffffff', 1200, { font: SANS });
-  }
-  function packConfirm(ctx) {
-    const list = offer();
-    const c = list[S.pick];
+  function lineupOver(ctx) {
+    const c = S.vm.team.bench.find((q) => q.id === S.pick);
     dim(ctx, 0.9);
-    rays(ctx, 370, 360, 520, 'rgba(255,230,0,0.1)', S.t);
-    packCard(ctx, c, 190, 60, 360, 600, true);
-    shout(ctx, 'SIGN ' + c.n.toUpperCase() + '?', 925, 130, 68, 650);
-    special(ctx, c, 925, 222, 40, YELLOW, 640);
-    wrap(ctx, c.special.tip, 925, 282, 28, '#ffffff', 620, 4);
-    say(ctx, c.perk, 925, 440, 26, GREEN, 640, { font: SANS });
-    wrap(ctx, list.length > 1 ? rivalName() + ' gets one you leave behind.' : rivalName() + ' gets nothing.', 925, 500, 26, PINK, 620, 2);
+    panel(ctx, 240, 130, 800, 460, RED);
+    if (!c) return;
+    shout(ctx, 'LET ' + c.n.toUpperCase() + ' GO?', 640, 200, 60, 720);
+    wrap(ctx, 'They leave your crew, but keep level ' + c.level + ' and everything they have done.', 640, 300, 30, '#ffffff', 700, 2);
+    say(ctx, 'You may sign them again one day.', 640, 410, 28, GREEN, 700, { font: SANS });
   }
 
   // ---------------------------------------------------------------- news
@@ -662,8 +584,14 @@
     const kit = theirs();
     backdrop(ctx, '#d4202a');
     shout(ctx, 'BREAKING NEWS', 640, 42, 50, 700);
-    say(ctx, 'YOU SIGNED', 186, 102, 32, GREEN, 320);
-    C.front(ctx, s.you, 24, 126, 324, 498, { kit: mine(), edge: GREEN, stats: true, tip: true, t: S.t });
+    // With nothing of yours to show, they went shopping on their own.
+    if (s.you) {
+      say(ctx, 'YOU SIGNED', 186, 102, 32, GREEN, 320);
+      C.front(ctx, s.you, 24, 126, 324, 498, { kit: mine(), edge: GREEN, stats: true, tip: true, t: S.t });
+    } else {
+      say(ctx, 'WHILE YOU PLAYED', 186, 250, 30, PINK, 320);
+      wrap(ctx, rivalName() + ' have been busy. Look out for this one.', 186, 310, 28, '#ffffff', 300, 4);
+    }
 
     // The paper slams down a moment after the screen opens.
     const k = FS.clamp((S.t - 0.45) / 0.22, 0, 1);
@@ -705,7 +633,8 @@
     if (S.vm && S.vm.rival) {
       const boss = S.vm.rival.captain;
       person(ctx, boss, 46, 710, 0.85, kit, 'cheer', S.t);
-      say(ctx, boss.n + ':  "Sure you picked the right one?"', 92, 676, 26, '#ffd7a8', 830, { align: 'left', font: SANS });
+      const jab = s.you ? '"Sure you picked the right one?"' : '"Say hello. You will be seeing a lot of each other."';
+      say(ctx, boss.n + ':  ' + jab, 92, 676, 26, '#ffd7a8', 830, { align: 'left', font: SANS });
     }
   }
 
@@ -727,8 +656,16 @@
   // The middle of the full-time screen: [250, 344, 780, 262].
   V.drawResult = function (ctx, t, o) {
     box(ctx, 250, 344, 780, 262, '#0e0c1c', o.won ? GREEN : RED, 4, 16); // solid: the match's figures are under it
-    say(ctx, o.headline, 266, 369, 32, YELLOW, 560, { align: 'left', italic: true });
-    say(ctx, 'RIVAL ' + o.record.w + ' - ' + o.record.l, 1014, 369, 24, SOFT, 170, { align: 'right' });
+    const feud = o.rivalry;
+    say(ctx, o.headline, 266, 369, 32, YELLOW, feud ? 400 : 560, { align: 'left', italic: true });
+    if (feud) {
+      const step = C.HEAT()[feud.level.n];
+      const d = feud.after - feud.before;
+      say(ctx, step.icon + ' ' + step.name + (d ? (d > 0 ? ' ▲' : ' ▼') + Math.abs(d) : ''), 790, 369, 24, step.color, 210);
+    }
+    const hunt = o.scouting;
+    const where = hunt || o.kind === 'side' ? 'SCOUTING' : o.kind === 'challenge' ? 'CHALLENGE' : 'RIVAL ' + o.record.w + ' - ' + o.record.l;
+    say(ctx, where, 1014, 369, 24, hunt ? '#19e6ff' : SOFT, feud ? 110 : 170, { align: 'right' });
     // What they said takes a second row only when it needs one.
     const quote = lines(ctx, o.opponent.captain.n + ': "' + o.line + '"', 22, 748, 2);
     quote.out.forEach((row, i) => say(ctx, row, 266, 397 + i * 23, quote.size, o.won ? '#ffffff' : '#ffd7a8', 748, { align: 'left', font: SANS }));
@@ -763,10 +700,23 @@
       sfx('star');
     }
     // Under them: what else was earned, and who was best.
-    const got = o.rewards.map((r) => r.icon + ' ' + r.name).concat(o.goals.filter((g) => g.fresh).map((g) => '✓ ' + g.text));
+    const star = feud && feud.signed ? ['✍ ' + feud.signed.n.toUpperCase() + ' JOINS YOU!'] : [];
+    const got = star.concat(o.rewards.map((r) => r.icon + ' ' + r.name), o.goals.filter((g) => g.fresh).map((g) => '✓ ' + g.text));
     const more = got.length > 2 ? '  +' + (got.length - 2) + ' more' : '';
-    say(ctx, got.length ? got.slice(0, 2).join('    ') + more : o.replay ? 'A replay is for fun: no XP.' : o.won ? 'Nothing extra this time.' : 'Even losing counts: everybody learned something.', 640, 568, 22, got.length ? GREEN : SOFT, 748, { font: SANS });
-    if (o.potm) say(ctx, '★ PLAYER OF THE MATCH: ' + o.potm.name.toUpperCase() + (o.potm.you ? '' : ' (THEIRS)'), 640, 592, 22, o.potm.you ? YELLOW : PINK, 748);
+    const earned = got.length ? got.slice(0, 2).join('    ') + more : '';
+    const potm = o.potm ? '★ PLAYER OF THE MATCH: ' + o.potm.name.toUpperCase() + (o.potm.you ? '' : ' (THEIRS)') : '';
+    if (hunt) {
+      // What the match was played for comes first.
+      const news = hunt.signed ? '✍ ' + hunt.star.n.toUpperCase() + ' SIGNS FOR YOU!' : (hunt.met ? '✓ ' : '✗ ') + hunt.text;
+      say(ctx, news, 640, 567, 26, hunt.signed || hunt.met ? GREEN : PINK, 748);
+      say(ctx, hunt.signed ? hunt.text : earned || potm, 640, 592, MIN, SOFT, 748, { font: SANS });
+      return;
+    }
+    say(ctx, earned || (o.replay ? 'A replay is for fun: no XP.' : o.won ? 'Nothing extra this time.' : 'Even losing counts: everybody learned something.'), 640, 568, 22, got.length ? GREEN : SOFT, 748, { font: SANS });
+    // What the two of you will remember goes before who played best.
+    const tags = feud ? feud.tags.slice(0, 3).map((q) => q.icon + ' ' + q.text).join('    ') : '';
+    if (tags) say(ctx, tags, 640, 592, 22, '#ffa23a', 748);
+    else if (potm) say(ctx, potm, 640, 592, 22, o.potm.you ? YELLOW : PINK, 748);
   };
 
   // ---------------------------------------------------------------- captain
@@ -834,14 +784,13 @@
 
   // ---------------------------------------------------------------- the screens
   Object.assign(SCREENS, {
-    origin: { items: originItems, bg: originBg, over: originConfirm },
     hub: { items: hubItems, bg: hubBg, over: hubOver },
     lineup: {
       items: lineupItems,
       bg: lineupBg,
+      over: lineupOver,
       back: () => (S.sel && !freshId() && !S.extra.fresh ? cancel() : send({ a: 'back' })),
     },
-    pack: { items: packItems, bg: packBg, top: packReveal, hint: packHint, over: packConfirm },
     // News has nowhere to go back to: back means carry on.
     news: { items: newsItems, bg: newsBg, back: () => send({ a: 'next' }) },
     captain: { items: captainItems, bg: captainBg },
@@ -877,6 +826,7 @@
       sc.over(ctx);
       for (const b of items) paint(ctx, b, !!ring && b === f);
     }
+    K.fit();
     if (ring) {
       // A card that lifts when focused takes its ring with it.
       const lift = f.lift || 0;
@@ -900,7 +850,8 @@
         return b.act();
       }
     }
-    if (S.screen === 'pack' && !revealed()) skip();
+    const sc = SCREENS[S.screen];
+    if (sc.busy && sc.busy()) sc.skip();
   };
 
   // The nearest item in that direction, counting sideways distance double.
@@ -931,13 +882,9 @@
     }
   }
   function sounds() {
-    if (S.screen === 'pack' && !S.skip) {
-      for (let i = 0; i < 3; i++) beat('shake' + i, 0.15 + i * 0.27, 'count');
-      beat('burst', BURST, 'boom');
-      const n = offer().length;
-      for (let i = 0; i < n; i++) beat('flip' + i, FLIP + i * GAP + TURN / 2, 'card');
-      beat('done', REVEAL, 'full');
-    } else if (S.screen === 'news') beat('slam', 0.6, 'boom');
+    const sc = SCREENS[S.screen];
+    if (sc.sounds) sc.sounds(beat);
+    else if (S.screen === 'news') beat('slam', 0.6, 'boom');
     else if (S.screen === 'train') beat('level', 0.15, S.extra.choice && S.extra.choice.kind === 'mastery' ? 'full' : 'star');
     else if (S.screen === 'summary') beat('cup', 0.2, 'full');
   }
@@ -946,6 +893,7 @@
     if (!SCREENS[S.screen]) return;
     S.t += dt;
     sounds();
+    if (SCREENS[S.screen].tick) SCREENS[S.screen].tick();
     if (S.sent) return;
     if (M.back) {
       S.keys = true;
@@ -956,8 +904,9 @@
     if (!dx && !dy && !M.ok) return;
     const first = !S.keys;
     S.keys = true;
-    if (S.screen === 'pack' && !revealed()) {
-      if (M.ok && !early()) skip();
+    const sc = SCREENS[S.screen];
+    if (sc.busy && sc.busy()) {
+      if (M.ok && !early()) sc.skip();
       return;
     }
     const items = list();
@@ -976,7 +925,9 @@
     }
   };
 
-  // What js/careerprofile.js builds its screens from.
-  V.kit = { S, SCREENS, item, main, backItem, send, moved, cancel, open, mine, rays, confetti, backdrop, title };
+  // What js/careerprofile.js and js/careeralbum.js build their screens from.
+  // fit: js/careerrivalry.js keeps its typing boxes over the canvas with it.
+  const K = (V.kit = { fit() {}, S, SCREENS, item, main, backItem, send, moved, cancel, ask, open, mine, rivalName, rays, confetti, backdrop, dim, title, bright, scoreOf, contested, hintFor });
+  Object.assign(SCREENS, FS.CareerAlbum.screens(V.kit));
   FS.CareerView = V;
 })();

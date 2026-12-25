@@ -4,7 +4,9 @@
 <!-- One career screen with sample data, to look at. Open it in a browser:
      careerpreview.html?case=hub:long   (cases are listed at the bottom; &taps=id,id  &keys=1  &t=3)
      tools/careerpreview.js takes screenshots of all of them. -->
-<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block;margin:auto}</style>
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block;margin:auto}
+  /* as js/workshop.js dresses its typing boxes */
+  .lgfield{position:fixed;box-sizing:border-box;margin:0;padding:0 10px;border:0;border-radius:6px;outline:none;background:transparent;color:#111;font-family:Arial,sans-serif;font-weight:bold}</style>
 <canvas id="game" width="1280" height="720"></canvas>
 <script>window.module = {};</script>
 <script src="careerfixture.js"></script>
@@ -13,13 +15,29 @@
   delete window.module;
   // The game's own scripts, in index.html's order, without the ones that run it.
   const SKIP = ['road', 'roadchapter', 'touch', 'main'];
-  const FILES = 'core data audio game stars words legends powers rivals forge careerchapters chapters/rio careergrowth careersave career net venues render ending replay starfx magicview ui draft workshop ladder save offline tally careermatch careercards careerview careerprofile'.split(' ');
+  const FILES = 'core data audio game stars words legends powers rivals forge careerchapters chapters/rio careergrowth collection careerscout careerrival careersave career net venues render ending replay starfx magicview ui draft workshop ladder save offline tally careermatch careercards careeralbum careerview careerpack careerprofile careerrivalry'.split(' ');
   for (const f of FILES) if (!SKIP.includes(f)) document.write('<script src="../js/' + f + '.js"><\/script>');
 </script>
 <script>
   const CASES = {
     'origin': (fx) => ['origin', null, { origins: fx.origins() }],
-    'originsure': (fx) => ['origin', null, { origins: fx.origins(), replace: true }, ['origin:barcelona']],
+    'originside': (fx) => ['origin', null, { origins: fx.origins() }, ['pair:mexico']],
+    'originsure': (fx) => ['origin', null, { origins: fx.origins(), replace: true }, ['pair:barcelona', 'origin:barcelona']],
+    'home': (fx) => ['origin', null, { origins: fx.origins() }, ['custom']],
+    'home:filled': (fx) => ['origin', null, { origins: fx.origins() }, ['custom'], 0, ['Sevilla', 'Night Owls', 'Cadiz', 'Sardine Sandwich']],
+    'home:sure': (fx) => ['origin', null, { origins: fx.origins(), replace: true }, ['custom', '#Sevilla,Night Owls,Cadiz,Sardine Sandwich', 'ready']],
+    'rivalry': (fx) => ['rivalry', fx.vm('long'), { rivalry: fx.rivalry() }],
+    'rivalry:picked': (fx) => ['rivalry', fx.vm('long'), { rivalry: fx.rivalry('stake') }],
+    'rivalry:revenge': (fx) => ['rivalry', fx.vm('long'), { rivalry: fx.rivalry('revenge') }],
+    'rivalry:quiet': (fx) => ['rivalry', fx.vm('long'), { rivalry: fx.rivalry('quiet') }],
+    'rivalry:empty': (fx) => ['rivalry', fx.vm('new'), { rivalry: fx.rivalry('empty') }],
+    'rivalry:matches': (fx) => ['rivalry', fx.vm('long'), { rivalry: fx.rivalry() }, ['tab:matches']],
+    'rivalry:moments': (fx) => ['rivalry', fx.vm('long'), { rivalry: fx.rivalry() }, ['tab:moments']],
+    'rivalry:crew': (fx) => ['rivalry', fx.vm('long'), { rivalry: fx.rivalry() }, ['tab:crew']],
+    'news:theirs': (fx) => ['news', fx.vm('long'), { signing: { you: null, rival: fx.card('kyky'), replaced: null } }],
+    'lineup:freshlong': (fx) => ['lineup', fx.vm('long'), { fresh: 'migue' }],
+    'result:derby': (fx) => ['result', null, fx.outcome('derby')],
+    'result:challenge': (fx) => ['result', null, fx.outcome('challenge')],
     'hub:new': (fx) => ['hub', fx.vm('new')],
     'hub:pack': (fx) => ['hub', fx.vm('pack')],
     'hub:twist': (fx) => ['hub', fx.vm('twist')],
@@ -35,8 +53,32 @@
     'lineup:swap': (fx) => ['lineup', fx.vm('long'), {}, ['bench:migue']],
     'lineup:fresh': (fx) => ['lineup', fx.vm('signed'), { fresh: 'becks' }],
     'pack': (fx) => ['pack', fx.vm('pack')],
-    'pack:reveal': (fx) => ['pack', fx.vm('pack'), {}, [], 1.55],
+    'pack:themes': (fx) => packCase(fx, 'scout', 0),
+    'pack:shake': (fx) => ['pack', fx.vm('pack'), {}, [], 0.8],
+    'pack:flip': (fx) => packCase(fx, 'boss', 3, ['common', 'elite', 'rising'], 2.1),
+    'pack:beat': (fx) => packCase(fx, 'champion', 3, ['star', 'legend', 'common'], 2.55),
+    'pack:boss': (fx) => packCase(fx, 'boss', 3, ['common', 'elite', 'rising']),
+    'pack:champion': (fx) => packCase(fx, 'champion', 3, ['star', 'legend', 'common']),
+    'pack:victory': (fx) => packCase(fx, 'victory', 2),
+    'pack:one': (fx) => packCase(fx, 'poach', 1),
+    'pack:rivalry': (fx) => packCase(fx, 'rivalry', 2, [], 1.45),
+    'pack:training': (fx) => packCase(fx, 'training', 3),
     'pack:sure': (fx) => ['pack', fx.vm('pack'), {}, ['card:chipi']],
+    'pack:full': (fx) => packCase(fx, 'scout', 3, [], 0, 'long', ['card:magic']),
+    'pack:leave': (fx) => packCase(fx, 'scout', 3, [], 0, 'long', ['card:magic', 'yes', 'leave:josedelu']),
+    'packs': (fx) => ['packs', fx.vm('long')],
+    'album': (fx) => ['album', fx.vm('long'), { album: fx.album() }],
+    'album:common': (fx) => ['album', fx.vm('long'), { album: fx.album() }, ['group:common']],
+    'album:all': (fx) => ['album', fx.vm('long'), { album: fx.album('all') }, ['group:legend']],
+    'album:none': (fx) => ['album', fx.vm('new'), { album: fx.album('none') }],
+    'album:prizes': (fx) => ['album', fx.vm('long'), { album: fx.album() }, ['group:prizes']],
+    'album:look': (fx) => ['album', fx.vm('long'), { album: fx.album(), look: fx.look(fx.album().stars[9].id) }],
+    'album:locked': (fx) => ['album', fx.vm('long'), { album: fx.album(), look: fx.look(fx.album().stars[1].id) }],
+    'scouting': (fx) => ['scouting', fx.vm('twist'), { missions: fx.missions() }],
+    'scouting:easy': (fx) => ['scouting', fx.vm('twist'), { missions: fx.missions() }, ['who:' + fx.missions()[1].star.id]],
+    'scouting:rival': (fx) => ['scouting', fx.vm('twist'), { missions: fx.missions() }, ['who:' + fx.missions()[4].star.id]],
+    'lineup:drop': (fx) => ['lineup', fx.vm('long'), {}, ['bench:migue', 'drop']],
+    'origin:friend': (fx) => ['origin', null, { origins: fx.origins(), replace: true, friends: fx.friends() }, ['pair:brazil', 'origin:brazil', 'yes', 'friend:zizou']],
     'news': (fx) => ['news', fx.vm('signed'), { signing: fx.signing() }],
     'profile': (fx) => ['profile', fx.vm('long'), { profile: fx.profile('full') }],
     'profile:empty': (fx) => ['profile', fx.vm('signed'), { profile: fx.profile('empty') }],
@@ -59,7 +101,14 @@
     'result:won': (fx) => ['result', null, fx.outcome('won')],
     'result:big': (fx) => ['result', null, fx.outcome('big')],
     'result:replay': (fx) => ['result', null, fx.outcome('replay')],
+    'result:scout': (fx) => ['result', null, fx.outcome('scout')],
+    'result:missed': (fx) => ['result', null, fx.outcome('missed')],
   };
+  function packCase(fx, kind, n, rare, t, vm, taps) {
+    const v = fx.vm(vm || 'pack');
+    v.pack = fx.pack(kind, n, rare);
+    return ['pack', v, {}, taps || [], t];
+  }
   function trainCase(fx, kind, taps) {
     const card = kind === 'keeper' ? fx.vm('signed').team.gk : fx.vm('twist').team.out[0];
     return ['train', fx.vm('twist'), { key: card.key, card, choice: fx.choice(kind) }, taps];
@@ -80,7 +129,7 @@
     o = o || {};
     fit();
     const fx = window.fixture(FS);
-    const [screen, vm, extra, taps, t] = CASES[name](fx);
+    const [screen, vm, extra, taps, t, typed] = CASES[name](fx);
     const V = FS.CareerView;
     ctx.clearRect(0, 0, 1280, 720);
     V.open('none'); // so that nothing is remembered from the last one
@@ -98,8 +147,20 @@
       return name;
     }
     V.open(screen, vm, extra);
-    wait(screen === 'pack' ? 3 : 0.4);
+    wait(screen === 'pack' ? 4 : 0.4);
+    // '#a,b,c,d' types into the four boxes; names given last are typed at the end.
+    const type = (words) => words.forEach((w, i) => {
+      const el = document.querySelectorAll('.lgfield')[i];
+      el.value = w;
+      el.dispatchEvent(new Event('input'));
+    });
     for (const id of (taps || []).concat(o.taps || [])) {
+      if (id[0] === '#') {
+        V.draw(ctx);
+        type(id.slice(1).split(','));
+        wait(0.4);
+        continue;
+      }
       const b = V.items().find((i) => i.id === id);
       if (!b) throw new Error('no ' + id + ' among ' + V.items().map((i) => i.id));
       V.tap(b.x + b.w / 2, b.y + b.h / 2);
@@ -111,6 +172,10 @@
     } else wait(o.t === undefined ? 3 : o.t);
     if (o.keys) V.step(Object.assign({}, IDLE, { right: true }), 1 / 60);
     V.draw(ctx);
+    if (typed) {
+      type(typed);
+      V.draw(ctx);
+    }
     return name;
   };
   window.CASES = Object.keys(CASES);
