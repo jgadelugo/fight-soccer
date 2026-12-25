@@ -72,7 +72,7 @@
   R.finished = function (m, result) {
     const r = c.own.finish(result, ch.report(m));
     if (!r) return null; // told twice, or another tab got there first
-    last = Object.assign({}, r.outcome, { gains: r.gains, rewards: r.outcome.rewards || r.rewards });
+    last = Object.assign({}, r.outcome, { gains: r.gains, rewards: r.outcome.rewards || r.rewards, rivalry: r.rivalry || null });
     road.powers(r.rewards);
     return last;
   };

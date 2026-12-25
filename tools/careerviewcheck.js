@@ -545,7 +545,7 @@ typeIn(['Sevilla', 'Night Owls', 'sevilla', 'Sardines']);
 ok('two places may not share a name', at('ready').off && label() === 'TWO PLACES, TWO NAMES', label());
 typeIn(['Sevilla', 'Night Owls', 'Cadiz', 'night owls']);
 ok('nor two crews', at('ready').off && label() === 'TWO CREWS, TWO NAMES', label());
-typeIn(['Sevilla', 'Night Owls', 'dirty', 'Sardines']);
+typeIn(['Sevilla', 'Night Owls', 'shit', 'Sardines']);
 ok('a word the list will not take is said', label() === 'TRY ANOTHER WORD FOR THEIR PLACE', label());
 typeIn(['Sevilla', 'Night Owls', 'Cadiz', 'Sardines']);
 ok('two sides may not wear the same kit', at('rivalKit:0').off && at('kit:1').off && !at('rivalKit:2').off);

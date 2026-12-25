@@ -9,6 +9,7 @@
 // 5. Damaged saves, and a browser that will not save.
 // 6. Two tabs at once: the newer progress always wins, and the player is told.
 // 7. A chapter that runs itself: its screens, its matches, its rewards.
+// 9. Every home, a home of your own, and the rivalry screen.
 // 8. The album, packs, a full bench and scouting matches, into a second career.
 //   node tools/roadcheck.js
 const game = require('./headless.js');
@@ -702,6 +703,36 @@ for (const key of [KEY, OLD]) {
   w = reload(w);
   same(album().got, had.got, 'the album after a reload');
   section('the album, packs and scouting: ' + album().got + ' of ' + album().of + ' after ' + wins + ' scouting wins');
+}
+
+// ---------------------------------------------------------------- 9. every home, and one of your own
+{
+  const mine = { name: 'Alba', crew: 'Roof Cats', kit: 0, rival: 'Soto', rivalCrew: 'Pond Ducks', rivalKit: 3 };
+  const homes = Array.from(device({}).FS.Career.origins(), (o) => o.origin.id);
+  same([homes.length, new Set(homes).size], [14, 14], 'fourteen homes');
+  for (const origin of homes.concat({ custom: mine })) {
+    const tag = origin.custom ? 'a home of your own' : origin;
+    let w = device({});
+    w.FS.Road.open();
+    act(w, { a: 'start', origin });
+    at(w, 'career/hub', tag);
+    act(w, { a: 'go', to: 'rivalry' });
+    at(w, 'career/rivalry', tag);
+    act(w, { a: 'back' });
+    play(w);
+    at(w, 'match', tag);
+    const v0 = read(w);
+    ok(names(w.FS.App.match, 1).includes(v0.rival.captain.n) && names(w.FS.App.match, 0).includes(v0.team.captain.n), tag + ': captains');
+    finish(w, 1, 2, true);
+    w = reload(w);
+    const v = read(w);
+    same([v.rival.record, v.origin.name, v.rival.origin.name], [{ w: 0, l: 1 }, v0.origin.name, v0.rival.origin.name], tag + ': the rival after a reload');
+    if (origin.custom) same([v.origin.name, v.rival.origin.name], ['Alba', 'Soto'], 'names of your own');
+    act(w, { a: 'go', to: 'rivalry' });
+    const r = plain(w.FS.Career.live.rivalry());
+    same([r.record, r.goals, r.matches.length], [{ w: 0, l: 1 }, [1, 2], 1], tag + ': the rivalry');
+  }
+  section('fourteen homes, and one of your own');
 }
 
 console.log(bad ? bad + ' PROBLEMS' : 'road: all good');
