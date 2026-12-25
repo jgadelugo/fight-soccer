@@ -325,8 +325,11 @@ for (const home of fx.HOMES) {
       ok(C.plan(c.s, c.ctx, 'y') === null && C.plan(c.s, c.ctx, 'y', { e: 'dirt' }) === null, 'the offer blocks');
       const v = C.view(c.s, c.ctx);
       same([v.stage, v.offer.cards.map((f) => f.id), v.at], ['offer', o.cards, 3], 'offer screen');
-      // Looked at again, with a different collection and luck: the same offer.
-      same(C.view(reload(c.s, 'offer'), fx.ctx(home, { big: true, random: seeded(9) })).offer.cards.map((f) => f.id), o.cards, 'never rerolled');
+      // Looked at again, with other luck: the same offer. With a bigger collection, only a card you now own changes.
+      same(C.view(reload(c.s, 'offer'), Object.assign({}, c.ctx, { random: seeded(9) })).offer.cards.map((f) => f.id), o.cards, 'never rerolled');
+      const big = fx.ctx(home, { big: true, random: seeded(9) });
+      const later = C.view(reload(c.s, 'offer'), big).offer.cards.map((f) => f.id);
+      ok(later.length === o.cards.length && later.every((id, k) => (big.you.owned.concat(big.rival.out, big.rival.signings).includes(o.cards[k]) ? id !== o.cards[k] : id === o.cards[k])), 'a card changed for nothing: ' + o.cards + ' / ' + later);
       ok(C.act(c.s, c.ctx, { a: 'sign', id: 'nobody' }) === null && C.act(c.s, c.ctx, { a: 'x' }) === null && C.act(c.s, c.ctx, null) === null, 'bad actions');
       const a = c.act(sharp ? { a: 'walk' } : { a: 'sign', id: o.cards[0] });
       same([a.grants.length, a.passed, c.s.signed, c.s.offer], [sharp ? 0 : 1, sharp ? o.cards : [], sharp ? null : o.cards[0], null], 'signed or walked');
@@ -384,6 +387,21 @@ for (const home of fx.HOMES) {
   ok(C.finish(d.s, d.ctx, p, good, fx.facts({ attempt: 'other' })) === null && C.finish(d.s, d.ctx, p, good, null) === null, 'facts of another match');
   ok(C.finish(d.s, d.ctx, Object.assign({}, p, { e: 'moo' }), good, f) === null && C.finish(d.s, d.ctx, Object.assign({}, p, { replay: true }), good, f) === null, 'a plan for another event');
   ok(!!C.finish(d.s, d.ctx, p, good, f), 'penalties settle it');
+}
+{
+  // The rival may sign one of the two while the player makes up their mind.
+  const c = career('madrid');
+  while (!c.s.offer) c.step(true, { goals: [G({ special: true })] });
+  const was = c.s.offer.cards.slice();
+  const shown = () => C.view(c.s, c.ctx).offer.cards.map((q) => q.id);
+  same(shown(), was, 'the offer as dealt');
+  c.ctx.rival.out[1] = was[1];
+  const now = shown();
+  ok(now.length === 2 && now[0] === was[0] && !was.includes(now[1]), 'only the taken card changes: ' + was + ' / ' + now);
+  same(shown(), now, 'and only once');
+  ok(C.act(c.s, c.ctx, { a: 'sign', id: was[1] }) === null, 'somebody who has signed for the rival');
+  const got = C.act(c.s, c.ctx, { a: 'sign', id: now[1] });
+  ok(!!got && got.grants[0].star === now[1] && !got.passed.includes(now[1]) && got.passed.length === 1 && got.passed[0] === now[0], 'the one who came instead');
 }
 section('offers never rerolled, full time only once, replays never pay twice');
 

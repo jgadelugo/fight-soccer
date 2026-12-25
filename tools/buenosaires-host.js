@@ -45,7 +45,7 @@
   if (!C || !V) return;
 
   // ---------------------------------------------------------------- a career
-  const HOMES = ['barcelona', 'madrid', 'brazil', 'argentina'];
+  const HOMES = Object.keys(FS.Career.ORIGINS);
   const won = (attempt) => ({ attempt, score: [2, 1], pens: null, winner: 0, report: null });
 
   // Every training choice that waits: the first thing on offer.
@@ -55,14 +55,26 @@
       c.train(key, c.choice(key).options.find((o) => !o.off).id);
     }
   }
+  // Every pack that waits: the first card. Some come sealed, with a theme to pick.
+  function unpack(c) {
+    for (let i = 0; i < 20 && c.view().stage === 'pack'; i++) {
+      let p = c.view().pack;
+      if (!p.offer && p.themes && c.theme) {
+        c.theme(p.id, p.themes[0].id || p.themes[0]);
+        p = c.view().pack;
+      }
+      const bench = c.view().team.bench;
+      if (p && p.offer) c.choose(p.offer[0].id, p.id, bench.length ? bench[bench.length - 1].id : undefined);
+    }
+  }
   // Through Rio, with the opening match lost, then on to Buenos Aires.
   function rio(c, home, custom) {
     c.load();
     c.start(home);
     for (let i = 0; i < 60 && c.view().stage !== 'cleared'; i++) {
       const v = c.view();
-      if (v.stage === 'pack') c.choose(v.pack.offer[0].id);
-      else if (v.stage === 'captain') c.captain(custom ? fx.ctx(home, { custom: true }).you.captain : null);
+      if (v.stage === 'pack') unpack(c);
+      else if (v.stage === 'captain') c.captain(custom ? fx.ctx('barcelona', { custom: true }).you.captain : null);
       else {
         const p = c.begin();
         c.finish(i ? won(p.attempt) : { attempt: p.attempt, score: [1, 2], pens: null, winner: 1, report: null });
@@ -73,6 +85,7 @@
   }
   // Wins the next event off the pitch, with everything it needs settled.
   function skip(c) {
+    unpack(c);
     const v = c.own.view('bue');
     if (v.stage === 'offer') return c.own.act('bue', { a: 'sign', id: v.offer.cards[0].id });
     const p = c.own.begin('bue');
@@ -140,6 +153,7 @@
   const fresh = ['new', 'home', 'custom', 'at'].some((k) => arg(k) !== null);
   if (fresh || c.load() !== 'ok' || c.view().chapter.id !== 'bue') rio(c, HOMES.includes(arg('home')) ? arg('home') : 'barcelona', arg('custom') !== null);
   for (let i = 0; i < 40 && fresh && c.own.view('bue').at < Number(arg('at') || 0); i++) skip(c);
+  unpack(c);
   Road.open(); // the career's hub: PLAY goes to the street
   FS.CareerView.on({ a: 'play' });
 })();

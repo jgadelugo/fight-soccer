@@ -26,10 +26,21 @@ const METHODS = Object.getOwnPropertyNames(FS.Match.prototype).map((k) => [k, FS
 same(Object.keys(Cast.PEOPLE), IDS, 'the seven');
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const apart = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
-const kits = IDS.map((id) => [id, Cast.PEOPLE[id].kit]).concat(Object.keys(FS.Career.ORIGINS).map((id) => [id, FS.Career.ORIGINS[id].kit]));
+const kits = IDS.map((id) => [id, Cast.PEOPLE[id].kit]);
 for (let i = 0; i < IDS.length; i++) {
   for (let j = i + 1; j < kits.length; j++) ok(apart(kits[i][1].c1, kits[j][1].c1) > 70, 'kits too alike: ' + kits[i][0] + ' ' + kits[j][0]);
   ok(apart(kits[i][1].c1, FS.VENUES.bue.dust) > 70, 'kit lost on the dirt: ' + kits[i][0]);
+}
+// Against every home there is, every kit a player can pick, their own colours, and any other shirt.
+const shirts = Object.values(FS.Career.ORIGINS).map((o) => o.kit).concat(Array.from(FS.Career.KITS || []), kits.map((k) => k[1]));
+for (let r = 0; r < 256; r += 51) for (let g = 0; g < 256; g += 51) for (let b = 0; b < 256; b += 51) shirts.push({ c1: '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('') });
+for (const id of IDS) {
+  for (const s of shirts) {
+    const k = Cast.kit(id, s);
+    ok(apart(k.c1, s.c1) > 70, 'kits too alike: ' + id + ' ' + k.c1 + ' and ' + s.c1);
+    ok(apart(k.c1, k.c2) > 70 && Object.keys(k).length === 5, id + ' cannot be read in ' + k.c1);
+  }
+  same(Cast.kit(id), Cast.PEOPLE[id].kit, id + ' at home');
 }
 const others = Array.from(FS.Rivals).concat(FS.Ladder.BOSSES.map((b) => b.legend).filter((l) => l.n !== 'Big Moo'));
 const everyone = IDS.map(Cast.legend).concat(others);

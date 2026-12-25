@@ -220,6 +220,15 @@
     return pool.includes(s.target) ? s.target : pool[0] || null;
   }
 
+  // The cards on the table. Somebody who has signed elsewhere since they were
+  // dealt gives the place to the best one still free; the rest never change.
+  function dealt(s, ctx) {
+    const pool = free(ctx);
+    const cards = s.offer.cards.filter((id) => pool.includes(id));
+    const next = pool.filter((id) => !cards.includes(id));
+    return s.offer.cards.map((id) => (cards.includes(id) ? id : next.shift())).filter(Boolean);
+  }
+
   // A keeper and two outfielders who can line up against your four, whatever
   // was asked for. Anybody who cannot is swapped out.
   function legal(ctx, gk, out) {
@@ -244,7 +253,7 @@
     const want = i === SCOUT ? targetOf(s, ctx) : null;
     const asked = FS.BueCast.squad(who, { you: ctx.you, rival: ctx.rival, want: want || undefined });
     const t = legal(ctx, asked.gk, want ? [want].concat(asked.out.filter((id) => id !== want)) : asked.out);
-    return { who, name: p.n, short: p.short, full: p.crew, kit: kit(p.kit), captain: L.clean(FS.BueCast.legend(who)), gk: t.gk, out: t.out, want };
+    return { who, name: p.n, short: p.short, full: p.crew, kit: FS.BueCast.kit(who, ctx.origin.kit), captain: L.clean(FS.BueCast.legend(who)), gk: t.gk, out: t.out, want };
   }
 
   // ---------------------------------------------------------------- cards
@@ -310,7 +319,7 @@
   // ---------------------------------------------------------------- the screens
   function cupView(s, ctx) {
     const c = s.cup;
-    const person = (who) => ({ name: FS.BueCast.PEOPLE[who].n, kit: kit(FS.BueCast.PEOPLE[who].kit), you: false, known: true });
+    const person = (who) => ({ name: FS.BueCast.PEOPLE[who].n, kit: FS.BueCast.kit(who, ctx.origin.kit), you: false, known: true });
     const me = { name: ctx.origin.name, kit: kit(ctx.origin.kit), you: true, known: true };
     const unknown = { name: '?', kit: kit(FS.BueCast.PEOPLE.primo.kit), you: false, known: false };
     const r = (q) => q && { score: q.score.slice(), pens: q.pens && q.pens.slice(), won: q.won ? 0 : 1 };
@@ -369,7 +378,7 @@
         record: recordOf(all), last: last ? record(last) : null, line: said ? said.text : '',
       },
       events, stars: starsOf(s), cup: cupView(s, ctx),
-      offer: s.offer ? { cards: s.offer.cards.map(starFace), target: s.offer.target, sharp: s.offer.sharp, line: offered.length ? offered[0].text : '' } : null,
+      offer: s.offer ? { cards: dealt(s, ctx).map(starFace), target: s.offer.target, sharp: s.offer.sharp, line: offered.length ? offered[0].text : '' } : null,
       trophies: TROPHIES.filter((t) => s.claimed.includes(t.key)).map((t) => ({ id: t.id, name: t.name, icon: t.icon, text: t.text })),
       news: lastNews(s, ctx), champion,
     };
@@ -584,8 +593,9 @@
       if (a.what === 'scout' && s.at === SCOUT) s.target = targetOf(s, ctx);
       return { state: s, grants: [], passed: [] };
     }
-    if (!s.offer || (a.a !== 'sign' && a.a !== 'walk') || (a.a === 'sign' && !s.offer.cards.includes(a.id))) return null;
-    const cards = s.offer.cards;
+    if (!s.offer || (a.a !== 'sign' && a.a !== 'walk')) return null;
+    const cards = dealt(s, ctx);
+    if (a.a === 'sign' && !cards.includes(a.id)) return null;
     const grants = [];
     s.offer = null;
     if (a.a === 'sign') {

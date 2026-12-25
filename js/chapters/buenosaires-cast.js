@@ -26,6 +26,18 @@
       kit('#9c1c1c', '#f2f2f2', '#1a0c0c', '#9c1c1c', '#ff9a1f'), 'arana', ['capitano', 'juancho', 'tarzan', 'oscar', 'bala', 'bicho']),
   };
 
+  // What they wear against a crew in this kit: their own, or a change of shirt
+  // when the two could be mixed up. Any home, any colours the player picks.
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(String(h).slice(i, i + 2), 16) || 0);
+  const apart = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
+  Cast.kit = function (id, against) {
+    const k = Cast.PEOPLE[id].kit;
+    if (!against || !against.c1) return Object.assign({}, k);
+    const change = [k, kit(k.c2, k.c1, k.shorts, k.c2, k.gk), kit(k.shorts, k.c2 === k.shorts ? k.c1 : k.c2, k.shorts, k.socks, k.gk)];
+    const far = (q) => apart(q.c1, against.c1);
+    return Object.assign({}, change.find((q) => far(q) >= 90) || change.reduce((a, b) => (far(b) > far(a) ? b : a)));
+  };
+
   // ---------------------------------------------------------------- the Legends
   const power = (act, fx, size, cost, name, shout, color, icon, by) => ({ act, fx, size, cost, name, shout, color, icon, by });
   const look = (skin, hair, hc, beard, stache, acc, ac) => ({ skin, hair, hc, beard, stache, acc, ac });
