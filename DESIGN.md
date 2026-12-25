@@ -6,6 +6,8 @@ Written 23 Dec 2026. The comparisons with other games below come from general kn
 
 Street soccer with no referee to protect you, only one to punish you. Small sides, a cage, and a punch button. Every punch that lands turns into a fight, and every fight costs both teams something: the loser sits out, the winner is one card closer to sitting out too.
 
+For the career proposal, see [Road to Legend](docs/legends/road-to-legend.md), the [MVP handoff](docs/legends/mvp-handoff.md) and the [parallel build prompt](docs/legends/start-mvp.md).
+
 ## What makes it its own game
 
 Arcade sports games already have tackles and items. What this one adds is a **price on violence that the player chooses to pay**:
