@@ -82,8 +82,9 @@
     return Math.max(4, Math.round(raw));
   };
   L.statPts = (stats) => L.STATS.reduce((a, k) => a + stats[k], 0);
-  // Points not spent yet. Never below zero for a checked Legend.
-  L.left = (l) => L.BUDGET - L.statPts(l.stats) - L.powerPts(l.power);
+  // Points not spent yet. Never below zero for a checked Legend. A rookie's power
+  // costs him nothing.
+  L.left = (l) => (L.isRookie(l) ? FS.CareerRules.POINTS - L.statPts(l.stats) : L.BUDGET - L.statPts(l.stats) - L.powerPts(l.power));
 
   // The power in one plain sentence. Always written here, never by the AI, so
   // what a player reads is what the match does.
@@ -167,6 +168,7 @@
       power: L.cleanPower(o.power),
     };
     const st = o.stats && typeof o.stats === 'object' ? o.stats : {};
+    if (o.rk === 1) return rookie(l, st); // the Rookie rules: see below
     for (const s of L.STATS) l.stats[s] = int(st[s], L.LOW, L.HIGH, 78);
     // Over budget: shave the best rating until he fits.
     while (L.left(l) < 0) {
@@ -174,9 +176,17 @@
       for (const s of L.STATS) if (l.stats[s] > l.stats[top]) top = s;
       l.stats[top]--;
     }
-    if (o.rk === 1) l.rk = 1; // stub: worker B checks it
     return l;
   };
+  // Legal ratings stay as they are, anything else becomes the rookie most like it.
+  // Wild numbers are held first, so the sums in fit cannot overflow.
+  function rookie(l, st) {
+    const raw = {};
+    for (const s of L.STATS) raw[s] = Number.isFinite(st[s]) ? clamp(st[s], 0, 200) : 75;
+    l.stats = FS.CareerRules.fit(raw);
+    l.rk = 1;
+    return l;
+  }
 
   // Three ready builds, for people who do not want to do sums. Each spends the
   // whole budget whatever the power costs.
@@ -241,7 +251,9 @@
   L.toCode = function (l) {
     const k = l.look;
     const w = l.power;
-    return enc(JSON.stringify([1, l.n, l.num, l.pos, [k.skin, k.hair, k.hc, k.beard, k.stache ? 1 : 0, k.acc, k.ac], L.STATS.map((s) => l.stats[s]), l.perk, [w.act, w.fx, w.size, w.cost, w.name, w.shout, w.color, w.icon, w.by]]));
+    const a = [1, l.n, l.num, l.pos, [k.skin, k.hair, k.hc, k.beard, k.stache ? 1 : 0, k.acc, k.ac], L.STATS.map((s) => l.stats[s]), l.perk, [w.act, w.fx, w.size, w.cost, w.name, w.shout, w.color, w.icon, w.by]];
+    if (L.isRookie(l)) a.push(1); // an older game reads past it
+    return enc(JSON.stringify(a));
   };
   // A Legend, or null when the code is broken.
   L.fromCode = function (code) {
@@ -253,7 +265,7 @@
       const [act, fx, size, cost, name, shout, color, ic, by] = a[7];
       const stats = {};
       L.STATS.forEach((s, i) => (stats[s] = a[5][i]));
-      return L.clean({ n: a[1], num: a[2], pos: a[3], look: { skin, hair, hc, beard, stache: !!stache, acc, ac }, stats, perk: a[6], power: { act, fx, size, cost, name, shout, color, icon: ic, by } });
+      return L.clean({ n: a[1], num: a[2], pos: a[3], look: { skin, hair, hc, beard, stache: !!stache, acc, ac }, stats, perk: a[6], power: { act, fx, size, cost, name, shout, color, icon: ic, by }, rk: a[8] });
     } catch (e) {
       return null;
     }
@@ -261,14 +273,24 @@
 
   // ---------------------------------------------------------------- rookies
   // A design made under the Rookie rules says so with rk: 1. docs/legends/rookie-interface.md
-  // PINNED STUB: worker B makes these real. The names and what they give stay.
   L.isRookie = (l) => !!l && l.rk === 1;
   L.basic = (w) => L.cleanPower(Object.assign({}, w, { act: { grow: 'dash', wave: 'blast' }[w.act] || w.act, size: 1, cost: 'none' }));
   L.toRookie = (o) => {
     const l = L.clean(o);
     return l && Object.assign(l, { stats: FS.CareerRules.fit(l.stats), rk: 1 });
   };
-  L.full = (o) => L.clean(o);
+  // A design on the old budget, for every match outside a Rookie career. The points a
+  // rookie's power leaves go evenly on his ratings, the odd ones to his best, so his
+  // shape stays. Whole numbers only: two devices online must agree.
+  L.full = (o) => {
+    const l = L.clean(o);
+    if (!l || !l.rk) return l;
+    delete l.rk;
+    const spare = L.BUDGET - L.powerPts(l.power) - L.statPts(l.stats);
+    const best = L.STATS.slice().sort((a, b) => l.stats[b] - l.stats[a]);
+    best.forEach((s, i) => (l.stats[s] += Math.floor(spare / 5) + (i < spare % 5 ? 1 : 0)));
+    return l;
+  };
 
   // ---------------------------------------------------------------- saved things
   // Everything is on this device only.
