@@ -140,7 +140,8 @@ Ctx = {
   you: { captain: Legend, name, gk: starId, out: [starId, starId], bench: [starId], owned: [starId] },
                                               // owned: everybody in the collection, fielded or not
   rival: { id: captainId, captain: Legend, gk: starId, out: [starId, starId], up, signings: [starId] },   // as they are today. up: their training
-  meetings: [{ chapter: 'rio', n, won, score, pens }],   // every rival match ever, oldest first. The chapter ignores 'bue' ones and uses its own
+  meetings: [{ chapter: 'rio', n, won, score, pens }],   // every rival match that counted, oldest first, this chapter's and side challenges too
+  record: { w, l },                                      // how often: the only count there is
   signing: null | { you: starId, rival: starId | null },  // Rio's pack
   saved: true, random: () => 0..1,
 }
@@ -148,7 +149,7 @@ Ctx = {
 State = { v: 1, at: 0..8, last: '', played: 0,       // at: events behind you. played and won below are counts
   events: { dirt: { played, won, best: null | { score, pens }, stars: [bool, bool, bool] }, ... },  // only events played
   cup: { leg: 'semi' | 'final' | 'over', lost: 0, bye: false, won: false, semi: null | R, final: null | R },  // R = { won, score, pens }
-  meetings: [{ e, won, score, pens }],               // first runs only: 'uninvited', 'revenge'
+  meetings: [{ e, won, score, pens }],               // how the story went, first runs only: 'uninvited', 'revenge'. Not the record
   offer: null | { cards: [starId], target: starId, sharp: bool },   // one or two cards, as dealt
   signed: null | starId, target: null | starId,
   mooLost: 0, claimed: [key], seen: [string] }
@@ -169,7 +170,7 @@ Facts = { v: 1, attempt, score: [2, 1], pens, winner,
 Outcome = { attempt, e, n, leg, replay, won, score, pens,
   stars: [{ text, had, got }],           // had: before this match. got: now
   news: { title, sub }, lines: [{ who, text }], foe: Foe,
-  rewards: [{ kind, name, icon, text }], // what was granted just now, ready to show
+  rewards: [{ key, kind, name, icon, text }], // words for the grants. What was really given comes back from the career
   meeting: bool,                         // the engine should add this to the rival's record
   cup: null | Cup, moved: bool, next: 'map' | 'offer' | 'bracket' | 'champion' }
 

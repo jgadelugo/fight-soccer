@@ -60,6 +60,7 @@
         { chapter: 'rio', n: 1, won: !!o.won, score: o.won ? [2, 1] : [1, 2], pens: null },
         { chapter: 'rio', n: 4, won: true, score: [1, 1], pens: [3, 2] },
       ],
+      record: { w: o.won ? 2 : 1, l: o.won ? 0 : 1 },
       signing: { you: 'chipi', rival: 'oscar' }, saved: true, random: o.random || Math.random,
     };
   }

@@ -277,10 +277,14 @@
   }
 
   // ---------------------------------------------------------------- what is said
-  const meetingsOf = (s, ctx) => list(ctx.meetings).filter((r) => r.chapter !== 'bue').concat(s.meetings).map((r) => record(r));
-  const recordOf = (all) => ({ w: all.filter((r) => r.won).length, l: all.filter((r) => !r.won).length });
+  // Every match against the rival that counted, oldest first, side challenges among
+  // them. The career keeps the list and the count: the state's own meetings only say
+  // how this story went, and are never added to them.
+  const meetingsOf = (ctx) => list(ctx.meetings).map((r) => record(r));
+  const recordOf = (ctx) => ({ w: ctx.record.w, l: ctx.record.l });
   const nameOf = (id) => (found(id) ? found(id).n : '');
   const starsOf = (s) => ({ got: Object.keys(s.events).reduce((a, e) => a + s.events[e].stars.filter(Boolean).length, 0), max: MAX });
+  const winsOf = (s) => Object.keys(s.events).reduce((a, e) => a + s.events[e].won, 0);
   // How often you have lost the match in front of you. A replay starts from nothing.
   const lossesAt = (s, i) => (i !== s.at ? 0 : i === CUP ? (s.cup.leg === 'semi' ? s.cup.lost : 0) : i === MOO ? s.mooLost : 0);
   const helpAt = (s, i) => {
@@ -290,7 +294,8 @@
 
   // Info for FS.BueCast. s: the state before the match being talked about.
   function info(s, ctx, i, o) {
-    const all = meetingsOf(s, ctx);
+    const all = meetingsOf(ctx);
+    const rec = recordOf(ctx);
     const origin = ctx.origin;
     const g = ctx.signing || {};
     const lost = lossesAt(s, i);
@@ -300,7 +305,7 @@
       won: null, score: null, pens: null, replay: i < s.at,
       you: origin.name, rival: ctx.rivalOrigin.name, captain: ctx.you.name || ctx.you.captain.n, rivalCaptain: ctx.rival.captain.n,
       home: origin.id === 'argentina' ? 'you' : ctx.rivalOrigin.id === 'argentina' ? 'rival' : '',
-      first: all[0] || null, last: all[all.length - 1] || null, record: recordOf(all), count: all.length,
+      first: all[0] || null, last: all[all.length - 1] || null, record: rec, count: rec.w + rec.l,
       signedYou: nameOf(g.you), signedRival: nameOf(g.rival), target: nameOf(targetOf(s, ctx)), stars: starsOf(s).got,
     }, o);
   }
@@ -341,7 +346,7 @@
     if (!s) return null;
     const cleared = s.at === EVENTS.length;
     const stage = s.offer ? 'offer' : cleared ? 'cleared' : 'match';
-    const all = meetingsOf(s, ctx);
+    const all = meetingsOf(ctx);
     const last = all[all.length - 1];
     const captain = () => legendFace('captain', ctx.you.captain, '');
     const you = captain();
@@ -367,7 +372,7 @@
       const about = info(s, ctx, MOO, { won: true, lost: s.mooLost, score: s.events.moo.best.score.slice(), pens: s.events.moo.best.pens && s.events.moo.best.pens.slice() });
       champion = {
         news: headline('moo', about), lines: scene('moo', 'champion', about), played: s.played,
-        won: IDS.reduce((a, e) => a + s.events[e].won, 0), record: recordOf(all), stars: starsOf(s),
+        won: winsOf(s), record: recordOf(ctx), stars: starsOf(s),
         mvp: s.signed ? starFace(s.signed) : captain(),
       };
     }
@@ -377,7 +382,7 @@
       you: { origin: Object.assign({}, ctx.origin, { kit: kit(ctx.origin.kit) }), captain: you, team: [starFace(ctx.you.gk), you].concat(ctx.you.out.map(starFace)) },
       rival: {
         origin: Object.assign({}, ctx.rivalOrigin, { kit: kit(ctx.rivalOrigin.kit) }), captain: legendFace('rival', ctx.rival.captain, 'YOUR RIVAL'),
-        record: recordOf(all), last: last ? record(last) : null, line: said ? said.text : '',
+        record: recordOf(ctx), last: last ? record(last) : null, line: said ? said.text : '',
       },
       events, stars: starsOf(s), cup: cupView(s, ctx),
       offer: s.offer ? { cards: dealt(s, ctx).map(starFace), target: s.offer.target, sharp: s.offer.sharp, line: offered.length ? offered[0].text : '' } : null,
@@ -472,9 +477,10 @@
   function award(s) {
     const grants = [];
     const rewards = [];
+    // The words for it go by the same key: the career shows what it really gave.
     const give = (grant, kind, name, icon, text) => {
       grants.push(grant);
-      rewards.push({ kind, name, icon, text });
+      rewards.push({ key: grant.key, kind, name, icon, text });
     };
     for (const key of earned(s)) {
       if (s.claimed.includes(key)) continue;
@@ -627,6 +633,13 @@
     cleared: (state) => {
       const s = read(state);
       return !!s && s.at === EVENTS.length;
+    },
+    // For the career's own screens: YOUR CUP, the road and the way in.
+    summary: (state) => {
+      const s = read(state);
+      if (!s) return null;
+      const next = EVENTS[s.at];
+      return { played: s.played, won: winsOf(s), done: s.at, of: EVENTS.length, next: next ? next.title : '', finale: next ? null : { label: 'REPLAY BIG MOO', e: 'moo', leg: '' } };
     },
   });
 })();

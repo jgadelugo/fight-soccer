@@ -774,12 +774,13 @@
   }
 
   // ---------------------------------------------------------------- summary
-  const lastFixture = () => S.vm.fixtures[S.vm.fixtures.length - 1];
-  const teamBox = (i) => [384 + i * 220, 356, 208, 246];
+    const teamBox = (i) => [384 + i * 220, 356, 208, 246];
   function summaryItems() {
     const s = S.vm.summary;
     const card = (id, c, b, o) => item(id, b[0], b[1], b[2], b[3], c.n, open(c.key), { draw: (ctx, it, hot) => C.front(ctx, c, it.x, it.y, it.w, it.h, Object.assign({ kit: mine(), hot, t: S.t }, o)) });
-    const out = [item('back', 16, 628, 320, 80, 'DONE', back, { size: 32 }), main('replay', 894, 628, 370, 80, '▶ REPLAY THE FINAL', () => send({ a: 'replay', fx: lastFixture().id }), { size: 30 })];
+    const out = [item('back', 16, 628, 320, 80, 'DONE', back, { size: 32 }), s.replay
+      ? main('replay', 894, 628, 370, 80, '▶ ' + s.replay.label, () => send(s.replay.fx ? { a: 'replay', fx: s.replay.fx } : { a: 'replay', e: s.replay.e, leg: s.replay.leg }), { size: 30 })
+      : main('visit', 894, 628, 370, 80, '▶ VISIT ' + S.vm.chapter.place.toUpperCase(), () => send({ a: 'play' }), { size: 30 })];
     if (s.favorite) out.push(card('fav', s.favorite, [28, 150, 324, 460], { edge: YELLOW, stats: true }));
     s.team.forEach((c, i) => out.push(card('team:' + i, c, teamBox(i))));
     return out;
@@ -793,7 +794,7 @@
     R().emoji(ctx, '🏆', 450, 210 + Math.sin(S.t * 3) * 6, 110);
     say(ctx, s.record.w + ' WON  ·  ' + s.record.l + ' LOST', 872, 172, 54, '#ffffff', 700, { italic: true });
     say(ctx, 'against ' + rivalName(), 872, 224, 30, SOFT, 700);
-    say(ctx, s.played + ' matches played, ' + s.won + ' won', 872, 270, 28, YELLOW, 700, { font: SANS });
+    if (s.played !== null) say(ctx, s.played + ' matches played, ' + s.won + ' won', 872, 270, 28, YELLOW, 700, { font: SANS });
     say(ctx, 'YOUR CHAMPIONS', 816, 326, 26, SOFT, 700);
   }
   // Over the cards, so it is not in their way.

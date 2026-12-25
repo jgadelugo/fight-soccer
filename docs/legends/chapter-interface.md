@@ -100,12 +100,15 @@ FS.CareerChapters.add({
   act(state, ctx, action)        // { state, grants, passed } or null
   stars(state)                   // { got, max }
   cleared(state)                 // bool
+  summary(state)                 // optional, but bring it: { played, won, done, of, next, finale }
 })
 ```
 
 All pure: never change an argument, keep nothing between calls, no randomness but `ctx.random`.
 
-- **Ctx** is exactly the one in `buenos-aires.md`. `boost` in it is each player's level minus one.
+- **Ctx** is the one in `buenos-aires.md`. `boost` in it is each player's level minus one. `ctx.record` `{ w, l }` and `ctx.meetings` `[{ chapter, n, won, score, pens, challenge }]` are everything that ever counted against the rival, this chapter's matches and side challenges included. Show those. A chapter's own state may remember how its story went, never a second count.
+- **Summary** is where the player stands: matches `played` and `won`, stops `done` `of` how many, the title of the `next` one (`''` at the end), and `finale`: null until cleared, then `{ label: 'REPLAY BIG MOO', e, leg }`, the match YOUR CUP offers again. All zeros, `''` or null in a new chapter are fine.
+- **Outcome.rewards** `[{ key, icon, name, text }]` puts words to grants with the same `key`. The career decides what was really given, adds its own (packs), and hands the finished list back as `outcome.rewards` to `paper` and `drawResult`. Show that list, all of it.
 - **Plan** is the Plan in [career-interface.md](career-interface.md). Leave `up` out of `sides[0]`: the engine puts the player's training there. `sides[1].up` may come from `ctx.rival.up`.
 - **The engine** makes the attempt id, starts the match, calls `dress`, then `report` and `finish` at full time, and saves `state` with the grants in one write. A finish for an attempt that is not open is dropped before the chapter sees it.
 - **Ordinary XP, statistics and the rival's record are the engine's.** `finish` returns `outcome.meeting: true` when the match was against the rival, and that adds it to the rivalry.
@@ -130,12 +133,26 @@ All pure: never change an argument, keep nothing between calls, no randomness bu
 | `{ a: 'play', e, leg }` | `plan`, then the match |
 | `{ a: 'open', e }` | screen `event` with `{ e }` |
 | `{ a: 'map' }`, `'bracket'`, `'offer'`, `'champion'` | that screen |
-| `{ a: 'next' }` | the screen named by the last outcome's `next` |
+| `{ a: 'next' }` | what the match did for the career (`report`), training, then the screen named by the outcome's `next` |
 | `{ a: 'sign', id }`, `{ a: 'walk' }`, `{ a: 'seen', what }` | `act`, saved, then the map |
-| `{ a: 'crew' }` | the shared line-up screen, and back to the map |
+| `{ a: 'crew' }` | the shared line-up screen, and back |
+| `{ a: 'packs' }` | the packs that wait, and back. Nothing when there are none |
+| `{ a: 'train' }` | the training choices that wait, one after another, and back |
+| `{ a: 'rivalry' }` | the rivalry, with its challenges, and back |
+| `{ a: 'travel', id }` | another open or finished chapter |
 | `{ a: 'back' }` | the career hub |
 
-After a match the full-time screen draws `drawResult(ctx, t, outcome)` in the box `[250, 344, 780, 262]`. CONTINUE opens `paper` with `{ outcome }`.
+After a match the full-time screen draws `drawResult(ctx, t, outcome)` in the box `[250, 344, 780, 262]`. CONTINUE opens `paper` with `{ outcome }`. Both get the chapter's outcome with `replay`, `gains`, `rewards`, `rivalry`, `record`, `challenge` and `cleared` from the career put in ([career-interface.md](career-interface.md), Update 2.1).
+
+Every view model handed to `ui()` also has
+
+```js
+vm.career = { packs: 0, training: 0,                   // how many wait
+              challenge: null | { kind, title },       // the rival is asking for something
+              next: null | { id, place } }             // an open chapter not started yet
+```
+
+The map must offer the packs and the training when there are any, and the way to the next chapter once this one is cleared. A cleared chapter keeps its map: say how many stars are missing and where. **Draw without `vm.career` too:** a preview host may leave it out.
 
 ## Report
 
@@ -169,14 +186,14 @@ Every chapter gets these for free. One that runs itself should know about them, 
 - **Homes.** `ctx.origin` is one of fourteen or a home of the player's own (`id: 'custom'`), with any name of 12 characters and any two of eight kits. Never list origins by hand.
 - **Kits.** `FS.CareerMatch.start` gives the other side an away kit when the two are hard to tell apart. A check of a chapter's own kits should look at `FS.CareerChapters.kit(theirs, yours)`.
 - **Squads.** The bench holds up to six. Stars have grown, and so has the rival's crew. Take both from `ctx`; never build them from `FS.STARS`.
-- **The rival.** The outcome of a match against them says `meeting: true`. It then counts in the record, the heat and what they say later. `replay: true` never counts. What changed comes back as `outcome.rivalry`.
+- **The rival.** The outcome of a match against them says `meeting: true`. It then counts in the record, the heat and what they say later, and is in `ctx.record` the next time. `replay: true` never counts. What changed comes back as `outcome.rivalry`.
 - **Signings.** A `recruit` grant with `passed` lets the rival take the best star passed over. They never take the one being scouted.
-- **Packs.** Packs a chapter earns wait on the career's front page. A Scout Pack is closed until a theme is picked: `pack.offer` is null until `c.theme(packId, themeId)`.
+- **Packs.** Packs a chapter earns wait on the career's front page and in `vm.career.packs`. A Scout Pack is closed until a theme is picked: `pack.offer` is null until `c.theme(packId, themeId)`.
 - **Challenges and scouting matches** run in the player's current chapter, on its pitch, without the chapter being asked.
 - **Going on.** A chapter whose `after` is cleared opens by itself.
 
 ## Checking a chapter
 
 1. `node tools/chaptercheck.js`: the definition is legal, every squad can be made for every origin, all words come out as text, and every fixture's plan starts a real match.
-2. `node tools/roadcheck.js`: whole careers.
+2. `node tools/roadcheck.js`: whole careers. `node tools/legend21check.js`: the way through a chapter that runs itself, from the Legends menu, with no preview host.
 3. Play it. `FS.CareerChapters` is there in the browser console.

@@ -96,7 +96,11 @@ module.exports = function (FS) {
   const PLACES = [['rio', 'THE NEIGHBORHOOD', 'Rio'], ['baires', 'NO RULES', 'Buenos Aires'], ['paris', 'UNDER THE LIGHTS', 'Paris'], ['tour', 'WORLD TOUR', 'Everywhere'], ['cup', 'LEGENDS CUP', 'The big one']];
   const goal = (id, text, got) => ({ id, text, got: !!got, reward: '+10 XP' });
   const GOALS = [goal('clean', 'Keep a clean sheet'), goal('three', 'Score three goals'), goal('green', 'Score with a perfect green shot from your own half')];
-  const chapters = (name) => PLACES.map((p, i) => ({ id: p[0], n: i + 1, name: p[1], place: p[2], venue: 'rio', own: i === 1, state: i === 0 ? 'now' : i === 1 && name === 'cleared' ? 'open' : i === 1 && name === 'long' ? 'done' : i === 2 && name === 'long' ? 'open' : 'locked' }));
+  const chapters = (name) => PLACES.map((p, i) => ({ id: p[0], n: i + 1, name: p[1], place: p[2], venue: 'rio', own: i === 1, state: i === 0 ? 'now' : i === 1 && name === 'cleared' ? 'open' : i === 1 && name === 'long' ? 'done' : i === 2 && name === 'long' ? 'open' : 'locked' })).map((q) => {
+    const won = q.state === 'done' || (name === 'cleared' && q.id === 'rio');
+    const of = q.id === 'rio' ? 5 : 8;
+    return Object.assign(q, { done: won ? of : 0, of, stars: q.own ? { got: won ? 17 : 0, max: 24 } : null });
+  });
 
   const PACK_NAMES = { scout: 'Scout Pack', victory: 'Victory Pack', training: 'Training Pack', rivalry: 'Rivalry Pack', poach: 'Poach Pack', boss: 'Boss Pack', champion: 'Champion Pack' };
   const PACK_ICONS = { scout: '🔭', victory: '🏆', training: '💪', rivalry: '🔥', poach: '🕶', boss: '👑', champion: '🌟' };
@@ -228,7 +232,7 @@ module.exports = function (FS) {
       album: { got: long ? 17 : done + 2, of: FS.STARS.length, fresh: long ? ['oscar', 'magic'] : [] },
       scouting: done >= 2 ? missions()[0] : null,
       saved: !long, origin: ORIGINS.barcelona, stage,
-      chapter: { id: 'rio', n: 1, name: 'THE NEIGHBORHOOD', place: 'Rio', venue: 'rio', intro: 'One cage in Rio. One crew. One rival who will not let it go.', cleared: name === 'cleared', line: name === 'cleared' ? 'King of Rio? Fine. Next time, on our streets.' : '' },
+      chapter: { id: 'rio', n: 1, name: 'THE NEIGHBORHOOD', place: 'Rio', venue: 'rio', intro: 'One cage in Rio. One crew. One rival who will not let it go.', cleared: name === 'cleared', line: name === 'cleared' ? 'King of Rio? Fine. Next time, on our streets.' : '', own: false, done, of: list.length, next: done < list.length ? list[done][2] : '', stars: null },
       chapters: chapters(name),
       rival: { origin: ORIGINS.madrid, captain: captain('chancla', o()), line, record, last, team: rivalTeam, signed: signed ? card('oscar', o()) : null },
       fixtures: list.map((t, i) => ({ id: t[0], n: i + 1, kind: t[1], title: t[2], state: i < done ? 'done' : i === done && stage === 'match' ? 'next' : 'locked', result: i < done ? RESULTS[i] : null, goals: { got: i < done && i % 2 ? 1 : 0, of: i ? 1 : 0 } })),
@@ -246,7 +250,7 @@ module.exports = function (FS) {
       captain: { unlocked: done >= 4, custom: false },
       training: long ? ['tarzan', 'migue'] : name === 'twist' ? ['tarzan'] : [],
       badges: name === 'cleared' || long ? [{ id: 'rio', name: 'King of Rio', icon: '🏆' }] : [],
-      summary: name === 'cleared' || long ? { record, played: long ? 312 : 5, won: long ? 201 : 4, favorite: chipi, team: [team.gk, team.captain].concat(team.out) } : null,
+      summary: name === 'cleared' || long ? { record, played: long ? 312 : 5, won: long ? 201 : 4, stars: null, replay: { label: 'REPLAY THE FINAL', fx: long ? 'grudge' : 'salsa' }, favorite: chipi, team: [team.gk, team.captain].concat(team.out) } : null,
     };
     return v;
   }
@@ -295,6 +299,7 @@ module.exports = function (FS) {
       return {
         card: card_, gained: gain, parts: gain ? [{ text: 'Played', n: 20 }].concat(won ? [{ text: 'Won', n: 10 }] : []) : [],
         before: { level: up ? level - 1 : level, xp: card_.xp - gain }, after: { level, xp: card_.xp }, up, marks: big && i === 1 ? [{ icon: '🎩', text: 'Hat trick!' }] : [],
+        badges: big && i === 1 ? [{ icon: '🎩', name: 'Hat Trick', text: 'Three goals in one match' }] : [],
       };
     });
     const who = won ? captain('siesta') : captain('chancla');
