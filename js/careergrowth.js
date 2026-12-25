@@ -163,6 +163,8 @@
   const evosFor = (star) => {
     const s = star.sig;
     if (!s) return [];
+    // A switched move is no longer the one that was upgraded. What still works on it says so.
+    if (s.mv) return s.evoOf ? evosFor({ sig: s.evoOf }).filter((o) => (s.evoOk || []).includes(o.id)) : [];
     if (s.k === 'legend') return legendEvos(s.w);
     return has(EVOS, s.k) ? EVOS[s.k]() : [];
   };

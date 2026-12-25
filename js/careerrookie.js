@@ -159,6 +159,7 @@
       side.captain = captain;
       side.lv = {};
       side.up = {};
+      side.mv = {};
       const known = t === 0 ? who.you : obj(who.rival) ? who.rival : null;
       for (const key of ['captain', side.gk].concat(side.out)) {
         const base = key === 'captain' ? L.star(captain) : K.star(key);
@@ -168,6 +169,9 @@
         const picks = p ? (Array.isArray(p.picks) ? copy(p.picks) : []) : t === 0 ? [] : K.picks(base, lv);
         side.lv[key] = lv;
         if (picks.length) side.up[key] = picks;
+        // The move he has switched to. One that is not his, or too early for him: his first.
+        const move = p ? p.mv : obj(who.mv) && t === 1 ? who.mv[key] : null;
+        if (FS.MoveList.fits(key, move, lv)) side.mv[key] = move;
       }
     }
     return out;

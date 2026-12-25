@@ -49,6 +49,8 @@
     if (gk < 0 || out.includes(-1)) return null;
     // Under the Rookie rules the captain is a rookie design and all four have a level.
     if (rookie && !(FS.Legends.isRookie(captain) && obj(side.lv) && ['captain', side.gk].concat(side.out).every((k) => has(side.lv, k) && int(side.lv[k], 1, 10)))) return null;
+    // The move each has switched to, where it is not his first: one of his own, at his level.
+    if (side.mv !== undefined && !(rookie && obj(side.mv) && Object.keys(side.mv).every((k) => has(side.lv, k) && FS.MoveList.fits(k, side.mv[k], side.lv[k])))) return null;
     out.sort((a, b) => (FS.STARS[a].pos === 'def' ? 0 : 1) - (FS.STARS[b].pos === 'def' ? 0 : 1));
     out.splice(captain.pos === 'def' ? 0 : 1, 0, FS.LEGEND + t);
     return [gk].concat(out);
@@ -119,7 +121,9 @@
         const n = squadOf[s];
         const key = n >= FS.LEGEND ? 'captain' : FS.STARS[n].id;
         const base = n >= FS.LEGEND ? p.look : FS.CareerRookie.star(key);
-        const grown = G.grow(base, has(up, key) && Array.isArray(up[key]) ? up[key] : [], side.lv[key]);
+        const move = (side.mv && has(side.mv, key) && side.mv[key]) || FS.MoveList.first(key);
+        const grown = G.grow(FS.Moves.arm(base, move) || base, has(up, key) && Array.isArray(up[key]) ? up[key] : [], side.lv[key]);
+        p.mv = { id: move, evo: grown.evo.length ? grown.evo[0].id : null };
         def.players[s] = p.look = grown;
         p.perk = grown.perk;
         p.sig = grown.sig;
@@ -180,6 +184,7 @@
       m.career = plan.attempt; // the rest of the game leaves such a match alone
       m.boss = '';
       FS.Tally.watch(m);
+      if (r.rookie) FS.MoveTrack.watch(m);
       FS.ChemMatch.apply(m, plan); // after the tally: it listens to the same calls
       FS.Input.solo = true;
       return m;
@@ -199,7 +204,7 @@
   // ask after that and the match still counts. Left any earlier, it never does.
   C.result = function (m) {
     if (!m || !m.career || !m.done || (m.winner !== 0 && m.winner !== 1)) return null;
-    return { attempt: m.career, score: m.score.slice(), pens: m.pens ? m.pens.n.slice() : null, winner: m.winner, report: FS.Tally.report(m), chem: FS.ChemMatch.report(m) };
+    return { attempt: m.career, score: m.score.slice(), pens: m.pens ? m.pens.n.slice() : null, winner: m.winner, report: FS.Tally.report(m), chem: FS.ChemMatch.report(m), moves: FS.MoveTrack.report(m) };
   };
 
   C.end = function () {
