@@ -32,8 +32,9 @@
       },
       aim: (m, p, mx, my) => way(m, p, mx, my),
       fire(m, p, v) {
-        const len = sp * run;
-        K.add(m, p, 'charge', { own: true, dur: wind + run + skid + 0.1, wind, run, sp, skid, knock, sweep: !!sweep, wall: !!wall, out: p.y < K.H() / 2 ? -1 : 1, dx: v.x, dy: v.y, x0: p.x, y0: p.y, x1: p.x + v.x * len, y1: p.y + v.y * len * 0.82, stop: 0, on: false });
+        const far = run * (p.sig.wide || 1); // an upgrade takes it further
+        const len = sp * far;
+        K.add(m, p, 'charge', { own: true, dur: wind + far + skid + 0.1, wind, run: far, sp, skid, knock, sweep: !!sweep, wall: !!wall, out: p.y < K.H() / 2 ? -1 : 1, dx: v.x, dy: v.y, x0: p.x, y0: p.y, x1: p.x + v.x * len, y1: p.y + v.y * len * 0.82, stop: 0, on: false });
         p.mvPose = sweep ? 'low' : wall ? 'arms' : 'head';
         p.mvDo = { lock: true, vx: 0, vy: 0 };
         p.faceX = v.x; p.faceY = v.y;
