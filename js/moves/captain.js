@@ -15,7 +15,7 @@
   // can lunge for it. The lane is drawn: pass somewhere else, chip it, or dribble.
   K.guard = function ({ r, time, reach, shout }) {
     // The man to cut off: the one the stick points at, else the nearest to our goal.
-    function lane(m, p, mx, my) {
+    function lane(m, p, mx, my, far) {
       const o = m.ball.owner;
       if (!o || o.team === p.team || o.role === 'gk') return null;
       const s = K.stick(mx, my);
@@ -26,10 +26,11 @@
         const t = clamp(K.seg(p.x, p.y, o.x, o.y, q.x, q.y).t, 0.3, 0.75);
         const x = o.x + (q.x - o.x) * t;
         const y = o.y + (q.y - o.y) * t;
-        if (hyp(x - p.x, y - p.y) <= reach) return { to: m.players.indexOf(q), x, y };
+        if (hyp(x - p.x, y - p.y) <= (far || reach)) return { to: m.players.indexOf(q), x, y };
       }
       return null;
     }
+    K.lane = (m, p, mx, my, far) => lane(m, p, mx, my, far);
     return {
       shout,
       sig: { when: 'def', time, r },
@@ -45,7 +46,7 @@
         if (!lane(m, p, 0, 0)) return null;
         const o = m.ball.owner;
         const own = m.goal(p.team);
-        return Math.abs(o.x - own.x) < 750 && K.dist(o, p) > 70 ? { mx: 0, my: 0 } : null;
+        return Math.abs(o.x - own.x) < 1000 && K.dist(o, p) > 50 ? { mx: 0, my: 0 } : null;
       },
     };
   };
@@ -132,7 +133,7 @@
   // ---------------------------------------------------------------- the leap
   // A crouch, a circle on the ground, and he is in the air to it. Where he was is
   // left open, and he lands in a crouch.
-  K.leap = function ({ far, air, rest, catchR, shout }) {
+  K.leap = function ({ far, air, rest, catchR, shout, all }) {
     const CROUCH = 0.22;
     function spot(m, p, mx, my) {
       const s = K.stick(mx, my);
@@ -149,7 +150,7 @@
       sig: { when: 'any' },
       aim: spot,
       fire(m, p, q) {
-        K.add(m, p, 'leap', { own: true, dur: CROUCH + air + rest, crouch: CROUCH, air, x: q.x, y: q.y, catchR, up: false, down: false });
+        K.add(m, p, 'leap', { own: true, dur: CROUCH + air + rest, crouch: CROUCH, air, x: q.x, y: q.y, catchR, all: !!all, up: false, down: false });
         p.mvPose = 'crouch';
         p.mvDo = { lock: true, vx: 0, vy: 0 };
       },
@@ -189,6 +190,12 @@
         m.shake = Math.max(m.shake, 8);
         const b = m.ball;
         const o = b.owner;
+        if (e.all) {
+          for (const q of K.foes(m, p)) {
+            if (q === o || K.dist(q, p) > e.catchR) continue;
+            if (K.knock(m, p, q, 0.7, (q.x - p.x) * 3, (q.y - p.y) * 3)) m.mvNote(p, 'good');
+          }
+        }
         if (o === p) m.mvNote(p, 'good'); // over them with it
         if (o && o.team !== p.team && o.role !== 'gk' && K.dist(o, p) < e.catchR && K.knock(m, p, o, 0.7, 0, 0)) {
           K.win(m, p);
@@ -293,7 +300,7 @@
       can(m, p) {
         const g = m.goal(1 - p.team);
         const d = hyp(g.x - p.x, g.cy - p.y);
-        return d > far ? 'Too far from goal' : d < 130 ? 'Too close to chip' : '';
+        return d > far ? 'Too far from goal' : d < 110 ? 'Too close to chip' : '';
       },
       aim: (m, p, mx, my) => ({ my }),
       track(m, p, plan) {
@@ -318,12 +325,12 @@
         const g = m.goal(1 - p.team);
         const d = hyp(g.x - p.x, g.cy - p.y);
         const k = K.keeper(m, 1 - p.team);
-        if (d > far * 0.95 || d < 150 || K.foes(m, p).some((o) => K.dist(o, p) < 70)) return null;
-        return !k || Math.abs(k.x - g.x) > 24 || d < 400 ? { mx: 0, my: 0 } : null;
+        if (d < 130 || K.foes(m, p).some((o) => K.dist(o, p) < 55)) return null;
+        return !k || Math.abs(k.x - g.x) > 18 || d < 470 ? { mx: 0, my: 0 } : null;
       },
     };
   };
-  Mv.DEFS['c.dink'] = K.dink({ wind: 0.6, far: 450, shout: 'WAIT FOR IT…' });
+  Mv.DEFS['c.dink'] = K.dink({ wind: 0.6, far: 540, shout: 'WAIT FOR IT…' });
 
   // ---------------------------------------------------------------- the springboard
   // Coiled for the next pass to him. Stick to him and it never goes off.

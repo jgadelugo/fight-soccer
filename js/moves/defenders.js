@@ -10,7 +10,7 @@
 
   // ---------------------------------------------------------------- the straight charge
   // Head down, a drawn lane, dead straight, and a long skid before he can do anything.
-  K.charge = function ({ wind, run, sp, skid, knock, shout }) {
+  K.charge = function ({ wind, run, sp, skid, knock, shout, sweep, wall }) {
     function way(m, p, mx, my) {
       const s = K.stick(mx, my);
       if (s) return s;
@@ -33,18 +33,20 @@
       aim: (m, p, mx, my) => way(m, p, mx, my),
       fire(m, p, v) {
         const len = sp * run;
-        K.add(m, p, 'charge', { own: true, dur: wind + run + skid + 0.1, wind, run, sp, skid, knock, dx: v.x, dy: v.y, x0: p.x, y0: p.y, x1: p.x + v.x * len, y1: p.y + v.y * len * 0.82, stop: 0, on: false });
-        p.mvPose = 'head';
+        K.add(m, p, 'charge', { own: true, dur: wind + run + skid + 0.1, wind, run, sp, skid, knock, sweep: !!sweep, wall: !!wall, out: p.y < K.H() / 2 ? -1 : 1, dx: v.x, dy: v.y, x0: p.x, y0: p.y, x1: p.x + v.x * len, y1: p.y + v.y * len * 0.82, stop: 0, on: false });
+        p.mvPose = sweep ? 'low' : wall ? 'arms' : 'head';
         p.mvDo = { lock: true, vx: 0, vy: 0 };
         p.faceX = v.x; p.faceY = v.y;
         if (Math.abs(v.x) > 0.15) p.dir = v.x > 0 ? 1 : -1;
       },
       // A carrier a short charge away.
       ai(m, p) {
-        const o = m.ball.owner;
-        if (!o || o.team === p.team || o.role === 'gk' || (o.trick && o.trick !== 4)) return null;
+        const b = m.ball;
+        // The carrier, or whoever is about to have it.
+        const o = b.owner || K.near(K.foes(m, p), b.x, b.y);
+        if (!o || o.team === p.team || o.role === 'gk' || (o.trick && o.trick !== 4) || (!b.owner && K.dist(o, b) > 90)) return null;
         const d = K.dist(p, o);
-        return d > 55 && d < sp * run * 0.55 ? { mx: 0, my: 0 } : null;
+        return d > 55 && d < Math.max(165, sp * run * 0.55) ? { mx: 0, my: 0 } : null;
       },
     };
   };
@@ -55,7 +57,9 @@
       if (!e.stop && e.t < e.wind + e.run) {
         if (!e.on) {
           e.on = true;
-          m.say('CHOO CHOO!', p.x, p.y, 120, '#ffffff', 32);
+          m.say(e.sweep ? 'SWEEP!' : e.wall ? 'NOBODY PASSES!' : 'CHOO CHOO!', p.x, p.y, e.sweep || e.wall ? 75 : 120, '#ffffff', 32);
+          if (e.sweep) p.mvPose = 'slide';
+          if (e.wall) p.mvPose = 'slide';
           FS.Audio.sfx('whoosh');
         }
         p.mvDo = { lock: true, vx: e.dx * e.sp, vy: e.dy * e.sp * 0.82 };
@@ -67,10 +71,32 @@
           m.shake = Math.max(m.shake, 9);
           FS.Audio.sfx('tackle');
           m.mvNote(p, 'good');
-          if (had) {
+          if (had && e.sweep) {
+            // Brushed out towards the nearer touchline, anyone's ball.
+            const b = m.ball;
+            b.vx = e.dx * 90;
+            b.vy = e.out * 520;
+            b.vz = 130;
+            b.lastTeam = p.team; b.lastKicker = p; b.kickId++;
+            o.noBallT = 1;
+            m.stats[p.team].steals++;
+            m.credit(p, 'steal');
+            m.fill(p.team, 'steal');
+          } else if (had && !e.wall) {
             K.win(m, p);
             e.stop = e.t; // and there the train stops
           }
+        }
+        // The rampart stops the ball too.
+        const b = m.ball;
+        if (e.wall && !b.owner && b.z < 60 && !m.isSpecial() && b.lastTeam !== p.team && K.dist(b, p) < 46) {
+          b.vx = e.dx * 260;
+          b.vy = e.dy * 260;
+          b.vz = 220;
+          b.shot = false; b.passTo = null; b.passAt = -9; b.lastTeam = p.team; b.lastKicker = p; b.kickId++;
+          p.noBallT = 0.6;
+          m.credit(p, 'block');
+          m.mvNote(p, 'good');
         }
         return true;
       }
@@ -78,8 +104,9 @@
       if (!e.stop) e.stop = e.t;
       const k = 1 - (e.t - e.stop) / e.skid;
       if (k <= 0) return false;
-      p.mvPose = 'skid';
-      p.mvDo = { lock: true, vx: e.dx * e.sp * 0.55 * k, vy: e.dy * e.sp * 0.45 * k };
+      p.mvPose = e.wall ? 'rise' : 'skid';
+      const slip = e.wall ? 0.12 : 0.55;
+      p.mvDo = { lock: true, vx: e.dx * e.sp * slip * k, vy: e.dy * e.sp * slip * 0.82 * k };
       m.puff('dust', p.x, p.y, 0, 1, '#8a8a8a');
       return true;
     },
