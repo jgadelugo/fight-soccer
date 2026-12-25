@@ -40,7 +40,9 @@
         rr(ctx, t === 0 ? x : x + w - fw, y + 1, fw, 16, 5);
         ctx.fill();
       }
-      const c = m.teams[t].ctrl;
+      // In a family match, your own team's meter names your own player's move.
+      const own = m.room && m.net.side === t && m.seats[m.net.seat];
+      const c = own ? own.ctrl : m.teams[t].ctrl;
       const label = !full ? '★ STAR METER' : c && c.sig ? '★ ' + c.sig.name : '★ STAR POWER';
       txt(ctx, label, x + w / 2, y + 10, 13, full ? '#111111' : '#ffffff', full ? { stroke: false } : { lw: 3 });
     }
@@ -187,8 +189,9 @@
 
   // Lights up the SKILL button on a phone when a press would be a special.
   let lit = false;
-  FX.button = function (m, side) {
-    const on = !!m && m.canSignature && m.canSignature(m.teams[side].ctrl);
+  // p: the player this screen controls.
+  FX.button = function (m, p) {
+    const on = !!m && !!m.canSignature && m.canSignature(p);
     if (on !== lit) document.body.classList.toggle('starup', (lit = on));
   };
 })();

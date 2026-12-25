@@ -50,7 +50,7 @@ const later = (fn) => wires.push(fn);
 
 function device(save) {
   const mem = Object.assign({}, save);
-  const el = () => ({ style: {}, width: 1280, height: 720, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, addEventListener() {}, getContext: () => blank(), getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 720 }), appendChild() {}, setAttribute() {}, querySelectorAll: () => [] });
+  const el = () => ({ style: {}, dataset: {}, width: 1280, height: 720, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, addEventListener() {}, getContext: () => blank(), getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 720 }), appendChild() {}, setAttribute() {}, querySelectorAll: () => [] });
   const w = {
     console,
     innerWidth: 1280,
@@ -451,6 +451,7 @@ S.legendDraft(boss, { boss: 'b1' });
 draftThrough([solo]);
 same(legendNames(solo), ['0:Abuela', '1:Big Boss'], 'legendDraft');
 ok(S.match.boss === 'b1', 'the match does not know its boss');
+ok(solo.FS.UI.PLAYERS.length === 3 && !solo.FS.UI.PLAYERS.some((s) => /LEGEND/.test(s)), 'the family room, which cycles UI.PLAYERS, could pick Legends');
 console.log('one device: crews, star and cash drafts stay free of Legends; CPU, keyboard and legendDraft work');
 
 // ------------------------------------------------------ 4. matches with Legends

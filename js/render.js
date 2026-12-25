@@ -4,8 +4,9 @@
   const FS = window.FS;
   const pr = FS.project;
   const TAU = FS.TAU;
-  const W = FS.PITCH.w;
-  const H = FS.PITCH.h;
+  let W = 0; // the pitch, always the size of the match at hand
+  let H = 0;
+  FS.onPitch((w, h) => ((W = w), (H = h)));
   const clamp = FS.clamp;
   const lerp = FS.lerp;
   const R = (FS.Render = {});
@@ -418,6 +419,12 @@
         ctx.lineTo(hx - 9 - i * 2.5, hy + 12 + (i % 2) * 4);
       }
       ctx.stroke();
+    } else if (hair === 'buns') {
+      for (const cx of [-9, 6]) {
+        ctx.beginPath();
+        ctx.arc(hx + cx, hy - 12, 5.8, 0, TAU);
+        ctx.fill();
+      }
     } else if (hair === 'bun') {
       ctx.beginPath();
       ctx.arc(hx - 8, hy - 11, 5.5, 0, TAU);
@@ -475,6 +482,24 @@
       ctx.fillStyle = hc;
       ctx.fillRect(hx + 2, hy - 6.5, 16, 3.5);
     }
+    if (hair === 'tophat') {
+      ctx.save();
+      ctx.translate(hx - 1, hy - 8);
+      ctx.rotate(-0.12);
+      ctx.fillStyle = '#17131f';
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.lineWidth = 1;
+      rr(ctx, -10, -21, 20, 21, 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#8a3dff';
+      ctx.fillRect(-10, -6, 20, 4.5);
+      ctx.fillStyle = '#17131f';
+      rr(ctx, -16, -2, 32, 4, 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
     if (f.look.beard || f.look.stache) {
       ctx.fillStyle = f.look.beard || hc;
       if (f.look.beard) {
@@ -526,6 +551,12 @@
   }
   R.kitOf = kitOf;
 
+  // ---- family matches (m.room): who is who goes by seat, not by team.
+  const mine = (m) => (m.net.seat >= 0 ? m.seats[m.net.seat] : null) || null;
+  const seatCol = (s) => FS.SEAT_COLS[s.col] || '#ffffff';
+  // Name tags, collected while the players are drawn and put on top of them all.
+  let tags = [];
+
   function poseOf(p, m) {
     switch (p.state) {
       case 'down': return 'down';
@@ -559,24 +590,40 @@
     return p.eff.giant > 0 ? 1.5 : 1;
   };
 
-  function drawPlayer(ctx, p, m) {
+  // Whoever plays against Chipi must not see which of the three is real.
+  const inOnIt = (m, p) => (m.net && m.net.side >= 0 ? m.net.side === p.team : m.teams[1 - p.team].human === null);
+
+  // src: the real player, when p is one of Chipi's copies.
+  function drawPlayer(ctx, p, m, src) {
+    const as = src && !inOnIt(m, src) ? src : p;
     const g = pr(p.x, p.y, 0);
     const giant = sizeOf(p);
     const s = g.s * 1.08 * giant;
     const team = m.teams[p.team];
     const def = team.def;
     const sh = Math.max(0.45, 1 - p.z / 260);
-    const ctrl = team.human !== null && team.ctrl === p;
+    const seat = m.room ? m.seatOf(as) : null;
+    const ctrl = m.room ? !!seat : team.human !== null && team.ctrl === as;
+    const own = !!seat && seat.i === m.net.seat;
+    const col = !ctrl ? '' : seat ? seatCol(seat) : PCOL[team.human];
     ctx.fillStyle = 'rgba(0,0,0,0.33)';
     ctx.beginPath();
     ctx.ellipse(g.x, g.y, 17 * s * sh, 6 * s * sh, 0, 0, TAU);
     ctx.fill();
     if (ctrl) {
-      ctx.strokeStyle = PCOL[team.human];
-      ctx.lineWidth = 3;
+      const beat = own ? 1.2 + 0.14 * Math.sin(m.time * 8) : 1;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = own ? 5 : 3;
       ctx.beginPath();
-      ctx.ellipse(g.x, g.y, 22 * s, 8.5 * s, 0, 0, TAU);
+      ctx.ellipse(g.x, g.y, 22 * s * beat, 8.5 * s * beat, 0, 0, TAU);
       ctx.stroke();
+      if (own) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(g.x, g.y, 30 * s * beat, 12 * s * beat, 0, 0, TAU);
+        ctx.stroke();
+      }
     }
     const fy = g.y - p.z * g.s;
     if (p.eff.fuego > 0 || p.eff.fist > 0) {
@@ -588,14 +635,26 @@
       ctx.fillRect(g.x - 60 * s, fy - 100 * s, 120 * s, 110 * s);
     }
     if (m.stars) FS.StarFX.aura(ctx, p, g.x, fy, s);
-    const pose = poseOf(p, m);
+    const pose = p.scared > 0 ? 'down' : poseOf(p, m);
+    const rate = m.stars ? m.warpRate(p) : 1;
+    if (m.stars && p.eff.star > 0 && p.sig.k === 'warp' && p.moving) {
+      // ENERGY RUSH: she leaves copies of herself behind.
+      for (let i = 3; i > 0; i--) {
+        ctx.save();
+        ctx.globalAlpha = 0.34 - i * 0.08;
+        ctx.translate(g.x - (FS.VIEW.flip ? -p.dir : p.dir) * i * 20 * s, fy);
+        ctx.scale(s * (FS.VIEW.flip ? -p.dir : p.dir), s);
+        figure(ctx, { look: p.look, kit: kitOf(p, def), pose, a: p.anim - i * 0.7, t: m.time, seed: p.seed });
+        ctx.restore();
+      }
+    }
     ctx.save();
-    ctx.translate(g.x, fy);
+    ctx.translate(g.x + (p.scared > 0 ? Math.sin(m.time * 70) * 2.5 : 0), fy);
     ctx.scale(s * (FS.VIEW.flip ? -p.dir : p.dir), s);
     if (pose === 'slide') {
       ctx.translate(6, -4);
       ctx.rotate(-1.15);
-    } else if (pose === 'down') {
+    } else if (pose === 'down' && !(p.scared > 0)) {
       ctx.translate(30, -5);
       ctx.rotate(-Math.PI / 2);
     } else if (pose === 'dive') {
@@ -636,8 +695,12 @@
 
     // Overhead badges.
     let top = fy - (pose === 'down' || pose === 'slide' ? 46 : 94) * s;
-    if (ctrl) {
-      const c = PCOL[team.human];
+    if (seat) {
+      const label = own ? 'YOU' + (m.stars ? ' · ' + p.name : '') : seat.name;
+      tags.push({ x: g.x, y: top, label, col, own, call: seat.callT > m.time });
+      top -= own ? 46 : 30;
+    } else if (ctrl) {
+      const c = col;
       const bobY = Math.sin(m.time * 6) * 2;
       ctx.fillStyle = c;
       ctx.strokeStyle = '#111111';
@@ -663,7 +726,16 @@
       ctx.strokeRect(-4, -6, 8, 12);
       ctx.restore();
     }
+    if (p.scared > 0) {
+      // NIGHTMARE: the ghost behind him, and his face.
+      ctx.globalAlpha = 0.8;
+      emoji(ctx, '👻', g.x + Math.sin(m.time * 4) * 14, top - 34 + Math.sin(m.time * 6) * 5, 50);
+      ctx.globalAlpha = 1;
+      emoji(ctx, '😱', g.x + 2, fy - 76 * s, 30 * s);
+    }
     let icons = '';
+    if (rate < 1) icons += '🐌';
+    if (p.eff.star > 0 && p.sig.k === 'onetime') icons += '🎯';
     if (p.eff.fuego > 0) icons += '🔥';
     if (p.eff.turbo > 0) icons += '⚡';
     if (p.eff.giant > 0) icons += '💪';
@@ -672,6 +744,26 @@
     if (w) emoji(ctx, w.icon, g.x, top - (icons ? 30 : 12), 28);
     // Sent the wrong way: say so over his head.
     if (p.fooled > 0 && p.state !== 'down') txt(ctx, '⇄', g.x, top - 6, 30, '#ffffff', { lw: 5 });
+    if (p.eff.banana > 0) icons += '🍌';
+    if (p.eff.shield > 0 && (p.eff.shield > 2 || Math.floor(m.time * 8) % 2)) {
+      // The bubble. It blinks when it is about to go by itself.
+      const by = fy - 42 * s;
+      const br = 47 * s * (p.eff.giant > 0 ? 1.6 : 1);
+      const gr = ctx.createRadialGradient(g.x, by, br * 0.55, g.x, by, br);
+      gr.addColorStop(0, 'rgba(127,233,255,0.05)');
+      gr.addColorStop(1, 'rgba(127,233,255,0.45)');
+      ctx.fillStyle = gr;
+      ctx.strokeStyle = 'rgba(220,250,255,0.9)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(g.x, by, br, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(g.x, by, br * 0.78, 3.5, 4.3);
+      ctx.stroke();
+    }
     if (icons) emoji(ctx, icons, g.x, top - 8, 16);
     if (p.charging) return; // drawShot puts the power bar on top of everything
     if (ctrl && p.stamina < 0.98 && p.eff.turbo <= 0) {
@@ -681,6 +773,56 @@
       ctx.fillStyle = p.tired ? '#ff5a3c' : '#5cf0a0';
       ctx.fillRect(g.x - w / 2, g.y + 12, w * p.stamina, 4);
     }
+  }
+
+  // Everybody's name over their player. Yours is bigger and bounces; the others
+  // move up out of each other's way, so six can be read on a phone.
+  function drawTags(ctx, m) {
+    const taken = [];
+    const order = tags.slice().sort((a, b) => b.own - a.own || b.y - a.y);
+    for (const t of order) {
+      const size = t.own ? 28 : 19;
+      ctx.font = '900 ' + size + 'px ' + FONT;
+      const w = Math.max(30, ctx.measureText(t.label).width + 10) / 2;
+      const h = size + (t.call ? 30 : 4);
+      t.x = clamp(t.x, w + 4, FS.W - w - 4);
+      let base = t.y - (t.own ? 16 : 11); // the bottom of the name
+      for (let tries = 0; tries < 6; tries++) {
+        const hit = taken.find((q) => Math.abs(q.x - t.x) < q.w + w && base > q.top && base - h < q.base);
+        if (!hit) break;
+        base = hit.top;
+      }
+      t.base = base;
+      taken.push({ x: t.x, w, base, top: base - h });
+    }
+    for (const t of order.reverse()) {
+      const bob = t.own ? Math.sin(m.time * 7) * 4 : 0;
+      const a = t.own ? 14 : 7;
+      ctx.fillStyle = t.col;
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = t.own ? 3 : 2;
+      ctx.beginPath();
+      ctx.moveTo(t.x - a, t.y - a - 1 + bob);
+      ctx.lineTo(t.x + a, t.y - a - 1 + bob);
+      ctx.lineTo(t.x, t.y + bob);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      const size = t.own ? 28 : 19;
+      const y = t.base - size / 2 + bob;
+      txt(ctx, t.label, t.x, y, size, t.col, { lw: t.own ? 6 : 4 });
+      if (t.call) {
+        const by = y - size / 2 - 17;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = t.col;
+        ctx.lineWidth = 3;
+        rr(ctx, t.x - 34, by - 13, 68, 26, 10);
+        ctx.fill();
+        ctx.stroke();
+        txt(ctx, 'PASS!', t.x, by + 1, 20, '#111111', { stroke: false, italic: true });
+      }
+    }
+    tags = [];
   }
 
   // The power bar over a charging player, and the marker on the goal where the
@@ -789,17 +931,22 @@
     emoji(ctx, '🎯', c.x, c.y, 30);
   }
 
-  function drawBall(ctx, m) {
-    const b = m.ball;
+  function drawBall(ctx, m, fake) {
+    const b = fake || m.ball;
     const g = pr(b.x, b.y, 0);
     const y = g.y - b.z * g.s;
     const mega = b.mega > 0 && b.chicken <= 0;
-    const r = 7.6 * g.s * (mega ? FS.megaSize(b.mega) : 1);
-    const sh = Math.max(0.35, 1 - b.z / 300);
+    // Drawn a quarter bigger than it plays, so it is easy to see on a phone.
+    const r = g.s * (mega ? Math.max(9.6, 7.6 * FS.megaSize(b.mega)) : 9.6);
+    const sh = Math.max(0.35, 1 - b.z / 300) * (b.beach > 0 ? 2 : 1);
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath();
     ctx.ellipse(g.x, g.y, r * 1.2 * sh, r * 0.5 * sh, 0, 0, TAU);
     ctx.fill();
+    if (b.beach > 0) {
+      drawBeach(ctx, b, m, g.x, y, g.s);
+      return;
+    }
     if (b.chicken > 0) {
       ctx.save();
       ctx.translate(g.x, y - r);
@@ -878,6 +1025,199 @@
     }
     ctx.stroke();
     ctx.restore();
+  }
+
+  // A banana skin, with a ring in the colour of the team that can walk over it.
+  function drawPeel(ctx, q, m) {
+    const g = pr(q.x, q.y, 0);
+    const s = g.s;
+    ctx.globalAlpha = q.t > 6.5 ? 0.55 + Math.sin(m.time * 18) * 0.35 : 1;
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.strokeStyle = m.teams[q.team].def.c1;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(g.x, g.y, 17 * s, 7 * s, 0, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    emoji(ctx, '🍌', g.x, g.y - 7 * s, 25 * s);
+    ctx.globalAlpha = 1;
+  }
+
+  // Kenta, a yellow English Labrador: broad head, deep chest, short legs and an
+  // otter's tail. His collar and the ring under him are in the colour of the team he
+  // fetches for. COAT is the place to change his colour.
+  const COAT = { main: '#efd9a7', dark: '#cda667', light: '#fbf1d8', ear: '#d9b577', nose: '#2b2024', line: '#3b2a1c' };
+  function drawDog(ctx, d, m) {
+    const g = pr(d.x, d.y, 0);
+    const s = g.s * 1.12;
+    const col = m.teams[d.team].def.c1;
+    const run = Math.hypot(d.vx, d.vy) > 40;
+    const sit = d.mood === 'sit' || (!run && d.mood !== 'leave');
+    const t = m.time * 17;
+    const line = (pts, w, c) => {
+      ctx.beginPath();
+      ctx.moveTo(pts[0], pts[1]);
+      for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+      ctx.strokeStyle = COAT.line;
+      ctx.lineWidth = w + 3;
+      ctx.stroke();
+      ctx.strokeStyle = c;
+      ctx.lineWidth = w;
+      ctx.stroke();
+    };
+    const blob = (path, c) => {
+      ctx.beginPath();
+      path();
+      ctx.closePath();
+      ctx.fillStyle = c;
+      ctx.fill();
+      ctx.strokeStyle = COAT.line;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    };
+    ctx.fillStyle = 'rgba(0,0,0,0.33)';
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(g.x, g.y, 33 * s, 9 * s, 0, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(g.x, g.y);
+    ctx.scale(d.dir < 0 !== FS.VIEW.flip ? -s : s, s);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const bob = run ? -Math.abs(Math.sin(t)) * 4 : 0;
+    const wag = Math.sin(m.time * (sit ? 26 : 15)) * (sit ? 9 : 5);
+    // A leg from the hip (x, y) swinging by a.
+    const leg = (x, y, a, c) => {
+      const kx = x + Math.sin(a) * 9;
+      const fx = x + Math.sin(a) * 19;
+      const fy = Math.min(-2.5, y + Math.cos(a) * -y - 2.5);
+      line([x, y, kx, (y + fy) / 2, fx, fy, fx + 3.5, fy], 6.5, c);
+    };
+    if (sit) {
+      line([-15, -5, -29, -5 - Math.abs(wag) * 0.4, -39, -9 - Math.abs(wag)], 6, COAT.main);
+      leg(10, -24, 0.05, COAT.dark);
+      blob(() => {
+        // the back slopes down to where he sits
+        ctx.moveTo(18, -39);
+        ctx.bezierCurveTo(21, -26, 17, -14, 8, -9);
+        ctx.lineTo(-14, -2);
+        ctx.bezierCurveTo(-27, -4, -23, -22, -12, -31);
+        ctx.bezierCurveTo(-4, -39, 6, -46, 18, -39);
+      }, COAT.main);
+      blob(() => ctx.ellipse(-9, -10, 11, 9, -0.3, 0, TAU), COAT.main);
+      line([-6, -2.5, 3, -2.5], 5, COAT.main);
+      leg(14, -24, 0, COAT.main);
+    } else {
+      ctx.translate(0, bob);
+      ctx.rotate(run ? Math.sin(t) * 0.05 : 0);
+      const a = run ? Math.sin(t) * 0.85 : 0;
+      const b = run ? Math.sin(t + 2.5) * 0.85 : 0;
+      line([-22, -34, -32, -37 + wag * 0.4, -43, -35 + wag], 6.5, COAT.main);
+      leg(-15, -21, b + 0.25, COAT.dark);
+      leg(16, -21, a - 0.25, COAT.dark);
+      blob(() => {
+        ctx.moveTo(-23, -36);
+        ctx.bezierCurveTo(-12, -42, 6, -41, 20, -43);
+        ctx.bezierCurveTo(29, -36, 26, -20, 17, -17); // the deep chest
+        ctx.bezierCurveTo(4, -13, -8, -19, -17, -18);
+        ctx.bezierCurveTo(-27, -20, -28, -31, -23, -36);
+      }, COAT.main);
+      leg(-18, -22, b, COAT.main);
+      leg(14, -21, a, COAT.main);
+    }
+    // The head, the same sitting or running.
+    ctx.translate(sit ? 18 : 23, sit ? -46 : -43);
+    ctx.rotate(sit ? -0.06 : run ? Math.sin(t + 1) * 0.05 : 0);
+    ctx.beginPath();
+    ctx.moveTo(-9, 8);
+    ctx.quadraticCurveTo(-1, 14, 6, 11);
+    ctx.strokeStyle = COAT.line;
+    ctx.lineWidth = 7.5;
+    ctx.stroke();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    if (d.mood !== 'carry') {
+      // tongue out
+      blob(() => ctx.ellipse(16, 10 + Math.sin(m.time * 14), 3, 5.5, -0.15, 0, TAU), '#ff8fa3');
+    } else blob(() => ctx.ellipse(13, 10, 8, 3.6, 0.25, 0, TAU), COAT.dark); // the jaw under the ball
+    blob(() => {
+      ctx.moveTo(-10, -3);
+      ctx.bezierCurveTo(-9, -14, 5, -15, 10, -8); // broad skull and a clear stop
+      ctx.bezierCurveTo(16, -8, 23, -6, 23, 0);
+      ctx.bezierCurveTo(23, 7, 16, 8, 9, 7);
+      ctx.bezierCurveTo(1, 11, -10, 8, -10, -3);
+    }, COAT.main);
+    ctx.fillStyle = COAT.light;
+    ctx.beginPath();
+    ctx.ellipse(16, 3.5, 5.5, 3, 0.05, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = COAT.nose;
+    ctx.beginPath();
+    ctx.ellipse(21.5, -3.6, 3.4, 2.7, 0.2, 0, TAU);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(7.5, -4.5, 2.1, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(8.2, -5.2, 0.75, 0, TAU);
+    ctx.fill();
+    blob(() => {
+      ctx.moveTo(-6, -10);
+      ctx.bezierCurveTo(1, -12, 3, -5, 1, 1);
+      ctx.bezierCurveTo(-1, 7, -7, 7, -9, 1);
+      ctx.bezierCurveTo(-11, -4, -10, -8, -6, -10);
+    }, COAT.ear);
+    ctx.fillStyle = '#ffd60a';
+    ctx.strokeStyle = COAT.line;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(1, 16, 3, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    txt(ctx, 'KENTA', g.x, g.y - 74 * s, 16, col, { italic: true });
+  }
+
+  // The beach ball: six bright stripes that turn as it rolls.
+  function drawBeach(ctx, b, m, x, y, s) {
+    const r = 21 * s;
+    const cy = y - r;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, cy, r, 0, TAU);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.clip();
+    const a0 = b.x * 0.035;
+    ['#ff4f5e', '#ffd60a', '#2fa8ff'].forEach((c, i) => {
+      ctx.fillStyle = c;
+      const a = a0 + (i * TAU) / 3;
+      ctx.beginPath();
+      ctx.moveTo(x, cy);
+      ctx.arc(x, cy, r * 1.1, a, a + TAU / 6);
+      ctx.fill();
+    });
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.beginPath();
+    ctx.ellipse(x - r * 0.35, cy - r * 0.42, r * 0.3, r * 0.18, -0.6, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+    // It blinks when it is about to be an ordinary ball again.
+    ctx.strokeStyle = b.beach < 1.5 && Math.floor(m.time * 8) % 2 ? '#ffffff' : '#1b1b24';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, cy, r, 0, TAU);
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(x, cy, r * 0.16, 0, TAU);
+    ctx.fill();
   }
 
   function drawItem(ctx, it, m) {
@@ -1035,13 +1375,16 @@
     if (!k || k.role !== 'gk' || m.phase !== 'play') return;
     const team = m.teams[k.team];
     if (team.human === null || (m.net && m.net.side !== k.team)) return;
+    const seat = m.room ? mine(m) : null;
+    if (m.room && !seat) return; // watching
     const dev = m.net ? 0 : team.human;
     const inp = FS.Input.p[dev];
     const t = m.throwTarget(k, inp.mx, inp.my);
     if (!t) return;
     const q = FS.project(t.x, t.y, t.z);
     const key = dev === 0 && FS.Touch && FS.Touch.on ? 'PASS' : FS.Input.hasPad[dev] ? 'Y' : dev === 0 ? 'K' : '.';
-    txt(ctx, key + ' ▼', q.x, q.y - (team.ctrl === t ? 142 : 116) * q.s + Math.sin(m.time * 10) * 3, 24, PCOL[team.human], { italic: true });
+    const marked = m.room ? !!m.seatOf(t) : team.ctrl === t;
+    txt(ctx, key + ' ▼', q.x, q.y - (marked ? 142 : 116) * q.s + Math.sin(m.time * 10) * 3, 24, seat ? seatCol(seat) : PCOL[team.human], { italic: true });
   }
 
   function drawCrowd(ctx, m) {
@@ -1242,22 +1585,36 @@
     ctx.fillStyle = 'rgba(10,10,18,0.88)';
     rr(ctx, x, y, 590, 58, 12);
     ctx.fill();
-    const block = (def, bx, human) => {
+    const block = (def, bx, human, team) => {
       ctx.fillStyle = def.c1;
       rr(ctx, bx, y + 6, 180, 46, 8);
       ctx.fill();
       ctx.fillStyle = def.c2;
       ctx.fillRect(bx + 8, y + 44, 164, 4);
       txt(ctx, def.name, bx + 90, y + 26, 24, ink(def.c1), { stroke: false });
-      if (human !== null) {
+      if (m.room) {
+        // One dot for each person on the team, in their colour; yours is ringed.
+        m.seats.filter((q) => q.team === team).forEach((q, i) => {
+          const you = q.i === m.net.seat;
+          ctx.fillStyle = seatCol(q);
+          ctx.globalAlpha = q.away ? 0.35 : 1;
+          ctx.beginPath();
+          ctx.arc(bx + 14 + i * 22, y + 2, you ? 10 : 8, 0, TAU);
+          ctx.fill();
+          ctx.lineWidth = you ? 3 : 2;
+          ctx.strokeStyle = you ? '#ffffff' : '#111111';
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        });
+      } else if (human !== null) {
         ctx.fillStyle = PCOL[human];
         rr(ctx, bx + 4, y - 4, 30, 16, 5);
         ctx.fill();
         txt(ctx, 'P' + (human + 1), bx + 19, y + 5, 12, '#111111', { stroke: false });
       }
     };
-    block(a, x + 6, m.teams[tl].human);
-    block(b, x + 404, m.teams[tr].human);
+    block(a, x + 6, m.teams[tl].human, tl);
+    block(b, x + 404, m.teams[tr].human, tr);
     txt(ctx, String(m.score[tl]), x + 222, y + 31, 40, '#ffffff', { stroke: false });
     txt(ctx, String(m.score[tr]), x + 368, y + 31, 40, '#ffffff', { stroke: false });
     if (m.prac) {
@@ -1282,6 +1639,7 @@
     // Under the name of the team that shoots at the big goal.
     if (m.bigGoal[1] > 0) chips.push({ s: '🥅 BIG GOAL ' + Math.ceil(m.bigGoal[1]) + 's', x: x + (tl === 0 ? 96 : 494), c: '#ff7ad9' });
     if (m.bigGoal[0] > 0) chips.push({ s: '🥅 BIG GOAL ' + Math.ceil(m.bigGoal[0]) + 's', x: x + (tl === 0 ? 494 : 96), c: '#ff7ad9' });
+    if (m.ball.beach > 0) chips.push({ s: '🏖️ BEACH BALL ' + Math.ceil(m.ball.beach) + 's', x: x + 295, c: '#ffd60a' });
     if (m.ball.chicken > 0) chips.push({ s: '🐔 CHICKEN ' + Math.ceil(m.ball.chicken) + 's', x: x + 295, c: '#ffffff' });
     for (const c of chips) {
       ctx.fillStyle = 'rgba(10,10,18,0.8)';
@@ -1301,6 +1659,7 @@
     }
     if (opts.attract) return;
     const touch = FS.Touch && FS.Touch.on;
+    if (m.room) drawRoomNote(ctx, m);
     if (m.prac) drawPractice(ctx, m);
     // On a phone the thumbs cover the bottom corners, so the bins move up.
     else drawBins(ctx, m, touch ? 74 : 660);
@@ -1312,14 +1671,39 @@
     const two = m.teams[1].human !== null && !m.net;
     if (m.prac) {
       txt(ctx, 'WASD move · J shoot (hold) / slide tackle · K pass / switch player · L PUNCH · SPACE skill move · SHIFT sprint', 640, 678, 13, '#ffffff', { stroke: false, font: 'Arial, sans-serif' });
-      txt(ctx, 'PRACTICE:  R new ball · F start a fight · 1-7 power-ups · T slow motion · P practice menu', 640, 697, 12.5, '#6dfc9a', { stroke: false, font: 'Arial, sans-serif' });
+      txt(ctx, 'PRACTICE:  R new ball · F start a fight · 0-9 and - power-ups · T slow motion · P practice menu', 640, 697, 12.5, '#6dfc9a', { stroke: false, font: 'Arial, sans-serif' });
     } else if (two) {
       txt(ctx, 'P1  WASD move · J shoot/slide · K pass/switch · L punch · SPACE skill · L-SHIFT sprint · charging: W/S aim', 640, 678, 12.5, PCOL[0], { stroke: false, font: 'Arial, sans-serif' });
       txt(ctx, 'P2  ARROWS move · , shoot/slide · . pass/switch · / punch · R-SHIFT skill · ENTER sprint · charging: ↑/↓ aim', 640, 697, 12.5, PCOL[1], { stroke: false, font: 'Arial, sans-serif' });
     } else {
-      txt(ctx, 'WASD move · J shoot (hold) / slide tackle · K pass / switch player · L PUNCH · SPACE skill move · SHIFT sprint', 640, 678, 13, '#ffffff', { stroke: false, font: 'Arial, sans-serif' });
+      const k = m.room ? 'pass / switch or call' : 'pass / switch player';
+      txt(ctx, 'WASD move · J shoot (hold) / slide tackle · K ' + k + ' · L PUNCH · SPACE skill move · SHIFT sprint', 640, 678, 13, '#ffffff', { stroke: false, font: 'Arial, sans-serif' });
       txt(ctx, 'Charging a shot: W/S aim · let go in the GREEN · red misses · a short tap chips        P pause · M mute', 640, 697, 12, 'rgba(255,255,255,0.6)', { stroke: false, font: 'Arial, sans-serif' });
     }
+  }
+
+  // Why you have nobody to control, or that you are only watching.
+  function drawRoomNote(ctx, m) {
+    const seat = mine(m);
+    const pill = (s, y, size, color) => {
+      ctx.font = 'italic 900 ' + size + 'px ' + FONT;
+      const w = ctx.measureText(s).width + 44;
+      ctx.fillStyle = 'rgba(10,10,18,0.85)';
+      rr(ctx, 640 - w / 2, y - size * 0.8, w, size * 1.6, size * 0.6);
+      ctx.fill();
+      txt(ctx, s, 640, y + 1, size, color, { italic: true, stroke: false });
+    };
+    // A desktop keeps the bottom for the keys and the bins, so it goes under the board.
+    if (!seat) return pill('WATCHING', FS.Touch && FS.Touch.on ? 692 : 168, 26, '#ffffff');
+    if (seat.ctrl || (m.phase !== 'play' && m.phase !== 'kickoff')) return;
+    if (m.pens) {
+      const q = m.seats.find((o) => o.ctrl && !o.away);
+      if (q) pill(q.name + ' TAKES THIS ONE', 168, 30, seatCol(q));
+      return;
+    }
+    const waits = m.players.filter((p) => p.team === seat.team && p.state === 'bin').map((p) => p.binT);
+    const s = waits.length ? seat.name + ', YOU ARE OUT: ' + Math.ceil(Math.min(...waits)) : seat.name + ', WAIT FOR A FREE PLAYER';
+    pill(s, 168, 34, seatCol(seat));
   }
 
   // Practice: what the last shot was, the target count and which switches are on.
@@ -1370,6 +1754,7 @@
       }
       list.forEach((p, i) => {
         const cx = bx + 112 + i * 92;
+        if (p.injured) emoji(ctx, '🩼', cx + 62, by + 20, 20);
         ctx.save();
         ctx.beginPath();
         ctx.rect(cx - 24, by + 4, 48, 46);
@@ -1676,8 +2061,13 @@
       }
       bigFigure(ctx, p, m, x, y, 3.9, dir, pose, rot, pose === 'punch');
       const team = m.teams[p.team];
-      const mine = m.net ? p.team === m.net.side : team.human === 0 && m.teams[1 - p.team].human === null;
-      if (mine && !res) txt(ctx, 'YOU ▼', x, 156, 30, PCOL[team.human], { italic: true });
+      if (m.room) {
+        const q = fighter(m, i);
+        if (!res) txt(ctx, !q ? 'CPU' : q.i === m.net.seat ? 'YOU ▼' : q.name + ' ▼', x, 156, 30, q ? seatCol(q) : '#c9c9d6', { italic: true });
+      } else {
+        const me = m.net ? p.team === m.net.side : team.human === 0 && m.teams[1 - p.team].human === null;
+        if (me && !res) txt(ctx, 'YOU ▼', x, 156, 30, PCOL[team.human], { italic: true });
+      }
       if (res && s.move) {
         ctx.fillStyle = 'rgba(10,10,18,0.85)';
         ctx.beginPath();
@@ -1729,22 +2119,32 @@
       if (s.grade) return [GRADE[s.grade], GRADE_COL[s.grade]];
       return [s.off < 0 ? 'MISS: EARLY' : 'MISS: LATE', GRADE_COL[0]];
     };
+    // In the family room a fighter gets the big bar; everybody else watches both.
+    const fi = m.room ? f.seats.indexOf(m.net.seat) : -1;
+    const you = m.room && m.net.seat >= 0 && fi >= 0;
+    if (m.room && !you) return watchDuel(ctx, m, sides, result);
     // Online, only the player on this device gets the big bar.
-    const people = sides.filter((q) => (m.net ? q[0].team === m.net.side : m.teams[q[0].team].human !== null));
+    const people = m.room ? [sides[fi]] : sides.filter((q) => (m.net ? q[0].team === m.net.side : m.teams[q[0].team].human !== null));
     if (people.length === 1) {
       const me = people[0];
       const cpu = sides.find((q) => q !== me);
-      timingBar(ctx, f, me[1], 250, 616, 780, 48, col(me[0]), cpu[1], m.net ? col(cpu[0]) : '#c9c9d6');
+      // Who is on the other side, and in which colour.
+      const them = m.room ? fighter(m, 1 - fi) : null;
+      const theirName = m.room ? (them ? them.name : 'CPU') : m.net ? 'FRIEND' : 'CPU';
+      const myCol = m.room ? seatCol(m.seats[m.net.seat]) : col(me[0]);
+      const theirCol = m.room ? (them ? seatCol(them) : '#c9c9d6') : m.net ? col(cpu[0]) : '#c9c9d6';
+      timingBar(ctx, f, me[1], 250, 616, 780, 48, myCol, cpu[1], theirCol);
       const dev = m.net ? 0 : m.teams[me[0].team].human;
       const touch = dev === 0 && FS.Touch && FS.Touch.on;
       if (res) {
         const a = result(me[1]);
         const b = result(cpu[1]);
         txt(ctx, 'YOU: ' + a[0], 250, 698, 30, a[1], { italic: true, align: 'left' });
-        txt(ctx, (m.net ? 'FRIEND: ' : 'CPU: ') + b[0], 1030, 698, 30, b[1], { italic: true, align: 'right' });
+        txt(ctx, theirName + ': ' + b[0], 1030, 698, 30, b[1], { italic: true, align: 'right' });
       } else {
         const done = me[1].at !== null || me[1].out;
-        let hint = done ? (m.net && f.rt > f.sweep ? 'WAITING FOR YOUR FRIEND' : 'LOCKED IN') : f.kind === 'moves' ? moveKeys(dev, touch) : touch ? 'TAP ON THE GOLD ★' : 'PRESS ' + (FS.Input.hasPad[dev] ? 'ANY BUTTON' : 'J / K / L') + ' ON THE GOLD ★';
+        const waits = m.room ? them && 'WAITING FOR ' + them.name : m.net && 'WAITING FOR YOUR FRIEND';
+        let hint = done ? (waits && f.rt > f.sweep ? waits : 'LOCKED IN') : f.kind === 'moves' ? moveKeys(dev, touch) : touch ? 'TAP ON THE GOLD ★' : 'PRESS ' + (FS.Input.hasPad[dev] ? 'ANY BUTTON' : 'J / K / L') + ' ON THE GOLD ★';
         if (f.kind === 'moves' && !done && !m.net && m.diffKey !== 'hard') hint += '   ·   ' + cpu[0].name.toUpperCase() + ' LOVES TO ' + FS.Match.favMove(cpu[0]).toUpperCase();
         txt(ctx, hint, 640, 698, 24, '#ffffff', { italic: true });
       }
@@ -1765,6 +2165,28 @@
       txt(ctx, side[0], 970, y + 17, f.kind === 'moves' && !res && s.at === null ? 15 : 22, side[1], { italic: true, align: 'left' });
     });
   }
+  // The person fighting on side 0 or 1 of a family fight, or null for the computer.
+  function fighter(m, i) {
+    const k = m.fight.seats ? m.fight.seats[i] : null;
+    return k === null || k === undefined ? null : m.seats[k] || null;
+  }
+  // Watching a family fight: both bars, with names.
+  function watchDuel(ctx, m, sides, result) {
+    const f = m.fight;
+    sides.forEach((q, i) => {
+      const [p, s] = q;
+      const y = 612 + i * 62;
+      const who = fighter(m, i);
+      const c = who ? seatCol(who) : '#c9c9d6';
+      timingBar(ctx, f, s, 330, y, 620, 32, who ? c : m.teams[p.team].def.c1);
+      txt(ctx, who ? who.name : 'CPU', 312, y + 17, 26, c, { italic: true, align: 'right' });
+      let side = ['', '#ffffff'];
+      if (f.res) side = result(s);
+      else if (s.at !== null || s.out) side = ['LOCKED IN', '#ffffff'];
+      txt(ctx, side[0], 970, y + 17, 22, side[1], { italic: true, align: 'left' });
+    });
+  }
+
   function moveKeys(dev, touch) {
     if (touch) return 'PICK A MOVE ON THE GOLD ★';
     const k = FS.Input.hasPad[dev] ? ['X', 'Y', 'B'] : dev === 0 ? ['J', 'K', 'L'] : ['[ , ]', '[ . ]', '[ / ]'];
@@ -1831,6 +2253,12 @@
       bigFigure(ctx, D, m, lerp(1500, 880, e), 540, 4.2, -1, 'guard');
       nameTag(A, ta, 40, 'left');
       nameTag(D, td, 1240, 'right');
+      if (m.room) {
+        [0, 1].forEach((i) => {
+          const q = fighter(m, i);
+          if (q) txt(ctx, q.i === m.net.seat ? 'YOU' : q.name, i ? 1240 : 40, 506, 44, seatCol(q), { italic: true, align: i ? 'right' : 'left', lw: 7 });
+        });
+      }
       const sc = FS.easeOutBack(Math.min(1, f.t / 0.3)) * (1 + Math.sin(T * 14) * 0.04);
       ctx.save();
       ctx.translate(640, 68);
@@ -1863,7 +2291,8 @@
     const lx = wLeft ? lerp(700, 1420, e) : lerp(580, -140, e);
     const ly = 420 - Math.sin(e * Math.PI) * 260;
     bigFigure(ctx, l, m, lx, ly, 3, wLeft ? -1 : 1, 'down', f.t * 9 * (wLeft ? 1 : -1));
-    txt(ctx, w.name.toUpperCase() + ' WINS!', 640, 66, 74, wd.c1, { italic: true, lw: 10, stroke: ink(wd.c1) === '#111111' ? '#111111' : '#ffffff' });
+    const hero = m.room ? fighter(m, wLeft ? 0 : 1) : null;
+    txt(ctx, (hero ? hero.name + (hero.i === m.net.seat ? ' (YOU)' : '') : w.name.toUpperCase()) + ' WINS!', 640, 66, 74, wd.c1, { italic: true, lw: 10, stroke: ink(wd.c1) === '#111111' ? '#111111' : '#ffffff' });
     const cs = FS.easeOutBack(clamp((f.t - 0.25) / 0.35, 0, 1));
     if (cs > 0 && !f.free) {
       const cardX = wLeft ? 610 : 670;
@@ -1901,10 +2330,17 @@
   // ------------------------------------------------------------ frame
   R.match = function (ctx, m, opts) {
     opts = opts || {};
+    FS.setPitch(m.size);
     ctx.drawImage(FS.Venues.get(m.venueKey), 0, 0, FS.W, FS.H);
     ctx.save();
     if (m.shake > 0) ctx.translate((Math.random() - 0.5) * m.shake, (Math.random() - 0.5) * m.shake);
     drawCrowd(ctx, m);
+    const slow = m.stars && m.warper();
+    if (slow) {
+      // Time has slowed down for everybody but her.
+      ctx.fillStyle = 'rgba(30,60,190,' + (0.3 + 0.06 * Math.sin(m.time * 5)).toFixed(3) + ')';
+      ctx.fillRect(-20, -20, FS.W + 40, FS.H + 40);
+    }
     drawGoal(ctx, m, 0, false);
     drawGoal(ctx, m, 1, false);
     drawKeeperZone(ctx, m);
@@ -1913,17 +2349,40 @@
 
     const list = [];
     for (const p of m.players) if (p.state !== 'bin') list.push({ y: p.y, f: () => drawPlayer(ctx, p, m) });
+    for (const q of m.peels) list.push({ y: q.y - 6, f: () => drawPeel(ctx, q, m) });
+    if (m.dog) list.push({ y: m.dog.y, f: () => drawDog(ctx, m.dog, m) });
     for (const it of m.items) list.push({ y: it.y, f: () => drawItem(ctx, it, m) });
     list.push({ y: m.ball.y + 1, f: () => drawBall(ctx, m) });
     for (const t of m.throws) list.push({ y: t.y + 2, f: () => drawThrow(ctx, m, t) });
     // A Legend's SUPER SHOT carries his icon.
     if (m.shotBy) list.push({ y: m.ball.y + 2, f: () => drawThrow(ctx, m, { x: m.ball.x, y: m.ball.y, z: m.ball.z + 8, vx: m.ball.vx, vy: m.ball.vy, big: m.shotBy.sig.w.size + 1, icon: m.shotBy.sig.w.icon, color: m.shotBy.sig.w.color }) });
+    const copies = [];
+    if (m.trip) {
+      const src = m.trip.p;
+      // Her own side sees through the copies.
+      const faint = (f) => () => {
+        ctx.globalAlpha = inOnIt(m, src) ? 0.5 : 1;
+        f();
+        ctx.globalAlpha = 1;
+      };
+      for (const c of m.clones()) {
+        const q = Object.assign(Object.create(src), { x: c.x, y: c.y });
+        copies.push(q);
+        list.push({ y: c.y, f: faint(() => drawPlayer(ctx, q, m, src)) });
+      }
+      for (const c of m.fakeBalls()) {
+        const q = Object.assign(Object.create(m.ball), c);
+        list.push({ y: c.y + 1, f: faint(() => drawBall(ctx, m, q)) });
+      }
+    }
     list.push({ y: m.goal(0).y1, f: () => drawGoal(ctx, m, 0, true) });
     list.push({ y: m.goal(1).y1, f: () => drawGoal(ctx, m, 1, true) });
     list.sort((a, b) => a.y - b.y);
+    tags = [];
     for (const d of list) d.f();
     drawParts(ctx, m);
-    if (!opts.attract && !m.fight) for (const p of m.players) if (p.charging) drawShot(ctx, m, p);
+    if (m.room && !opts.attract && !m.fight && !m.magic) drawTags(ctx, m);
+    if (!opts.attract && !m.fight) for (const p of m.players.concat(copies.length && !inOnIt(m, m.trip.p) ? copies : [])) if (p.charging) drawShot(ctx, m, p);
     drawTexts(ctx, m);
     if (!opts.attract) drawThrowMark(ctx, m);
     ctx.restore();
@@ -1931,7 +2390,8 @@
 
     if (m.stars) FS.StarFX.show(ctx, m);
     if (!opts.attract) drawPhase(ctx, m);
-    if (m.fight) drawFight(ctx, m);
+    if (m.magic) FS.drawMagic(ctx, m);
+    else if (m.fight) drawFight(ctx, m);
     else drawHUD(ctx, m, opts);
     if (m.flash > 0) {
       ctx.fillStyle = 'rgba(255,255,255,' + (m.flash * 0.8).toFixed(3) + ')';

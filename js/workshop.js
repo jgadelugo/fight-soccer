@@ -372,7 +372,7 @@
     const l = L.clean(raw);
     L.enter(l, null);
     const used = new Set();
-    const squad = () => FS.SQUAD.map((pos) => {
+    const squad = () => ['gk', 'def', 'fwd', 'fwd'].map((pos) => {
       const free = FS.STARS.map((s, i) => i).filter((i) => FS.STARS[i].pos === pos && !used.has(i));
       const i = pick(free);
       used.add(i);
@@ -410,7 +410,7 @@
     }
   }
   W.poll = function () {
-    if (!W.pending || W.trying || !['title', 'legends', 'result'].includes(App.state) || S.view === 'offer') return;
+    if (!W.pending || W.trying || (FS.Room && FS.Room.on) || !['title', 'legends', 'result'].includes(App.state) || S.view === 'offer') return;
     S.back = App.state === 'legends' && S.view === 'make' ? { view: 'make', step: S.step } : null;
     const l = W.pending.l;
     W.pending = null;
@@ -1409,13 +1409,13 @@
     }
     if (n.forge) {
       if (n.streak < 2) return;
-    } else if (n.diff === 'easy' && !n.boss) {
+    } else if (L.soft(n.diff) && !n.boss) {
       if (!n.won) return;
     }
-    const easy = !n.forge && n.diff === 'easy' && !n.boss;
+    const easy = !n.forge && L.soft(n.diff) && !n.boss;
     box(ctx, 1040, 28, 224, 122, '#2a1a0c', '#ffb703', 3, 14);
     if (easy) {
-      line(ctx, 'EASY WIN', 1152, 66, 28, '#ffffff', 200);
+      line(ctx, n.diff.toUpperCase() + ' WIN', 1152, 66, 28, '#ffffff', 200);
       para(ctx, 'Runs only count on normal and hard', 1152, 100, 15, '#ffffff', 190);
       return;
     }

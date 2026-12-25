@@ -87,13 +87,20 @@
   FS.VENUE_ORDER = ['rio', 'bue', 'par'];
 
   FS.ITEMS = {
-    fuego: { icon: '🔥', name: 'FUEGO SHOT', color: '#ff6a1f', tip: 'Next shot is an unstoppable fireball' },
+    fuego: { icon: '🔥', name: 'FUEGO SHOT', color: '#ff6a1f', tip: 'Shoot from close within 8s: a fireball' },
     turbo: { icon: '⚡', name: 'TURBO', color: '#ffe94a', tip: 'Run like lightning for 8s' },
     giant: { icon: '💪', name: 'GIGANTE', color: '#7cff6b', tip: 'Huge for 8s: bowl people over' },
     hielo: { icon: '🧊', name: 'FREEZE', color: '#8fe3ff', tip: 'Other team frozen solid' },
     gallina: { icon: '🐔', name: 'CHICKEN BALL', color: '#ffffff', tip: 'The ball becomes a chicken. Good luck.' },
     gol: { icon: '🥅', name: 'BIG GOAL', color: '#ff7ad9', tip: 'Their goal grows for 10s' },
     fist: { icon: '🥊', name: 'IRON FIST', color: '#ff4b4b', tip: 'Huge head start in your next fight' },
+    // New ones go last: which are on is saved as a bit for each, in this order.
+    shield: { icon: '🛡️', name: 'BUBBLE SHIELD', color: '#7fe9ff', tip: 'The next hit pops the bubble, not you' },
+    playa: { icon: '🏖️', name: 'BEACH BALL', color: '#ffd60a', tip: 'A huge, slow, floaty ball for 8s' },
+    banana: { icon: '🍌', name: 'BANANA TRAIL', color: '#ffe135', tip: 'You drop 3 peels. The other team slips on them' },
+    kenta: { icon: '🦮', name: 'KENTA', color: '#f2cf8a', tip: 'He fetches the ball and brings it to your team' },
   };
   FS.ITEM_KEYS = Object.keys(FS.ITEMS);
+  // The ones that drop unless somebody chooses, a bit for each.
+  FS.ITEMS_ON = ['fuego', 'turbo', 'gol', 'shield', 'playa', 'banana', 'kenta'].reduce((a, k) => a | (1 << FS.ITEM_KEYS.indexOf(k)), 0);
 })();

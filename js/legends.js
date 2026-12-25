@@ -306,13 +306,14 @@
     L.store.powers = [c].concat(L.store.powers.filter((q) => !same(q))).slice(0, L.MAX_POWERS);
   };
 
-  // After a match against the CPU. r: { won, drew, diff: 'easy' | 'normal' | 'hard', boss: id or '' }
-  // Returns what just opened: 'forge', or nothing. Easy wins do not count, and a
+  // After a match against the CPU. r: { won, drew, diff: a key of UI.DIFFS, boss: id or '' }
+  // Returns what just opened: 'forge', or nothing. Beginner and easy do not count, and a
   // draw leaves the run alone.
+  L.soft = (diff) => diff === 'easy' || diff === 'beginner';
   L.result = function (r) {
     const s = L.store;
     const news = [];
-    if (r.diff === 'easy' && !r.boss) return news;
+    if (L.soft(r.diff) && !r.boss) return news;
     if (r.won) {
       s.streak++;
       s.best = Math.max(s.best, s.streak);

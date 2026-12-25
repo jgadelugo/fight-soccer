@@ -26,12 +26,13 @@
     }
     if (FS.Audio) FS.Audio.unlock();
   }
-  // In a fight a tap anywhere counts, except on the pause button. When the tap
+  // In a fight, or Magic Juan's shot, a tap anywhere counts, except on the pause button. When the tap
   // also picks a move, only the three move buttons count.
   function fightTap(e) {
     const a = FS.App;
-    const f = a && a.match && a.match.fight;
-    if (!f || f.kind === 'moves' || (e.target && e.target.id === 'pauseBtn')) return;
+    const f = a && a.match && (a.match.fight || a.match.magic);
+    // Behind the family room's own menu a tap is for the menu, not the fight.
+    if (!f || a.menu || f.kind === 'moves' || (e.target && e.target.id === 'pauseBtn')) return;
     T.edge.jump = true;
     T.at = FS.stamp(e);
   }

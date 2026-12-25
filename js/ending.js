@@ -7,8 +7,9 @@
   const FS = window.FS;
   const Match = FS.Match;
   const { clamp, rand } = FS;
-  const W = FS.PITCH.w;
-  const H = FS.PITCH.h;
+  let W = 0; // the pitch, always the size of the match at hand
+  let H = 0;
+  FS.onPitch((w, h) => ((W = w), (H = h)));
   const hyp = Math.hypot;
 
   // card: how long each break's card stays up. ht is half time in normal time.
@@ -37,6 +38,7 @@
     startBreak(kind) {
       this.phase = 'break';
       this.brk = kind;
+      this.votes.clear();
       this.phaseT = ET.card[kind];
       this.banner = null;
       if (this.stars && FS.Powers) FS.Powers.reset(this);
@@ -47,11 +49,7 @@
     // Any button skips the card once it has been up for a moment.
     stepBreak() {
       if (this.phaseT < ET.card[this.brk] - ET.grace) {
-        for (const team of this.teams) {
-          if (team.human === null) continue;
-          const inp = FS.Input.p[team.human];
-          if (inp.shootP || inp.passP || inp.punchP || inp.jumpP) this.phaseT = 0;
-        }
+        if (this.skipPressed()) this.phaseT = 0;
       }
       if (this.phaseT > 0) return;
       const kind = this.brk;
@@ -83,6 +81,9 @@
       this.pens = { team: Math.random() < 0.5 ? 0 : 1, n: [0, 0], m: [[], []], t: PEN.time, p: null, res: '' };
       this.penStats = JSON.parse(JSON.stringify(this.stats)); // the shootout does not count in the match numbers
       this.items = [];
+      this.peels = [];
+      this.dog = null;
+      this.ball.beach = 0;
       this.bigGoal = [0, 0];
       this.guard = null;
       this.ball.chicken = 0;
@@ -94,6 +95,8 @@
         }
         for (const k of Object.keys(p.eff)) p.eff[k] = 0;
         p.fooled = 0;
+        p.scared = 0;
+        p.hurt = 0;
         p.homing = null;
       }
       this.penSetup();
@@ -131,7 +134,15 @@
         p.dir = p.faceX = keeper ? -dir : dir;
         p.faceY = 0;
       }
-      for (const team of this.teams) team.ctrl = null;
+      // Team-mates take turns to run; anyone away is passed over.
+      for (const s of this.seats) s.ctrl = null;
+      const mine = this.teamSeats(t);
+      for (let i = 0; i < mine.length; i++) {
+        const s = mine[(q.m[t].length + i) % mine.length];
+        if (s.away) continue;
+        this.setCtrl(s, runner);
+        break;
+      }
       q.p = runner;
       q.t = PEN.time;
       q.res = '';

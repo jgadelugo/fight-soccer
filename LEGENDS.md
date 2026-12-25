@@ -37,7 +37,9 @@ Ratings plus the power's points may not pass `L.BUDGET`, so a stronger power mea
 
 `L.star(legend)` gives the same shape as an entry in `FS.STARS`, with `sig.k === 'legend'` and the power in `sig.w`. `FS.Powers.sig(w)` returns the extra `sig` fields the match reads (`time`, `boost`, `shot`, `air`).
 
-A squad is four numbers. 0 and up is a star in `FS.STARS`. `FS.LEGEND + team` (100 or 101) is that team's own Legend. **Always look a number up with `FS.starAt(i)`.** `L.enter(a, b)` sets the two Legends for the match being drafted or played, and `L.enter(null, null)` clears them.
+A squad is four numbers. 0 and up is a star in `FS.STARS`. `FS.LEGEND + team` (100 or 101) is that team's own Legend. **Always look a number up with `FS.starAt(i)`.** `L.enter(a, b)` sets the two Legends for the match being drafted or played, and `L.enter(null, null)` clears them. The family server never loads `js/legends.js`: `js/stars.js` has a plain `FS.starAt` for it.
+
+**Not in family matches.** The family room picks from `UI.PLAYERS`; only the setup screen has the longer `UI.DRAFTS` with the Legends draft in it. Every hit from a power goes through `hit()` in `js/powers.js`, which lets a bubble shield take it first.
 
 What each part does (size 1, 2 or 3 scales reach and time):
 

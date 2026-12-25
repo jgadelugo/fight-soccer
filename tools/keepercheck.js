@@ -68,7 +68,8 @@ function matches(name, opts, limit) {
         w = null;
       } else if (m.time - w.t > 5) w = null;
     }
-    check(m.done, name + ': a match never finished');
+    // A golden goal can take for ever when the player never touches the ball.
+    check(m.done || m.clock <= 0, name + ': a match never finished');
     goals += m.score[0] + m.score[1];
   }
   const pc = (a) => Math.round((100 * a) / throws);
@@ -77,7 +78,7 @@ function matches(name, opts, limit) {
   check(longest < 1, name + ': an opponent stayed in the keeper\'s space for ' + longest.toFixed(1) + ' s');
 }
 matches('CPU v CPU', { attract: true }, 10);
-for (const difficulty of ['easy', 'normal', 'hard']) matches('idle v ' + difficulty, { humans: [0, null], difficulty }, 20);
+for (const difficulty of ['beginner', 'easy', 'normal', 'hard']) matches('idle v ' + difficulty, { humans: [0, null], difficulty }, 20);
 
 // ---- aiming it
 function holding() {
@@ -91,7 +92,7 @@ function holding() {
     m.players[1 + i].y = q[1];
   });
   for (let i = 5; i < 8; i++) m.players[i].x = FS.PITCH.w - 100;
-  m.setCtrl(m.teams[0], m.players[1]);
+  m.setCtrl(m.seats[0], m.players[1]);
   m.give(m.players[0]);
   m.items = [];
   m.itemT = 99;
@@ -138,5 +139,47 @@ for (const i of [1, 2, 3]) {
   m.update(STEP);
   check(!m.guard, 'a frozen keeper kept his space');
 }
+// ---- own goals
+{
+  const fresh = () => {
+    const m = new FS.Match({ venue: 'rio', teams: [0, 1], duration: 150, items: [] });
+    for (let i = 0; i < 120 * 6 && m.phase !== 'play'; i++) m.update(STEP);
+    return m;
+  };
+  // Dives, catches it on his line and lands: he must still have it.
+  let kept = 0;
+  let own = 0;
+  for (let i = 0; i < 200; i++) {
+    const m = fresh();
+    const k = m.players.find((p) => p.team === i % 2 && p.role === 'gk');
+    k.x = m.goal(k.team).x + (k.team ? -14 : 14);
+    k.state = 'dive'; k.st = 0.3; k.vy = 200; k.vz = 170;
+    m.give(k);
+    for (let s = 0; s < 72 && m.phase === 'play'; s++) m.update(STEP); // landed, and too early to throw
+    if (m.ball.owner === k) kept++;
+    if (m.phase === 'goal') own++;
+  }
+  check(kept === 200 && !own, 'a keeper who caught it in a dive kept it ' + kept + ' of 200 times, own goals ' + own);
+  // Tackled in front of his own goal and it rolls in: the tackler's goal.
+  const m = fresh();
+  const o = m.players.find((p) => p.team === 0 && p.role === 'def');
+  const r = m.players.find((p) => p.team === 1 && p.role !== 'gk');
+  o.x = 60; r.x = 80; o.y = r.y = m.goal(0).cy;
+  m.give(o);
+  r.state = 'slide'; r.st = 0.3; r.hit = false; r.vx = -400; r.vy = 0;
+  m.slideCheck(r);
+  check(!m.ball.owner, 'the test tackle missed');
+  m.scoreGoal(0);
+  check(!m.goalInfo.own && m.goalInfo.name === r.name, 'tackled in: own goal ' + m.goalInfo.own + ', scorer ' + m.goalInfo.name);
+  // Kicked into his own net is still an own goal.
+  const n = fresh();
+  const d = n.players.find((p) => p.team === 0 && p.role === 'def');
+  n.give(d);
+  n.ball.owner = null;
+  n.scoreGoal(0);
+  check(n.goalInfo.own && n.goalInfo.name === d.name, 'a real own goal is no longer called one');
+  console.log('own goals: a diving keeper kept the ball ' + kept + ' of 200 times');
+}
+
 console.log(bad ? 'FAILED (' + bad + ' problems)' : 'OK');
 process.exit(bad ? 1 : 0);

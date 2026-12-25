@@ -241,6 +241,35 @@ function units() {
     }
     ok('a jump clears a thrown thing', s.foes[0].state !== 'down');
   }
+  // The bubble shield takes one hit of any kind, and he keeps the ball.
+  for (const act of ['blast', 'wave', 'throw', 'dash', 'grow', 'pull']) for (const fx of FX) {
+    const s = stage({ act, fx, size: 1 });
+    const o = s.foes[0];
+    o.x = act === 'dash' || act === 'grow' ? 635 : 700;
+    s.foes[1].x = s.foes[2].x = 1000;
+    const his = act === 'dash' ? s.p : o; // DASH is used with the ball
+    s.m.give(his);
+    o.eff.shield = 9;
+    s.m.signature(s.p, 0, 0);
+    let popped = false;
+    for (let i = 0; i < 90 && !popped; i++) {
+      s.m.update(STEP);
+      popped = !(o.eff.shield > 0);
+    }
+    if (!popped || touched(o) || s.m.ball.owner !== his) ok('a bubble shield takes ' + act + ' ' + fx, false, [popped, touched(o), s.m.ball.owner === his]);
+  }
+  ok('a bubble shield takes the first hit of every power', true);
+  {
+    // A bigger pitch (more people): a thrown thing still flies past the old edge.
+    const s = stage({ act: 'throw', fx: 'knock', size: 1 }, { size: 1.2 });
+    s.put(s.p, FS.PITCH.w - 150, s.mid);
+    s.foes.forEach((o, i) => s.put(o, FS.PITCH.w - 20, i ? 60 + i * 20 : s.mid));
+    s.m.signature(s.p, 0, 0);
+    s.m.throws[0].x = 1300;
+    s.m.update(STEP);
+    ok('the powers know a bigger pitch', FS.PITCH.w === 1500 && s.m.throws.length === 1, [FS.PITCH.w, s.m.throws.length]);
+    FS.setPitch(1);
+  }
   for (const act of ['dash', 'grow']) {
     const s = stage({ act, fx: 'freeze', size: 1 });
     s.foes[0].x = 635;

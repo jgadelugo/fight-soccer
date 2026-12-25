@@ -27,9 +27,8 @@ const FS = window.FS;
 function squads() {
   const of = (pos) => FS.STARS.map((s, i) => i).filter((i) => FS.STARS[i].pos === pos).sort(() => Math.random() - 0.5);
   const g = of('gk');
-  const d = of('def');
-  const f = of('fwd');
-  return [[g[0], d[0], f[0], f[1]], [g[1], d[1], f[2], f[3]]];
+  const o = of('def').concat(of('fwd')).sort(() => Math.random() - 0.5); // any three
+  return [[g[0], ...o.slice(0, 3)], [g[1], ...o.slice(3, 6)]];
 }
 
 const D = FS.Draft;

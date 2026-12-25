@@ -57,7 +57,7 @@ const f = L.fresh();
 ok('a fresh Legend is complete', L.left(f) === 0 && f.n === 'Rookie', [L.left(f), f]);
 
 L.enter(Object.assign({}, f, { pos: 'def' }), null);
-ok('a Legend plays for his own team only', FS.squadsOk([[0, 100, 7, 8], [1, 3, 9, 10]]) && !FS.squadsOk([[0, 3, 7, 8], [1, 100, 9, 10]]) && !FS.squadsOk([[0, 3, 7, 8], [1, 101, 9, 10]]) && !FS.squadsOk([[0, 3, 100, 8], [1, 4, 9, 10]]));
+ok('a Legend plays for his own team only', FS.squadsOk([[0, 100, 7, 8], [1, 3, 9, 10]]) && !FS.squadsOk([[0, 3, 7, 8], [1, 100, 9, 10]]) && !FS.squadsOk([[0, 3, 7, 8], [1, 101, 9, 10]]) && !FS.squadsOk([[100, 3, 7, 8], [1, 4, 9, 10]]));
 ok('he is rated like a star', FS.starAt(100).ovr >= 60 && FS.starAt(100).perk.speed > 0);
 L.enter(null, null);
 ok('and can be sent home', FS.starAt(100) === null && FS.starAt(0) === FS.STARS[0]);
@@ -65,8 +65,10 @@ ok('and can be sent home', FS.starAt(100) === null && FS.starAt(0) === FS.STARS[
 L.store = L.cleanStore({});
 for (let i = 0; i < 4; i++) L.result({ won: true, diff: 'normal' });
 L.result({ won: true, diff: 'easy' });
+L.result({ won: true, diff: 'beginner' });
+L.result({ diff: 'beginner' });
 L.result({ drew: true, diff: 'hard' });
-ok('easy wins and draws leave a run alone', L.store.streak === 4 && !L.store.forge);
+ok('beginner, easy and draws leave a run alone', L.store.streak === 4 && !L.store.forge);
 ok('five in a row open the forge, once', L.result({ won: true, diff: 'hard' })[0] === 'forge' && L.result({ won: true, diff: 'hard' }).length === 0);
 L.store = L.cleanStore({ streak: 4 });
 L.result({ won: false, diff: 'normal' });

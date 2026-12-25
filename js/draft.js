@@ -19,11 +19,14 @@
   // Three picks each in a Legends draft, and the snake stays fair.
   const orderOf = (d) => (d.legends ? ORDER.slice(0, 6) : ORDER);
 
+  // One keeper and any three others. A defender lines up at the back if that place
+  // is free, a forward only when nothing else is left.
+  const SLOTS = { gk: [0], def: [1, 2, 3], fwd: [2, 3, 1] };
   // legends: call FS.Legends.enter with both Legends first.
   D.fresh = function (cash, legends) {
     const squads = [[null, null, null, null], [null, null, null, null]];
-    if (legends) squads.forEach((s, t) => (s[FS.SQUAD.indexOf(FS.starAt(FS.LEGEND + t).pos)] = FS.LEGEND + t));
-    return { cash: cash && !legends ? CASH : 0, legends: !!legends, turn: 0, squads, left: CLOCK, hold: legends ? INTRO : 0, last: null, think: 1.4, sel: 6, t: 0 };
+    if (legends) squads.forEach((s, t) => (s[SLOTS[FS.starAt(FS.LEGEND + t).pos][0]] = FS.LEGEND + t));
+    return { cash: cash && !legends ? CASH : 0, legends: !!legends, turn: 0, squads, own: [[0, 0, 0, 0], [0, 0, 0, 0]], log: [], left: CLOCK, hold: legends ? INTRO : 0, last: null, think: 1.4, sel: 6, t: 0 };
   };
   D.over = (d) => d.turn >= orderOf(d).length;
   D.side = (d) => (D.over(d) ? -1 : orderOf(d)[d.turn]);
@@ -34,7 +37,11 @@
     return FS.squadsOk(q) && q.every((s, t) => (legends ? s.includes(FS.LEGEND + t) : s.every((v) => v < FS.LEGEND)));
   };
   D.owner = (d, i) => (d.squads[0].includes(i) ? 0 : d.squads[1].includes(i) ? 1 : -1);
-  const slotFor = (d, team, i) => FS.SQUAD.findIndex((pos, s) => pos === FS.STARS[i].pos && d.squads[team][s] === null);
+  const kind = (i) => (FS.STARS[i].pos === 'gk' ? 'gk' : 'out');
+  const slotFor = (d, team, i) => {
+    const s = SLOTS[FS.STARS[i].pos].find((q) => d.squads[team][q] === null);
+    return s === undefined ? -1 : s;
+  };
   D.money = (d, t) => d.cash - d.squads[t].reduce((a, i) => a + (i === null ? 0 : FS.starAt(i).price), 0);
   // Can this team buy him and still fill its other places, even if the other team
   // snaps up the cheapest stars first? So nobody can ever get stuck.
@@ -43,9 +50,9 @@
     let left = D.money(d, t) - FS.STARS[i].price;
     const open = (k, pos) => FS.SQUAD.filter((q, s) => q === pos && d.squads[k][s] === null).length;
     for (const pos of new Set(FS.SQUAD)) {
-      const n = open(t, pos) - (FS.STARS[i].pos === pos ? 1 : 0);
+      const n = open(t, pos) - (kind(i) === pos ? 1 : 0);
       const gone = open(1 - t, pos);
-      const prices = FS.STARS.filter((s, k) => s.pos === pos && k !== i && D.owner(d, k) < 0).map((s) => s.price).sort((a, b) => a - b);
+      const prices = FS.STARS.filter((s, k) => kind(k) === pos && k !== i && D.owner(d, k) < 0).map((s) => s.price).sort((a, b) => a - b);
       for (let k = 0; k < n; k++) left -= prices[gone + k];
     }
     return left >= 0;
@@ -54,10 +61,15 @@
     const t = D.side(d);
     return t >= 0 && d.hold <= 0 && !!FS.STARS[i] && D.owner(d, i) < 0 && slotFor(d, t, i) >= 0 && D.afford(d, t, i);
   };
-  D.pick = function (d, i) {
+  // who: the id of the person picking, in the family room. The first outfield
+  // player somebody picks is the one they play as (d.own).
+  D.pick = function (d, i, who) {
     if (!D.can(d, i)) return false;
     const t = D.side(d);
-    d.squads[t][slotFor(d, t, i)] = i;
+    const s = slotFor(d, t, i);
+    d.squads[t][s] = i;
+    if (who && s > 0 && !d.own[t].includes(who)) d.own[t][s] = who;
+    d.log.push(who || 0);
     d.last = [t, i];
     d.turn++;
     d.left = CLOCK;
@@ -75,9 +87,16 @@
     for (const i of can) if ((r -= FS.STARS[i].price ** 2) <= 0) return i;
     return can[can.length - 1];
   };
-  // Runs the clocks. cpu: the team the computer picks for, or -1.
+  // Which of these people picks next: whoever still has nobody to play as, then
+  // whoever has picked least. ids: the team-mates who are here, in order.
+  D.next = function (d, ids) {
+    const t = D.side(d);
+    const n = (id) => (d.own[t].includes(id) ? 100 : 0) + d.log.filter((k) => k === id).length;
+    return ids.length ? ids.reduce((a, id) => (n(id) < n(a) ? id : a)) : 0;
+  };
+  // Runs the clocks. cpu: the team the computer picks for, or -1. who: as in D.pick.
   // Returns true when someone was picked by the clock or the CPU.
-  D.step = function (d, dt, cpu) {
+  D.step = function (d, dt, cpu, who) {
     d.t += dt;
     if (d.hold > 0) {
       d.hold -= dt;
@@ -89,22 +108,22 @@
       return d.think <= 0 && D.pick(d, D.cpu(d));
     }
     d.left -= dt;
-    return d.left <= 0 && D.pick(d, D.any(d));
+    return d.left <= 0 && D.pick(d, D.any(d), who);
   };
   D.ready = (d) => D.over(d) && d.hold <= 0;
 
   // What the joiner needs, and reading it back safely.
-  D.pack = (d) => ({ cash: d.cash ? 1 : 0, lg: d.legends ? 1 : 0, turn: d.turn, sq: d.squads, left: Math.ceil(d.left), hold: Math.round(d.hold * 100) / 100, last: d.last });
+  D.pack = (d) => ({ cash: d.cash ? 1 : 0, lg: d.legends ? 1 : 0, turn: d.turn, sq: d.squads, own: d.own, left: Math.ceil(d.left), hold: Math.round(d.hold * 100) / 100, last: d.last });
   // legends: this device's setup says it is a Legends draft. Only then may a
   // squad hold a Legend, and then each must hold its own, in its own place.
   D.unpack = function (old, o, legends) {
     const fits = (s, t) => {
       if (!Array.isArray(s) || s.length !== 4) return false;
       if (!legends) return s.every((v) => v === null || (Number.isInteger(v) && !!FS.STARS[v]));
-      return s.includes(FS.LEGEND + t) && s.every((v, i) => {
+      return s.filter((v) => v === FS.LEGEND + t).length === 1 && s.every((v, i) => {
         if (v === null) return true;
         const st = Number.isInteger(v) && (v < FS.LEGEND || v === FS.LEGEND + t) ? FS.starAt(v) : null;
-        return !!st && st.pos === FS.SQUAD[i];
+        return !!st && (st.pos === 'gk') === (i === 0);
       });
     };
     const ok = o && Number.isInteger(o.turn) && !o.lg === !legends && Array.isArray(o.sq) && o.sq.length === 2 && o.sq.every(fits);
@@ -114,6 +133,7 @@
     d.cash = o.cash && !legends ? CASH : 0;
     d.turn = FS.clamp(o.turn, 0, orderOf(d).length);
     d.squads = o.sq;
+    if (Array.isArray(o.own) && o.own.length === 2 && o.own.every((s) => Array.isArray(s) && s.length === 4 && s.every(Number.isInteger))) d.own = o.own;
     d.left = +o.left || 0;
     d.hold = +o.hold || 0;
     d.last = Array.isArray(o.last) && (o.last[0] === 0 || o.last[0] === 1) && Number.isInteger(o.last[1]) && FS.STARS[o.last[1]] ? o.last : null;
@@ -121,12 +141,12 @@
   };
 
   // ---------------------------------------------------------------- the screen
-  const COLS = 9;
-  const CARD = { x: 24, y: 98, w: 101, h: 212, gx: 7, gy: 10 };
+  const COLS = 8;
+  const CARD = { x: 24, y: 98, w: 115, h: 139, gx: 6, gy: 8 };
   const PICK = { x: 1000, y: 446, w: 254, h: 84 };
   const BACK = { x: 318, y: 20, w: 100, h: 54 };
   const TILES = FS.STARS.length + 1; // the last one is the mystery pick
-  const POS = { gk: ['KEEPER', '#ffb703'], def: ['DEFENDER', '#5cc8ff'], fwd: ['FORWARD', '#ff6b5a'] };
+  const POS = { gk: ['KEEPER', '#ffb703'], def: ['DEFENDER', '#5cc8ff'], fwd: ['FORWARD', '#ff6b5a'], out: ['ANYONE', '#c79bff'] };
   // Rating colours: green is elite, orange is a weak spot.
   const heat = (v) => (v >= 90 ? '#6dfc9a' : v >= 80 ? '#ffffff' : '#ff9d5c');
   const box = (i) => [CARD.x + (i % COLS) * (CARD.w + CARD.gx), CARD.y + Math.floor(i / COLS) * (CARD.h + CARD.gy)];
@@ -143,9 +163,13 @@
     return null;
   };
   D.move = function (d, dx, dy) {
-    let i = d.sel + dx + dy * COLS;
-    if (i < 0) i += TILES;
-    if (i >= TILES) i -= TILES;
+    if (dx) d.sel = (d.sel + dx + TILES) % TILES;
+    if (!dy) return;
+    // Up and down stay in their column; the last row may be a short one.
+    const rows = Math.ceil(TILES / COLS);
+    let i = d.sel;
+    do i = (i + dy * COLS + rows * COLS) % (rows * COLS);
+    while (i >= TILES);
     d.sel = i;
   };
   // The star a tile stands for: the mystery tile is a random free one.
@@ -239,7 +263,9 @@
   };
 
   // o: { defs: the two crews, names: what to call the two sides, mine: the side(s)
-  // this device picks for, venue, touch }
+  // this device picks for, venue, touch }. The family room also says who picks
+  // (title), whether that is the computer (noClock), what BACK does, if anything,
+  // a line of help (hint) and who plays as whom (tag).
   D.draw = function (ctx, d, o) {
     const R = FS.Render;
     const txt = R.txt;
@@ -252,17 +278,21 @@
     const mine = side >= 0 && o.mine.includes(side);
     if (d.legends) txt(ctx, 'LEGENDS DRAFT', 22, 48, 36, '#ffe600', { italic: true, align: 'left' });
     else txt(ctx, d.cash ? 'CASH DRAFT' : 'STAR DRAFT', 26, 48, 50, '#ffe600', { italic: true, align: 'left' });
-    ctx.fillStyle = 'rgba(255,255,255,0.14)';
-    rr(ctx, BACK.x, BACK.y, BACK.w, BACK.h, 10);
-    ctx.fill();
-    txt(ctx, '◀ BACK', BACK.x + BACK.w / 2, BACK.y + BACK.h / 2 + 1, 19, '#ffffff', { stroke: false });
+    const back = o.back === undefined ? '◀ BACK' : o.back;
+    if (back) {
+      ctx.fillStyle = 'rgba(255,255,255,0.14)';
+      rr(ctx, BACK.x, BACK.y, BACK.w, BACK.h, 10);
+      ctx.fill();
+      txt(ctx, back, BACK.x + BACK.w / 2, BACK.y + BACK.h / 2 + 1, 19, '#ffffff', { stroke: false });
+    }
     if (side >= 0) {
       const def = o.defs[side];
       const c = R.ink(def.c1) === '#ffffff' ? def.c2 : def.c1;
-      txt(ctx, o.names[side] + (o.names[side] === 'YOU' ? ' PICK' : ' PICKS') + '  ·  ' + (d.turn + 1) + ' of ' + orderOf(d).length, 640, 34, 32, c, { italic: true });
-      txt(ctx, mine ? (o.touch ? 'Tap a star, then DRAFT' : 'Arrows or WASD to look, ENTER to draft') : 'Look around while you wait', 640, 68, 16, 'rgba(255,255,255,0.75)', { stroke: false, font: 'Arial, sans-serif' });
+      const who = o.title || o.names[side] + (o.names[side] === 'YOU' ? ' PICK' : ' PICKS');
+      txt(ctx, who + '  ·  ' + (d.turn + 1) + ' of ' + orderOf(d).length, 640, 34, 32, c, { italic: true });
+      txt(ctx, mine ? o.hint || (o.touch ? 'Tap a star, then DRAFT' : 'Arrows or WASD to look, ENTER to draft') : 'Look around while you wait', 640, 68, 16, 'rgba(255,255,255,0.75)', { stroke: false, font: 'Arial, sans-serif' });
       const left = Math.max(0, Math.ceil(d.left));
-      if (o.names[side] !== 'CPU') txt(ctx, String(left), 1230, 48, 54, left <= 5 ? '#ff5a3c' : '#ffffff', { italic: true });
+      if (o.names[side] !== 'CPU' && !o.noClock) txt(ctx, String(left), 1230, 48, 54, left <= 5 ? '#ff5a3c' : '#ffffff', { italic: true });
     } else {
       txt(ctx, 'THE SQUADS ARE SET', 640, 48, 40, '#ffffff', { italic: true });
     }
@@ -281,29 +311,29 @@
       ctx.save();
       ctx.clip();
       ctx.fillStyle = col;
-      ctx.fillRect(x, y, CARD.w, 26);
-      const gr = ctx.createRadialGradient(x + CARD.w / 2, y + 110, 5, x + CARD.w / 2, y + 110, 80);
+      ctx.fillRect(x, y, CARD.w, 23);
+      const gr = ctx.createRadialGradient(x + CARD.w / 2, y + 74, 5, x + CARD.w / 2, y + 74, 62);
       gr.addColorStop(0, 'rgba(255,255,255,0.22)');
       gr.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = gr;
-      ctx.fillRect(x, y + 26, CARD.w, 160);
+      ctx.fillRect(x, y + 23, CARD.w, 100);
       ctx.restore();
       if (s) {
-        txt(ctx, POS[s.pos][0], x + 8, y + 14, 13, '#111111', { stroke: false, align: 'left' });
-        txt(ctx, String(s.ovr), x + CARD.w - 19, y + 14, 21, '#111111', { stroke: false });
-      } else txt(ctx, 'MYSTERY', x + CARD.w / 2, y + 14, 16, '#111111', { stroke: false });
+        txt(ctx, POS[s.pos][0], x + 8, y + 12, 13, '#111111', { stroke: false, align: 'left' });
+        txt(ctx, String(s.ovr), x + CARD.w - 18, y + 12, 20, '#111111', { stroke: false });
+      } else txt(ctx, 'MYSTERY', x + CARD.w / 2, y + 12, 16, '#111111', { stroke: false });
       if (s) {
-        person(ctx, s, x + CARD.w / 2, y + 168, 1.45, o.defs[own >= 0 ? own : side >= 0 ? side : 0], sel && own < 0 ? 'cheer' : 'idle', t);
-        if (d.cash) txt(ctx, '$' + s.price, x + 8, y + 43, 23, side >= 0 && own < 0 && !D.afford(d, side, i) ? '#ff6b5a' : '#6dfc9a', { align: 'left', lw: 4 });
-        txt(ctx, s.n.toUpperCase(), x + CARD.w / 2, y + 193, s.n.length > 10 ? 15 : s.n.length > 8 ? 17 : 21, '#ffffff', { stroke: false });
+        person(ctx, s, x + CARD.w / 2, y + 116, 0.92, o.defs[own >= 0 ? own : side >= 0 ? side : 0], sel && own < 0 ? 'cheer' : 'idle', t);
+        if (d.cash) txt(ctx, '$' + s.price, x + 7, y + 39, 22, side >= 0 && own < 0 && !D.afford(d, side, i) ? '#ff6b5a' : '#6dfc9a', { align: 'left', lw: 4 });
+        txt(ctx, s.n.toUpperCase(), x + CARD.w / 2, y + 128, s.n.length > 10 ? 17 : 19, '#ffffff', { stroke: false });
       } else {
-        txt(ctx, '?', x + CARD.w / 2, y + 112, 100, '#c79bff', { italic: true });
-        txt(ctx, 'ANYONE', x + CARD.w / 2, y + 193, 22, '#ffffff', { stroke: false });
+        txt(ctx, '?', x + CARD.w / 2, y + 72, 76, '#c79bff', { italic: true });
+        txt(ctx, 'ANYONE', x + CARD.w / 2, y + 128, 19, '#ffffff', { stroke: false });
       }
       if (own >= 0) {
         const def = o.defs[own];
         ctx.save();
-        ctx.translate(x + CARD.w / 2, y + 100);
+        ctx.translate(x + CARD.w / 2, y + 76);
         ctx.rotate(-0.22);
         ctx.fillStyle = def.c1;
         rr(ctx, -55, -17, 110, 34, 6);
@@ -388,6 +418,8 @@
         } else if (st) {
           person(ctx, st, cx, 668, 1.05, def, side < 0 ? 'cheer' : 'idle', t);
           txt(ctx, st.n, cx, 688, 17, '#ffffff', { stroke: false });
+          const tag = o.tag && d.own[k][q] ? o.tag(d.own[k][q]) : '';
+          if (tag) txt(ctx, tag, cx, 563, tag.length > 9 ? 14 : 17, '#ffe600', { lw: 4 });
         } else {
           ctx.strokeStyle = POS[FS.SQUAD[q]][1];
           ctx.setLineDash([7, 6]);

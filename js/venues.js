@@ -4,8 +4,9 @@
   const FS = window.FS;
   const pr = FS.project;
   const TAU = FS.TAU;
-  const W = FS.PITCH.w;
-  const H = FS.PITCH.h;
+  let W = 0; // the pitch, always the size of the match at hand
+  let H = 0;
+  FS.onPitch((w, h) => ((W = w), (H = h)));
   const K = 2; // paint at double size so it stays sharp on big screens
   const FONT = 'Impact, "Arial Black", sans-serif';
   const cache = {};
@@ -13,6 +14,11 @@
 
   FS.Venues = {
     get(key) {
+      // A bigger pitch has other lines. Pictures for another size are let go.
+      if (cache.size !== FS.PITCH.size) {
+        for (const k of Object.keys(cache)) delete cache[k];
+        cache.size = FS.PITCH.size;
+      }
       if (!cache[key]) {
         const c = document.createElement('canvas');
         c.width = FS.W * K;

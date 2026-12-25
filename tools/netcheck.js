@@ -96,6 +96,14 @@ for (let i = 0; i < N; i++) {
     }
     if (host.fight && host.players.indexOf(host.fight.a) !== guest.players.indexOf(guest.fight.a)) fail('fighter');
     if (host.items.length !== guest.items.length) fail('items');
+    if (host.peels.length !== guest.peels.length || host.peels.some((q, k) => q.team !== guest.peels[k].team)) fail('banana skins');
+    if (!!host.dog !== !!guest.dog || (host.dog && (host.dog.mood !== guest.dog.mood || host.dog.team !== guest.dog.team))) fail('Kenta');
+    if (host.dog) near(host.dog.x, guest.dog._tx, 0.06, 'Kenta x');
+    if (host.ball.beach > 0 !== guest.ball.beach > 0) fail('beach ball');
+    host.players.forEach((q, k) => {
+      if (q.eff.shield > 0 !== guest.players[k].eff.shield > 0) fail('bubble shield');
+      if (q.eff.banana > 0 !== guest.players[k].eff.banana > 0) fail('banana trail');
+    });
     near(host.meter[0], guest.meter[0], 0.006, 'star meter');
     near(host.meter[1], guest.meter[1], 0.006, 'star meter');
     if (host.goalInfo && host.phase === 'goal' && host.goalInfo.star !== guest.goalInfo.star) fail('special goal');
@@ -160,7 +168,7 @@ function netFight(delay, off, style, trick) {
     now = step * STEP;
     while (toHost.length && toHost[0][0] <= now) {
       const h = JSON.parse(toHost.shift()[1]);
-      host.netTap(h.x, h.at, h.mv);
+      host.netTap(1, h.x, h.at, h.mv);
     }
     // Hold the match once, in the middle of the first exchange.
     if (trick === 'pause' && !paused && f.phase === 'duel' && f.rt > 0.3) {

@@ -8,7 +8,7 @@
 // run it headless.
 (function () {
   const FS = window.FS;
-  const VERSION = 12; // bump when the messages change
+  const VERSION = 18; // bump when the messages change
   const PREFIX = 'fight-soccer-v' + VERSION + '-';
   const SEND_EVERY = 1 / 30;
   // Keeping the two screens together. The guest reports the number of the last
@@ -42,6 +42,7 @@
     slow: false, // playing, but the guest's picture is running late
     lag: 0, // host: how old the guest's picture is, in seconds
     left: 0, // seconds before giving up, while nothing is heard
+    rtt: 0.1, // family room: seconds for a round trip to the server
     rec: false, // true while the host's match is stepping
     ev: [], // sounds, shouts and puffs since the last snapshot
     onEvent: null, // set by main.js: (type, message)
@@ -93,6 +94,7 @@
     return d;
   }
 
+  const MOODS = ['fetch', 'carry', 'sit', 'leave'];
   let seq = 0;
   Net.encode = function (m, paused) {
     const P = m.players;
@@ -111,17 +113,21 @@
       bg: [r1(m.bigGoal[0]), r1(m.bigGoal[1])],
       w: m.winner,
       fx: [r1(m.shake), r2(m.flash), r2(m.excite)],
-      c: [idx(m.teams[0].ctrl), idx(m.teams[1].ctrl)],
+      c: m.seats.map((q) => idx(q.ctrl)), // the player each seat controls
       p: P.map((p) => [
         r1(p.x), r1(p.y), r1(p.z), p.dir, p.state, r2(p.st), r2(p.anim),
         (p.moving ? 1 : 0) | (p.tired ? 2 : 0) | (p.charging ? 4 : 0),
         r2(p.stamina), p.yellow, r1(p.binT), r1(p.binMax), r2(p.charge), r2(p.frozen),
         r1(p.eff.turbo), r1(p.eff.giant), r1(p.eff.fuego), r1(p.eff.fist),
         p.trick, r2(p.trT), p.dizzy > 0 ? r1(p.dizzy) : 0,
-        p.charging ? r2(p.aim) : 0, p.eff.star > 0 ? r1(p.eff.star) : 0, p.fooled > 0 ? r1(p.fooled) : 0,
+        p.charging ? r2(p.aim) : 0, p.eff.star > 0 ? r2(p.eff.star) || 0.01 : 0, p.fooled > 0 ? r1(p.fooled) : 0,
+        p.eff.shield > 0 ? r1(p.eff.shield) || 0.1 : 0, p.eff.banana > 0 ? 1 : 0,
+        ...(p.scared > 0 || p.injured ? [r1(Math.max(0, p.scared)), p.injured ? 1 : 0] : []),
       ]),
-      b: [r1(b.x), r1(b.y), r1(b.z), Math.round(b.vx), b.fire ? 1 : 0, r2(b.chicken), r2(b.spin), idx(b.owner), b.mega > 0 ? r2(b.mega) : 0],
+      b: [r1(b.x), r1(b.y), r1(b.z), Math.round(b.vx), b.fire ? 1 : 0, r2(b.chicken), r2(b.spin), idx(b.owner), b.mega > 0 ? r2(b.mega) : 0, b.beach > 0 ? r1(b.beach) || 0.1 : 0, ...(b.passTo && m.passFor(b.passTo) ? [idx(b.passTo)] : [])],
       it: m.items.map((i) => [i.type, r1(i.x), r1(i.y), r1(i.z), r2(i.t)]),
+      ...(m.peels.length ? { pe: m.peels.map((q) => [Math.round(q.x), Math.round(q.y), q.team, r1(q.t)]) } : {}),
+      ...(m.dog ? { dg: [r1(m.dog.x), r1(m.dog.y), m.dog.dir, m.dog.team, MOODS.indexOf(m.dog.mood), Math.round(m.dog.vx), Math.round(m.dog.vy)] } : {}),
       st: m.stats.map((q) => [q.shots, q.steals, q.fights, q.yellow, q.red, q.saves, q.skills]),
     };
     if (m.period || m.brk || m.half > 1) s.pd = [m.period, m.brk, m.half];
@@ -135,11 +141,24 @@
         f.kind, duelBits(f),
         f.pops.map((q) => [Math.round(q.x), Math.round(q.y), q.txt, r2(q.t), r2(q.rot), q.c]),
         f.free ? 1 : 0,
+        f.seats.map((k) => (k === null ? -1 : k)),
       ];
     }
     // A Legend's thrown things and his shot.
     if (m.throws.length) s.th = m.throws.map((t) => [r1(t.x), r1(t.y), r1(t.z), Math.round(t.vx), Math.round(t.vy), t.icon, t.color, t.big]);
     if (m.shotBy) s.sh = idx(m.shotBy);
+    const q = m.trip;
+    if (q) s.tr = [idx(q.p), q.r, q.gone, q.shot ? [q.shot.id, r1(q.shot.x0), q.shot.d.map((d) => [d[0], r1(d[1]), r1(d[2])])] : 0];
+    const g = m.magic;
+    if (g) s.mg = [idx(g.p), g.seat === null ? -1 : g.seat, g.phase, r2(g.t), g.id, g.tu, g.tol, g.lo, g.hi, g.fill, g.u, g.ag, g.bar, g.pg, g.hold > 0 ? 1 : 0, r2(g.rt)];
+    let away = 0;
+    let calling = 0;
+    for (const q of m.seats) {
+      if (q.away) away |= 1 << q.i;
+      else if (q.callT > m.time) calling |= 1 << q.i;
+    }
+    if (away) s.aw = away;
+    if (calling) s.cl = calling;
     if (Net.hold) s.wa = [Net.hold, r1(Net.count)];
     if (Net.ev.length) {
       s.e = Net.ev;
@@ -160,6 +179,121 @@
     o._tx = x; o._ty = y; o._tz = z;
   }
 
+  // The seat this device plays, or null when it only watches. Without a seat
+  // number (the two-player mode) it is the seat on this device's side.
+  Net.ownSeat = function (m) {
+    const n = m.net;
+    if (!n) return null;
+    return (n.seat === undefined ? m.seats.find((q) => q.team === n.side) : m.seats[n.seat]) || null;
+  };
+
+  // In the family room your own player runs here at once, by the same rules as on
+  // the server, and is eased towards where the server says he is. Everybody else
+  // is drawn as they arrive. The server alone decides what happens: this only
+  // draws. The numbers that came from it are put back before they are used again.
+  const EASE = 9; // how quickly a difference is taken up, per second
+  const TURN = 0.016; // both ends work in steps: what that adds to a round trip
+  const CATCH = 400; // and at most this many units a second
+  const RUSH = 600; // how fast he may be drawn catching up when a pass comes, per second
+  const AHEAD = 110; // never drawn further than this from what the server sent
+  const ME = { m: null, p: null, raw: null, path: [] };
+  let stick = { mx: 0, my: 0, sprint: false }; // what was last sent
+  function putBack(m) {
+    if (ME.raw && ME.m === m) {
+      Object.assign(ME.p, ME.raw.p);
+      Object.assign(m.ball, ME.raw.b);
+    }
+    ME.raw = null;
+  }
+  function runOwn(m, dt) {
+    const seat = m.room ? Net.ownSeat(m) : null;
+    const p = seat && !seat.away ? seat.ctrl : null;
+    const b = m.ball;
+    if (!p) {
+      ME.p = null;
+      return;
+    }
+    if (ME.m !== m || ME.p !== p) Object.assign(ME, { m, p, t: 0, x: p.x, y: p.y, vx: 0, vy: 0, cx: 0, cy: 0, anim: p.anim, fx: p.dir, fy: 0, ball: 0, path: [] });
+    ME.raw = { p: { x: p.x, y: p.y, anim: p.anim, dir: p.dir, moving: p.moving }, b: { x: b.x, y: b.y } };
+    ME.t += dt;
+    // A pass is coming to him: he runs to meet it by himself, and only the server knows where.
+    const go = b.passTo !== p && m.phase === 'play' && !m.fight && !m.magic && !m.pens && p.state === 'free' && !p.trick && p.frozen <= 0 && !(p.fooled > 0) && lerpT <= 0.25;
+    if (go) {
+      const real = dt;
+      dt *= m.warpRate(p); // somebody has slowed the world down
+      p.ix = stick.mx;
+      p.iy = stick.my;
+      p.sprint = stick.sprint;
+      const sp = m.speedOf(p, 0); // 0: his breath is the server's business
+      const k = 1 - Math.exp(-m.venue.grip * dt);
+      ME.vx += (p.ix * sp - ME.vx) * k;
+      ME.vy += (p.iy * sp * 0.82 - ME.vy) * k;
+      const e = Math.min(1 - Math.exp(-EASE * real), (CATCH * real) / (Math.hypot(ME.cx, ME.cy) || 1));
+      const dx = ME.cx * e;
+      const dy = ME.cy * e;
+      ME.cx -= dx;
+      ME.cy -= dy;
+      for (const q of ME.path) {
+        q.x += dx;
+        q.y += dy;
+      }
+      ME.x += ME.vx * dt + dx;
+      ME.y += ME.vy * dt + dy;
+      const v = Math.hypot(ME.vx, ME.vy);
+      ME.anim += v * dt * 0.075;
+      if (Math.abs(p.ix) + Math.abs(p.iy) > 0.2) {
+        const l = Math.hypot(p.ix, p.iy);
+        ME.fx = p.ix / l;
+        ME.fy = p.iy / l;
+        if (Math.abs(p.ix) > 0.2) p.dir = p.ix > 0 ? 1 : -1;
+      }
+      p.moving = v > 28;
+    } else {
+      // Meeting a pass, knocked down, sliding, a trick, a goal: back to what the server shows.
+      const gx = p.x - ME.x;
+      const gy = p.y - ME.y;
+      // to a pass at a quick run at most: on a slow line he can be far from it
+      const e = Math.min(1 - Math.exp(-12 * dt), b.passTo === p ? (RUSH * dt) / (Math.hypot(gx, gy) || 1) : 1);
+      ME.x += gx * e;
+      ME.y += gy * e;
+      ME.vx = (p._tx - p._fx) / gap;
+      ME.vy = (p._ty - p._fy) / gap;
+      ME.cx = ME.cy = 0;
+      ME.anim = p.anim;
+      ME.path = [];
+    }
+    const P = FS.PITCH;
+    ME.x = FS.clamp(FS.clamp(ME.x, p.x - AHEAD, p.x + AHEAD), 8, P.w - 8);
+    ME.y = FS.clamp(FS.clamp(ME.y, p.y - AHEAD, p.y + AHEAD), 8, P.h - 8);
+    if (go) {
+      ME.path.push({ t: ME.t, x: ME.x, y: ME.y });
+      while (ME.path[0].t < ME.t - 0.7) ME.path.shift();
+    }
+    // The ball at his feet comes along; it is let go of gently.
+    const mine = b.owner === p;
+    ME.ball += ((mine ? 1 : 0) - ME.ball) * (1 - Math.exp(-14 * dt));
+    if (ME.ball > 0.01) {
+      const reach = p.eff.giant > 0 || b.beach > 0 ? 26 : 18;
+      const tx = mine && go ? ME.x + ME.fx * reach : b.x + ME.x - p.x;
+      const ty = mine && go ? ME.y + ME.fy * 10 + 2 : b.y + ME.y - p.y;
+      b.x += (tx - b.x) * ME.ball;
+      b.y += (ty - b.y) * ME.ball;
+    }
+    p.x = ME.x;
+    p.y = ME.y;
+    p.anim = ME.anim;
+  }
+  // A snapshot shows him where the controls of one round trip ago had taken him.
+  function compare() {
+    const p = ME.p;
+    const at = ME.t - Net.rtt - TURN;
+    if (!p || !ME.path.length || ME.path[0].t > at) return;
+    let q = ME.path[0];
+    for (const o of ME.path) if (o.t <= at) q = o;
+    ME.cx = p._tx - q.x;
+    ME.cy = p._ty - q.y;
+  }
+
   // The guest runs each exchange on its own clock, from the moment it first sees
   // it, so the delay on the line never costs it a hit. m.duel keeps that clock and
   // the guest's own tap; m.fight is rebuilt with every snapshot.
@@ -175,12 +309,13 @@
     f.rt = L.rt;
     const r = d[7];
     f.res = r ? { t: r[0], side: r[1], why: r[2], ko: !!r[3] } : null;
+    const own = Net.ownSeat(m);
     f.sides = [f.a, f.d].map((p, i) => {
       const s = { at: null, move: null, grade: 0, off: 0, out: !!d[6][i] };
       if (r) {
         s.at = r[4][i][0];
         s.move = r[4][i][1];
-      } else if (m.net && p.team === m.net.side) {
+      } else if (own && f.seats[i] === own.i) {
         s.at = L.at;
         s.move = L.move;
         s.out = L.sent;
@@ -200,7 +335,9 @@
     const f = m.fight;
     const L = m.duel;
     if (!f || f.phase !== 'duel' || f.res || !L || L.id !== f.id || !m.net || Net.stalled) return;
-    if (!L.sent) {
+    const own = Net.ownSeat(m);
+    const mine = own ? f.seats.indexOf(own.i) : -1; // a watcher only sees the marker move
+    if (!L.sent && mine >= 0) {
       const inp = FS.Input.p[0];
       const raw = L.rt + (inp.lead || 0);
       const over = L.rt > f.sweep + FS.Match.DUEL.late;
@@ -212,7 +349,7 @@
           if (f.kind === 'moves') L.move = FS.Match.moveOf(inp);
           FS.Audio.sfx('whoosh');
         }
-        const s = f.sides[f.a.team === m.net.side ? 0 : 1];
+        const s = f.sides[mine];
         s.at = L.at;
         s.move = L.move;
         s.out = true;
@@ -224,11 +361,49 @@
     f.rt = L.rt;
   }
 
+  // Magic Juan's shot. Like an exchange in a fight: the kicker's own device runs
+  // each tap on its own clock from the moment it first sees it.
+  function applyMagic(m, g, at) {
+    if (!g) {
+      m.magic = null;
+      return;
+    }
+    const q = { p: at(g[0]), seat: g[1] < 0 ? null : g[1], phase: g[2], t: g[3], id: g[4], tu: g[5], tol: g[6], lo: g[7], hi: g[8], fill: g[9], u: g[10], ag: g[11], bar: g[12], pg: g[13], hold: g[14], rt: g[15] };
+    const own = Net.ownSeat(m);
+    q.mine = !!own && q.seat === own.i;
+    let L = m.spell;
+    if (!L || L.id !== q.id) L = m.spell = { id: q.id, rt: q.mine ? -FS.Match.MAGIC.ready : q.rt, sent: false, u: null, bar: null };
+    q.L = L;
+    if (q.mine) q.rt = L.rt;
+    m.magic = q;
+  }
+  function stepMagic(m, dt) {
+    const q = m.magic;
+    if (!q || (q.phase !== 'aim' && q.phase !== 'power') || !m.net || Net.stalled) return;
+    const L = q.L;
+    if (q.hold || L.sent) return; // the sight and the bar stay where they were tapped
+    if (q.mine) {
+      const inp = FS.Input.p[0];
+      const raw = L.rt + (inp.lead || 0);
+      const over = L.rt > FS.Match.MAGIC.limit[q.phase] + FS.Match.MAGIC.late;
+      if (over || (raw >= 0 && (inp.shootP || inp.passP || inp.punchP || inp.jumpP))) {
+        L.sent = true;
+        L.at = over ? null : r4(Math.max(0, raw - FS.Input.tapFix(0)));
+        if (!over) FS.Audio.sfx('whoosh');
+        Net.send({ t: 'h', x: L.id, at: L.at, mv: null });
+        return;
+      }
+    }
+    L.rt += dt;
+    q.rt = L.rt;
+  }
+
   // Copies a host snapshot onto the guest's stand-in match.
   Net.apply = function (m, s) {
     const P = m.players;
     const at = (i) => (i >= 0 ? P[i] : null);
     const snap = !m.synced;
+    putBack(m);
     m.synced = true;
     if (!snap) gap = FS.clamp(gap * 0.8 + Math.min(lerpT, 0.2) * 0.2, 0.02, 0.12);
     lerpT = 0;
@@ -245,8 +420,11 @@
     m.shake = s.fx[0];
     m.flash = s.fx[1];
     m.excite = s.fx[2];
-    m.teams[0].ctrl = at(s.c[0]);
-    m.teams[1].ctrl = at(s.c[1]);
+    for (const q of m.seats) {
+      q.ctrl = at(s.c[q.i]);
+      q.away = !!((s.aw || 0) & (1 << q.i));
+      q.callT = (s.cl || 0) & (1 << q.i) ? s.T + 1 : 0;
+    }
     for (let i = 0; i < P.length; i++) {
       const a = s.p[i];
       const p = P[i];
@@ -280,9 +458,15 @@
       p.aim = a[21];
       p.eff.star = a[22];
       p.fooled = a[23];
+      p.eff.shield = a[24];
+      p.eff.banana = a[25];
+      p.scared = a[26] || 0;
+      p.injured = !!a[27];
     }
+    if (m.room) compare();
     // Your own marker follows your thumb at once, not a round trip later.
-    const own = m.net && m.teams[m.net.side].ctrl;
+    const me = Net.ownSeat(m);
+    const own = me && me.ctrl;
     ownBar = own && own.charging ? own.charge : -1;
     if (ownBar >= 0 && FS.Input.p[0].aim !== null) own.aim = FS.Input.p[0].aim;
     const b = m.ball;
@@ -295,6 +479,16 @@
     b.mega = s.b[8] || 0;
     m.throws = s.th ? s.th.map((t) => ({ x: t[0], y: t[1], z: t[2], vx: t[3], vy: t[4], icon: t[5], color: t[6], big: t[7] })) : [];
     m.shotBy = s.sh === undefined ? null : at(s.sh);
+    b.beach = s.b[9] || 0;
+    b.passTo = s.b[10] === undefined ? null : at(s.b[10]); // while a pass is on its way to him
+    m.peels = (s.pe || []).map((q) => ({ x: q[0], y: q[1], team: q[2], t: q[3] }));
+    if (s.dg) {
+      const g = s.dg;
+      const fresh = !m.dog;
+      if (fresh) m.dog = { x: g[0], y: g[1], z: 0 };
+      aim(m.dog, g[0], g[1], 0, snap || fresh);
+      Object.assign(m.dog, { dir: g[2], team: g[3], mood: MOODS[g[4]], vx: g[5], vy: g[6] });
+    } else m.dog = null;
     m.items = s.it.map((i) => ({ type: i[0], x: i[1], y: i[2], z: i[3], t: i[4] }));
     for (let t = 0; t < 2; t++) {
       const q = s.st[t];
@@ -312,12 +506,15 @@
       m.fight = {
         a: at(f[0]), d: at(f[1]), t: f[2], phase: f[3], bar: f[4], winner: at(f[5]), loser: at(f[6]), red: !!f[7], binned: !!f[8], free: !!f[12],
         kind: f[9],
+        seats: f[13].map((k) => (k < 0 ? null : k)),
         pops: f[11].map((q) => ({ x: q[0], y: q[1], txt: q[2], t: q[3], rot: q[4], c: q[5] })),
       };
       if (f[10]) applyDuel(m, m.fight, f[10]);
     } else {
       m.fight = null;
     }
+    m.trip = s.tr ? { p: at(s.tr[0]), r: s.tr[1], gone: s.tr[2], shot: s.tr[3] ? { id: s.tr[3][0], x0: s.tr[3][1], d: s.tr[3][2] } : null } : null;
+    applyMagic(m, s.mg, at);
     if (s.e) {
       for (const e of s.e) {
         if (e[0] === 'a') FS.Audio.sfx(e[1]);
@@ -332,6 +529,7 @@
   // sparks and shouts locally.
   Net.mirror = function (m, dt) {
     if (!m.synced) return;
+    putBack(m);
     lerpT += dt;
     const a = Math.min(1, lerpT / gap);
     const glide = (o) => {
@@ -344,14 +542,18 @@
       p.anim = p._fa + (p._ta - p._fa) * a;
     }
     glide(m.ball);
+    if (m.dog) glide(m.dog);
+    if (m.room) runOwn(m, dt);
     m.stepFx(dt);
     stepDuel(m, dt);
+    stepMagic(m, dt);
     if (lerpT > 0.25) return; // nothing new from the host: hold still
     m.time += dt;
     for (const t of m.throws) {
       t.x += t.vx * dt;
       t.y += t.vy * dt;
     }
+    if (m.magic) m.magic.t += dt;
     if (m.fight) {
       m.fight.t += dt;
       if (m.fight.res) m.fight.res.t += dt;
@@ -703,6 +905,7 @@
     });
     if (s.sprint) held |= 16;
     const d = [r2(s.mx), r2(s.my), held, edges, s.aim === null ? null : r2(s.aim)];
+    stick = { mx: d[0], my: d[1], sprint: !!s.sprint };
     const key = d.join();
     d.push(ownBar); // left out of the key: only the value when the thumb lifts matters
     inT += dt;

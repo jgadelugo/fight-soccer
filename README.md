@@ -41,7 +41,7 @@ Arcade street soccer where you can also jump, punch and dive. Land a punch and t
 
 The menu also hands out any power-up, puts the ball back at your feet (**NEW BALL**) and starts a fight on the spot (**FIGHT NOW**). Punching a dummy starts one too. After every shot the top right corner shows its power, whether it was in the green, and its speed.
 
-While you play, on a keyboard: `R` new ball, `F` fight, `1` to `7` power-ups, `T` slow motion. On a phone there are NEW and FIGHT buttons beside the pause button.
+While you play, on a keyboard: `R` new ball, `F` fight, `1` to `9`, `0` and `-` power-ups, `T` slow motion. On a phone there are NEW and FIGHT buttons beside the pause button.
 
 ## On a phone
 
@@ -72,6 +72,36 @@ How it works, and what to expect:
 - Either player can pause; it pauses for both.
 - Both players need the same version of the game. After an update, both reload the page; otherwise the code is not found.
 
+## Play as a family (up to 8 people)
+
+One PC runs the match and everyone plays on their own phone or computer, up to three a side. Nobody's phone is the host, so if one drops out the match goes on.
+
+**On the PC:** double-click `play-server.cmd` and leave its window open. It needs [Node.js](https://nodejs.org), and nothing else. Keep the PC awake and, if it is a laptop, plugged in.
+
+**On each phone, on the same Wi-Fi:** open the address the window shows and tap **PLAY TOGETHER**. One person taps **START NEW GAME**, types a name and gets a code of six letters and numbers. The others tap **JOIN GAME** and type it, or open the link that **SHARE LINK** sends. Hold the phone sideways and pick a team. The first person in is the captain, who chooses the street and rules and kicks off.
+
+- **Your player** has your colour and says YOU. You never lose him to a team-mate, and you cannot take theirs.
+- **SWITCH** moves you to a free computer player. With three people on a team there is none, so the button says **CALL**: it shows PASS! over your head, and your keeper throws to you when he can.
+- **In the sin bin** you take over a free computer player. If there is none, you wait until someone is back.
+- **Fights** stop the match for everybody: the two fighters tap, the others watch.
+- **If your phone locks or loses the line,** the computer plays for you. Open the page again and you are back in your place.
+- **People seven and eight** watch, and can take a place between matches.
+- A team with nobody on it is played by the computer.
+
+Close the window to stop. A code is worth nothing once everybody has left the game.
+
+**Family in other homes:** the PC needs a public address, for example with [Tailscale Funnel](https://tailscale.com/kb/1223/funnel): with the server running, `tailscale funnel --https=10000 4747` gives an `https://` address ending in `:10000`. (Without `--https` it uses port 443, which gets in the way if Tailscale already serves something else there; `tailscale serve status` shows what is in use.) Anyone who finds the address can start a game of their own there, but needs your code to get into yours. Stop the funnel when you are done. This has not been tried with this game yet.
+
+**On a rented server** the PC does not need to be on at all. `Dockerfile` and `fly.toml` are for [Fly.io](https://fly.io), where the smallest machine costs about $2 a month if it runs all the time; it sleeps when nobody has a game on. With the `fly` program installed and signed in, and a name of your own in place of `NAME`:
+
+1. `fly apps create NAME`
+2. `fly deploy --remote-only --ha=false --app NAME`, run in this folder. Run it again to update the game.
+3. The game is at `https://NAME.fly.dev`. On a phone, **Share → Add to Home Screen** gives it an icon.
+
+`fly apps destroy NAME` ends it and its costs. `fly logs --app NAME` shows who joined and any wrong codes. There is no hard limit on spending there, so set a spend alert on the billing page.
+
+How the server and the phones talk is in `server/PROTOCOL.md`.
+
 ## Shooting
 
 Hold shoot and a power bar fills over your player in about a second. A marker on the goal shows where the shot is pointed; it can go anywhere between the posts.
@@ -99,14 +129,17 @@ Every move is a short burst that a slide tackle cannot stop, and it leaves any d
 
 Without the ball the same button is a flip jump: it hops slide tackles and sets up a bicycle kick.
 
+**Passing:** you control the team-mate you passed to as soon as the ball is kicked. He goes to meet it and stretches for it by himself, so you can keep the stick where it was; pushing it only bends his run until the ball reaches him. A defender standing in the way still cuts the pass out.
+
 **Switching player:** when you are defending, the pass button switches you to the team-mate nearest the ball. Press it again straight away to go round the rest of your team.
 
 ## Star draft
 
-Set **PLAYERS** to **STAR DRAFT** on the setup screen and both teams pick from one pool of 17 stars before kick-off: 15 famous-looking ones and two home-grown superstars, Oscar Alba and Migueldinho.
+Set **PLAYERS** to **STAR DRAFT** on the setup screen and both teams pick from one pool of 22 stars before kick-off: 15 famous-looking ones, two home-grown superstars, Oscar Alba and Migueldinho, and five from the family: Juancho, Caroloca, Josedelu, Magic Juan and Chipi.
 
 - Player 2 picks first: the joiner online, the CPU when you play alone. Then it snakes: 2, 1, 1, 2, 2, 1, 1, 2.
-- A squad is one keeper, one defender and two forwards. Nobody can be picked twice.
+- A squad is one keeper and any three outfield players: three forwards if you like. Nobody can be picked twice.
+- In a family game everyone on the team picks in turn, and **the first outfield player you pick is the one you play as**. You are him again at every kick-off. If you pass to a computer team-mate, you become the one you passed to.
 - You have 15 seconds a pick, then one is made for you. The **?** card gives you a surprise.
 - A rematch drafts again.
 
@@ -129,13 +162,15 @@ Each star also has ratings out of 99, and they really change how he plays:
 
 | Star | Position | Price | Ratings | Always | Special move |
 | --- | --- | --- | --- | --- | --- |
-| Black Spider | Keeper | $24 | 96 93 82 | Reads shots early | **EIGHT ARMS.** Now and then he grows a giant reach and saves everything near him |
-| El Loco | Keeper | $18 | 91 89 95 | Comes further off his line | **SCORPION!.** Now and then he heels a shot away and launches a counter-attack |
-| Dibu | Keeper | $16 | 87 86 84 | Special shots never surprise him | **MIND GAMES.** Now and then he dances on his line and the other team runs the wrong way |
+| Black Spider | Keeper | $18 | 95 91 82 | Reads shots early | **EIGHT ARMS.** Now and then he grows a giant reach and saves everything near him |
+| El Loco | Keeper | $18 | 92 90 95 | Comes further off his line | **SCORPION!.** Now and then he heels a shot away and launches a counter-attack |
+| Dibu | Keeper | $18 | 92 90 84 | Special shots never surprise him | **MIND GAMES.** Now and then he dances on his line and the other team runs the wrong way |
 | Il Capitano | Defender | $24 | 86 74 88 78 95 | Longer slide tackles | **THE WALL.** Without the ball: a homing tackle that cannot miss, and he keeps the ball |
 | Hombre Bala | Defender | $20 | 87 95 78 74 86 | The hardest shot in the draft | **BANANA ROCKET.** A wild shot that starts wide and bends into the corner |
 | Tarzán | Defender | $14 | 82 66 76 66 97 | Starts every fight well ahead | **JUNGLE ROAR.** Without the ball: a roar that knocks over everyone near him |
-| Oscar Alba | Defender | $28 | 93 78 90 86 90 | Runs all day: sprints three times as long | **OSCARZILLA.** Any time, with or without the ball: he and his hair grow huge for 6 seconds. Anyone he touches goes flying and loses the ball |
+| Oscar Alba | Defender | $28 | 93 78 90 86 90 | Runs all day: sprints three times as long | **OSCARZILLA.** Any time, with or without the ball: he and his hair grow huge for 5 seconds. Anyone he touches goes flying and loses the ball. But his shot is an ordinary one, and when he shrinks back he is dizzy for 2 seconds and drops the ball |
+| Juancho | Defender | $28 | 90 85 84 80 97 | Rides slide tackles | **NIGHTMARE.** Any time: terrifies the other keeper, who freezes with fear for 2.5 seconds |
+| Caroloca | Defender | $28 | 94 80 85 88 74 | Sprints twice as long | **ENERGY RUSH.** Any time: she speeds up and everybody else, the ball too, goes into slow motion for 3 seconds. Her own shot ends it |
 | O Rei | Forward | $36 | 92 95 88 94 82 | Deadly volleys and bicycle kicks | **THE KING'S KICK.** Flicks it up and hits a flaming bicycle kick |
 | El Diez | Forward | $34 | 88 92 91 97 82 | Rides slide tackles | **HAND OF GOD.** Punches it in over the keeper. Sometimes the ref sees it: yellow card |
 | La Pulga | Forward | $34 | 90 94 95 98 76 | The ball is glued to his feet | **SLALOM.** Glides past everyone for 2.8 seconds. Slide tackles miss him |
@@ -145,8 +180,10 @@ Each star also has ratings out of 99, and they really change how he plays:
 | Kyky | Forward | $28 | 99 91 79 89 74 | The fastest man on the street | **JET MODE.** 2.5 seconds nobody can catch him |
 | A Rainha | Forward | $20 | 85 86 83 90 72 | Her chips fool keepers | **SAMBA STORM.** Everyone near her gets dizzy, for a long time |
 | Becks | Forward | $16 | 75 86 97 76 76 | The sharpest passes in the draft | **BEND IT.** Shoots, then you steer the ball up or down in the air |
-
-| Migueldinho | Forward | $34 | 90 97 86 92 84 | Lucky 21: one green shot in five catches fire | **TRUENO 21.** A growing lightning ball. It zaps everyone near it and can carry the keeper into the net |
+| Josedelu | Forward | $28 | 82 94 78 80 88 | Deadly volleys and bicycle kicks | **ONE-TIMER.** With the ball, or waiting for it: smashes it first time. Best from a pass, close in and with nobody on him. About one time in seven the ACL tears: 15 seconds out |
+| Magic Juan | Forward | $28 | 83 90 90 95 72 | Bigger green zone on the power bar | **HOCUS POCUS.** The match stops and you shoot through his eyes: one tap to aim, one for the power. Both right: nobody can stop it. One right: an ordinary shot. None: over the bar |
+| Chipi | Forward | $28 | 93 83 84 93 66 | Skill moves recharge fast | **TRIPLE CHIPI.** Two copies of her run out, each with a ball. The other side cannot tell which is real, and tackling a copy pops it. When she shoots, all three do |
+| Migueldinho | Forward | $28 | 90 97 86 92 84 | Lucky 21: one green shot in five catches fire | **TRUENO 21.** A growing lightning ball. It zaps everyone near it and can carry the keeper into the net |
 
 Ratings are in the order SPD SHO PAS SKL STR, or REF DIV THR for keepers.
 
@@ -165,7 +202,7 @@ In a match his power works like a star's special: fill the star meter, then pres
 
 **Legends only play in their own modes**, so nobody's crew match meets an overpowered one:
 
-- **Legends draft.** Set **PLAYERS** to **LEGENDS DRAFT**. Each team is your Legend and three stars you pick. Against the CPU a made-up rival brings his own. Online, each of you brings the one saved on your device.
+- **Legends draft.** Set **PLAYERS** to **LEGENDS DRAFT**. Each team is your Legend and three stars you pick. Against the CPU a made-up rival brings his own. Not in the family room (PLAY TOGETHER). Online, each of you brings the one saved on your device.
 - **Boss ladder.** Five made-up bosses, one after another, each with his own power and one twist. Beat one to win something to wear and his power.
 - **Practice** from the Legends screens, where the star meter stays full.
 
@@ -193,23 +230,27 @@ Legends are saved on that device, in that browser. A link is also a way to keep 
   - *Extra time, penalties*: extra time lasts 40% of the match, in two halves with a short half-time. Every goal counts and it is always played to the end. Still tied, it goes to penalties.
   - *Straight to penalties*, *Golden goal* (next goal wins) or *It is a draw*.
 - **Penalties** are the old American kind. Run at the keeper from far out: 5 seconds to score, rebounds included. Shoot, chip, or beat the keeper with a skill move, because running straight at the keeper loses the ball. The keeper always plays automatically. Best of 5, then sudden death. No power-ups, fights or star specials.
-- **Instant replay.** After every goal the build-up plays back, then the goal itself in slow motion with a close-up. Any button, or a tap, skips it. The 🎬 switch on the setup screen (key `8`) turns replays off. Practice has none.
+- **Instant replay.** After every goal the build-up plays back, then the goal itself in slow motion with a close-up. Any button, or a tap, skips it. The 🎬 switch on the setup screen (key `V`) turns replays off. Practice has none.
 
 ## Power-ups
 
 Crates parachute onto the pitch. Run over one to use it.
 
-You choose which ones drop. On the setup screen, under the street picture, tap a power-up to switch it off or back on (keys `1` to `7`). Switch them all off for a match with no crates. Online, the host chooses and the joiner sees the choice. The choice is remembered on that device.
+Seven of the eleven drop unless you choose: the first seven in the table. On the setup screen, under the street picture, tap a power-up to switch it off or on (keys `1` to `9`, then `0` and `-`). Switch them all off for a match with no crates. Online, the host chooses and the joiner sees the choice. The choice is remembered on that device.
 
 | | | |
 | --- | --- | --- |
-| 🔥 | Fuego Shot | Your next shot is a fireball that flattens anyone in the way, keeper included |
+| 🔥 | Fuego Shot | For 8 seconds, a shot from close to the goal is a fireball. Somebody in the way goes flying but puts it out, and the keeper beats away about half of those he reaches. Get knocked over and you lose it |
 | ⚡ | Turbo | 8 seconds of extra speed |
-| 💪 | Gigante | 8 seconds huge: you bowl people over and cannot be punched or tackled |
-| 🧊 | Freeze | The other team is frozen for 3 seconds |
-| 🐔 | Chicken Ball | The ball turns into a chicken that will not sit still |
 | 🥅 | Big Goal | The goal you attack grows for 10 seconds |
-| 🥊 | Iron Fist | A big head start in your next fight |
+| 🛡️ | Bubble Shield | For 15 seconds, the next tackle, punch, fireball or banana pops the bubble instead of hitting you |
+| 🏖️ | Beach Ball | For 8 seconds the ball is huge, slow and floaty, for both teams. Shots wobble and keepers can hardly hold it. A fireball or a star's special move bursts it |
+| 🍌 | Banana Trail | You drop three peels as you run. The other team slips on them; jump over or go around. Keepers never slip |
+| 🦮 | Kenta | An English Labrador runs after the ball, takes it off an opponent or picks it up loose, and brings it back to you. He leaves keepers with the ball alone, and a skill move holds him off for a moment. There is only one Kenta: if the other team calls him while he has the ball, he takes it to them |
+| 💪 | Gigante | Off unless you turn it on. 8 seconds huge: you bowl people over and cannot be punched or tackled |
+| 🧊 | Freeze | Off unless you turn it on. The other team is frozen for 3 seconds |
+| 🐔 | Chicken Ball | Off unless you turn it on. The ball turns into a chicken that will not sit still |
+| 🥊 | Iron Fist | Off unless you turn it on. A big head start in your next fight |
 
 ## Project layout
 
@@ -231,7 +272,10 @@ js/forge.js, js/words.js  Legends: typed words into powers, fusing, and words we
 js/rivals.js      Legends: the CPU's six rivals in the Legends draft
 js/ladder.js      Legends: the boss ladder and the fusion screen
 forge-server/     Legends: the optional AI server for typed powers
+js/magicview.js   star draft: Magic Juan's shot through his own eyes
 js/net.js         online play: connecting, snapshots from the host, controls from the guest
+js/room.js        family room: the phone's line to the server
+js/lobby.js       family room: name and code form, lobby, pause and result screens
 js/vendor/        PeerJS 1.5.5 (MIT), loaded only when you open the online screen
 js/venues.js      the three painted backdrops
 js/render.js      players, ball, HUD, fight cutscene
@@ -239,14 +283,21 @@ js/ending.js      the half-time break, and tied matches: extra time and the shoo
 js/replay.js      instant replay: records the last few seconds, plays a goal back
 js/ui.js          title, setup, pause, full-time screens
 js/main.js        screen flow and the game loop
+server/           the family server: `server.js` starts it, `rooms.js` starts and finds games, `room.js` is one game's lobby and match
+play-server.cmd   double-click to start the family server
 tools/smoke.js    plays CPU-vs-CPU matches with no browser, as a sanity check
 tools/keepercheck.js  keeper throws: how often they are stolen, and that you can aim them
+tools/passcheck.js  whether passes reach the team-mate, whatever your thumb is doing
 tools/shotcheck.js  one shooter against one keeper: how often each kind of shot scores
 tools/netcheck.js sends a whole match through the online snapshot code with no browser
 tools/practicecheck.js  tries every practice switch with no browser
 tools/replaycheck.js  the power-up choice and the replay after a goal, with no browser
 tools/starcheck.js  CPU matches between random star squads: how often each star wins
 tools/specialcheck.js  Oscar Alba's and Migueldinho's special moves, with no browser
+tools/draftcheck.js    the draft rules, playing as your pick, the fireball, with no browser
+tools/itemcheck.js     the shield, the beach ball, the banana trail, Kenta, which power-ups drop, with no browser
+tools/pitchcheck.js    the bigger pitch for more people, with no browser
+tools/familycheck.js   the five family stars' special moves, with no browser
 tools/endcheck.js  half time, and how a tied match ends, with no browser
 tools/legendcheck.js  whatever comes in from outside, only an allowed Legend comes out
 tools/powercheck.js  every power in a match, and how often each kind wins
@@ -255,6 +306,9 @@ tools/forgecheck.js  typed words into powers (phrases in tools/forgephrases.js),
 tools/workshopcheck.js  the creator's sums, links and the run of wins
 tools/laddercheck.js  the boss ladder and fusion, and how often each boss is beaten
 LEGENDS.md        how the parts of Legends fit together
+tools/seatcheck.js  several people a team: who controls whom, bins, fights, shootouts, snapshots
+tools/roomcheck.js  the family server with real connections, bad data and strangers (about 90 seconds)
+tools/lagcheck.js  the family room on a slow line: your own player answers at once and ends up where the server has him
 DESIGN.md         the brainstorm: ideas, what is in, what could come next
 ```
 
@@ -270,6 +324,6 @@ Plays six full CPU matches headless and prints the scores, fights and cards, the
 
 ## Tuning
 
-Most feel lives in a few numbers at the top of `js/game.js`: `BIN_TIME`, `RED_TIME`, `SHOT` (the power bar: fill time, chip, sweet spot) and the `DIFF` table (CPU reactions, tackling, how often it punches, how well it times its hits). The fight is the `DUEL` table just above it: speeds, zone sizes and how far each hit moves the bar. Surface feel per street (`friction`, `bounce`, `grip`) is in `js/data.js`.
+Most feel lives in a few numbers at the top of `js/game.js`: `BIN_TIME`, `RED_TIME`, `SHOT` (the power bar: fill time, chip, sweet spot), `PASS` (how far a team-mate stretches for a pass, and how much the stick bends his run) and the `DIFF` table (CPU reactions, tackling, how often it punches, how well it times its hits). The fight is the `DUEL` table just above it: speeds, zone sizes and how far each hit moves the bar. Surface feel per street (`friction`, `bounce`, `grip`) is in `js/data.js`.
 
 The size of the pitch is `FS.PITCH` at the top of `js/core.js` (1250 by 568; it started at 1100 by 500). The pitch always fills the same part of the screen, so a bigger one draws the players a little smaller. Keep the goal in the middle of the goal line, and bump `VERSION` in `js/net.js` when you change it, so two online players never have different pitches.

@@ -40,13 +40,17 @@
       }),
       ball: Object.assign({}, m.ball, { owner: P.indexOf(m.ball.owner) }),
       ctrl: m.teams.map((t) => P.indexOf(t.ctrl)),
+      seats: m.seats.map((s) => [P.indexOf(s.ctrl), s.away]),
       items: m.items.map(copy),
+      peels: m.peels.map(copy),
+      dog: m.dog ? copy(m.dog) : null,
       parts: m.parts.map(copy),
       throws: m.throws.map(copy),
       rings: m.rings.map(copy),
       shotBy: P.indexOf(m.shotBy),
       texts: m.texts.map(copy),
       bigGoal: m.bigGoal.slice(),
+      trip: m.trip ? Object.assign({}, m.trip, { p: P.indexOf(m.trip.p) }) : null,
     };
   }
 
@@ -96,7 +100,7 @@
     }
     Rp.on = false;
     // A kick-off or a fight is a cut: the tape starts again after it.
-    if (m.fight || (m.phase !== 'play' && m.phase !== 'goal')) {
+    if (m.fight || m.magic || (m.phase !== 'play' && m.phase !== 'goal')) {
       if (Rp.frames.length) Rp.frames = [];
       was = m.phase;
       return;
@@ -139,8 +143,14 @@
     const v = Object.create(m);
     v.players = players;
     v.ball = ball;
-    v.teams = m.teams.map((t, i) => Object.assign({}, t, { ctrl: a.ctrl[i] >= 0 ? players[a.ctrl[i]] : null }));
+    const at = (i) => (i >= 0 ? players[i] : null);
+    // defineProperty: on a team `ctrl` is only a window onto the first seat.
+    v.teams = m.teams.map((t, i) => Object.defineProperty(Object.assign({}, t), 'ctrl', { value: at(a.ctrl[i]), writable: true, enumerable: true }));
+    v.seats = m.seats.map((s, i) => Object.assign({}, s, { ctrl: at(a.seats[i][0]), away: a.seats[i][1], callT: 0 }));
     v.items = a.items;
+    v.peels = a.peels;
+    v.dog = a.dog && copy(a.dog);
+    if (a.dog && b.dog) mix(v.dog, a.dog, b.dog, 60);
     v.parts = a.parts;
     v.throws = a.throws.map((t) => Object.assign({}, t, { x: t.x + t.vx * (b.tape - a.tape) * k, y: t.y + t.vy * (b.tape - a.tape) * k }));
     v.rings = a.rings;
@@ -152,6 +162,8 @@
     v.shake = 0;
     v.flash = 0;
     v.fight = null;
+    v.magic = null;
+    v.trip = a.trip ? Object.assign({}, a.trip, { p: at(a.trip.p) }) : null;
     v.banner = null;
     return v;
   };

@@ -8,8 +8,9 @@
   const P = (FS.Powers = {});
   const Match = FS.Match;
   const { clamp, rand } = FS;
-  const W = FS.PITCH.w;
-  const H = FS.PITCH.h;
+  let W = 0; // the pitch, always the size of the match at hand
+  let H = 0;
+  FS.onPitch((w, h) => ((W = w), (H = h)));
   const hyp = Math.hypot;
 
   // Everything below is by size: small, medium, huge.
@@ -63,9 +64,9 @@
   };
 
   // Puts the effect on one player. (ux, uy) is the way it came from him to them,
-  // k shortens it. False when he cannot be touched.
+  // k shortens it. False when it did nothing to him.
   function hit(m, p, o, ux, uy, k) {
-    if (!open(o, p)) return false;
+    if (!open(o, p) || m.pop(o)) return false; // or his bubble shield took it
     const w = p.sig.w;
     const d = hyp(ux, uy) || 1;
     ux /= d;
@@ -77,7 +78,7 @@
       b.owner = null;
       b.vx = ux * 130 + rand(-60, 60); b.vy = uy * 130 + rand(-60, 60); b.vz = 150;
     }
-    if (w.fx === 'knock') m.knock(o, t, ux * 210, uy * 210);
+    if (w.fx === 'knock') m.knock(o, t, ux * 210, uy * 210, true);
     else {
       o.charging = false;
       o.trick = 0;
@@ -190,12 +191,13 @@
       const o = P.target(m, p);
       if (o) {
         m.ring('beam', p.x, p.y, o.x, o.y, 0, w.color);
-        hit(m, p, o, o.x - p.x, o.y - p.y);
-        p.noBallT = 0;
-        m.give(p);
-        m.ball.x = p.x + p.dir * 16; m.ball.y = p.y + 2; m.ball.z = 0;
-        m.stats[p.team].steals++;
-        m.say('MINE!', p.x, p.y, 120, '#ffffff', 34);
+        if (hit(m, p, o, o.x - p.x, o.y - p.y)) {
+          p.noBallT = 0;
+          m.give(p);
+          m.ball.x = p.x + p.dir * 16; m.ball.y = p.y + 2; m.ball.z = 0;
+          m.stats[p.team].steals++;
+          m.say('MINE!', p.x, p.y, 120, '#ffffff', 34);
+        }
       }
       FS.Audio.sfx('item');
     }
@@ -223,7 +225,7 @@
       const dy = o.y - p.y;
       if (!open(o, p) || hyp(dx, dy) > R || Math.abs(o.z - p.z) > 70) continue;
       const had = b.owner === o;
-      hit(m, p, o, dx, dy);
+      if (!hit(m, p, o, dx, dy)) continue;
       m.shake = Math.max(m.shake, 7);
       FS.Audio.sfx('tackle');
       if (had) {
@@ -236,7 +238,7 @@
     }
     // A giant the CPU is running goes straight for whoever has the ball.
     const team = m.teams[p.team];
-    if (w.act !== 'grow' || (team.human !== null && team.ctrl === p) || p.dummy) return;
+    if (w.act !== 'grow' || (team.human !== null && m.seatOf(p)) || p.dummy) return;
     const o = b.owner;
     if (o === p || (o && (o.team === p.team || o.role === 'gk'))) return;
     const tx = o ? o.x + o.vx * 0.15 : b.x;

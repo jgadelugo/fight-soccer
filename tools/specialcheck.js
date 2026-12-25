@@ -50,9 +50,20 @@ console.log('the cards:');
   const g = FS.STARS[id('migue')];
   check(o && o.pos === 'def' && o.num === 3 && o.hair === 'mane', 'Oscar Alba: defender, number 3, the big hair');
   check(g && g.pos === 'fwd' && g.num === 21, 'Migueldinho: forward, number 21');
+  check(o && g && o.price === g.price, 'they cost the same ($' + o.price + ')');
   check(new Set(FS.STARS.map((s) => s.id)).size === FS.STARS.length, 'no two stars share an id');
   const order = FS.STARS.map((s) => ['gk', 'def', 'fwd'].indexOf(s.pos));
   check(order.every((v, i) => !i || v >= order[i - 1]), 'keepers, then defenders, then forwards');
+}
+
+{
+  const D = FS.Draft;
+  const d = D.fresh(true);
+  d.hold = 0;
+  const dear = FS.STARS.filter((s, i) => !D.can(d, i)).map((s) => s.n);
+  check(!dear.length, 'the first pick of a cash draft can be anyone' + (dear.length ? ', but not ' + dear.join(', ') : ''));
+  const g = FS.STARS.filter((s) => s.pos === 'gk').map((s) => s.price);
+  check(g.every((v) => v === g[0]), 'the three keepers cost the same ($' + g[0] + ')');
 }
 
 console.log('OSCARZILLA:');
@@ -66,7 +77,7 @@ console.log('OSCARZILLA:');
   place(fwd, 520, 250);
   fwd.dummy = true; // he stands still, so the chase always ends the same way
   m.give(fwd);
-  check(m.signature(osc, 0, 0) && osc.eff.star > 5.9 && osc.eff.giant > 5.9 && m.meter[0] === 0, 'he grows for 6 seconds and it empties the meter');
+  check(m.signature(osc, 0, 0) && osc.eff.star > 4.9 && osc.eff.giant > 4.9 && m.meter[0] === 0, 'he grows for 5 seconds and it empties the meter');
   // Left to himself, he goes and gets the ball.
   let took = -1;
   run(m, 3, (i) => {
@@ -90,14 +101,35 @@ console.log('OSCARZILLA:');
   run(m, 0.1);
   check(t.other.state === 'down' && t.keeper.state !== 'down', 'a bystander goes flying, a keeper does not');
 
-  // Six seconds of his own play: a fight or a kick-off stops the clock for
+  // Five seconds of his own play: a fight or a kick-off stops the clock for
   // everyone, and time in the sin bin does not count, as for any power-up.
   let played = 0;
   run(m, 40, () => {
     if (osc.eff.star <= 0 && osc.eff.giant <= 0) return false;
     if (!m.fight && m.phase !== 'kickoff' && osc.state !== 'bin') played += STEP;
   });
-  check(played > 5.5 && played < 6.5, 'it wears off after 6 seconds on the pitch (' + played.toFixed(1) + ' s here)');
+  check(played > 4.5 && played < 5.5, 'it wears off after 5 seconds on the pitch (' + played.toFixed(1) + ' s here)');
+
+  // The price of it.
+  {
+    const q = match();
+    q.m.meter[0] = 1;
+    place(q.osc, 400, 250);
+    for (const p of q.m.players) if (p !== q.osc) p.dummy = true;
+    q.m.give(q.osc);
+    q.m.signature(q.osc, 0, 0);
+    q.osc.dummy = true;
+    q.osc.eff.star = q.osc.eff.giant = 0.02;
+    run(q.m, 0.1);
+    check(q.osc.dizzy > 1.5 && q.osc.eff.giant <= 0 && q.m.ball.owner !== q.osc, 'then he is small again, dizzy, and has dropped the ball');
+    const r = match();
+    r.m.meter[0] = 1;
+    place(r.osc, 900, 250);
+    r.m.give(r.osc);
+    r.m.signature(r.osc, 0, 0);
+    r.m.shoot(r.osc, 0.8, 0.9, 0, false);
+    check(!r.m.isSpecial(), 'his shot is an ordinary one, so the keeper is not surprised');
+  }
 
   // The CPU saves it for when they come at him.
   const c = match();
