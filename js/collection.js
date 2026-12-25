@@ -59,7 +59,7 @@
     diez: 'The ref did not see him sign.',
     pulga: 'Small, quiet, impossible. Keep trying.',
   };
-  Col.clue = (k) => CLUES[k] || 'Win him over in a scouting match.';
+  Col.clue = (k) => CLUES[k] || 'Win them over in a scouting match.';
 
   const reward = (k, at, icon, name, text) => ({ id: k, at, icon, name, text });
   Col.REWARDS = [

@@ -618,7 +618,7 @@
     const ctx = words(s, ch, next);
 
     let line = says(s, 'hub');
-    if (!Rv().talk && stage === 'match' && next && next.opponent === 'rival' && s.meetings.length && passed) line = 'You passed on ' + passed + '. ' + passed + ' has not forgotten.';
+    if (!Rv().talk && stage === 'match' && next && next.opponent === 'rival' && s.meetings.length && passed) line = 'You said no to ' + passed + '. ' + passed + ' has not forgotten.';
     if (done && !own) line = Ch.say(ch.done.line, ctx) || line;
     const theirs = foeCards(ch, rivalSide(s.rival));
     const last = s.meetings[s.meetings.length - 1];
@@ -1123,7 +1123,7 @@
     const told = ask('profile', null, rivalCtx(s));
     let moments = told && Array.isArray(told.moments) ? told.moments.filter((q) => obj(q) && text(q.icon) && text(q.text)).map((q) => ({ icon: q.icon, text: q.text, when: String(q.when || '') })) : null;
     if (!moments) moments = newest.flatMap((m) => tagsOf(m.tags || []).slice(0, 1).map((q) => ({ icon: q.icon, text: q.text, when: place(m.ch) })));
-    const HOW = { pack: 'Took them after you passed', own: 'Signed them all by themselves' };
+    const HOW = { pack: 'Took them after you said no', own: 'Signed them on their own' };
     return {
       origin: me(s), rival: them(s), captains: [mine(s, 'captain'), theirs[1]], heat: s.heat, level: heatLevel(s.heat), record: record(s),
       goals: t.goals.slice(), fights: t.fights.slice(), pens: Object.assign({}, t.pens), streak: Object.assign({}, t.streak), best: spot(t.best), worst: spot(t.worst),
