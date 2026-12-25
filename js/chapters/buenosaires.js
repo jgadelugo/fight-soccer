@@ -7,7 +7,6 @@
 (function () {
   const FS = window.FS;
   const L = FS.Legends;
-  const chapters = (FS.CareerChapters = FS.CareerChapters || {});
 
   // ---------------------------------------------------------------- the events
   const event = (e, title, icon, who, kind, o) => Object.assign({ e, title, icon, who, kind, difficulty: 'easy', duration: 90, items: null, rules: {}, fight: '', twist: '', reward: '' }, o);
@@ -299,10 +298,13 @@
     const n = FS.BueCast.news(e, about) || {};
     return { title: n.title || '', sub: n.sub || '' };
   };
-  // The paper the morning after an event, from the best of it.
-  function lastNews(s, ctx, i) {
+  // The paper the morning after the last event, from the best of it. The cast only
+  // writes up results, so the day you arrive has its own.
+  function lastNews(s, ctx) {
+    if (!s.at) return { title: 'CHAMPIONS OF RIO HIT TOWN', sub: 'Nina Polvo is already adding up the bus fare.' };
+    const i = s.at - 1;
     const q = s.events[IDS[i]];
-    return headline(IDS[i], info(s, ctx, i, q ? { won: q.won > 0, score: q.best.score.slice(), pens: q.best.pens && q.best.pens.slice() } : null));
+    return headline(IDS[i], info(s, ctx, i, { won: q.won > 0, score: q.best.score.slice(), pens: q.best.pens && q.best.pens.slice() }));
   }
 
   // ---------------------------------------------------------------- the screens
@@ -369,7 +371,7 @@
       events, stars: starsOf(s), cup: cupView(s, ctx),
       offer: s.offer ? { cards: s.offer.cards.map(starFace), target: s.offer.target, sharp: s.offer.sharp, line: offered.length ? offered[0].text : '' } : null,
       trophies: TROPHIES.filter((t) => s.claimed.includes(t.key)).map((t) => ({ id: t.id, name: t.name, icon: t.icon, text: t.text })),
-      news: lastNews(s, ctx, Math.max(0, s.at - 1)), champion,
+      news: lastNews(s, ctx), champion,
     };
   }
 
@@ -404,6 +406,8 @@
       ],
     };
     if (i === SCOUT) out.target = other.want;
+    // The rival's training comes with them. Yours is the engine's to add.
+    if (other.who === 'rival' && ctx.rival.up) out.sides[1].up = JSON.parse(JSON.stringify(ctx.rival.up));
     return out;
   }
 
@@ -591,8 +595,9 @@
     return { state: s, grants, passed: cards.filter((id) => id !== s.signed) };
   }
 
-  chapters.bue = {
+  FS.CareerChapters.add({
     id: 'bue', v: 1, n: 2, name: 'NO RULES', city: 'Buenos Aires', venue: 'bue', after: 'rio', next: 'par',
+    ui: () => FS.BueView,
     EVENTS,
     fresh,
     read,
@@ -610,5 +615,5 @@
       const s = read(state);
       return !!s && s.at === EVENTS.length;
     },
-  };
+  });
 })();
