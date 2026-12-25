@@ -519,6 +519,11 @@
     a.bulbs(ctx, x + 6, y + 6, w - 12, h - 12, S.t, { gap: 34, r: 3.5, off: locked });
     if (locked) notYet(ctx, cx, y + 190);
   }
+  // Whoever makes goals for each other in your crew, by name, when somebody does.
+  function pairLine() {
+    const d = S.vm && S.vm.duo;
+    return d && d.a && d.b ? ' You have ' + (d.name ? d.name + ': ' : '') + d.a.n + ' and ' + d.b.n + '.' : '';
+  }
   function notYet(ctx, x, y) {
     const a = A();
     a.panel(ctx, x - 160, y - 46, 320, 92, C().violet);
@@ -574,7 +579,7 @@
         a.say(ctx, s.r ? (s.r.won ? '✓ WON ' : '✕ LOST ') + scoreOf(s.r) : locked ? '' : foe.name, sx + sw / 2, 348, 16, s.r ? (s.r.won ? c.teal : '#ffc2c8') : c.lamp, sw - 16);
       });
       ruleBox(ctx, x, 378, w, 70, 'HOW TO BEAT IT', HOW.night, c.teal, 20);
-    } else ruleBox(ctx, x, 228, w, 116, ev.help ? 'LULU SAYS' : 'HOW TO BEAT IT', ev.help || HOW[ev.e] || 'Play your own game, and vary it.', c.teal);
+    } else ruleBox(ctx, x, 228, w, 116, ev.help ? 'LULU SAYS' : 'HOW TO BEAT IT', ev.help || (HOW[ev.e] || 'Play your own game, and vary it.') + (ev.e === 'duo' ? pairLine() : ''), c.teal);
     const top = ev.legs ? 458 : 356;
     starRows(ctx, ev, x, top, w, 530 - top, { title: !ev.legs });
     rewardBox(ctx, ev, x, 540, w, 66);

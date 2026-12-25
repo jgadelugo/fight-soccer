@@ -90,6 +90,11 @@
     }
     if (!c.travel('bue')) console.error('no way to Buenos Aires: ' + c.view().stage);
   }
+  // Powers won off the pitch go in the forge box too, as the road does it.
+  function box(rewards) {
+    for (const r of rewards || []) if (r.power) FS.Legends.keepPower(r.power, true);
+    FS.Legends.save();
+  }
   function bue(c) {
     for (let i = 0; i < 40 && c.view().stage !== 'cleared'; i++) {
       unpack(c);
@@ -101,7 +106,7 @@
       }
       const p = c.own.begin('bue');
       const r = p.e === 'uninvited' || (p.e === 'revenge' && arg('losing') !== null) ? lost(p.attempt) : won(p.attempt);
-      c.own.finish(r, bueFx.facts(Object.assign({ goals: [bueFx.goal(), bueFx.goal({ special: true }), bueFx.goal({ team: 1 })] }, r)));
+      box((c.own.finish(r, bueFx.facts(Object.assign({ goals: [bueFx.goal(), bueFx.goal({ special: true }), bueFx.goal({ team: 1 })] }, r))) || {}).rewards);
       train(c);
     }
     unpack(c);
@@ -115,8 +120,8 @@
     const p = c.own.begin('par');
     if (!p) return console.error('nothing to play at ' + v.at);
     const r = (lose ? lost : won)(p.attempt);
-    r.report = { goals: [{ team: 0, key: p.sides[0].out[1], assist: 'captain', own: false }] };
-    c.own.finish(r, fx.facts(Object.assign({ goals: [fx.goal({ assist: p.sides[0].out[1] }), fx.goal({ trick: true, mark: 7 }), fx.goal({ team: 1, mark: 0 })], style: [92, 40], rank: 2, ovations: 1, wants: 1 }, r)));
+    r.report = { players: [], potm: null, goals: [{ team: 0, key: p.sides[0].out[1], assist: 'captain', own: false }] };
+    box((c.own.finish(r, fx.facts(Object.assign({ goals: [fx.goal({ assist: p.sides[0].out[1] }), fx.goal({ trick: true, mark: 7 }), fx.goal({ team: 1, mark: 0 })], style: [92, 40], rank: 2, ovations: 1, wants: 1 }, r))) || {}).rewards);
     train(c);
   }
 
@@ -190,7 +195,7 @@
   if (fresh && arg('look')) c.own.act('par', { a: 'dress', id: arg('look') });
   if (fresh && arg('sewn') !== null) {
     c.own.act('par', { a: 'sew', cloth: 'bell', cut: 0, wear: true });
-    for (const r of c.own.rewards()) if (r.power) FS.Legends.keepPower(r.power, true);
+    box(c.own.rewards());
   }
   unpack(c);
   Road.open(); // the career's hub: PLAY goes to the platform
