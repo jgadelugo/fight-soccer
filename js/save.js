@@ -25,7 +25,7 @@
   const BOOKS = { album: Col, powers: Pow };
   const PARTS = Object.keys(KEYS);
   const SLOTS = { career: 'classic', rookie: 'rookie' }; // the parts that are careers
-  const MOST = 400000; // characters: far more than a full shelf and a career
+  const MOST = 900000; // characters: far more than a full shelf, two careers and both albums
 
   const isObject = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
   const parse = (text) => {

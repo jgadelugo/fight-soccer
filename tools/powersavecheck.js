@@ -168,7 +168,7 @@ console.log('Classic');
   const c = p.open('classic');
   ok(c.powers('becks') === null && c.equip('becks', 'becks.corner') === null && c.powerAlbum() === null && c.view().powers === null && c.tryMove('becks', 'becks.bend') === null, 'has none of it');
   const plan = c.begin();
-  ok(!('mv' in plan.sides[0]) && !('powers' in stored(mem)) && !(POWERS in mem), 'not in a plan, not in the save, and no album is made');
+  ok(!('mv' in plan.sides[0]) && !('powers' in stored(mem, CLASSIC)) && !(POWERS in mem), 'not in a plan, not in the save, and no album is made');
 }
 
 console.log('Trouble');
