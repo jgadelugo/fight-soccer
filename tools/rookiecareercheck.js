@@ -23,6 +23,7 @@ function ok(what, yes, more) {
 }
 const part = (name) => console.log((bad ? 'so far ' + bad + ' wrong, ' : 'ok    ') + name);
 const plain = (o) => JSON.parse(JSON.stringify(o));
+const sorted = (o) => Object.keys(o || {}).sort().map((k) => [k, o[k]]);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const shelf = (start) => {
   const mem = Object.assign({}, start);
@@ -74,9 +75,9 @@ function plays(what, plan, v, foe) {
     const p = side(t).find((q) => q.name === card.n);
     ok(what + ': ' + card.n + ' is on the pitch', !!p, side(t).map((q) => q.name));
     if (!p) return;
-    const star = p.star || p.s || p.c;
-    if (star && star.stats) ok(what + ': ' + card.n + ' plays as good as the card', same(plain(star.stats), plain(card.stats)), [card.level, star.stats, card.stats]);
-    if (star && star.perk) ok(what + ': ' + card.n + ' has the perks of the card', same(plain(star.perk), plain(card.star.perk)), [star.perk, card.star.perk]);
+    const star = p.look;
+    ok(what + ': ' + card.n + ' plays as good as the card', same(sorted(star.stats), sorted(card.stats)), [card.level, star.stats, card.stats]);
+    ok(what + ': ' + card.n + ' has the perks of the card', same(sorted(star.perk), sorted(card.star.perk)), [star.perk, card.star.perk]);
   };
   for (const key of ['captain', plan.sides[0].gk].concat(plan.sides[0].out)) check(0, key, cards.find((q) => q.key === key));
   if (foe) for (const card of foe.team) check(1, card.id, card);
