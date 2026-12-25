@@ -1,0 +1,100 @@
+'use strict';
+// The shapes in docs/legends/career-interface.md, as code. Not a check itself.
+//   const shape = require('./careershape.js');
+//   shape.vm(v)       // [] or what is wrong with it, in words
+// Whoever makes a value and whoever reads it both run it through here.
+const is = {
+  num: (v) => Number.isFinite(v),
+  int: (v) => Number.isInteger(v),
+  str: (v) => typeof v === 'string',
+  word: (v) => typeof v === 'string' && v.trim() !== '',
+  bool: (v) => typeof v === 'boolean',
+  any: () => true,
+};
+const say = (bad, at, what) => (bad.push(at + ': ' + what), bad);
+// A shape is a word above, a list of allowed values, an object, or a function that checks.
+function look(v, s, at, bad) {
+  if (typeof s === 'function') return s(v, at, bad);
+  if (typeof s === 'string') return is[s](v) ? bad : say(bad, at, 'should be ' + s + ', is ' + JSON.stringify(v));
+  if (Array.isArray(s)) return s.includes(v) ? bad : say(bad, at, 'should be one of ' + s + ', is ' + JSON.stringify(v));
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return say(bad, at, 'should be an object, is ' + JSON.stringify(v));
+  for (const q of Object.keys(s)) {
+    const k = q.replace('?', ''); // 'rarity?': may be left out
+    if (k in v) look(v[k], s[q], at + '.' + k, bad);
+    else if (k === q) say(bad, at + '.' + k, 'missing');
+  }
+  return bad;
+}
+const maybe = (s) => (v, at, bad) => (v === null ? bad : look(v, s, at, bad));
+const list = (s, lo, hi) => (v, at, bad) => {
+  if (!Array.isArray(v)) return say(bad, at, 'should be a list');
+  if (v.length < (lo || 0) || v.length > (hi === undefined ? 99 : hi)) say(bad, at, 'has ' + v.length + ' in it');
+  v.forEach((q, i) => look(q, s, at + '[' + i + ']', bad));
+  return bad;
+};
+const pair = list('int', 2, 2);
+const mark = { icon: 'word', text: 'word' };
+const extra = { id: 'word', name: 'word', tip: 'word', icon: 'word' };
+const kit = { c1: 'word', c2: 'word', shorts: 'word', socks: 'word', gk: 'word' };
+const origin = { id: 'word', name: 'word', kind: ['city', 'country', 'custom'], short: 'word', crew: 'word', kit };
+const stats = (v, at, bad) => (v && Object.values(v).every((n) => Number.isInteger(n) && n >= 0 && n <= 99) && [3, 5].includes(Object.keys(v).length) ? bad : say(bad, at, 'should be ratings up to 99'));
+const RARITY = ['common', 'rising', 'star', 'elite', 'legend'];
+const card = {
+  key: 'word', id: 'word', n: 'word', num: 'num', pos: ['gk', 'def', 'fwd'], legend: 'bool', star: 'any', ovr: 'int', stats, base: { ovr: 'int', stats },
+  special: { name: 'word', tip: 'word', icon: 'word' }, evo: list(extra, 0, 1), perk: 'word', traits: list(extra, 0, 2),
+  level: (v, at, bad) => (Number.isInteger(v) && v >= 1 && v <= 10 ? bad : say(bad, at, 'should be 1 to 10')), xp: 'int', from: 'int', next: maybe('int'), pending: 'int', 'rarity?': RARITY,
+};
+const STAGES = ['match', 'pack', 'captain', 'cleared'];
+const KINDS = ['rival', 'local', 'twist', 'derby', 'boss', 'cup', 'side'];
+const goal = { id: 'word', text: 'word', got: 'bool', reward: 'str' };
+const record = { w: 'int', l: 'int' };
+const result = { won: 'bool', score: pair, pens: maybe(pair) };
+const signing = { you: card, rival: maybe(card), replaced: maybe(card) };
+const badge = { id: 'word', name: 'word', icon: 'word' };
+const mission = { star: card, title: 'word', text: 'word', tries: 'int', easy: 'bool', state: ['open', 'on', 'done', 'rival', 'mine'] };
+const theme = { id: 'word', name: 'word', icon: 'word', text: 'word' };
+const reward = { id: 'word', at: 'int', icon: 'word', name: 'word', text: 'word', got: 'bool' };
+const album = {
+  got: 'int', of: 'int', stars: list({ id: 'word', card, rarity: RARITY, got: 'bool', times: 'int', frame: [0, 1, 2, 3], best: 'int', clue: 'word' }, 1), rewards: list(reward, 1), next: maybe(reward),
+  cups: list({ id: 'word', name: 'word', icon: 'word', times: 'int' }), careers: 'int',
+};
+const vm = {
+  saved: 'bool', origin, stage: STAGES,
+  chapter: { id: 'word', n: 'int', name: 'word', place: 'word', venue: 'word', intro: 'str', cleared: 'bool', line: 'str' },
+  chapters: list({ id: 'word', n: 'int', name: 'word', place: 'word', venue: 'word', own: 'bool', state: ['now', 'done', 'open', 'locked'] }, 1),
+  rival: { origin, captain: card, line: 'word', record, last: maybe(result), team: list(card, 4, 4), signed: maybe(card) },
+  fixtures: list({ id: 'word', n: 'int', kind: KINDS, title: 'word', state: ['done', 'next', 'locked'], result: maybe(result), goals: { got: 'int', of: 'int' } }),
+  fixture: {
+    id: 'word', n: 'int', kind: KINDS, title: 'word', blurb: 'word', twist: 'str', retry: 'bool', must: 'bool', scene: maybe({ who: card, lines: list('word', 1, 4) }), goals: list(goal, 0, 3),
+    opponent: { name: 'word', kit, line: 'word', captain: card, team: list(card, 4, 4) },
+  },
+  team: { captain: card, gk: card, out: list(card, 2, 2), bench: list(card), suggested: { gk: 'word', out: list('word', 2, 2), why: 'word' }, 'full?': 'bool' },
+  pack: maybe({ id: 'word', kind: 'word', name: 'word', must: 'bool', offer: maybe(list(card, 1, 3)), 'themes?': maybe(list(theme, 3, 3)), 'text?': 'str' }), packs: 'int',
+  'packList?': list({ id: 'word', kind: 'word', name: 'word', icon: 'word' }), 'album?': { got: 'int', of: 'int', fresh: list('word') }, 'scouting?': maybe(mission),
+  signing: maybe(signing), captain: { unlocked: 'bool', custom: 'bool' }, training: list('word'), badges: list(badge),
+  summary: maybe({ record, played: 'int', won: 'int', favorite: card, team: list(card, 4, 4) }),
+};
+const at = { level: 'int', xp: 'int' };
+const gain = { card, gained: 'int', parts: list({ text: 'word', n: 'int' }), before: at, after: at, up: 'bool', marks: list(mark) };
+const outcome = {
+  attempt: 'word', chapter: 'word', fixture: 'word', n: 'int', kind: KINDS, title: 'word', replay: 'bool', won: 'bool', score: pair, pens: maybe(pair), headline: 'word', line: 'word',
+  opponent: { name: 'word', kit, captain: card }, record, gains: list(gain, 4, 4), goals: list(Object.assign({ fresh: 'bool' }, goal), 0, 3), rewards: list({ icon: 'word', name: 'word', text: 'str' }),
+  potm: maybe({ name: 'word', you: 'bool' }), cleared: 'bool', next: STAGES, training: list('word'),
+  'scouting?': maybe({ star: card, met: 'bool', signed: 'bool', text: 'word' }),
+};
+const choice = { level: 'int', kind: ['stat', 'trait', 'evo', 'mastery'], title: 'word', left: 'int', options: list({ id: 'word', name: 'word', icon: 'word', text: 'str', was: maybe('int'), now: maybe('int'), off: 'bool' }, 2, 6) };
+const profile = {
+  card, how: 'word', since: 'str', active: 'bool', picks: list({ level: 'int', name: 'word', icon: 'word', text: 'str' }), st: list({ name: 'word', n: 'int' }), marks: list({ icon: 'word', text: 'word', when: 'str' }),
+  badges: list({ icon: 'word', name: 'word', text: 'str' }), cups: list({ icon: 'word', name: 'word' }),
+};
+const COUNTS = ['goals', 'assists', 'own', 'shots', 'saves', 'steals', 'blocks', 'fights', 'lost', 'skills', 'specials', 'specialGoals', 'green', 'greenGoals', 'chips', 'volleys', 'items', 'touches', 'yellow', 'red', 'hurt'];
+const counts = COUNTS.reduce((o, k) => ((o[k] = 'int'), o), {});
+const report = {
+  v: [1], score: pair, pens: maybe(pair), won: 'bool', team: list(counts, 2, 2), players: list(Object.assign({ key: 'word', team: [0, 1], place: [0, 1, 2, 3], pos: ['gk', 'def', 'fwd'], legend: 'bool' }, counts), 8, 8),
+  goals: list({ team: [0, 1], key: 'word', assist: maybe('word'), own: 'bool', clock: 'num', special: 'bool', green: 'bool', chip: 'bool', volley: 'bool', score: pair }),
+  fights: list({ team: [0, 1], key: 'word', foe: 'word', clock: 'num' }), cards: list({ team: [0, 1], key: 'word', red: 'bool', clock: 'num' }),
+  trailed: 'int', led: 'int', comeback: 'bool', late: 'bool', clean: 'bool', potm: { team: [0, 1], key: 'word' },
+};
+const all = { album, mission, card, vm, outcome, gain, choice, profile, report, signing, origin };
+for (const k of Object.keys(all)) module.exports[k] = (v) => look(v, all[k], k, []);
+module.exports.COUNTS = COUNTS;

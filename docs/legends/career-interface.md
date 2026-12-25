@@ -1,155 +1,304 @@
 # Road to Legend: how the career fits together
 
-Four files, each with one job. They share the shapes below. `tools/careerfixture.js` has a sample of each.
+[Notebook](road-to-legend.md) · [Adding a chapter](chapter-interface.md)
+
+Files with one job each. They share the shapes below. `tools/careershape.js` checks a value against its shape, `tools/careerfixture.js` has a sample of each.
 
 | File | Object | Job | Never does |
 | --- | --- | --- | --- |
-| `js/career.js` | `FS.Career` | Rules and the save. The only thing that awards progress | Draw, touch `FS.App`, a match or `FS.Legends.store` |
-| `js/careermatch.js` | `FS.CareerMatch` | A plan into a real `FS.Match`, and a finished match into a result | Read or write the save, change `FS.App.cfg`, change a shared star |
+| `js/careerchapters.js`, `js/chapters/*.js` | `FS.CareerChapters` | What a chapter is | Progress |
+| `js/careergrowth.js` | `FS.CareerGrowth` | Levels, XP, training, traits, special move evolutions, achievements. Pure functions on a Person | Storage, drawing, the rest of the career |
+| `js/careersave.js` | `FS.CareerSave` | The save's shape: reading, checking, moving old ones over, and never overwriting a newer one | Rules of play |
+| `js/career.js` | `FS.Career` | The career's rules. The only thing that awards progress | Draw, touch `FS.App`, a match or `FS.Legends.store` |
+| `js/tally.js` | `FS.Tally` | Who did what in one career match | Change the match |
+| `js/careermatch.js` | `FS.CareerMatch` | A plan into a real `FS.Match`, a finished match into a result | Read or write the save, change `FS.App.cfg` or a shared star |
+| `js/careercards.js` | `FS.CareerCards` | Draws a player card, front and back, at any size | Input |
 | `js/careerview.js` | `FS.CareerView` | Draws the view model, turns taps and keys into actions | Storage, rules, matches |
-| `js/road.js` | `FS.Road` | The only one that passes things between the other three, plus `js/main.js` and the creator | Decide rules, draw screens |
+| `js/careerprofile.js` | part of `FS.CareerView` | The profile and the training screen | Storage, rules |
+| `js/roadchapter.js` | `FS.RoadChapter` | Goes between the career and a chapter that runs itself | Decide rules |
+| `js/road.js` | `FS.Road` | The only one that passes things between the others, `js/main.js` and the creator | Decide rules, draw screens |
 
-Load order: `career.js` after `forge.js`. `careermatch.js`, `careerview.js`, `road.js` after `ladder.js`, before `touch.js`. `FS.Ladder` and `FS.UI` do not exist yet when `career.js` loads: read them inside functions.
+Load order: `careerchapters`, `chapters/rio`, `careergrowth`, `careersave`, `career` after `forge.js`. `tally`, `careermatch`, `careercards`, `careerview`, `careerprofile`, `road`, `roadchapter` after `offline.js`, before `touch.js`. `FS.Ladder`, `FS.UI` and `FS.Render` load after `career.js`: read them inside functions.
 
-Plain scripts, `'use strict'`, one IIFE, no build step, no modules, no new libraries. Everything on screen is original: no real clubs, crests or kits.
+Plain scripts, `'use strict'`, one IIFE each, no build step, no modules, no new libraries. Everything on screen is original: no real clubs, crests or kits.
 
 ## Ids
 
 - A star is its `FS.STARS[].id` (`'loco'`). Never save an index.
-- A ready-made captain is a key of `FS.Career.CAPTAINS`: `{ mareo: 'DJ Mareo', chancla: 'Tía Chancla', siesta: 'Profe Siesta', beto: 'Yeti Beto', iman: 'Don Imán', nonna: 'Nonna Cañón' }`, the names in `FS.Rivals`. Do not add fields to `FS.Rivals`. Salsa is `'salsa'` in `FS.Ladder.BOSSES`.
-- An origin is `'barcelona' | 'madrid' | 'brazil' | 'argentina'`.
-- `'captain'` is the key of the captain's place (XP belongs to the place, not to who fills it).
+- `'captain'` is the key of the captain's place. XP and training belong to the place, not to who fills it.
+- A ready-made captain is a key of `FS.Career.CAPTAINS`, or a boss id in `FS.Ladder.BOSSES`.
+- Chapters, fixtures and objectives by their own ids. A reward's key is `'rio:first:done:0'`: chapter, fixture, when, which one.
 
-## FS.Career (A)
+## FS.CareerGrowth
 
 ```js
-FS.Career.KEY = 'fightsoccer.career.v1'
-FS.Career.ORIGINS        // { barcelona: Origin, ... }, see Origin below, plus rivalOrigin: 'madrid'
-FS.Career.CAPTAINS
-FS.Career.origins()      // [{ origin: Origin, rival: Origin, captain: Card, rivalCaptain: Card }] x4, for the first screen
-FS.Career.levelOf(xp)    // { level: 1..3, next: XP total of the next level or null }
-FS.Career.cards(legends)  // saved Legends as Cards, for the captain screen's shelf
-FS.Career.create({ storage, random })  // storage: { getItem, setItem } or null, default localStorage inside try. random: default Math.random
+G.MAX = 10
+G.XP = [0, 40, 100, 180, 280, 400, 540, 700, 880, 1080]   // where each level begins
+G.levelOf(xp)            // { level, from, next }   next: null at the top
+G.fresh(how)             // a new Person. how: How
+G.read(raw)              // a Person, checked and copied, or null. Unknown picks and marks are dropped, never fatal
+G.fromV1(xp)             // the Person a version 1 save's XP stands for: same level or better, and every point of passing it had
+G.grow(star, picks)      // a copy of a rated star with the training in: { ...star, stats, ovr, perk, sig, traits: [{ id, name, tip, icon }], evo: [{ id, name, tip, icon }] }.
+                         // The only place training becomes numbers: cards and matches both use it. Never changes its arguments
+G.pending(person)        // how many choices are waiting (levels reached with nothing picked)
+G.choice(person, star)   // the oldest one waiting: Choice, or null
+G.pick(person, star, id) // a new Person with it picked, or null when it is not on offer
+G.earn(person, ev)       // what one match does: { person, gained, parts, before, after, up, marks }.
+                         // ev: { tally: Tally | null, pos, won, clean, potm, replay, chapter, fixture, title, xp: bool }. xp false: statistics only
+G.profile(person, star)  // { picks: [{ level, name, icon, text }], st: [{ name, n }], marks: [{ icon, text, when }], badges: [{ icon, name, text }] }
+G.badges(person)         // achievements out of the statistics: [{ id, icon, name, text }]
+```
 
-c.load()            // 'none' | 'ok' | 'broken'. broken: unreadable or invalid. The bad text is kept until a new career is started
-c.exists()          // true when there is a career
-c.start(originId)   // new career over any old one. true, or false for an unknown origin
-c.lineup([a, b])    // two different outfield ids out of team.out + bench. true / false
-c.choose(starId)    // signs one card of the offer; the rival signs another. { you: Card, rival: Card, replaced: Card } or null
-c.captain(legend)   // a Legend object, or null to keep the current captain. Only once unlocked, any time after. true / false
-c.begin()           // Plan for the next match, or null when something else must be settled first (a pack, the captain).
-                    // After the chapter is cleared: the final again, with replay: true
-c.finish(result)    // Result in, Outcome out. null for anything but the open attempt, so calling it again is harmless
-c.quit(attemptId)   // forgets the open attempt. No XP, no result, no pack
-c.view()            // the view model, always a fresh object. null without a career
-c.saved             // false when the last write failed (private browsing, full)
+Levels: **2, 4, 6, 8, 9** train a stat (+3, never over 99, and the choice shows the true gain; one already at 99 is `off`). **3** and **7** a trait. **5** evolves the special move. **10** mastery. A keeper trains reflexes, diving and throwing.
+
+XP: 20 for finishing, 10 for winning, up to 20 for what he did, 5 for player of the match. Every position can reach the 20 by doing its own job. Each kind of action counts a few times and no more, so there is nothing to farm. A replay gives none.
+
+```js
+Person = { xp: 0, picks: [{ l: 2, id: 'spd' }], st: { games, wins, goals, assists, saves, steals, blocks, fights, skills, specials, specialGoals, clean, potm, hat },
+           how: How, marks: [{ k: 'hat', ch: 'rio', fx: 'turbo', n: 3 }], cups: ['rio'] }
+           // picks with l: 0 came with an old save. marks: at most 12, the first of each kind and the best
+How    = { k: 'start' | 'pack' | 'rival' | 'mission' | 'gift' | 'captain', pack, ch, fx }
+Choice = { level, kind: 'stat' | 'trait' | 'evo' | 'mastery', title, left: 1,   // left: how many more after this one
+           options: [{ id, name, icon, text, was, now, off: bool }] }             // was, now: numbers for a stat, else null. two to six
+```
+
+## FS.CareerSave
+
+```js
+Save.KEY = 'fightsoccer.career.v2'   Save.OLD = 'fightsoccer.career.v1'
+Save.read(object)        // a state that can be played, or null. Takes version 1 too, and moves it over
+Save.open(storage)       // a Box, the only thing that touches storage
+Box.load()               // { how: 'none' | 'ok' | 'broken', s }
+Box.write(s)             // 'ok' | 'failed' | 'newer'. newer: another tab has gone further, and nothing was written
+Box.newer()              // the state another tab wrote since we last read or wrote, or null
+```
+
+- Version 2 has its own key. The version 1 text is **left where it is**, so an old tab still running the old game can never write over new progress. It is read only when there is no version 2.
+- `rev` goes up by one with every write, `id` says which career it is. Before each write the box compares what is stored with what it last saw. If it changed, it does not write.
+- A part it does not know is kept. A part that is missing gets its default. Only a save that cannot be played is `broken`.
+
+```js
+State = { v: 2, id: 'k3f9a1', rev: 12, seq: 7, origin: 'barcelona' | { custom }, captain: { kind: 'ready', id } | { kind: 'custom', legend }, captainOpen, captainDone,
+          team: { gk, out: [id, id], bench: [id] }, people: { captain: Person, loco: Person },   // everyone who was ever signed keeps his Person
+          rival: { captain, gk, out: [id, id], bench: [id], people: { id: { xp } } },
+          chapter: 'rio', chapters: { rio: { fx: { first: { plays, won, score, pens, lost } }, goals: ['pickup:clean'], cleared: false, state: null } },
+          meetings: [Meeting], packs: [{ id, kind, offer: [id], must, ch, fx }], claimed: [key], signing: null | { you, rival, replaced }, badges: [{ id, name, icon }] }
+Meeting = { ch, fx, seq, won, score, pens, ... }     // every match against the rival, oldest first
+```
+
+`fx[id].won`, `score` and `pens` are the first result that moved the story on. `lost` counts defeats in a fixture that must be won.
+
+## FS.Career
+
+```js
+C.ORIGINS, C.CAPTAINS, C.origins(), C.cards(legends)     // as before
+C.create({ storage, random })
+C.live                   // the career the game itself is using, or null
+C.newest()               // the text of the newest progress there is, for a backup: from memory when the last write failed
+
+c.load()                 // 'none' | 'ok' | 'broken'
+c.exists()  c.saved      // saved: false when the last write failed
+c.notice()               // text to show once, or '' (another tab went further, a result could not be kept)
+c.sync()                 // looks for newer progress from another tab and takes it. true when it did. Safe any time
+c.start(originId)
+c.lineup({ gk, out })    // or [a, b]
+c.begin(what)            // Plan, or null when something must be settled first. what: nothing for the next match, { fx } for one already played
+c.finish(result)         // Outcome, or null for anything but the open attempt
+c.quit(attemptId)
+c.choose(starId, packId) // opens nothing by itself: { you: Card, rival: Card | null, replaced: Card | null } or null
+c.choice(key)            // Choice or null
+c.train(key, optionId)   // Card or null
+c.captain(legend | null)
+c.view()  c.profile(key) // Profile, or null
+c.travel(chapterId)      // makes an open or finished chapter the current one. true or false
+
+// For a chapter that runs itself (chapter-interface.md). js/roadchapter.js is the only caller.
+c.own.view(id)              // ch.view(state, ctx), or null
+c.own.begin(id, o)          // the chapter's Plan with a new attempt id and sides[0].up put in, or null
+c.own.finish(result, facts) // { outcome, gains: [Gain x4], rewards: [{ icon, name, text }], training: [key] }, or null
+c.own.act(id, action)       // the chapter's act, saved with its grants. true or false
 ```
 
 Rules:
 
-- Every method that changes something writes the save before it returns. Choosing a card is one write with both signings. The offer is drawn and saved in the same write as the result of match 1, so no refresh can reroll it.
-- Attempt ids are new for every `begin()`. The open attempt is only in memory, so one open when the page was closed is gone: same fixture, no result. Do not call `load()` between `begin()` and `finish()`.
-- Loading validates everything, resolves the captain through `FS.Legends.clean`, and gives `'broken'` rather than guessing when ids are unknown, rosters are illegal or a player is in both teams.
-- 20 XP to each of the four who played, +10 for a win. 40 XP is level 2, 80 is level 3. +2 per level gained: passing for outfield, throwing for keepers, at most 99. Bench players keep their XP and earn none. A replay of the cleared final gives nothing.
-- Fixtures 1 to 4 move on when finished, won or lost. Fixture 5 only on a win. `winner` must be 0 or 1.
-- The rival takes the card with the highest `ovr` of the two left (the first one on a tie). It replaces their lowest `ovr` outfielder.
-- The offer: up to 3 different outfield stars out of everyone in neither roster, all equally likely. With 1 card left the rival signs nobody; with 0 the stage is skipped.
+- Every method that changes something writes before it returns. An offer is drawn and saved in the same write as the result that earned it, so no refresh can reroll it.
+- **Two tabs.** `begin` and every choice look first. If another tab went further they take its progress, do nothing else, return null and leave a notice. `finish` puts the result onto the newest progress when it is the same career and that fixture has not moved on. Otherwise the result is dropped, and the notice says so.
+- The open attempt is only in memory. Closing the page forgets it: no result, no XP.
+- Signing puts the new player **on the bench**. The player says who makes room.
+- The suggestion looks at ratings with training in, the balance of defenders and attackers with the captain counted, and specials that work at different moments. It says why, in a few words.
+- The rival signs the best of what was passed over, in place of their weakest outfielder.
+- A fixture not marked `must` moves on win or lose.
+- A reward is given once per key, however it is reached. A replay gives objectives not yet earned and nothing else.
+- With one chapter cleared, the next one is `open`. `travel` goes there and back. The team, the rival and everybody's growth go along.
+- Until update 1.3 only `scout` packs are given out. A fixture that owes another kind leaves its key out of `claimed`, so it can be made good later.
 
-| | You | Rival |
-| --- | --- | --- |
-| Barcelona v Madrid | `mareo` | `chancla` |
-| Madrid v Barcelona | `chancla` | `mareo` |
-| Brazil v Argentina | `iman` | `beto` |
-| Argentina v Brazil | `beto` | `iman` |
-| Everyone | `loco`, `tarzan`, `becks` | `dibu`, `bala`, `rainha` |
-
-| n | kind | Opponent | Level | Power-ups |
-| --- | --- | --- | --- | --- |
-| 1 | `rival` | the rival | easy | the usual ones |
-| 2 | `local` | captain `siesta`, keeper `arana` | easy | the usual ones |
-| 3 | `twist` | captain `nonna`, keeper `arana` | easy | `['turbo']` |
-| 4 | `derby` | the rival, with the signing on the pitch | normal | the usual ones |
-| 5 | `boss` | Capt. Salsa, keeper `arana` | normal | `['fuego', 'turbo']` |
-
-Outfield team-mates in 2, 3 and 5 are stars in neither roster, the same ones every time that match is played. (Only if the star list ever shrinks to about seven outfielders does the rival lend theirs.) All in Rio, 90 seconds, `pens` when tied.
-
-## FS.CareerMatch (C)
+## FS.Tally and FS.CareerMatch
 
 ```js
-FS.CareerMatch.start(plan, prefs)  // Match, or null when the plan is not legal. prefs: { fight: index of UI.FIGHTS, replay: bool }
-FS.CareerMatch.result(m)           // Result, or null while it is not finished
-FS.CareerMatch.end()               // sends both captains home (FS.Legends.enter(null, null)). Harmless twice
+FS.Tally.watch(m)        // starts counting: gives this one match its own credit()
+FS.Tally.report(m)       // Report, in chapter-interface.md. null for a match nobody watched
+FS.CareerMatch.start(plan, prefs)   // Match or null
+FS.CareerMatch.result(m)            // Result or null
+FS.CareerMatch.end()
+Plan   = { v: 2, attempt: 'c3', chapter: 'rio', fixture: 'first', n: 1, kind, title, replay, venue, difficulty, duration, items: null | [key], ending, fight: null | 'timing' | 'moves',
+           start: null | Start, sides: [Side, Side] }
+Side   = { name, short, full, kit, captain: Legend, gk, out: [id, id], up: { captain: picks, loco: picks } }   // missing: nobody trained
+Result = { attempt, score, pens, winner, report: Report | null }
 ```
 
-`start` sets the two captains with `FS.Legends.enter`, turns ids into numbers, checks them with `FS.Draft.squadsFit(squads, true)`, makes the match, gives the two teams their names and kits, adds the boosts, sets `m.career = plan.attempt`, `m.boss = ''` and `FS.Input.solo = true`. If anything fails it calls `end()` and returns null. The captain stands at slot 1 if he is a `def`, else slot 2; the two others fill the rest, defenders furthest back.
+A grown player is a copy that belongs to one match. `FS.STARS`, `FS.TEAMS`, saved Legends and share codes stay as they were. `FS.rateStar` multiplies into the `perk` it is given, so never run it on a star that has been rated. `m.career` marks a career match for the rest of the game: it never counts for the run of wins or the ladder.
 
-A boost changes copies that belong to this match only (`player.perk`, and the stats and `ovr` a card shows). `FS.STARS`, `FS.TEAMS`, saved Legends and share codes stay as they were. `FS.rateStar` multiplies into the `perk` it is given, so never run it on a star that has been rated.
-
-`m.career` is what tells the rest of the game to leave a match alone: it never counts for the run of wins or the ladder.
-
-## FS.CareerView (B)
+## What the screens get
 
 ```js
-FS.CareerView.open(screen, vm, extra)  // show a screen from the start
-FS.CareerView.refresh(vm, extra)       // new data, same screen, same focus
-FS.CareerView.on = (action) => {}      // set by js/road.js
-FS.CareerView.screen                   // the one on show
-FS.CareerView.step(M, dt)              // FS.Input.menu, 120 times a second
-FS.CareerView.tap(x, y)                // in the game's 1280x720 space
-FS.CareerView.draw(ctx)
-FS.CareerView.drawResult(ctx, t, outcome)  // the middle of the full-time screen: the box [250, 344, 780, 262]
-FS.CareerView.items()                  // [{ id, x, y, w, h, label, off, on }] on show now, for the checks. on: Enter presses it
+Card = { key, id, n, num, pos, legend, star,          // star: the grown copy, for FS.Render.figure's look. Read only
+         ovr, stats, base: { ovr, stats },            // base: before any training
+         special: { name, tip, icon }, evo: [{ id, name, tip, icon }], perk: 'text', traits: [{ id, name, tip, icon }],
+         level: 1..10, xp, from, next, pending: 0 }   // pending: training choices waiting
+
+VM = { saved, origin: Origin, stage: 'match' | 'pack' | 'captain' | 'cleared',
+       chapter: { id, n, name, place, venue, intro, cleared, line },
+       chapters: [{ id, n, name, place, venue, own, state: 'now' | 'done' | 'open' | 'locked' }],
+       rival: { origin, captain: Card, line, record: { w, l }, last: null | { won, score, pens }, team: [Card x4], signed: null | Card },
+       fixtures: [{ id, n, kind, title, state: 'done' | 'next' | 'locked', result: null | { won, score, pens }, goals: { got, of } }],
+       fixture: { id, n, kind, title, blurb, twist, retry, must, scene: null | { who: Card, lines: [text] }, goals: [Goal],
+                  opponent: { name, kit, line, captain: Card, team: [Card x4] } },
+       team: { captain: Card, gk: Card, out: [Card, Card], bench: [Card], suggested: { gk: id, out: [id, id], why: text } },
+       pack: null | { id, kind, name, must, offer: [Card] },   // the next one to open
+       packs: 0,                                                // how many are waiting
+       signing: null | { you, rival, replaced }, captain: { unlocked, custom }, training: [key], badges: [{ id, name, icon }],
+       summary: null | { record, played, won, favorite: Card, team: [Card] } }
+Goal = { id, text, got: bool, reward: '+10 XP' }
+
+Outcome = { attempt, chapter, fixture, n, kind, title, replay, won, score, pens, headline, line,
+            opponent: { name, kit, captain: Card }, record: { w, l }, gains: [Gain x4], goals: [Goal + fresh: bool],
+            rewards: [{ icon, name, text }], potm: null | { name, you: bool }, cleared: bool, next: stage, training: [key] }
+Gain    = { card: Card, gained, parts: [{ text, n }], before: { level, xp }, after: { level, xp }, up: bool, marks: [{ icon, text }] }
+Profile = { card: Card, how: 'Signed from the first pack in Rio', since: text, active: bool, picks, st, marks, badges, cups: [{ icon, name }] }
+```
+
+`score` and `pens` are always `[you, them]`. `record.w` is your wins.
+
+## FS.CareerView
+
+```js
+V.open(screen, vm, extra)  V.refresh(vm, extra)  V.on = (action) => {}  V.screen
+V.step(M, dt)  V.tap(x, y)  V.draw(ctx)  V.drawResult(ctx, t, outcome)
+V.items()                  // [{ id, x, y, w, h, label, off, on }] on show now, for the checks
 ```
 
 | Screen | Needs | Shows | Actions |
 | --- | --- | --- | --- |
-| `origin` | `extra.origins`, `extra.replace` (true: a career would be lost, so ask first), `extra.broken` | four choices, who each one meets, both captains; then confirm | `{ a: 'start', origin }`, `{ a: 'back' }` |
-| `hub` | vm | the rival (face, line, record, last score), the five fixtures, the next match with its opponent and twist | `play`, `go` to `lineup`, `go` to `origin` (NEW CAREER), `back`. Stage `signing`: OPEN THE PACK is `go` to `pack`. Stage `captain`: `go` to `captain`. Stage `cleared`: `go` to `summary`, `replay` |
-| `lineup` | vm | your four and the bench with levels, XP, specials. Pick a bench player, then who makes room. SUGGESTED in one tap | `{ a: 'lineup', out: [id, id] }`, `{ a: 'back' }` |
-| `pack` | vm.offer | the reveal (a tap skips it), then the cards. Choosing asks once: SIGN HIM | `{ a: 'choose', id }`. BACK is `back`: the offer waits |
-| `news` | `extra.signing` | who you signed and, big, who the rival signed and why he is dangerous | `{ a: 'next' }` |
-| `growth` | `extra.outcome` | XP bars filling, who levelled up and what it gives, what the rival says | `{ a: 'next' }` |
-| `captain` | vm, `extra.shelf` (Cards of saved Legends) | bring your own Legend: make one, pick one, or stay. Says the captain's XP stays with the place | `{ a: 'captain', how: 'create' }`, `{ a: 'captain', how: 'shelf', i }`, `{ a: 'captain', how: 'stay' }`, `back` |
-| `summary` | vm.summary | Rio is yours: record, favourite signing, levels | `replay`, `back` |
+| `origin` | `extra.origins`, `.replace`, `.broken` | who you are; asks first when a career would be lost | `{ a: 'start', origin }`, `back` |
+| `hub` | vm, `extra.notice` | the rival, the fixtures, the next match | `play`, `{ a: 'replay', fx }`, `{ a: 'go', to }`, `back` |
+| `lineup` | vm, `extra.fresh`: a new signing | your four and the bench. SUGGESTED says why. A card opens the profile | `{ a: 'lineup', gk, out }`, `{ a: 'profile', key }`, `back` |
+| `pack` | vm.pack | the reveal (a tap skips it), then the cards. Choosing asks once | `{ a: 'choose', id, pack }`, `back` |
+| `news` | `extra.signing` | who you signed, and who the rival did | `next` |
+| `train` | vm, `extra: { key, card, choice }` | one training choice: what it was, what it becomes | `{ a: 'train', key, id }`, `{ a: 'later' }` |
+| `profile` | vm, `extra: { profile, from }` | the card, big; its other side; next and previous player | `{ a: 'profile', key }`, `{ a: 'go', to: 'train', key }`, `back` |
+| `captain` | vm, `extra.shelf` | bring a Legend, or stay | `{ a: 'captain', how: 'create' \| 'shelf' \| 'stay', i }`, `back` |
+| `summary` | vm.summary | the chapter is yours | `{ a: 'replay', fx }`, `back` |
 
-`vm.saved === false` shows a short warning on the hub that progress will not outlive the page. `go` is `{ a: 'go', to }`. On the hub a CAPTAIN button stays once the place is open, and on `news` and `growth` Escape means carry on (`next`). Presses in the first 0.25 s of a screen are ignored, so a finger still down from the last one cannot choose. Every action is sent once per press. Buttons are at least 56 high, so a phone held sideways can hit them. The arrow keys walk between the same buttons, Enter presses, Escape is back, and the focus is always visible once a key is used (a gamepad comes in through the same `FS.Input.menu`). Emoji through `FS.Render.emoji`, people through `FS.Render.figure`.
+After full time there is no second screen of the same news: `drawResult` shows the XP, then CONTINUE goes to the first training choice, a new pack, the captain, or the hub.
 
-## FS.Road (orchestrator)
+Presses in the first 0.25 s of a screen are ignored. Every action is sent once per press. **On a phone held sideways the whole 1280x720 is about 13 cm wide**: buttons at least 60 high, nothing anybody needs to read under 20, names and numbers 24 and up. The arrow keys walk between the same buttons, Enter presses, Escape is back (on `news` and `train` it carries on), and the focus is always visible once a key is used. Emoji through `FS.Render.emoji`, people through `FS.Render.figure`.
 
-`FS.Road.open()`, `.news()` (one line for the button on the Legends screen), `.step(M, dt)`, `.tap(x, y)`, `.draw(ctx)`, `.finished(m)`, `.quit(m)`, `.after(m)`. The screens are App state `'career'`. `App.enter(m)` puts a ready-made match on the pitch, `UI.after(m)` asks the career and then the ladder what the full-time screen shows, and `FS.Workshop.makeFor(done)` opens the creator for a career captain.
+## FS.Road
 
-## Shapes
+`open()`, `news()`, `step(M, dt)`, `tap(x, y)`, `draw(ctx)`, `finished(m)`, `quit(m)`, `after(m)`. The screens are App state `'career'`.
+
+## Update 1.3: collection and recruitment
+
+| File | Object | Job | Never does |
+| --- | --- | --- | --- |
+| `js/collection.js` | `FS.Collection` | The album: every star ever signed, on this device, over all careers | Progress in a career |
+| `js/careerscout.js` | `FS.CareerScout` | What is in a pack, what a mission asks, who plays in a scouting match. Pure functions | Storage, drawing |
+| `js/careeralbum.js` | `FS.CareerAlbum` | Draws the album and the scouting board, for `FS.CareerView` | Storage, rules |
+
+`collection` loads after `careergrowth`, `careerscout` after it, `careeralbum` before `careerview`.
+
+### FS.Collection
 
 ```js
-Origin  = { id, name: 'Barcelona', kind: 'city' | 'country', short: 'BCN', crew: 'Rompeolas', kit: { c1, c2, shorts, socks, gk } }
-
-Card    = { key: 'captain' | starId, id: starId | captainId | 'custom', n, num, pos: 'gk' | 'def' | 'fwd', legend: bool,
-            star,            // for FS.Render.figure's look. Read only
-            ovr, stats,      // with the boost in
-            special: { name, tip, icon }, perk: 'Reads shots early',
-            level: 1..3, xp, from, next,    // from: XP total where this level began. next: total for the next one, null at the top
-            boost: { stat: 'PASSING' | 'THROWING', plus: 0 | 2 | 4 } }
-
-Plan    = { v: 1, attempt: 'c3', fixture: 1..5, kind, replay: bool, venue: 'rio', difficulty: 'easy' | 'normal', duration: 90,
-            items: ['turbo'] | null,   // null: FS.ITEMS_ON, the usual ones
-            ending: 'pens', sides: [Side, Side] }   // [0] is the player
-Side    = { name, short, full, kit, captain: Legend, gk: starId, out: [starId, starId], boost: { captain: 2, loco: 0 } }  // missing: 0
-
-Result  = { attempt: 'c3', score: [2, 1], pens: null | [3, 2], winner: 0 | 1 }
-
-Outcome = { attempt, fixture, kind, replay, won, score, pens, line, headline,
-            opponent: { name, kit, captain: Card }, record: { w, l },     // against the rival
-            gains: [{ card: Card, gained, before: { level, xp }, after: { level, xp }, up: bool }],
-            next: 'match' | 'signing' | 'captain' | 'cleared' }
-
-VM      = { saved, origin: Origin, stage: 'match' | 'signing' | 'captain' | 'cleared',
-            rival: { origin: Origin, captain: Card, line, record: { w, l }, last: null | { n, won, score, pens }, team: [Card x4], signed: null | Card },
-            fixtures: [{ n, kind, title, state: 'done' | 'next' | 'locked', result: null | { won, score, pens } }] x5,
-            fixture: { n, kind, title, blurb, twist: '' | text, retry: bool, opponent: { name, kit, line, captain: Card, team: [Card x4] } },
-            team: { captain: Card, gk: Card, out: [Card, Card], bench: [Card], suggested: [id, id] },
-            offer: null | [Card], signing: null | { you: Card, rival: Card | null, replaced: Card | null },
-            captain: { unlocked: bool, custom: bool },
-            summary: null | { record: { w, l }, played, won, favorite: Card, team: [Card] } }
+Col.KEY = 'fightsoccer.collection.v1'
+Col.RARITY = { common, rising, star, elite, legend }   // each { id, name, color, icon, n: 1..5 }
+Col.rarity(starId)          // one of those ids
+Col.clue(starId)            // one line under a locked silhouette: how to get him
+Col.REWARDS                 // [{ id, at: 6, icon, name, text }] how many different stars, and what that gives
+Col.read(raw)               // checked and copied, never null: anything unusable is left out
+Col.merge(a, b)             // everything that is in either. Order does not matter, nothing ever goes down
+Col.open(storage)           // the album:
+al.load()
+al.saved
+al.sign(starId, { career, origin, ch, how })   // { fresh: bool, times, frame }. The same career counts a star once
+al.best(starId, level)  al.cup({ id, name, icon })  al.note(career, { origin, chapters })
+al.has(starId)
+al.view()                   // Album
+al.data()                   // the newest text, for a backup
+Album = { got, of, stars: [{ id, card: Card, rarity, got: bool, times, frame: 0..3, best: level, clue }], rewards: [{ id, at, icon, name, text, got: bool }], next: null | reward,
+          cups: [{ id, name, icon, times }], careers: 0 }
 ```
 
-`score` and `pens` are always `[you, them]`. `record.w` is your wins.
+Every write reads what is stored first and merges, so two tabs only ever add. It is never cleared by a new career, by a restore, or by a damaged career save. Signing somebody again in a later career is not a loss: his frame goes from plain to bronze, silver and gold (1, 2, 4 and 7 careers).
+
+### Packs
+
+A pack is `{ id, kind, must, ch, fx, themes: null | [themeId x3], theme: null | id, offer: null | [starId] }`. Themes and offer are drawn and saved at once, so nothing can be rerolled.
+
+| kind | When | What is in it |
+| --- | --- | --- |
+| `scout` | the first match, and now and then | choose one of three packs by its theme, then one of three players |
+| `victory` | every third win | one of two players |
+| `training` | a chapter's reward | one of three of your own players gets 30 XP |
+| `rivalry` | beating the rival when it matters | one of two, better odds of a star |
+| `poach` | beating a crew | one of the two who just played against you |
+| `boss` | beating a boss | one of three, at least one elite |
+| `champion` | winning a chapter | one of three, at least one legend |
+
+Never anybody who is in the crew or with the rival. With nobody left to offer, a pack turns into 30 XP for the whole crew. The rival signs the best of those passed over from `scout`, `boss` and `champion` packs. Their bench holds two; the weakest goes free.
+
+The crew holds the captain, a keeper, two on the pitch and a bench of six. With a full bench, signing asks who leaves. Whoever leaves keeps his level and his record and may be signed again.
+
+### Scouting
+
+Every star has a mission: a small match with one condition. One target at a time. Win and meet the condition, and he signs, without luck. After three tries the condition is dropped and a win is enough: nobody is out of reach. A star with the rival is a **challenge** instead (update 1.4). Scouting matches give XP for the first two between story matches, then none.
+
+```js
+Mission = { star: Card, title, text: 'Survive Oscarzilla and win', tries, easy: bool, state: 'open' | 'on' | 'done' | 'rival' | 'mine' }
+```
+
+```js
+Sc.PACKS[kind]                 // { id, name, icon, text, n, rival }   n: how many cards. rival: they sign the best of those passed over
+Sc.THEMES[id]                  // { id, name, icon, text }
+Sc.themes(ctx, random)         // three theme ids for a scout pack, each with somebody in it
+Sc.offer(kind, ctx, random)    // [starId], none twice, never empty while somebody fits
+                               // ctx: { free: [starId], crew: [starId], beaten: [starId], theme: id | null, from: [starId] | null, target: id | null }
+Sc.mission(starId)             // { id, title, text }
+Sc.fixture(starId, tries)      // a Fixture as in chapter-interface.md, kind 'side', with him in the other team
+Sc.met(starId, report, tries)  // did they do it. Always a win at least; after Sc.EASY tries only that
+```
+
+### New in FS.Career
+
+```js
+c.theme(packId, themeId)         // draws the offer. true or false
+c.choose(starId, packId, leaves) // leaves: who goes when the bench is full. For a training pack, who trains
+c.drop(starId)                   // lets somebody on the bench go. true or false
+c.target(starId | null)          // whom you are scouting
+c.begin({ scout: true })         // the match for the target
+c.missions()                     // [Mission], the target first
+c.album()                        // Album
+c.start(originId, friendId)      // friendId: somebody from the album comes along, once that reward is won
+```
+
+VM adds: `team.full: bool`, `pack.themes: null | [{ id, name, icon, text }]`, `pack.text`, `packList: [{ id, kind, name, icon }]`, `album: { got, of, fresh: [id] }`, `scouting: null | Mission`. A Card adds `rarity` for a star. Outcome adds `scouting: null | { star: Card, met: bool, signed: bool, text }`. `kind: 'side'` is a scouting match.
+
+### New screens
+
+| Screen | Needs | Shows | Actions |
+| --- | --- | --- | --- |
+| `pack` | vm.pack | themes first (`{ a: 'theme', pack, id }`), then a reveal worth watching and easy to skip, then the choice. Full bench: who leaves | `{ a: 'choose', id, pack, leaves }` |
+| `packs` | vm.packList | what is waiting | `{ a: 'open', pack }`, `back` |
+| `album` | `extra.album` | silhouettes and clues, frames, progress and rewards | `{ a: 'card', id }`, `{ a: 'go', to: 'scouting' }`, `back` |
+| `scouting` | `extra.missions` | the board: pick a target, play for him | `{ a: 'target', id }`, `{ a: 'scout' }`, `back` |
+| `lineup` | | LET GO for a bench player, asked once | `{ a: 'drop', id }` |

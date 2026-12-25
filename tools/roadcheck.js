@@ -7,68 +7,33 @@
 // 3. A captain made in the creator, with a full shelf too, and one picked.
 // 4. Nothing leaks: the ladder, the run of wins, the setup and ordinary matches.
 // 5. Damaged saves, and a browser that will not save.
+// 6. Two tabs at once: the newer progress always wins, and the player is told.
+// 7. A chapter that runs itself: its screens, its matches, its rewards.
 //   node tools/roadcheck.js
-const fs = require('fs');
-const path = require('path');
-const vm = require('vm');
+const game = require('./headless.js');
 
-const root = path.join(__dirname, '..');
-const SCRIPTS = fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/<script src="[^"]+"/g).map((s) => s.slice(13, -1));
-const CODE = SCRIPTS.map((f) => new vm.Script(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f }));
-const KEY = 'fightsoccer.career.v1';
+const KEY = 'fightsoccer.career.v2';
+const OLD = 'fightsoccer.career.v1';
 const SHELF = 'fightsoccer.legends';
 
 let bad = 0;
+let seen = 0;
 const ok = (yes, what) => {
-  if (!yes && bad++ < 30) console.log('  FAIL ' + what);
+  if (!yes && bad++ < 40) console.log('  FAIL ' + what);
+};
+const section = (what) => {
+  console.log((bad === seen ? 'ok   ' : 'FAIL ') + what);
+  seen = bad;
 };
 const plain = (v) => JSON.parse(JSON.stringify(v === undefined ? null : v));
 const same = (a, b, what) => ok(JSON.stringify(plain(a)) === JSON.stringify(plain(b)), what + ': ' + JSON.stringify(plain(a)) + ' / ' + JSON.stringify(plain(b)));
 
-// ------------------------------------------------------- a game with no screen
-function blank() {
-  const made = {};
-  return new Proxy(function () {}, {
-    get(t, k) {
-      if (k === Symbol.toPrimitive) return () => 0;
-      if (k === 'width' || k === 'height') return k in made ? made[k] : 10;
-      if (!(k in made)) made[k] = blank();
-      return made[k];
-    },
-    set(t, k, v) {
-      made[k] = v;
-      return true;
-    },
-    apply: () => blank(),
-  });
-}
 // mem: what localStorage holds, shared with the next device for a reload. deaf: it will not save.
 function device(mem, deaf) {
-  const keys = {};
-  const el = () => ({ style: {}, dataset: {}, width: 1280, height: 720, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, addEventListener() {}, getContext: () => blank(), getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 720 }), appendChild() {}, setAttribute() {}, querySelectorAll: () => [], blur() {}, focus() {} });
   let clock = 0;
-  const w = {
-    console, innerWidth: 1280, innerHeight: 720,
-    addEventListener: (e, fn) => (keys[e] = (keys[e] || []).concat(fn)),
-    requestAnimationFrame() {}, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
-    performance: { now: () => clock }, navigator: {},
-    location: { search: '', hash: '', href: 'file:///index.html', protocol: 'file:', origin: '', pathname: '' },
-    history: { replaceState() {} }, matchMedia: () => ({ matches: false, addEventListener() {} }),
-    localStorage: {
-      getItem: (k) => (k in mem ? mem[k] : null),
-      setItem: (k, v) => {
-        if (deaf) throw new Error('no storage');
-        mem[k] = String(v);
-      },
-      removeItem: (k) => delete mem[k],
-    },
-    document: { getElementById: el, createElement: el, querySelector: el, querySelectorAll: () => [], addEventListener() {}, body: el(), head: el(), documentElement: el() },
-    btoa, atob,
-  };
-  w.window = w;
-  vm.createContext(w);
-  for (const c of CODE) c.runInContext(w);
+  const w = game({ store: mem, now: () => clock });
   const App = w.FS.App;
+  w.breakStore = !!deaf;
   w.mem = mem;
   w.frames = (n) => {
     for (let i = 0; i < n; i++) {
@@ -77,7 +42,7 @@ function device(mem, deaf) {
     }
   };
   w.key = (code) => {
-    for (const e of ['keydown', 'keyup']) for (const fn of keys[e] || []) fn({ code, key: code, repeat: false, preventDefault() {} });
+    for (const e of ['keydown', 'keyup']) w.fire(e, { code, key: code, repeat: false, preventDefault() {} });
     w.frames(1);
   };
   // Lets a screen settle, then taps the middle of one of its buttons.
@@ -97,7 +62,7 @@ function device(mem, deaf) {
   };
   return w;
 }
-const where = (w) => (w.FS.App.state === 'career' ? 'career/' + w.FS.CareerView.screen : w.FS.App.state);
+const where = (w) => (w.FS.App.state === 'career' ? (w.FS.RoadChapter.on ? 'own' : 'career/' + w.FS.CareerView.screen) : w.FS.App.state);
 const at = (w, s, what) => ok(where(w) === s, (what || '') + ' expected ' + s + ', got ' + where(w));
 const act = (w, q) => {
   w.frames(12);
@@ -128,7 +93,23 @@ function finish(w, a, b, twice) {
   if (twice) for (let i = 0; i < 3; i++) w.FS.Road.finished(m);
   w.frames(30);
 }
+// CONTINUE, and every training choice on the way: the first option that can be picked.
+function onward(w, late) {
+  w.press('rematch');
+  for (let i = 0; i < 30 && where(w) === 'career/train'; i++) {
+    if (late) act(w, { a: 'later' });
+    else {
+      const v = read(w);
+      const key = v.training[0];
+      const c = w.FS.Career.create({ storage: { getItem: (k) => (k in w.mem ? w.mem[k] : null), setItem() {} } });
+      c.load();
+      act(w, { a: 'train', key, id: c.choice(key).options.find((o) => !o.off).id });
+    }
+  }
+}
 const names = (m, t) => m.players.filter((p) => p.team === t).map((p) => p.name);
+const play = (w) => act(w, { a: 'play' });
+const ids = (list) => list.map((c) => c.id);
 
 // ---------------------------------------------------------------- 0. kits
 // The game writes a team's name in its trim colour when the shirt is dark: that has to show on black.
@@ -141,14 +122,15 @@ const names = (m, t) => m.players.filter((p) => p.team === t).map((p) => p.name)
     for (let n = 1; n <= 5; n++) {
       const plan = c.begin();
       for (const s of plan.sides) {
-        const seen = w.FS.Render.ink(s.kit.c1) === '#ffffff' ? s.kit.c2 : s.kit.c1;
-        ok(light(seen) > 0.45, s.name + ' cannot be read on a dark screen: ' + seen);
+        const shown = w.FS.Render.ink(s.kit.c1) === '#ffffff' ? s.kit.c2 : s.kit.c1;
+        ok(light(shown) > 0.45, s.name + ' cannot be read on a dark screen: ' + shown);
       }
-      c.finish({ attempt: plan.attempt, score: [1, 0], pens: null, winner: 0 });
-      if (n === 1) c.choose(c.view().offer[0].id);
-      if (n === 4) c.captain(null);
+      c.finish({ attempt: plan.attempt, score: [1, 0], pens: null, winner: 0, report: null });
+      if (c.view().stage === 'pack') c.choose(c.view().pack.offer[0].id);
+      if (c.view().stage === 'captain') c.captain(null);
     }
   }
+  section('kits can be read');
 }
 
 // ---------------------------------------------------------------- 1. the way in
@@ -166,7 +148,8 @@ const names = (m, t) => m.players.filter((p) => p.team === t).map((p) => p.name)
   w.FS.Workshop.open();
   w.hit('road');
   at(w, 'career/origin', 'with a full shelf');
-  same(w.mem[KEY], null, 'looking at the choices saved a career');
+  same([w.mem[KEY], w.mem[OLD]], [null, null], 'looking at the choices saved a career');
+  section('the way in');
 }
 
 // ------------------------------------------------------------ 2. whole careers
@@ -187,92 +170,94 @@ for (const [origin, foe] of [['barcelona', 'madrid'], ['madrid', 'barcelona'], [
     const mine = v.team.captain.n;
 
     // Quit first: nothing happens.
-    act(w, { a: 'play' });
+    play(w);
     at(w, 'match', tag);
     ok(names(w.FS.App.match, 1).includes(rival) && names(w.FS.App.match, 0).includes(mine), tag + ' captains on the pitch');
     w.FS.App.match.score = [0, 3];
     w.FS.App.togglePause();
     w.press('quit');
     at(w, 'career/hub', 'after quitting');
-    same(read(w).fixture.n, 1, tag + ' quitting moved on');
-    same(read(w).team.gk.xp, 0, tag + ' quitting gave XP');
+    same([read(w).fixture.n, read(w).team.gk.xp], [1, 0], tag + ' quitting counted');
 
     // Closing the page in the middle of a match: the same.
-    act(w, { a: 'play' });
+    play(w);
     w.FS.App.match.score = [5, 0];
     w = reload(w);
     same([read(w).fixture.n, read(w).rival.record], [1, { w: 0, l: 0 }], tag + ' a closed page counted');
 
-    act(w, { a: 'play' });
-    finish(w, lose ? 1 : 2, lose ? 2 : 1, true);
+    play(w);
+    finish(w, lose ? 1 : 2, lose ? 2 : 1);
     v = read(w);
-    const xp = lose ? 20 : 30;
-    same([v.team.gk.xp, v.team.captain.xp, v.team.out[0].xp], [xp, xp, xp], tag + ' XP once');
+    const xp = [v.team.gk, v.team.captain, v.team.out[0], v.team.out[1]].map((c) => c.xp);
+    for (let i = 0; i < 3; i++) w.FS.Road.finished(w.FS.App.match);
+    same([read(w).team.gk, read(w).team.captain, read(w).team.out[0], read(w).team.out[1]].map((c) => c.xp), xp, tag + ' XP once');
+    ok(xp.every((n) => n >= (lose ? 20 : 30) && n <= (lose ? 45 : 55)), tag + ' XP for a first match: ' + xp);
     same(v.rival.record, lose ? { w: 0, l: 1 } : { w: 1, l: 0 }, tag + ' record');
-    ok(v.stage === 'signing' && v.offer.length === 3, tag + ' an offer is saved at the whistle');
-    w.press('rematch'); // CONTINUE
-    at(w, 'career/growth', tag);
-    act(w, { a: 'next' });
+    ok(v.stage === 'pack' && v.pack.offer.length === 3, tag + ' an offer is saved at the whistle');
+    onward(w);
     at(w, 'career/pack', tag);
 
     // The offer survives a reload, and there is no way round it.
-    const offer = v.offer.map((c) => c.id);
+    const offer = ids(v.pack.offer);
     w = reload(w);
-    same(read(w).offer.map((c) => c.id), offer, tag + ' a reload rerolled the pack');
-    act(w, { a: 'play' });
+    same(ids(read(w).pack.offer), offer, tag + ' a reload rerolled the pack');
+    play(w);
     at(w, 'career/hub', 'no match before the pack');
     act(w, { a: 'go', to: 'pack' });
     act(w, { a: 'back' });
     act(w, { a: 'go', to: 'pack' });
+    const team = ids(v.team.out);
     w.FS.CareerView.on({ a: 'choose', id: offer[1] });
     w.FS.CareerView.on({ a: 'choose', id: offer[0] });
     v = read(w);
     ok(v.signing.you.id === offer[1] && offer.includes(v.signing.rival.id) && v.signing.rival.id !== offer[1], tag + ' signings');
+    same([ids(v.team.out), ids(v.team.bench)], [team, [offer[1]]], tag + ' nobody was benched for him');
     signings.push(v.signing.you.n + '/' + v.signing.rival.n);
+    act(w, { a: 'next' });
+    at(w, 'career/lineup', 'who makes room');
     w = reload(w);
     same(read(w).signing, v.signing, tag + ' signings after a reload');
     const passed = v.signing.rival.n;
 
     // Swap the signing in and out.
-    const all = v.team.out.concat(v.team.bench).map((c) => c.id);
-    act(w, { a: 'lineup', out: [all[0], all[1]] });
-    same(read(w).team.out.map((c) => c.id), [all[0], all[1]], tag + ' line-up');
-    act(w, { a: 'lineup', out: v.team.suggested });
+    const all = ids(v.team.out.concat(v.team.bench));
+    act(w, { a: 'lineup', gk: v.team.gk.id, out: [all[2], all[1]] });
+    same(ids(read(w).team.out), [all[2], all[1]], tag + ' line-up');
+    act(w, { a: 'lineup', gk: v.team.suggested.gk, out: v.team.suggested.out });
+    same(ids(read(w).team.out).sort(), v.team.suggested.out.slice().sort(), tag + ' suggested');
 
     for (let n = 2; n <= 3; n++) {
-      act(w, { a: 'play' });
+      play(w);
       ok(!names(w.FS.App.match, 1).some((k) => k === passed || k === rival), tag + ' match ' + n + ' has the rival’s players');
       if (n === 3) same(w.FS.App.match.itemKeys, ['turbo'], 'the twist');
       finish(w, n, 1);
-      w.press('rematch');
-      act(w, { a: 'next' });
+      onward(w, n === 2 && lose);
       at(w, 'career/hub', tag + ' after match ' + n);
       w = reload(w);
       same(read(w).fixture.n, n + 1, tag + ' moved on');
     }
     // The derby: the one passed up is really there. Won on penalties.
     ok(read(w).fixture.opponent.line !== '', 'the rival has something to say');
-    act(w, { a: 'play' });
+    play(w);
     ok(names(w.FS.App.match, 1).includes(passed) && names(w.FS.App.match, 1).includes(rival), tag + ' derby: ' + names(w.FS.App.match, 1) + ' without ' + passed);
     finish(w, 1, 1);
     v = read(w);
     same(v.rival.record, lose ? { w: 1, l: 1 } : { w: 2, l: 0 }, tag + ' record after the derby');
     same(v.rival.last.pens, [3, 2], tag + ' penalties remembered');
-    w.press('rematch');
-    act(w, { a: 'next' });
+    onward(w);
     at(w, 'career/captain', tag);
     w = reload(w);
-    act(w, { a: 'play' });
+    play(w);
     at(w, 'career/hub', 'the captain comes first');
     act(w, { a: 'go', to: 'captain' });
     act(w, { a: 'captain', how: 'stay' });
     same(read(w).team.captain.n, mine, tag + ' stayed with the starter');
 
     // Salsa: lose, try again at once, win.
-    act(w, { a: 'play' });
+    play(w);
     ok(names(w.FS.App.match, 1).includes('Capt. Salsa'), 'Salsa is here');
     finish(w, 0, 1);
-    ok(read(w).stage === 'match' && read(w).fixture.n === 5, tag + ' a lost final');
+    ok(read(w).stage === 'match' && read(w).fixture.n === 5 && read(w).fixture.retry, tag + ' a lost final');
     const before = read(w).team.gk.xp;
     const first = w.FS.App.match.career;
     w.press('rematch'); // TRY AGAIN
@@ -280,16 +265,16 @@ for (const [origin, foe] of [['barcelona', 'madrid'], ['madrid', 'barcelona'], [
     ok(w.FS.App.match.career !== first, 'a retry has its own id');
     same(read(w).team.gk.xp, before, 'the retry kept its progress');
     finish(w, 2, 0);
-    w.press('rematch');
-    act(w, { a: 'next' });
+    onward(w);
     at(w, 'career/summary', tag);
     w = reload(w);
     v = read(w);
-    ok(v.stage === 'cleared' && !!v.summary, tag + ' cleared after a reload');
-    act(w, { a: 'replay' });
+    ok(v.stage === 'cleared' && !!v.summary && v.chapter.cleared, tag + ' cleared after a reload');
+    act(w, { a: 'replay', fx: 'salsa' });
     finish(w, 4, 0);
     const u = read(w);
-    same([u.summary, u.team, u.rival.record], [v.summary, v.team, v.rival.record], tag + ' the replay paid out');
+    const grown = (q) => [q.team.captain, q.team.gk].concat(q.team.out, q.team.bench).map((c) => [c.id, c.xp, c.stats]);
+    same([grown(u), u.rival.record], [grown(v), v.rival.record], tag + ' the replay paid out');
     w.press('menu');
     at(w, 'career/hub', 'after a replay');
 
@@ -299,7 +284,7 @@ for (const [origin, foe] of [['barcelona', 'madrid'], ['madrid', 'barcelona'], [
     ok(w.FS.legendStars.every((s) => !s), tag + ' captains left behind');
   }
 }
-console.log('8 careers played. Signed/lost: ' + signings.join(', '));
+section('8 careers played. Signed/lost: ' + signings.join(', '));
 
 // ------------------------------------------------------------ 3. your own captain
 // A career waiting for its captain. full: no room on the shelf.
@@ -311,13 +296,13 @@ function waiting(full) {
   w.FS.Road.open();
   act(w, { a: 'start', origin: 'barcelona' });
   for (let n = 1; n <= 4; n++) {
-    act(w, { a: 'play' });
+    play(w);
     finish(w, 2, 1);
-    w.press('rematch');
-    act(w, { a: 'next' });
+    onward(w);
     if (n === 1) {
-      w.FS.CareerView.on({ a: 'choose', id: read(w).offer[0].id });
+      w.FS.CareerView.on({ a: 'choose', id: read(w).pack.offer[0].id });
       act(w, { a: 'next' });
+      act(w, { a: 'back' });
     }
   }
   at(w, 'career/captain', 'after match 4');
@@ -338,10 +323,10 @@ for (const full of [false, true]) {
   w.hit('save');
   at(w, 'career/hub', 'the new captain, full shelf: ' + full);
   same(L.store.list.length, full ? had : had + 1, 'the shelf');
-  let v = read(w);
+  const v = read(w);
   ok(v.team.captain.n === 'Abuela' && v.captain.custom && v.team.captain.xp === xp, 'the new captain keeps the XP');
   w = reload(w);
-  act(w, { a: 'play' });
+  play(w);
   ok(names(w.FS.App.match, 0).includes('Abuela') && names(w.FS.App.match, 1).includes('Capt. Salsa'), 'he plays the final');
   same(w.FS.Legends.store.streak, 0, 'a career match counted for the run');
   finish(w, 1, 0);
@@ -364,7 +349,7 @@ for (const full of [false, true]) {
   w.hit('road');
   at(w, 'career/hub', 'back from the title');
 }
-console.log('captains made, picked and kept: checked');
+section('captains made, picked and kept');
 
 // --------------------------------------------------------- 4. the modes next door
 {
@@ -372,10 +357,18 @@ console.log('captains made, picked and kept: checked');
   const App = w.FS.App;
   w.FS.Road.open();
   act(w, { a: 'start', origin: 'brazil' });
-  act(w, { a: 'play' });
+  play(w);
   App.togglePause();
   w.key('KeyQ');
   at(w, 'career/hub', 'Q');
+  act(w, { a: 'go', to: 'lineup' });
+  act(w, { a: 'profile', key: 'captain' });
+  at(w, 'career/profile');
+  act(w, { a: 'profile', key: 'loco' });
+  act(w, { a: 'back' });
+  at(w, 'career/lineup', 'BACK from a card goes where it was opened');
+  act(w, { a: 'back' });
+  at(w, 'career/hub');
   act(w, { a: 'back' });
   at(w, 'legends');
   App.toTitle();
@@ -390,41 +383,192 @@ console.log('captains made, picked and kept: checked');
   // A ladder fight left half way does not follow you into the career.
   w.FS.Ladder.fight('salsa');
   w.FS.Road.open();
-  act(w, { a: 'play' });
+  play(w);
   ok(App.match.boss === '' && App.match.diffKey === 'easy' && App.cfg.items === w.FS.ITEMS_ON, 'ladder rules in the career');
   for (let i = 0; i < 300; i++) w.frames(1);
   App.render();
   ok(App.state === 'match', 'ten real seconds of a career match: ' + App.state);
+  section('the modes next door');
 }
 
 // ---------------------------------------------------------------- 5. bad storage
-for (const s of ['{{{', 'null', '7', '[]', '{}', '{"v":99}', '{"v":1,"origin":"mars"}']) {
-  const w = device({ [KEY]: s, [SHELF]: s });
-  w.key('KeyL');
-  App_ok(w, s);
-}
-function App_ok(w, s) {
-  w.hit('road');
-  at(w, 'career/origin', 'damaged save ' + s);
-  act(w, { a: 'start', origin: 'madrid' });
-  at(w, 'career/hub', 'a new start after ' + s);
+for (const key of [KEY, OLD]) {
+  for (const s of ['{{{', 'null', '7', '[]', '{}', '{"v":99}', '{"v":1,"origin":"mars"}', '{"v":2,"origin":"mars"}']) {
+    const w = device({ [key]: s, [SHELF]: s });
+    w.key('KeyL');
+    w.hit('road');
+    at(w, 'career/origin', 'damaged save ' + s);
+    act(w, { a: 'start', origin: 'madrid' });
+    at(w, 'career/hub', 'a new start after ' + s);
+  }
 }
 {
   const w = device({}, true);
   w.FS.Road.open();
   act(w, { a: 'start', origin: 'madrid' });
   at(w, 'career/hub', 'no storage');
-  act(w, { a: 'play' });
+  play(w);
   finish(w, 1, 0);
   w.press('menu');
   at(w, 'career/hub', 'no storage, after a match');
-  act(w, { a: 'back' });
-  w.hit('road');
-  at(w, 'career/hub', 'no storage, opened again');
-  act(w, { a: 'go', to: 'pack' });
-  at(w, 'career/pack', 'no storage: the progress of this visit is kept');
+  w.FS.App.toTitle();
+  w.FS.Road.open();
+  at(w, 'career/hub', 'no storage: still there after the title screen');
+  ok(/Barcelona|Madrid|madrid/.test(w.FS.Career.newest() || ''), 'no storage: there is something to back up');
+  section('damaged saves, and a browser that will not save');
 }
-console.log('damaged saves and no storage: checked');
 
-console.log(bad ? 'FAILED: ' + bad : 'OK');
+// ---------------------------------------------------------------- 6. two tabs
+{
+  const mem = {};
+  const a = device(mem);
+  a.FS.Road.open();
+  act(a, { a: 'start', origin: 'barcelona' });
+  const b = device(mem);
+  b.FS.Road.open();
+  b.frames(2);
+  // Tab b goes on; tab a is still looking at the first match.
+  play(b);
+  finish(b, 2, 1);
+  onward(b);
+  b.FS.CareerView.on({ a: 'choose', id: read(b).pack.offer[0].id });
+  const kept = mem[KEY];
+  play(a);
+  at(a, 'career/hub', 'the older tab does not start an old match');
+  same(mem[KEY], kept, 'the older tab wrote over the newer one');
+  play(a);
+  at(a, 'match', 'it plays on from the newer progress');
+  same(read(a).fixture.n, 2, 'two tabs');
+  // Both play the same match: the first to finish counts, once.
+  a.fire('storage', { key: KEY });
+  b.FS.Road.open();
+  play(b);
+  finish(a, 3, 0);
+  const done = read(a);
+  finish(b, 0, 3);
+  const v = read(b);
+  same([v.fixture.n, v.fixtures[1].result.score, v.team.gk.xp], [3, [3, 0], done.team.gk.xp], 'the same match twice');
+  b.press('rematch');
+  at(b, 'career/hub', 'after a result that came too late');
+  // A tab that is told catches up by itself.
+  b.FS.Road.open();
+  play(a);
+  const m = a.FS.App.match;
+  ok(!!m, 'one more');
+  if (where(a) !== 'match') play(a);
+  finish(a, 1, 0);
+  b.fire('storage', { key: KEY });
+  b.frames(3);
+  same(b.FS.CareerView.screen, 'hub', 'the other tab');
+  play(b);
+  same(b.FS.App.match.score.length, 2, 'and goes on');
+  section('two tabs');
+}
+
+// ---------------------------------------------------------------- 7. a chapter that runs itself
+{
+  const mem = {};
+  let w = device(mem);
+  const shown = [];
+  const install = (dev) => {
+    const ui = { open: (s, vm, x) => shown.push([(ui.screen = s), vm, x]), refresh() {}, step() {}, tap() {}, draw() {}, drawResult() {}, items: () => [] };
+    const added = dev.FS.CareerChapters.add({
+      id: 'own', v: 1, n: 2, name: 'OWN', city: 'Own Town', venue: 'par', after: 'rio', ui: () => ui, fresh: () => ({ v: 1, at: 0, sign: false }),
+      read: (s) => (s && s.v === 1 ? { v: 1, at: s.at, sign: !!s.sign } : null),
+      view: (s, x) => ({ at: s.at, you: x.origin.name, rival: x.rivalOrigin.name }),
+      plan(s, x, attempt) {
+        const rich = dev.FS.Career.origins()[0];
+        return {
+          v: 2, attempt, chapter: 'own', fixture: 'only', n: 1, kind: 'local', title: 'ONLY', replay: s.at > 0, venue: 'par', difficulty: 'easy', duration: 60, items: null, ending: 'pens', fight: null, start: null,
+          sides: [
+            { name: x.origin.name, short: x.origin.short, full: x.origin.crew, kit: x.origin.kit, captain: x.you.captain, gk: x.you.gk, out: x.you.out },
+            { name: 'Them', short: 'THM', full: 'Them', kit: rich.rival.kit, captain: dev.FS.Legends.clean(Array.from(dev.FS.Rivals).find((r) => r.n === 'Profe Siesta')), gk: x.you.gk === 'arana' ? 'dibu' : 'arana', out: dev.FS.STARS.filter((q) => q.pos !== 'gk' && !x.you.owned.includes(q.id)).slice(0, 2).map((q) => q.id) },
+          ],
+        };
+      },
+      dress: (m) => (m.dressed = true), report: (m) => ({ dressed: !!m.dressed }),
+      finish: (s, x, plan, r, f) => ({
+        state: { v: 1, at: s.at + 1, sign: false }, outcome: { attempt: plan.attempt, won: r.winner === 0, next: 'offer', dressed: f.dressed },
+        grants: [{ key: 'own:cup', kind: 'trophy', id: 'owncup', name: 'THE OWN CUP', icon: '🏆', text: 'Yours.' }, { key: 'own:power', kind: 'power', power: dev.FS.Ladder.BOSSES[0].legend.power }, { key: 'own:xp', kind: 'xp', who: 'captain', amount: 30 }],
+      }),
+      act: (s, x, q) => (q.a === 'sign' && !s.sign ? { state: { v: 1, at: s.at, sign: true }, grants: [{ key: 'own:sign', kind: 'recruit', star: q.id }], passed: [] } : null),
+      stars: (s) => ({ got: s.at, max: 1 }), cleared: (s) => s.at > 0,
+    });
+    ok(added, 'the chapter goes in');
+    return ui;
+  };
+  let ui = install(w);
+  const own = (q) => {
+    ui.on(q);
+    w.frames(2);
+  };
+  w.FS.Road.open();
+  act(w, { a: 'start', origin: 'madrid' });
+  act(w, { a: 'travel', id: 'own' });
+  at(w, 'career/hub', 'it is locked until Rio is won');
+  for (let i = 0; i < 5; i++) {
+    play(w);
+    finish(w, 2, 0);
+    onward(w);
+    const v = read(w);
+    if (v.stage === 'pack') act(w, { a: 'choose', id: v.pack.offer[0].id });
+    if (v.stage === 'captain') act(w, { a: 'captain', how: 'stay' });
+    w.FS.Road.open();
+  }
+  const row = () => w.FS.Career.live.view().chapters.find((q) => q.id === 'own');
+  same(row().state, 'open', 'Rio opens it');
+  act(w, { a: 'travel', id: 'own' });
+  at(w, 'own', 'on its map');
+  same([ui.screen, shown[shown.length - 1][1].rival], ['map', 'Barcelona'], 'its map and the same rival');
+  own({ a: 'open', e: 'only' });
+  same(ui.screen, 'event', 'its event');
+  own({ a: 'crew' });
+  at(w, 'career/lineup', 'the shared line-up');
+  act(w, { a: 'back' });
+  at(w, 'own', 'and back to the map');
+  own({ a: 'play', e: 'only' });
+  at(w, 'match', 'its match');
+  w.FS.App.match.score = [0, 1];
+  w.FS.App.togglePause();
+  w.press('quit');
+  at(w, 'own', 'quitting goes back to the map');
+  const xp = w.FS.Career.live.view().team.captain.xp;
+  own({ a: 'play', e: 'only' });
+  ok(w.FS.App.match.dressed, 'dressed');
+  finish(w, 2, 1, true);
+  const powers = w.FS.Legends.store.powers.length;
+  ok(powers === 1, 'the power is in the forge box, once: ' + powers);
+  onward(w);
+  at(w, 'own', 'its paper');
+  same(ui.screen, 'paper', 'its paper');
+  const o = shown[shown.length - 1][2].outcome;
+  ok(o.gains.length === 4 && o.dressed, 'the outcome, with what everybody earned');
+  own({ a: 'next' });
+  for (let i = 0; i < 20 && where(w) === 'career/train'; i++) act(w, { a: 'later' });
+  same(ui.screen, 'offer', 'where the chapter wanted to go');
+  const free = w.FS.STARS.find((s) => s.pos !== 'gk' && !JSON.stringify(w.mem[KEY]).includes('\\"' + s.id + '\\"')).id;
+  own({ a: 'sign', id: free });
+  own({ a: 'sign', id: free });
+  const v = w.FS.Career.live.view();
+  ok(v.team.bench.some((c) => c.id === free), 'signed ' + free);
+  ok(v.team.captain.xp >= xp + 30 + 30, 'XP for the match and the grant: ' + xp + ' → ' + v.team.captain.xp);
+  ok(v.badges.filter((b) => b.name === 'THE OWN CUP').length === 1, 'one trophy');
+  own({ a: 'back' });
+  at(w, 'career/hub', 'out to the career');
+  // The save goes on without the chapter, and has it again when it is back.
+  w = device(mem);
+  w.FS.Road.open();
+  at(w, 'career/hub', 'without the chapter');
+  act(w, { a: 'travel', id: 'rio' });
+  act(w, { a: 'go', to: 'lineup' });
+  act(w, { a: 'lineup', gk: read(w).team.gk.id, out: ids(read(w).team.out).reverse() });
+  w = device(mem);
+  ui = install(w);
+  w.FS.Road.open();
+  act(w, { a: 'travel', id: 'own' });
+  same(shown[shown.length - 1][1].at, 1, 'its progress was kept');
+  section('a chapter that runs itself');
+}
+
+console.log(bad ? bad + ' PROBLEMS' : 'road: all good');
 process.exit(bad ? 1 : 0);

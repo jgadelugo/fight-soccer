@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Road to Legend screens</title>
+<!-- One career screen with sample data, to look at. Open it in a browser:
+     careerpreview.html?case=hub:long   (cases are listed at the bottom; &taps=id,id  &keys=1  &t=3)
+     tools/careerpreview.js takes screenshots of all of them. -->
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block;margin:auto}</style>
+<canvas id="game" width="1280" height="720"></canvas>
+<script>window.module = {};</script>
+<script src="careerfixture.js"></script>
+<script>
+  window.fixture = module.exports;
+  delete window.module;
+  // The game's own scripts, in index.html's order, without the ones that run it.
+  const SKIP = ['road', 'roadchapter', 'touch', 'main'];
+  const FILES = 'core data audio game stars words legends powers rivals forge careerchapters chapters/rio careergrowth careersave career net venues render ending replay starfx magicview ui draft workshop ladder save offline tally careermatch careercards careerview careerprofile'.split(' ');
+  for (const f of FILES) if (!SKIP.includes(f)) document.write('<script src="../js/' + f + '.js"><\/script>');
+</script>
+<script>
+  const CASES = {
+    'origin': (fx) => ['origin', null, { origins: fx.origins() }],
+    'originsure': (fx) => ['origin', null, { origins: fx.origins(), replace: true }, ['origin:barcelona']],
+    'hub:new': (fx) => ['hub', fx.vm('new')],
+    'hub:pack': (fx) => ['hub', fx.vm('pack')],
+    'hub:twist': (fx) => ['hub', fx.vm('twist')],
+    'hub:derby': (fx) => ['hub', fx.vm('derby')],
+    'hub:captain': (fx) => ['hub', fx.vm('captain')],
+    'hub:cleared': (fx) => ['hub', fx.vm('cleared')],
+    'hub:long': (fx) => ['hub', fx.vm('long')],
+    'hub:notice': (fx) => ['hub', fx.vm('signed'), { notice: 'Another tab went further with this career, so this result was not kept. Nothing else is lost.' }],
+    'hub:map': (fx) => ['hub', fx.vm('long'), {}, ['map']],
+    'hub:replay': (fx) => ['hub', fx.vm('long'), {}, ['fx:rematch']],
+    'lineup': (fx) => ['lineup', fx.vm('signed')],
+    'lineup:long': (fx) => ['lineup', fx.vm('long')],
+    'lineup:swap': (fx) => ['lineup', fx.vm('long'), {}, ['bench:migue']],
+    'lineup:fresh': (fx) => ['lineup', fx.vm('signed'), { fresh: 'becks' }],
+    'pack': (fx) => ['pack', fx.vm('pack')],
+    'pack:reveal': (fx) => ['pack', fx.vm('pack'), {}, [], 1.55],
+    'pack:sure': (fx) => ['pack', fx.vm('pack'), {}, ['card:chipi']],
+    'news': (fx) => ['news', fx.vm('signed'), { signing: fx.signing() }],
+    'profile': (fx) => ['profile', fx.vm('long'), { profile: fx.profile('full') }],
+    'profile:empty': (fx) => ['profile', fx.vm('signed'), { profile: fx.profile('empty') }],
+    'profile:keeper': (fx) => ['profile', fx.vm('signed'), { profile: fx.profile('keeper') }],
+    'profile:stats': (fx) => ['profile', fx.vm('long'), { profile: fx.profile('full') }, ['flip']],
+    'profile:picks': (fx) => ['profile', fx.vm('long'), { profile: fx.profile('full') }, ['flip', 'tab:picks']],
+    'profile:marks': (fx) => ['profile', fx.vm('long'), { profile: fx.profile('full') }, ['flip', 'tab:marks']],
+    'profile:cups': (fx) => ['profile', fx.vm('long'), { profile: fx.profile('full') }, ['flip', 'tab:cups']],
+    'profile:none': (fx) => ['profile', fx.vm('signed'), { profile: fx.profile('empty') }, ['flip', 'tab:marks']],
+    'train:stat': (fx) => trainCase(fx, 'stat', []),
+    'train:keeper': (fx) => trainCase(fx, 'keeper', []),
+    'train:trait': (fx) => trainCase(fx, 'trait', ['opt:poacher']),
+    'train:evo': (fx) => trainCase(fx, 'evo', []),
+    'train:mastery': (fx) => trainCase(fx, 'mastery', []),
+    'train:six': (fx) => trainCase(fx, 'six', []),
+    'captain': (fx) => ['captain', fx.vm('captain'), { shelf: fx.shelf() }],
+    'captain:empty': (fx) => ['captain', fx.vm('captain'), { shelf: [] }],
+    'summary': (fx) => ['summary', fx.vm('cleared')],
+    'result:lost': (fx) => ['result', null, fx.outcome('lost')],
+    'result:won': (fx) => ['result', null, fx.outcome('won')],
+    'result:big': (fx) => ['result', null, fx.outcome('big')],
+    'result:replay': (fx) => ['result', null, fx.outcome('replay')],
+  };
+  function trainCase(fx, kind, taps) {
+    const card = kind === 'keeper' ? fx.vm('signed').team.gk : fx.vm('twist').team.out[0];
+    return ['train', fx.vm('twist'), { key: card.key, card, choice: fx.choice(kind) }, taps];
+  }
+  const FS = window.FS;
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const IDLE = { up: false, down: false, left: false, right: false, ok: false, back: false };
+  const wait = (sec) => {
+    for (let i = 0; i < sec * 60; i++) FS.CareerView.step(IDLE, 1 / 60);
+  };
+  function fit() {
+    const k = Math.min(innerWidth / 1280, innerHeight / 720);
+    canvas.style.width = 1280 * k + 'px';
+    canvas.style.height = 720 * k + 'px';
+  }
+  window.show = function (name, o) {
+    o = o || {};
+    fit();
+    const fx = window.fixture(FS);
+    const [screen, vm, extra, taps, t] = CASES[name](fx);
+    const V = FS.CareerView;
+    ctx.clearRect(0, 0, 1280, 720);
+    V.open('none'); // so that nothing is remembered from the last one
+    if (screen === 'result') {
+      // Roughly what the full-time screen has around the box.
+      ctx.drawImage(FS.Venues.get('rio'), 0, 0, 1280, 720);
+      ctx.fillStyle = 'rgba(8,6,16,0.78)';
+      ctx.fillRect(0, 0, 1280, 720);
+      FS.Render.txt(ctx, 'FULL TIME', 640, 70, 64, '#fff', { italic: true });
+      for (const [x, c] of [[250, '#12b5a6'], [700, '#7a3ff2']]) {
+        ctx.fillStyle = c;
+        ctx.fillRect(x, 180, 330, 150);
+      }
+      V.drawResult(ctx, o.t === undefined ? 3 : o.t, extra);
+      return name;
+    }
+    V.open(screen, vm, extra);
+    wait(screen === 'pack' ? 3 : 0.4);
+    for (const id of (taps || []).concat(o.taps || [])) {
+      const b = V.items().find((i) => i.id === id);
+      if (!b) throw new Error('no ' + id + ' among ' + V.items().map((i) => i.id));
+      V.tap(b.x + b.w / 2, b.y + b.h / 2);
+      wait(0.4);
+    }
+    if (t) {
+      V.open(screen, vm, extra);
+      wait(t);
+    } else wait(o.t === undefined ? 3 : o.t);
+    if (o.keys) V.step(Object.assign({}, IDLE, { right: true }), 1 / 60);
+    V.draw(ctx);
+    return name;
+  };
+  window.CASES = Object.keys(CASES);
+  const q = new URLSearchParams(location.search);
+  if (q.get('case')) show(q.get('case'), { t: q.has('t') ? +q.get('t') : undefined, keys: q.get('keys'), taps: q.get('taps') ? q.get('taps').split(',') : [] });
+</script>
