@@ -82,15 +82,16 @@ window.FS.CareerPowers = function (H) {
   // ---------------------------------------------------------------- after a match
   // r: from FS.CareerMatch.result. Put onto s, levels and rewards already in. Returns the news.
   Q.after = function (s, keys, r, at) {
-    Q.sync(s, at);
     const lines = Array.isArray(r.moves) ? r.moves : [];
-    if (!lines.length) return [];
+    if (!lines.length) return Q.sync(s, at), [];
     const tallies = {};
     for (const q of (r.report && r.report.players) || []) if (q.team === 0) tallies[q.key] = q;
     const got = CM.after(s.powers, crew(s, keys), lines, tallies, at);
     s.powers = got.P;
-    Q.sync(s, at); // a challenge just done opens its move
-    return got.news;
+    Q.sync(s, at); // the bench too
+    // His own power goes by the name he gave it, as on his card.
+    const { whole } = powerOf(s);
+    return got.news.map((n) => (n.id === 'c.basic' || n.id === 'c.full' ? Object.assign({}, n, { icon: whole.icon || n.icon, text: n.text.replace(M.get(n.id).name, whole.name + (n.id === 'c.full' ? ' MAX' : '')) }) : n));
   };
 
   // ---------------------------------------------------------------- the views

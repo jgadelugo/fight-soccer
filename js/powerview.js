@@ -200,7 +200,9 @@
   const ORDER = Object.keys(HEADS);
   function drawNews(ctx, t, news) {
     if (!news || !news.length) return;
-    const list = news.slice().sort((a, b) => ORDER.indexOf(a.k) - ORDER.indexOf(b.k));
+    // One card for each move: the biggest thing that happened to it.
+    const met = new Set();
+    const list = news.slice().sort((a, b) => ORDER.indexOf(a.k) - ORDER.indexOf(b.k)).filter((n) => !n.id || (!met.has(n.id) && met.add(n.id)));
     const calm = FS.PowerArt.silent();
     let y = 180;
     list.slice(0, 3).forEach((n, i) => {

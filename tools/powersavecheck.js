@@ -193,6 +193,21 @@ console.log('Trouble');
   ok(gone[POWERS] === '{"v":99,"later":true}', 'an album from a newer game is left alone');
 }
 
+console.log('Told at full time');
+{
+  const s = at(2);
+  for (const k of Object.keys(s.people)) s.people[k].xp = XP[2] - 1; // the next match makes it level 3
+  const mem = { [ROOKIE]: JSON.stringify(s) };
+  const p = page(mem);
+  const c = p.open();
+  const a = play(p, c, [[0, 'becks', 'becks.bend', { uses: 1, good: 1 }], [0, 'captain', 'c.basic', { uses: 1 }]]);
+  const news = a.got.powers.news;
+  ok(news.some((n) => n.k === 'earned' && n.id === 'becks.corner'), 'a level that opens a move says so');
+  ok(stored(mem).powers.got['becks.corner'].ch === a.plan.chapter, 'and the card remembers the city');
+  const own = c.view().team.captain.special.name;
+  ok(news.some((n) => n.id === 'c.basic' && n.text.includes(own)) && !news.some((n) => /OWN SPECIAL|FULL POWER/.test(n.text)), "the captain's special goes by its own name: " + own);
+}
+
 console.log('Captains');
 {
   const mem = { [ROOKIE]: JSON.stringify(at(7, { captainOpen: true })) };
