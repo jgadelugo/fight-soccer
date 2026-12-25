@@ -79,5 +79,73 @@ ok('and it is all remembered', L.store.forge && L.store.beaten[0] === 'x');
 mem['fightsoccer.legends'] = '{"list":[1,null,{"n":5}],"cur":9,"powers":[7,{"act":"zzz"}],"accs":["__proto__","crown"]}';
 L.load();
 ok('a damaged save loads', L.store.list.length === 1 && L.store.cur === 0 && L.store.powers.length === 1 && L.store.accs.join() === 'crown', L.store);
+// Two tabs on one shelf. The older one must not wipe what the newer one saved.
+const game = require('./headless');
+const shelf = {};
+const tab = () => game({ store: shelf, scripts: ['js/core.js', 'js/data.js', 'js/audio.js', 'js/game.js', 'js/stars.js', 'js/legends.js'] }).FS.Legends;
+const named = (T, n) => Object.assign(T.fresh(), { n });
+const stored = () => tab().store;
+const names = (s) => s.list.concat(s.spare || []).map((l) => l.n).join();
+const fill = (T, list) => {
+  T.store.list.push(...list.map((n) => named(T, n)));
+  T.save();
+};
+const clear = () => Object.keys(shelf).forEach((k) => delete shelf[k]);
+
+clear();
+fill(tab(), ['Ana', 'Bo']);
+let old = tab();
+let fresh = tab();
+fill(fresh, ['Cy']);
+fresh.keepPower({ act: 'wave', name: 'TIDE' });
+fresh.result({ won: true, diff: 'normal', boss: 'x' });
+old.result({ won: false, diff: 'normal' });
+ok('an old tab keeps a newer Legend', names(stored()) === 'Ana,Bo,Cy', names(stored()));
+ok('and powers, bosses, the forge and the best run', stored().powers.length === 1 && stored().beaten[0] === 'x' && stored().forge && stored().best === 1, stored());
+old.keepPower({ act: 'shot', name: 'BOOT' });
+old.save();
+ok('powers from both are kept', stored().powers.length === 2 && old.store.powers.length === 2, stored().powers);
+old.save();
+ok('saving again changes nothing', names(stored()) === 'Ana,Bo,Cy', names(stored()));
+
+clear();
+fill(tab(), ['Ana', 'Bo']);
+old = tab();
+fresh = tab();
+fresh.store.list.splice(0, 1);
+fresh.save();
+old.save();
+ok('a deletion made in the newer tab stays', names(stored()) === 'Bo', names(stored()));
+fill(old, ['Di']);
+ok('when the old tab then adds one', names(stored()) === 'Bo,Di' && names(old.store) === 'Bo,Di', [names(stored()), names(old.store)]);
+fill(fresh, ['Ed']);
+old.store.list.splice(old.store.list.findIndex((l) => l.n === 'Bo'), 1);
+old.save();
+ok('a deletion made in the old tab stays', names(stored()) === 'Di,Ed', names(stored()));
+
+clear();
+fill(tab(), ['Ana', 'Bo']);
+old = tab();
+fresh = tab();
+fresh.store.list.splice(0, 1);
+fresh.save();
+// The old tab is in the editor: a power typed there is saved first, and the places
+// on its shelf must not move under it.
+old.keepPower({ act: 'shot', name: 'BOOT' });
+old.save();
+old.store.list[1] = named(old, 'Bea');
+old.save();
+ok('an edit lands on the right Legend', names(stored()) === 'Bea', names(stored()));
+
+clear();
+fill(tab(), ['Ana', 'Bo', 'Cy', 'Di', 'Ed']);
+old = tab();
+fresh = tab();
+fill(fresh, ['Flo']);
+fill(old, ['Gus']);
+ok('one too many for the shelf is kept waiting', stored().list.length === old.MAX && names(stored()) === 'Ana,Bo,Cy,Di,Ed,Flo,Gus', names(stored()));
+old.store.list.splice(0, 1);
+old.save();
+ok('and moves in when there is room', names(stored()) === 'Bo,Cy,Di,Ed,Flo,Gus' && !stored().spare && old.store.list.length === 6, [names(stored()), stored().spare]);
 console.log(bad ? 'FAILED' : 'OK');
 process.exit(bad ? 1 : 0);

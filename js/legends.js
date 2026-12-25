@@ -262,13 +262,15 @@
   // Everything is on this device only.
   const KEY = 'fightsoccer.legends';
   L.MAX = 6; // Legends kept
+  const SPARES = 24; // more than that only wait: two tabs can fill the same last place
   L.MAX_POWERS = 40;
   L.NEED = 5; // wins in a row that open the power forge
   const count = (v) => (Number.isInteger(v) && v >= 0 ? v : 0);
   L.cleanStore = function (o) {
     o = o && typeof o === 'object' ? o : {};
-    const list = (Array.isArray(o.list) ? o.list : []).map(L.clean).filter(Boolean).slice(0, L.MAX);
-    return {
+    const all = [].concat(Array.isArray(o.list) ? o.list : [], Array.isArray(o.spare) ? o.spare : []).map(L.clean).filter(Boolean);
+    const list = all.slice(0, L.MAX);
+    const out = {
       list,
       cur: int(o.cur, 0, Math.max(0, list.length - 1), 0),
       streak: count(o.streak),
@@ -278,23 +280,100 @@
       accs: (Array.isArray(o.accs) ? o.accs : []).filter((s, i, a) => has(L.ACCS, s) && a.indexOf(s) === i),
       powers: (Array.isArray(o.powers) ? o.powers : []).filter((w) => w && typeof w === 'object').map(L.cleanPower).slice(0, L.MAX_POWERS),
     };
+    if (all.length > L.MAX) out.spare = all.slice(L.MAX, L.MAX + SPARES);
+    return out;
   };
-  L.load = function () {
-    let o = null;
+  // Another tab may have saved since this page read the shelf. base is what this page
+  // held when it last read or wrote, so what was changed here since then can be told
+  // from what was changed there.
+  let base = '';
+  function read() {
     try {
-      o = JSON.parse(localStorage.getItem(KEY));
+      const o = JSON.parse(localStorage.getItem(KEY));
+      return o && typeof o === 'object' ? L.cleanStore(o) : null;
     } catch (e) {
-      // nothing saved, broken, or private browsing
+      return null; // nothing saved, broken, or private browsing
     }
-    L.store = L.cleanStore(o);
+  }
+  // a without b, one for one: the same Legend may be on a shelf twice.
+  function minus(a, b) {
+    const rest = b.slice();
+    return a.filter((q) => {
+      const i = rest.indexOf(q);
+      if (i >= 0) rest.splice(i, 1);
+      return i < 0;
+    });
+  }
+  // The Legends have no ids, so one changed is one gone and one new. What was
+  // deleted on either side stays deleted, and nothing new is dropped.
+  function shelf(was, mine, theirs) {
+    const out = theirs.slice();
+    const extra = minus(mine, was);
+    for (const q of minus(was, mine)) {
+      const at = out.indexOf(q);
+      if (at < 0) continue;
+      const k = extra.indexOf(mine[was.indexOf(q)]); // edited: it keeps its place
+      if (k >= 0) out[at] = extra.splice(k, 1)[0];
+      else out.splice(at, 1);
+    }
+    return out.concat(minus(extra, minus(theirs, was)));
+  }
+  const everyone = (o) => o.list.concat(o.spare || []).map((l) => JSON.stringify(l));
+  const union = (a, b) => a.concat(b.filter((q) => !a.includes(q)));
+  const samePower = (a, b) => a.name === b.name && a.act === b.act && a.fx === b.fx && a.size === b.size && a.cost === b.cost;
+  const once = (powers) => powers.filter((w, i) => powers.findIndex((q) => samePower(q, w)) === i);
+  // What to write when the stored shelf has moved on. Returns it, and whether this
+  // page changed the shelf itself.
+  function merge(was, mine, theirs) {
+    const [w, m, t] = [was, mine, theirs].map(everyone);
+    const current = (o, all) => all[o.cur];
+    const changed = JSON.stringify(m) !== JSON.stringify(w) || mine.cur !== was.cur;
+    const all = JSON.stringify(t) === JSON.stringify(w) ? m : shelf(w, m, t);
+    const cur = Math.max(0, all.indexOf(changed ? current(mine, m) : current(theirs, t)));
+    const added = mine.powers.filter((p) => !was.powers.some((q) => samePower(p, q)));
+    return {
+      changed,
+      store: L.cleanStore({
+        list: all.map((q) => JSON.parse(q)),
+        cur,
+        streak: mine.streak !== was.streak ? mine.streak : theirs.streak,
+        best: Math.max(mine.best, theirs.best),
+        beaten: union(theirs.beaten, mine.beaten),
+        forge: mine.forge || theirs.forge,
+        accs: union(theirs.accs, mine.accs),
+        powers: once(added.concat(theirs.powers, mine.powers)),
+      }),
+    };
+  }
+  // Takes the merged shelf into memory, in place: screens hold on to L.store. The
+  // Legends only move when this page changed them itself: the creator remembers the
+  // place of the one it is editing, and may save a power half way.
+  function adopt(got) {
+    const s = L.store;
+    for (const k of ['streak', 'best', 'beaten', 'forge', 'accs', 'powers']) s[k] = got.store[k];
+    if (!got.changed) return;
+    s.list.splice(0, s.list.length, ...got.store.list);
+    s.cur = got.store.cur;
+    if (got.store.spare) s.spare = got.store.spare;
+    else delete s.spare;
+  }
+  L.load = function () {
+    L.store = read() || L.cleanStore({});
+    base = JSON.stringify(L.store);
   };
   L.save = function () {
+    const theirs = read();
+    let got = null;
+    if (theirs && JSON.stringify(theirs) !== base) got = merge(JSON.parse(base), L.cleanStore(L.store), theirs);
+    else if (L.store.spare) got = { changed: true, store: L.cleanStore(L.store) }; // room may have opened
     try {
-      localStorage.setItem(KEY, JSON.stringify(L.store));
-      return true;
+      localStorage.setItem(KEY, JSON.stringify(got ? got.store : L.store));
     } catch (e) {
       return false; // private browsing or full: he lasts until the page closes
     }
+    if (got) adopt(got);
+    base = JSON.stringify(L.store);
+    return true;
   };
   L.current = () => L.store.list[L.store.cur] || null;
   L.hasAcc = (k) => !L.ACCS[k].boss || L.store.accs.includes(k);
@@ -302,8 +381,7 @@
   // first; the same one twice is kept once.
   L.keepPower = function (w) {
     const c = L.cleanPower(w);
-    const same = (q) => q.name === c.name && q.act === c.act && q.fx === c.fx && q.size === c.size && q.cost === c.cost;
-    L.store.powers = [c].concat(L.store.powers.filter((q) => !same(q))).slice(0, L.MAX_POWERS);
+    L.store.powers = [c].concat(L.store.powers.filter((q) => !samePower(q, c))).slice(0, L.MAX_POWERS);
   };
 
   // After a match against the CPU. r: { won, drew, diff: a key of UI.DIFFS, boss: id or '' }
