@@ -206,7 +206,7 @@ function settle(w, o) {
       } else if (first('leave:')) press1(first('leave:'));
       else if (list.includes('yes')) press1('yes');
       else w.frames(15); // the wrapper is still shaking
-    } else if (at === 'career/news') press1('next');
+    } else if (at === 'career/news' || at === 'career/chemnews') press1('next');
     else if (at === 'career/lineup') press1(list.includes('keep') ? 'keep' : list.includes('done') ? 'done' : 'back');
     else if (at === 'career/captain') press1('stay');
     else if (at === 'career/summary') press1('back');

@@ -204,9 +204,20 @@
       });
       return out;
     }
+    // Pairs who became as close as it gets. The words are chemistry's own.
+    function friends(s) {
+      const C = FS.Chemistry;
+      if (!C) return [];
+      return past(s).miles.filter((e) => e.id.startsWith('bond-') && C.TIERS[e.v]).map((e) => {
+        const keys = e.id.slice(5).split('|').filter((k) => isWho(s, k));
+        if (keys.length < 2) return null;
+        const t = C.TIERS[e.v];
+        return moment(when(e, 1.5), e.id, t.icon, title(t.name), keys.map((k) => nameOf(s, k, e.n)).join(' and ') + '. No closer pair in any cage.', 'crew', { day: day(e.d), keys, q: 55 });
+      }).filter(Boolean);
+    }
     const inOrder = (all) => all.sort((a, b) => { for (let i = 0; i < 4; i++) { const d = (a.at[i] || 0) - (b.at[i] || 0); if (d) return d; } return 0; }).map((m) => (delete m.at, m));
     // Everything there is to tell, oldest first.
-    const momentsOf = (s) => past(s).matches.map((m) => matchMoment(s, m)).concat(comings(s), signings(s), travels(s));
+    const momentsOf = (s) => past(s).matches.map((m) => matchMoment(s, m)).concat(comings(s), signings(s), travels(s), friends(s));
     const timeline = (s) => inOrder(momentsOf(s).filter((m) => m.q >= 40 || m.old));
 
     // ---------------------------------------------------------------- the trophy room

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chemistry screens</title>
+<!-- One chemistry screen with sample data, to look at. Start tools/chemview-preview.js:
+     chempreview.html?case=bonds   (no case: a list of them; &t=0.5 seconds in, &keys=1)
+     Taps and keys work, and the action sent shows in the corner. -->
+<style>html,body{margin:0;background:#000;overflow:hidden;font:14px Arial;color:#fff}canvas{display:block;margin:auto}
+  #said{position:fixed;left:4px;bottom:2px;opacity:.6}a{color:#19e6ff;display:inline-block;width:240px;padding:4px}</style>
+<canvas id="game" width="1280" height="720"></canvas>
+<div id="said"></div>
+<script>window.module = {};</script>
+<script src="careerfixture.js"></script>
+<script>window.careerFixture = module.exports;</script>
+<script src="chemfixture.js"></script>
+<script>
+  window.chemFixture = module.exports;
+  delete window.module;
+  // The game's own scripts, in index.html's order.
+  const FILES = 'core data audio game stars words legends powers rivals forge careerchapters chapters/rio careergrowth collection careerscout careerrival careerorigins careerhistory chemistry careersave careerfeud careerchem careerstory career net venues render ending replay starfx magicview ui draft workshop ladder save offline tally careercards careeralbum careerview careerpack careerkeepsake careerprofile careerrivalry chemview'.split(' ');
+  for (const f of FILES) document.write('<script src="../js/' + f + '.js"><\/script>');
+</script>
+<script>
+  const FS = window.FS;
+  const fx = window.careerFixture(FS);
+  const cf = window.chemFixture(FS, fx);
+  const V = FS.CareerView;
+  const bonds = (vm, extra, taps) => ['bonds', vm, extra || {}, taps];
+  const lineup = (vm, extra, taps) => ['lineup', vm, extra || {}, taps];
+  const profile = (who, how, taps) => ['profile', cf.vm('long', how), { profile: fx.profile(who) }, taps];
+  const CASES = {
+    'bonds': () => bonds(cf.vm('signed', 'some')),
+    'bonds:long': () => bonds(cf.vm('long', 'some')),
+    'bonds:new': () => bonds(cf.vm('new', 'new')),
+    'bonds:max': () => bonds(cf.vm('long', 'max')),
+    'bonds:keeper': () => { const v = cf.vm('long', 'some'); return bonds(v, { who: 'loco' }); },
+    'bonds:lead': () => { const v = cf.vm('long', 'some'); const p = v.chem.pairs.find((q) => q.duo && !v.chem.duos.some((d) => d.key === q.key && d.id === q.duo) && q.who.every((c) => c.pos !== 'gk') && q.who.some((c) => c.key === 'captain')); return bonds(v, { key: p && p.key }); },
+    'bonds:crew': () => bonds(cf.vm('long', 'some'), {}, ['tab:crew']),
+    'bonds:crew:new': () => bonds(cf.vm('new', 'new'), {}, ['tab:crew']),
+    'bonds:rival': () => bonds(cf.vm('long', 'some'), {}, ['tab:rival']),
+    'bonds:rival:max': () => bonds(cf.vm('long', 'max'), {}, ['tab:rival']),
+    'bonds:rival:new': () => bonds(cf.vm('new', 'new'), {}, ['tab:rival']),
+    'news:tier': () => ['chemnews', cf.vm('long'), { news: cf.news() }],
+    'news:ride': () => ['chemnews', cf.vm('long'), { news: cf.news().slice(1) }],
+    'news:duo': () => ['chemnews', cf.vm('long'), { news: cf.news().slice(2) }],
+    'news:friends': () => ['chemnews', cf.vm('long'), { news: cf.news().slice(3) }],
+    'lineup': () => lineup(cf.vm('signed')),
+    'lineup:long': () => lineup(cf.vm('long', 'max')),
+    'lineup:new': () => lineup(cf.vm('new', 'new')),
+    'lineup:swap': () => lineup(cf.vm('long'), {}, ['bench:migue']),
+    'lineup:keeper': () => lineup(cf.vm('long'), {}, ['bench:dibu']),
+    'lineup:fresh': () => lineup(cf.vm('signed'), { fresh: 'becks' }),
+    'profile': () => profile('full', 'some'),
+    'profile:keeper': () => profile('keeper', 'max'),
+    'rivalry': () => ['rivalry', cf.vm('long', 'some'), { rivalry: fx.rivalry() }, ['tab:crew']],
+    'rivalry:max': () => ['rivalry', cf.vm('long', 'max'), { rivalry: fx.rivalry() }, ['tab:crew']],
+    'rivalry:new': () => ['rivalry', cf.vm('new', 'new'), { rivalry: fx.rivalry('empty') }, ['tab:crew']],
+    'result': () => ['result', null, fx.outcome('big'), [], 'full'],
+    'result:derby': () => ['result', null, fx.outcome('derby'), [], 'full'],
+    'result:quiet': () => ['result', null, fx.outcome('won'), [], 'quiet'],
+  };
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const IDLE = { up: false, down: false, left: false, right: false, ok: false, back: false };
+  function fit() {
+    const k = Math.min(innerWidth / 1280, innerHeight / 720);
+    canvas.style.width = 1280 * k + 'px';
+    canvas.style.height = 720 * k + 'px';
+  }
+  addEventListener('resize', fit);
+  V.on = (a) => (document.getElementById('said').textContent = JSON.stringify(a));
+  // The game's own full-time screen, with the career's box and this strip over it.
+  function result(o, done, t) {
+    const m = { teams: [{ def: FS.TEAMS[0], human: 0 }, { def: FS.TEAMS[1], human: null }], winner: 0, score: o.score, stats: [{}, {}], pens: null, period: 0 };
+    for (const s of m.stats) for (const k of ['shots', 'saves', 'steals', 'skills', 'fights', 'yellow', 'red']) s[k] = 3;
+    FS.UI.after = () => ({ buttons: [{ label: 'CONTINUE' }, { label: 'MAP' }], draw: () => (V.drawResult(ctx, t, o), FS.ChemView.drawResult(ctx, t, done)) });
+    ctx.drawImage(FS.Venues.get('rio'), 0, 0, 1280, 720);
+    FS.UI.result(ctx, { match: m, t });
+  }
+  window.show = function (name, o) {
+    o = o || {};
+    fit();
+    const [screen, vm, extra, taps, kind] = CASES[name]();
+    V.open('none');
+    const t = o.t === undefined ? 3 : o.t;
+    if (screen === 'result') return result(extra, cf.done(kind), t);
+    V.open(screen, vm, extra);
+    const step = (sec) => { for (let i = 0; i < sec * 60; i++) V.step(IDLE, 1 / 60); };
+    step(0.4);
+    for (const id of taps || []) {
+      const b = V.items().find((i) => i.id === id);
+      if (!b) throw new Error('no ' + id + ' among ' + V.items().map((i) => i.id));
+      V.tap(b.x + b.w / 2, b.y + b.h / 2);
+      step(0.4);
+    }
+    if (screen === 'chemnews') { V.open('none'); V.open(screen, vm, extra); }
+    step(t);
+    if (o.keys) V.step(Object.assign({}, IDLE, { right: true }), 1 / 60);
+    V.draw(ctx);
+    return name;
+  };
+  window.CASES = Object.keys(CASES);
+  // Once shown, it moves and answers to taps and keys.
+  function live() {
+    canvas.addEventListener('pointerdown', (e) => {
+      const r = canvas.getBoundingClientRect();
+      V.tap(((e.clientX - r.left) / r.width) * 1280, ((e.clientY - r.top) / r.height) * 720);
+    });
+    addEventListener('keydown', (e) => {
+      const k = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', Escape: 'back' }[e.key];
+      if (k) V.step(Object.assign({}, IDLE, { [k]: true }), 1 / 60);
+    });
+    let last = 0;
+    const frame = (now) => {
+      V.step(IDLE, Math.min(0.05, (now - last) / 1000 || 0));
+      last = now;
+      V.draw(ctx);
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+  const q = new URLSearchParams(location.search);
+  if (q.get('case')) {
+    show(q.get('case'), { t: q.has('t') ? +q.get('t') : undefined, keys: q.get('keys') });
+    if (!q.get('case').startsWith('result') && !q.has('t')) live();
+  } else {
+    canvas.remove();
+    document.body.style.overflow = 'auto';
+    document.body.innerHTML = window.CASES.map((c) => '<a href="?case=' + c + '">' + c + '</a>').join('');
+  }
+</script>
