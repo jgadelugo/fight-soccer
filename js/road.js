@@ -124,7 +124,7 @@
     const r = FS.CareerMatch.result(m);
     if (r && mine) {
       const o = own().finished(m, r);
-      if (o) out = { attempt: r.attempt, chem: o.chem };
+      if (o) out = { attempt: r.attempt, chem: o.chem, milestones: o.milestones };
     }
     else if (r) {
       const o = c.finish(r);
@@ -155,6 +155,11 @@
     else rest();
     return false;
   };
+  // What goes around the figures, whichever kind of chapter it was.
+  function beside(ctx, t, o) {
+    FS.ChemView.drawResult(ctx, t, o.chem);
+    V().drawMilestones(ctx, t, o.milestones);
+  }
   // The full-time screen of a career match, in the shape of FS.Ladder.after.
   Road.after = function (m) {
     if (!m || !m.career) return null;
@@ -164,13 +169,13 @@
       calm();
       go();
     };
-    if (mine) return { buttons: [{ label: 'CONTINUE', go: quiet(own().paper) }, { label: 'MAP', go: home }], draw: (ctx, t) => (own().drawResult(ctx, t), FS.ChemView.drawResult(ctx, t, out.chem)) };
+    if (mine) return { buttons: [{ label: 'CONTINUE', go: quiet(own().paper) }, { label: 'MAP', go: home }], draw: (ctx, t) => (own().drawResult(ctx, t), beside(ctx, t, out)) };
     const o = out;
     const on = { label: 'CONTINUE', go: quiet(() => grew(next)) };
     const side = !!o.scouting;
     const retry = side ? !o.scouting.met : !o.won && o.next === 'match' && c.view().fixture.id === o.fixture;
     const again = { label: 'TRY AGAIN', go: () => { FS.Audio.sfx('ok'); kick(side ? { scout: true } : o.replay ? { fx: o.fixture } : undefined); } };
-    return { buttons: retry ? [again, on] : [on, { label: 'CAREER', go: quiet(hub) }], draw: (ctx, t) => (V().drawResult(ctx, t, o), FS.ChemView.drawResult(ctx, t, o.chem)) };
+    return { buttons: retry ? [again, on] : [on, { label: 'CAREER', go: quiet(hub) }], draw: (ctx, t) => (V().drawResult(ctx, t, o), beside(ctx, t, o)) };
   };
   // Where the story goes once the match has been talked about.
   function next() {
@@ -223,7 +228,8 @@
   }
   const board = () => show('scouting', { missions: c.missions() });
   const rivalry = () => (c.rivalry ? show('rivalry', { rivalry: c.rivalry() }) : hub());
-  const GO = { origin: origins, captain, album, scouting: board, rivalry, train: (key) => train(key || c.view().training[0]) };
+  const passport = () => show('passport', { passport: c.passport() });
+  const GO = { origin: origins, captain, passport, album, scouting: board, rivalry, train: (key) => train(key || c.view().training[0]) };
 
   // After a match of a chapter that runs itself: what it did for the career. Its own
   // screens have told the story and shown the prizes. Skipped when nothing happened.
@@ -296,13 +302,16 @@
     powers,
   };
 
+  // A screen somebody comes back to, with what it shows, on the page it was left on.
+  const AGAIN = { passport: () => ({ passport: c.passport(), back: true }), rivalry: () => ({ rivalry: c.rivalry(), back: true }) };
+  const again = (name) => show(name, AGAIN[name] && AGAIN[name]());
   // BACK from the next screen comes to `from` again. at: whose profile that was.
   function aside(from, at) {
     const was = away;
     away = () => {
       if (from === 'report') return camp();
       if (at) profile(at, from);
-      else show(from);
+      else again(from);
       away = was;
     };
   }
