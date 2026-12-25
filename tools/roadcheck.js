@@ -655,8 +655,10 @@ for (const key of [KEY, OLD]) {
   const free = () => w.FS.STARS.map((q) => q.id).filter((id) => !crew().concat(theirs()).includes(id));
   let wins = 0;
   const got = [];
-  while (free().length && wins < 40) {
-    const id = free()[0];
+  // Always somebody the album does not have yet, until only the rival's own are left.
+  const wanted = () => free().filter((id) => !album().stars.find((q) => q.id === id).got);
+  while (wanted().length && wins < 40) {
+    const id = wanted()[0];
     w.FS.Road.open();
     act(w, { a: 'go', to: 'album' });
     act(w, { a: 'go', to: 'scouting' });
@@ -679,18 +681,22 @@ for (const key of [KEY, OLD]) {
     onward(w, true);
     w = reload(w);
     packs();
-    if (crew().includes(id)) got.push(id);
+    if (album().stars.find((q) => q.id === id).got) got.push(id);
+    else ok(false, id + ' was won over and is not in the album');
     twice();
-    if (view().team.full && free().length) act(w, { a: 'drop', id: view().team.bench[0].id });
+    if (view().team.full && wanted().length) act(w, { a: 'drop', id: view().team.bench[0].id });
   }
-  ok(album().got >= 15, 'the album after ' + wins + ' scouting wins: ' + album().got);
+  const left = album().stars.filter((q) => !q.got).map((q) => q.id);
+  ok(left.every((id) => theirs().includes(id)), 'no way to win ' + left + ' while the rival has ' + theirs());
+  ok(got.length === wins, 'every won scouting match brings its star: ' + got.length + ' of ' + wins);
 
   // A new career: the crew starts again, the album does not.
   const had = album();
   act(w, { a: 'go', to: 'origin' });
-  act(w, { a: 'start', origin: 'madrid', friend: 'rei' });
+  const friend = live().friends()[0].id;
+  act(w, { a: 'start', origin: 'madrid', friend });
   at(w, 'career/hub', 'with a friend');
-  ok(crew().includes('rei') && crew().length === 4, 'the friend came along: ' + crew());
+  ok(crew().includes(friend) && crew().length === 4, 'the friend came along: ' + crew());
   ok(had.stars.every((q) => !q.got || album().stars.find((k) => k.id === q.id).got), 'a new career took something out of the album');
   ok(album().got >= had.got, 'the album shrank');
   w = reload(w);
