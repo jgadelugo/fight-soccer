@@ -21,14 +21,14 @@ function planner(w) {
   const O = FS.Career.ORIGINS;
   const street = (name) => L.clean(Array.from(FS.Rivals).find((r) => r.n === name));
   const star = (id) => FS.STARS.find((s) => s.id === id);
-  // Somebody trained up to a level, taking whatever `which` points at.
+  // Somebody trained up to a level, a bit of everything, starting at `which`.
   function picks(who, level, which) {
     let p = G.fresh();
     p.xp = G.XP[level - 1];
     let c;
     for (let i = 0; (c = G.choice(p, who)); i++) {
       const open = c.options.filter((o) => !o.off);
-      p = G.pick(p, who, open[(which === undefined ? i : which) % open.length].id);
+      p = G.pick(p, who, open[(i + (which || 0)) % open.length].id); // spread about, as a person would
     }
     return p.picks;
   }
