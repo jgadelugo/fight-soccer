@@ -266,8 +266,7 @@ function look(name) {
   const list = V.items();
   for (const t of all) {
     if (t.size < MIN - 0.01 && !onlySigns(t.s)) small.push(name + ': ' + t.s + ' ' + t.size.toFixed(1));
-    // The ticket's header for an undated memory with a place is narrow: js/careerkeepsake.js's.
-    if (t.squeeze < 0.7 && !t.s.startsWith('Before the Passport  ·  ')) squeezed.push(name + ': ' + t.s + ' ' + t.squeeze.toFixed(2));
+    if (t.squeeze < 0.7) squeezed.push(name + ': ' + t.s + ' ' + t.squeeze.toFixed(2));
     if (t.left < -2 || t.right > 1282 || t.top < -2 || t.bottom > 722) outside.push(name + ': ' + t.s);
     for (const b of list) if (t.owner !== b.id && t.left < b.x + b.w - 3 && t.right > b.x + 3 && t.top < b.y + b.h - 3 && t.bottom > b.y + 3) onButton.push(name + ': "' + t.s + '" on ' + b.id);
     if (t.owner && !onlySigns(t.s)) {
@@ -291,7 +290,7 @@ function look(name) {
 }
 // Which buttons the arrows lead to, from wherever the ring starts.
 function reach(name) {
-  const items = V.items();
+  const items = V.items().filter((b) => !b.off);
   press('right'); // the first arrow only shows where you are
   const seen = new Set([on()]);
   const queue = [on()];
@@ -350,16 +349,20 @@ for (const name of Object.keys(careers)) {
         }
         if (page < count - 1) tap('more'), wait(0.3);
       }
-      // Once round, and back a page is the last one.
+      // Nothing before page one; back a page works from the second; MORE goes round.
       if (count > 1) {
         const first = () => V.items().map((b) => b.id).join();
         go(d, tab, 0);
         const one = first();
         tap('prev');
         wait(0.3);
-        const last = first();
+        if (!at('prev').off || first() !== one) broke.push(name + ' ' + tab + ': prev does something on page one');
+        go(d, tab, 1);
+        if (at('prev').off) broke.push(name + ' ' + tab + ': prev is dead on page two');
+        tap('prev');
+        wait(0.3);
+        if (first() !== one || on() !== 'more') broke.push(name + ' ' + tab + ': prev to page one, ring on ' + on());
         go(d, tab, count - 1);
-        if (first() !== last) broke.push(name + ' ' + tab + ': prev from the first page is not the last');
         tap('more');
         wait(0.3);
         if (first() !== one) broke.push(name + ' ' + tab + ': more from the last page is not the first');

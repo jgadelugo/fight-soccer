@@ -192,12 +192,12 @@
     const cells = [['GAMES', t.games], ['WINS', t.wins], ['LOSSES', t.losses], ['GOALS', t.goals], ['ASSISTS', t.assists], ['SAVES', t.saves], ['FIGHTS WON', t.fights], ['CLEAN SHEETS', t.clean], ['SPECIALS', t.specials], ['HAT-TRICKS', t.hats]];
     cells.forEach(([label, n], i) => {
       const x = 662 + (i % 5) * 117.5;
-      const y = 148 + Math.floor(i / 5) * 90;
-      box(ctx, x, y, 112, 82, 'rgba(255,255,255,0.45)', 'rgba(42,28,20,0.22)', 2, 10);
-      say(ctx, n, x + 56, y + 32, 40, INK, 104);
-      say(ctx, label, x + 56, y + 66, MIN, FADED, 108);
+      const y = 142 + Math.floor(i / 5) * 88;
+      box(ctx, x, y, 112, 80, 'rgba(255,255,255,0.45)', 'rgba(42,28,20,0.22)', 2, 10);
+      say(ctx, n, x + 56, y + 31, 40, INK, 104);
+      say(ctx, label, x + 56, y + 64, MIN, FADED, 108);
     });
-    heading(ctx, 'HIGHLIGHTS', 662, 338, 582);
+    heading(ctx, 'HIGHLIGHTS', 662, 336, 582);
     if (!P.highlights.length) {
       box(ctx, 662, 370, 582, 320, null, 'rgba(42,28,20,0.25)', 2, 12);
       emoji(ctx, '📸', 953, 470, 72);
@@ -268,7 +268,7 @@
       q.trophies.slice(0, 3).forEach((t, j) => {
         const y = b.y + 456 + j * 34;
         emoji(ctx, t.icon, b.x + 40, y, 28);
-        say(ctx, t.name, b.x + 66, y + 1, 22, INK, b.w - 90, { align: 'left' });
+        say(ctx, t.name.toUpperCase(), b.x + 66, y + 1, 22, INK, b.w - 90, { align: 'left' });
       });
     } else {
       const small = b.h < 280;
@@ -283,7 +283,7 @@
     }
     if (can) say(ctx, tall ? '▸ SEE THE MATCH' : '▸', tall ? mid : b.x + b.w - 20, tall ? b.y + b.h - 26 : b.y + 28, tall ? 24 : 30, hot ? STAMP_RED : STAMP_BLUE, tall ? b.w - 30 : 24);
   }
-  const cityMoment = (q) => moment({ id: 'stamp:' + q.id, icon: '🏆', title: q.name, text: wonLine(q), tone: 'city', day: q.won, place: q.place, match: q.match, also: q.trophies.slice(0, 3).map((t) => ({ icon: t.icon, text: t.name })), old: q.old });
+  const cityMoment = (q) => moment({ id: 'stamp:' + q.id, icon: '🏆', title: q.name, text: wonLine(q), tone: 'city', day: q.won, place: q.place, match: q.match, also: q.trophies.slice(0, 3).map((t) => ({ icon: t.icon, text: t.name.toUpperCase() })), old: q.old });
   function citiesItems() {
     const per = cityPer();
     const out = [];
@@ -497,27 +497,27 @@
 
   // ---------------------------------------------------------------- the crew
   const CREW = 12;
-  const recordBox = (i) => [28 + (i % 3) * 413, 134 + Math.floor(i / 3) * 75, 398, 67];
-  const personBox = (i) => [28 + (i % 6) * 207, 396 + Math.floor(i / 6) * 121, 197, 113];
+  const recordBox = (i) => [28 + (i % 3) * 413, 134 + Math.floor(i / 3) * 72, 398, 64];
+  const personBox = (i) => [28 + (i % 6) * 207, 392 + Math.floor(i / 6) * 127, 197, 119];
   function recordTile(ctx, r, b, hot) {
     slip(ctx, b, hot);
     emoji(ctx, r.icon, b.x + 32, b.y + b.h / 2, 34);
-    say(ctx, r.label, b.x + 60, b.y + 20, MIN, STAMP_RED, 184, { align: 'left' });
-    say(ctx, r.name.toUpperCase(), b.x + b.w - 12, b.y + 21, 26, INK, 138, { align: 'right' });
-    say(ctx, r.text + (r.here ? '' : '  ·  moved on'), b.x + 60, b.y + 49, MIN, FADED, b.w - 72, { align: 'left', font: SANS });
+    say(ctx, r.label, b.x + 60, b.y + 19, MIN, STAMP_RED, 184, { align: 'left' });
+    say(ctx, r.name.toUpperCase(), b.x + b.w - 12, b.y + 20, 26, INK, 138, { align: 'right' });
+    say(ctx, r.text + (r.here ? '' : '  ·  moved on'), b.x + 60, b.y + 46, MIN, FADED, b.w - 72, { align: 'left', font: SANS });
   }
   // A player who has left keeps their colours and their numbers, on an older card.
   function personTile(ctx, q, b, hot) {
     slip(ctx, b, hot, q.here ? '' : hot ? '#f0e2c2' : '#e2cfa8');
     if (!q.here) box(ctx, b.x + 6, b.y + 6, b.w - 12, b.h - 12, null, 'rgba(42,28,20,0.45)', 2, 8);
-    person(ctx, q.card, b.x + 38, b.y + 78, 0.74, kit(), 'idle', q.here ? S.t + q.card.num : 0);
+    person(ctx, q.card, b.x + 38, b.y + 80, 0.74, kit(), 'idle', q.here ? S.t + q.card.num : 0);
     const x = b.x + 70;
-    say(ctx, q.games, x + 58, b.y + 23, 32, INK, 112);
-    say(ctx, q.games === 1 ? 'match' : 'matches', x + 58, b.y + 47, MIN, FADED, 112, { font: SANS });
+    say(ctx, q.games, x + 58, b.y + 21, 32, INK, 112);
+    say(ctx, q.games === 1 ? 'match' : 'matches', x + 58, b.y + 44, MIN, FADED, 112, { font: SANS });
     if (q.captain) say(ctx, 'CAPTAIN', x + 58, b.y + 71, MIN, STAMP_BLUE, 112);
     else if (!q.here) mark(ctx, 'MOVED ON', x + 58, b.y + 72, 112, STAMP_RED, -0.05);
     else q.titles.slice(0, 4).forEach((t, i) => emoji(ctx, t.icon, x + 58 + (i - (Math.min(4, q.titles.length) - 1) / 2) * 28, b.y + 71, 22));
-    say(ctx, q.name, b.x + b.w / 2, b.y + 99, 24, INK, b.w - 14);
+    say(ctx, q.name, b.x + b.w / 2, b.y + 100, 24, INK, b.w - 14);
   }
   function crewItems() {
     const P = data();
@@ -538,9 +538,9 @@
     heading(ctx, 'CREW RECORDS', 28, 106, 1224);
     if (!P.records.length) wrap(ctx, 'No records yet. The first one is one good match away.', 640, 220, 30, INK, 900, 2);
     const gone = P.people.filter((q) => !q.here).length;
-    heading(ctx, 'EVERYONE WHO PLAYED FOR YOU', 28, 368, 1224);
-    say(ctx, many(P.people.length - gone, 'player') + ' now' + (gone ? '  ·  ' + gone + ' moved on' : ''), 1252, 368, 22, FADED, 500, { align: 'right', font: SANS });
-    say(ctx, 'Tap anybody to see their card.', 36, 674, 24, FADED, 600, { align: 'left', font: SANS });
+    heading(ctx, 'EVERYONE WHO PLAYED FOR YOU', 28, 366, 1224);
+    say(ctx, many(P.people.length - gone, 'player') + ' now' + (gone ? '  ·  ' + gone + ' moved on' : ''), 1252, 366, 22, FADED, 500, { align: 'right', font: SANS });
+    say(ctx, 'Tap anybody to see their card.', 36, 677, 24, FADED, 600, { align: 'left', font: SANS });
   }
 
   // ---------------------------------------------------------------- the screen
@@ -562,7 +562,8 @@
   function turn(d, id) {
     at.page = (at.page + d + pages()) % pages();
     at.focus = '';
-    moved(id, 'menu');
+    // Back on page one there is nothing further back: the ring goes to the way on.
+    moved(id === 'prev' && !at.page ? 'more' : id, 'menu');
   }
   // An index tab of the booklet. The open one is taller and joins the page.
   function tabTile(ctx, label, b, hot, on) {
@@ -587,8 +588,8 @@
       // On the story, back a page is newer and on a page is older.
       const story = at.tab === 'story';
       const dark = { size: 28, fill: LEATHER, fg: '#ffe9c4' };
-      own.push(item('prev', 774, 638, 180, 64, story ? '◀ NEWER' : '◀ PREV', () => turn(-1, 'prev'), dark));
-      own.push(item('more', 1020, 638, 232, 64, (story ? 'OLDER ' : 'MORE ') + (at.page + 1) + '/' + n + ' ▶', () => turn(1, 'more'), dark));
+      own.push(item('prev', 774, 646, 180, 62, story ? '◀ NEWER' : '◀ PREV', () => turn(-1, 'prev'), Object.assign({ off: !at.page }, dark)));
+      own.push(item('more', 1020, 646, 232, 62, (story ? 'OLDER ' : 'MORE ') + (at.page + 1) + '/' + n + ' ▶', () => turn(1, 'more'), dark));
     }
     // Where you were, after a ticket is put down or a card is closed.
     for (const b of own) if (b.id === at.focus) b.first = true;
