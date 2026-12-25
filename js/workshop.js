@@ -37,7 +37,7 @@
   const copy = (o) => JSON.parse(JSON.stringify(o));
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
-  const left = (l) => L.BUDGET - L.statPts(l.stats) - L.powerPts(l.power);
+  const left = (l) => L.left(l);
 
   // Spends the whole budget on ratings in the shares given, like L.build does.
   function spread(weights, power) {
@@ -57,11 +57,36 @@
     engine: { spd: 4, sho: 2, pas: 4, skl: 3, str: 2 },
     bruiser: { spd: 2, sho: 3, pas: 1, skl: 1, str: 5 },
   };
-  // One rating moved: never under 60, over 99, or past the points left.
+  // One rating moved: never under 60, over 99, or past the points left. A rookie has
+  // his own limits, and when they stop him this says which one did.
   function setStat(d, s, v) {
+    if (L.isRookie(d)) return setRookie(d, s, v);
     const most = Math.min(L.HIGH, d.stats[s] + Math.max(0, left(d)));
     d.stats[s] = FS.clamp(Math.round(v), L.LOW, Math.max(L.LOW, most));
+    return '';
   }
+  function setRookie(d, s, v) {
+    const C = FS.CareerRules;
+    const was = d.stats[s];
+    const taken = L.STATS.filter((k) => k !== s && d.stats[k] === C.HIGH).length >= C.TOPS;
+    const top = taken ? C.HIGH - 1 : C.HIGH;
+    const want = FS.clamp(Math.round(v), C.LOW, C.HIGH);
+    d.stats[s] = Math.max(C.LOW, Math.min(want, top, was + Math.max(0, left(d))));
+    if (Math.round(v) > C.HIGH && d.stats[s] === C.HIGH) return C.HIGH + ' is the most for a rookie.';
+    if (d.stats[s] >= want) return '';
+    return d.stats[s] === top ? 'Only one rating can be ' + C.HIGH + '.' : 'No points left. Take some from another rating.';
+  }
+  // Rookie ratings that lean the way the weights do.
+  function shape(weights) {
+    const mean = L.STATS.reduce((a, k) => a + weights[k], 0) / L.STATS.length;
+    const want = {};
+    for (const s of L.STATS) want[s] = 75 + (weights[s] - mean) * 3;
+    return FS.CareerRules.fit(want);
+  }
+  // The rating he is best at, the first of them if two are level.
+  const favourite = (stats) => L.STATS.reduce((a, k) => (stats[k] > stats[a] ? k : a));
+  // The Legend a new one starts as under the Rookie rules.
+  const starter = () => L.clean(Object.assign(L.fresh(), { stats: FS.CareerRules.PRESETS.striker.stats, rk: 1 }));
   function quiz(answers) {
     const weights = { spd: 1, sho: 1, pas: 1, skl: 1, str: 1 };
     let perk = 'speed';
@@ -73,7 +98,7 @@
     return { weights, perk };
   }
   // A whole Legend by luck: only things he is allowed to wear.
-  function surprise(pos) {
+  function surprise(pos, rookie) {
     const accs = Object.keys(L.ACCS).filter((k) => L.hasAcc(k));
     const name = pick(NAMES);
     const act = pick(Object.keys(L.ACTS));
@@ -85,7 +110,7 @@
     const d = L.clean({
       n: pick(PEOPLE), num: 1 + Math.floor(FS.rand(99)), pos: pos || pick(['fwd', 'fwd', 'def']), perk: pick(Object.keys(L.PERKS)), power,
       look: { skin: Math.floor(FS.rand(FS.SKIN.length)), hair: pick(L.HAIRS), hc, beard: face === 'beard' ? hc : '', stache: face === 'stache', acc: pick(accs), ac: pick(ACC_COLORS) },
-      stats: spread(weights, power),
+      stats: rookie ? shape(weights) : spread(weights, power), rk: rookie ? 1 : 0,
     });
     return { d, weights };
   }
@@ -107,13 +132,15 @@
     W.note = { news, won: r.won, diff: r.diff, boss: r.boss, streak: L.store.streak, forge: L.store.forge, seen: false };
     return W.note;
   };
-  W.logic = { spread, setStat, quiz, surprise, codeIn, left, NAMES, ICONS, QUIZ, BUILD_WEIGHTS };
+  W.logic = { spread, setStat, shape, favourite, starter, quiz, surprise, codeIn, left, NAMES, ICONS, QUIZ, BUILD_WEIGHTS };
 
   if (typeof document === 'undefined') return; // the checks stop here
   // ================================================================ the screens
   let App = null;
   const S = {
-    view: 'home', // home | make | offer | broken
+    view: 'home', // home | make | rookie | offer | broken
+    rules: '', // of the career he is being made for: 'rookie', or the old ones
+    from: 0, // the saved one a rookie version is being made of
     step: 0, // LOOK, RATINGS, POWER, DONE
     tab: 'lists', // the power step: lists | mine | forge
     page: 0, // of your own powers
@@ -288,11 +315,12 @@
   }
   // The creator for a new career captain. done gets the Legend, or null when the
   // player backs out. A full shelf is no trouble: then only the career has him.
-  // rules: 'rookie' or 'classic', the career's own (worker B).
+  // rules: 'rookie' or 'classic', the career's own.
   W.makeFor = function (done, rules) {
     App.state = 'legends';
     App.t = 0;
-    edit(-1, null, 0);
+    edit(-1, null, 0, rules === 'rookie');
+    S.rules = rules;
     S.guest = done;
   };
   // Called by App.toTitle: a try-out goes back where it came from.
@@ -306,11 +334,13 @@
     S.focus = 'try';
   };
 
-  function edit(idx, d, step) {
+  // rookie: what a new one is made as. A saved one stays what it is.
+  function edit(idx, d, step, rookie) {
     S.idx = idx;
-    S.d = copy(d || (idx >= 0 ? L.store.list[idx] : L.fresh()));
-    S.was = idx >= 0 ? JSON.stringify(S.d) : '';
-    S.weights = idx >= 0 ? null : BUILD_WEIGHTS.striker;
+    S.d = copy(d || (idx >= 0 ? L.store.list[idx] : rookie ? starter() : L.fresh()));
+    S.was = JSON.stringify(S.d);
+    S.weights = idx >= 0 || L.isRookie(S.d) ? null : BUILD_WEIGHTS.striker;
+    S.rules = '';
     S.forge = { text: '', wait: false, list: null, sel: 0, n: S.forge.n + 1 };
     S.say = { text: '', wait: false, n: S.say.n + 1 };
     S.tab = 'lists';
@@ -319,7 +349,7 @@
   function fresh(step) {
     if (L.store.list.length >= L.MAX) return toast('Your shelf is full. Delete one first.');
     sfx('ok');
-    edit(-1, null, step);
+    edit(-1, null, step, true);
   }
   const changed = () => S.idx < 0 || JSON.stringify(S.d) !== S.was;
 
@@ -333,7 +363,7 @@
       if (guest) guest(null);
     };
     if (S.idx >= 0 && !changed()) return out();
-    if (S.idx < 0 && S.step === 0 && JSON.stringify(S.d) === JSON.stringify(L.fresh())) return out();
+    if (S.idx < 0 && S.step === 0 && JSON.stringify(S.d) === S.was) return out();
     ask('LEAVE WITHOUT SAVING?', 'Your changes to ' + S.d.n + ' will be gone.', [
       ['KEEP GOING', '#ffe600', () => {}],
       ['LEAVE', '#7a1016', out],
@@ -390,6 +420,42 @@
     sfx('draft');
     toast('COPIED. Now change the copy.');
   }
+  // A rookie may not leave points unspent: say so, and offer to spend them.
+  function owing(then) {
+    const d = S.d;
+    const n = L.isRookie(d) ? left(d) : 0;
+    if (!n) return then();
+    ask(n + (n > 1 ? ' POINTS' : ' POINT') + ' NOT SPENT', 'A rookie uses all ' + FS.CareerRules.POINTS + '. Spend the rest for you?', [
+      ['SPEND THEM', '#ffe600', () => {
+        d.stats = FS.CareerRules.fit(d.stats);
+        toast('Done. Have a look, then tap again.');
+      }],
+      ['I WILL DO IT', '#2a2a3a', () => step(1)],
+    ]);
+  }
+
+  // A second design: the saved one as a rookie. The first is only read.
+  function rookieOf(i) {
+    sfx('ok');
+    S.from = i;
+    go('rookie');
+  }
+  function makeRookie() {
+    const s = L.store;
+    const l = s.list[S.from];
+    if (!l) return go('home');
+    if (s.list.length >= L.MAX) {
+      sfx('back');
+      return toast('Your shelf is full. Delete one first.');
+    }
+    s.list.splice(S.from + 1, 0, L.toRookie(l));
+    s.cur = S.from + 1;
+    const kept = L.save();
+    sfx('full');
+    go('home');
+    toast(kept ? 'ROOKIE ' + l.n.toUpperCase() + ' IS SAVED' : 'Saved until you close the page');
+  }
+
   // Off to the setup screen for a Legends draft against the CPU.
   function play() {
     const c = App.cfg;
@@ -403,7 +469,9 @@
 
   // Practice with him in your team, and random stars for everyone else.
   function tryOut(raw) {
-    const l = L.clean(raw);
+    // A captain for a Rookie career is tried as he will start. Anybody else plays
+    // as in any quick match.
+    const l = S.guest && S.rules === 'rookie' && FS.CareerRookie ? FS.CareerRookie.captain(raw) : L.full(raw);
     L.enter(l, null);
     const used = new Set();
     const squad = () => ['gk', 'def', 'fwd', 'fwd'].map((pos) => {
@@ -487,6 +555,7 @@
       d.power = w;
       if (done) done();
     };
+    if (L.isRookie(d)) return apply(); // costs a rookie nothing
     if (S.weights) {
       const before = L.statPts(d.stats);
       apply();
@@ -595,6 +664,7 @@
       ['try', 'TRY IT', () => tryOut(l), { fill: '#1f6b46' }],
     ];
     if (FS.Ladder) acts.push(['ladder', '🏆 LADDER', () => W.ladder(), { fill: '#6b2f8a' }]);
+    if (!L.isRookie(l)) acts.splice(3, 0, ['rookie', '🌱 ROOKIE', () => rookieOf(s.cur)]); // an old design
     const w = (940 - (acts.length - 1) * 12) / acts.length;
     acts.forEach((a, i) => out.push(item(a[0], 24 + i * (w + 12), 552, w, 60, a[1], a[2], a[3])));
     out.push(item('play', 976, 552, 280, 60, '▶  PLAY', play, { fill: '#2456c8', size: 34 }));
@@ -636,6 +706,10 @@
     R().txt(ctx, String(st.ovr), b.x + b.w - 24, b.y + 16, 26, '#111111', { stroke: false });
     person(ctx, l, b.x + b.w / 2, b.y + 105, 0.82, mine ? 'cheer' : 'idle', S.t);
     R().emoji(ctx, l.power.icon, b.x + 30, b.y + 66, 30);
+    if (L.isRookie(l)) {
+      box(ctx, b.x + 6, b.y + 85, 76, 22, '#1f6b46', '#6dfc9a', 2, 8);
+      R().txt(ctx, 'ROOKIE', b.x + 44, b.y + 96, 20, '#ffffff', { stroke: false });
+    }
     W.fit(ctx, l.n.toUpperCase(), b.x + b.w / 2, b.y + 121, 26, '#ffffff', b.w - 16);
     ctx.lineWidth = mine ? 5 : 2;
     ctx.strokeStyle = mine ? '#ffe600' : 'rgba(255,255,255,0.2)';
@@ -711,10 +785,11 @@
 
   // ---------------------------------------------------------------- the creator
   function lucky(fromHome) {
-    if (fromHome) edit(-1, null, 3);
-    const r = surprise(fromHome ? null : S.d.pos);
+    if (fromHome) edit(-1, null, 3, true);
+    const rookie = L.isRookie(S.d);
+    const r = surprise(fromHome ? null : S.d.pos, rookie);
     S.d = r.d;
-    S.weights = r.weights;
+    S.weights = rookie ? null : r.weights;
     S.step = 3;
     S.focus = 'lucky';
     sfx('draft');
@@ -809,15 +884,20 @@
     }
   }
 
+  // The ends of a rating, for the design in hand.
+  const ends = (d) => (L.isRookie(d) ? [FS.CareerRules.LOW, FS.CareerRules.HIGH] : [L.LOW, L.HIGH]);
   function ratingItems(out, d) {
+    const rookie = L.isRookie(d);
+    const [low, high] = ends(d);
     const hand = () => (S.weights = null);
     const bump = (s, v) => {
       const was = d.stats[s];
       hand();
-      setStat(d, s, was + v);
+      const why = setStat(d, s, was + v);
       if (d.stats[s] === was) {
         sfx('back');
-        if (v > 0 && was < L.HIGH) toast('No points left. Take some from another rating.');
+        if (rookie) toast(why || low + ' is the least for a rating.');
+        else if (v > 0 && was < L.HIGH) toast('No points left. Take some from another rating.');
       } else sfx('menu');
     };
     L.STATS.forEach((s, i) => {
@@ -826,27 +906,33 @@
       out.push(item(s, 624, y, 496, 50, '', (x) => {
         if (x === undefined) return;
         hand();
-        setStat(d, s, L.LOW + ((x - 636) / 472) * (L.HIGH - L.LOW));
+        const why = setStat(d, s, low + ((x - 636) / 472) * (high - low));
+        if (why) toast(why);
         sfx('menu');
       }, {
         adjust: (v) => bump(s, v),
         draw: (ctx, b) => {
           const v = d.stats[s];
           box(ctx, 636, b.y + 12, 472, 26, '#1d1d30', 'rgba(255,255,255,0.25)', 2, 8);
-          const w = ((v - L.LOW) / (L.HIGH - L.LOW)) * 472;
-          if (w > 0) box(ctx, 636, b.y + 12, w, 26, v >= 90 ? '#6dfc9a' : v >= 75 ? '#ffe600' : '#ff9d5c', null, 0, 8);
+          const w = ((v - low) / (high - low)) * 472;
+          if (w > 0) box(ctx, 636, b.y + 12, w, 26, v >= (rookie ? high : 90) ? '#6dfc9a' : v >= 75 ? '#ffe600' : '#ff9d5c', null, 0, 8);
           box(ctx, 636 + w - 6, b.y + 6, 12, 38, '#ffffff', '#111111', 2, 5);
         },
       }));
       out.push(item(s + '+', 1188, y, 68, 50, '+', () => bump(s, 1), { size: 36, adjust: (v) => bump(s, v) }));
     });
     const names = { striker: 'STRIKER', engine: 'ENGINE', bruiser: 'BRUISER' };
-    L.BUILDS.forEach((b, i) => out.push(item('build' + i, 404 + i * 214, 430, 206, 52, names[b] || b.toUpperCase(), () => {
+    if (rookie) {
+      Object.values(FS.CareerRules.PRESETS).forEach((p, i) => out.push(item('preset' + i, 404 + i * 143, 430, 137, 52, p.name, () => {
+        d.stats = copy(p.stats);
+        sfx('draft');
+      }, { sel: L.STATS.every((k) => d.stats[k] === p.stats[k]) })));
+    } else L.BUILDS.forEach((b, i) => out.push(item('build' + i, 404 + i * 214, 430, 206, 52, names[b] || b.toUpperCase(), () => {
       S.weights = BUILD_WEIGHTS[b];
       d.stats = L.build(b, d.power);
       sfx('draft');
     }, { sel: S.weights === BUILD_WEIGHTS[b] })));
-    out.push(item('help', 404 + 3 * 214, 430, 210, 52, '🤔 HELP ME', () => {
+    out.push(item('help', rookie ? 404 + 5 * 143 : 404 + 3 * 214, 430, rookie ? 137 : 210, 52, '🤔 HELP ME', () => {
       S.quiz = [];
       S.focus = 'q0';
       sfx('ok');
@@ -942,7 +1028,7 @@
     R().emoji(ctx, w.icon, b.x + 40, b.y + 44, 40);
     line(ctx, w.name, b.x + 76, b.y + 24, 20, w.color, b.w - 86, { align: 'left', italic: true });
     line(ctx, L.ACTS[w.act].name + ' · ' + L.FX[w.fx].name, b.x + 76, b.y + 47, 15, '#ffffff', b.w - 86, { align: 'left', font: SANS });
-    line(ctx, L.powerPts(w) + ' points' + (w.by ? ' · from ' + w.by : ''), b.x + 76, b.y + 68, 15, 'rgba(255,255,255,0.7)', b.w - 86, { align: 'left', font: SANS });
+    line(ctx, (L.isRookie(S.d) ? 'free for a rookie' : L.powerPts(w) + ' points') + (w.by ? ' · from ' + w.by : ''), b.x + 76, b.y + 68, 15, 'rgba(255,255,255,0.7)', b.w - 86, { align: 'left', font: SANS });
   }
   function mineBg(ctx) {
     const n = L.store.powers.length;
@@ -990,13 +1076,13 @@
     line(ctx, w.name, cx, b.y + 134, 30, w.color, b.w - 24, { italic: true });
     if (w.shout) line(ctx, '“' + w.shout + '”', cx, b.y + 168, 18, '#ffffff', b.w - 24, { font: SANS });
     para(ctx, L.describe(w), cx, b.y + 208, 19, '#ffffff', b.w - 32);
-    line(ctx, L.powerPts(w) + ' POINTS', cx, b.y + b.h - 26, 24, '#ffb703', b.w - 24);
+    line(ctx, L.isRookie(S.d) ? 'NO POINTS COST' : L.powerPts(w) + ' POINTS', cx, b.y + b.h - 26, 24, '#ffb703', b.w - 24);
   }
 
   function doneItems(out, d) {
-    out.push(item('save', 404, 476, 852, 86, S.guest ? '✓  ' + d.n.toUpperCase() + ' IS MY CAPTAIN' : '✓  SAVE ' + d.n.toUpperCase(), save, { fill: '#ffe600', fg: '#111111', size: 40, first: true }));
-    out.push(item('try', 404, 578, 420, 58, 'TRY IT IN PRACTICE', () => tryOut(d), { fill: '#1f6b46' }));
-    out.push(item('share', 836, 578, 420, 58, 'SHARE WITH A FRIEND', () => share(d), { share: true }));
+    out.push(item('save', 404, 476, 852, 86, S.guest ? '✓  ' + d.n.toUpperCase() + ' IS MY CAPTAIN' : '✓  SAVE ' + d.n.toUpperCase(), () => owing(save), { fill: '#ffe600', fg: '#111111', size: 40, first: true }));
+    out.push(item('try', 404, 578, 420, 58, 'TRY IT IN PRACTICE', () => owing(() => tryOut(d)), { fill: '#1f6b46' }));
+    out.push(item('share', 836, 578, 420, 58, 'SHARE WITH A FRIEND', () => owing(() => share(d)), { share: true }));
   }
 
   // The left side of the creator: him, alive, and what is left to spend.
@@ -1010,12 +1096,15 @@
     ctx.fillStyle = g;
     ctx.fillRect(26, 100, 356, small ? 290 : 420);
     line(ctx, d.n.toUpperCase(), 204, 128, 40, '#ffffff', 320, { italic: true });
-    line(ctx, POS[d.pos][0] + '  ·  No. ' + d.num + '  ·  OVERALL ' + L.star(L.clean(d)).ovr, 204, 160, 18, POS[d.pos][1], 320);
+    const rookie = L.isRookie(d);
+    // A rookie half way through his sums is shown as he is, not as the check would put him.
+    line(ctx, POS[d.pos][0] + '  ·  No. ' + d.num + '  ·  OVERALL ' + L.star(rookie ? d : L.clean(d)).ovr, 204, 160, 18, POS[d.pos][1], 320);
     const poses = ['idle', 'run', 'idle', 'cheer', 'kick'];
     const pose = poses[Math.floor(S.t / 1.8) % poses.length];
     person(ctx, d, 204, small ? 370 : 520, small ? 2.1 : 3.3, pose, S.t);
     const n = left(d);
     const pts = n + (n === 1 ? ' POINT LEFT' : ' POINTS LEFT');
+    if (rookie && S.step === 1) return ahead(ctx, d);
     if (!small) {
       line(ctx, w.icon + ' ' + w.name, 204, 560, 24, w.color, 320);
       box(ctx, 64, 582, 280, 40, n ? '#3a2410' : '#1b1b30', n ? '#ffb703' : 'rgba(255,255,255,0.2)', 2, 10);
@@ -1026,8 +1115,25 @@
     R().emoji(ctx, w.icon, 204, 418, 40);
     line(ctx, w.name, 204, 454, 27, w.color, 308, { italic: true });
     para(ctx, L.describe(w), 204, 484, 18, '#ffffff', 296);
+    if (rookie) {
+      line(ctx, 'IN A ROOKIE CAREER IT', 204, 578, 20, '#6dfc9a', 308);
+      line(ctx, 'STARTS SMALL AND GROWS', 204, 604, 20, '#6dfc9a', 308);
+      return;
+    }
     line(ctx, 'COSTS ' + L.powerPts(w) + ' POINTS', 204, 580, 21, '#ffb703', 300);
     line(ctx, pts, 204, 606, 17, n ? '#ffb703' : 'rgba(255,255,255,0.7)', 300);
+  }
+  // What is coming for a rookie: the next level, and the top one if he always
+  // trains what he is best at. The sums are the career's own.
+  function ahead(ctx, d) {
+    line(ctx, 'LEVEL 2 BRINGS: ' + FS.CareerRules.next(1).toUpperCase(), 204, 548, 22, '#6dfc9a', 320);
+    const G2 = FS.CareerGrowth;
+    if (!G2 || !G2.under) return;
+    const key = favourite(d.stats);
+    const top = G2.under('rookie').preview(d.stats, key);
+    line(ctx, 'ALWAYS TRAIN ' + STAT[key] + ',', 204, 576, 20, '#ffffff', 320);
+    line(ctx, 'AND AT LEVEL 10 HE HAS', 204, 600, 20, '#ffffff', 320);
+    line(ctx, STAT[key] + ' ' + top.stats[key] + '  ·  OVERALL ' + top.ovr, 204, 624, 22, '#ffe600', 320);
   }
 
   function makeBg(ctx) {
@@ -1044,7 +1150,8 @@
       const n = left(d);
       line(ctx, 'POINTS LEFT', 690, 112, 24, '#ffffff', 220);
       line(ctx, String(n), 836, 112, 44, n ? '#ffb703' : '#6dfc9a', 90, { italic: true });
-      line(ctx, 'Power uses ' + L.powerPts(d.power), 1256, 112, 17, 'rgba(255,255,255,0.65)', 300, { align: 'right', font: SANS });
+      if (L.isRookie(d)) line(ctx, FS.CareerRules.LOW + ' to ' + FS.CareerRules.HIGH + '  ·  only one ' + FS.CareerRules.HIGH, 1256, 112, 22, '#ffffff', 340, { align: 'right', font: SANS });
+      else line(ctx, 'Power uses ' + L.powerPts(d.power), 1256, 112, 17, 'rgba(255,255,255,0.65)', 300, { align: 'right', font: SANS });
       L.STATS.forEach((s, i) => {
         line(ctx, STAT[s], 404, 166 + i * 56, 24, '#ffffff', 132, { align: 'left' });
         line(ctx, String(d.stats[s]), 1152, 166 + i * 56, 34, '#ffffff', 60);
@@ -1060,11 +1167,13 @@
       R().emoji(ctx, w.icon, 478, 186, 84);
       line(ctx, w.name, 548, 134, 38, w.color, 680, { align: 'left', italic: true });
       para(ctx, L.describe(w), 548, 180, 22, '#ffffff', 660, 'left');
-      line(ctx, (w.shout ? 'He shouts “' + w.shout + '”  ·  ' : '') + L.powerPts(w) + ' points' + (w.by ? '  ·  invented by ' + w.by : ''), 548, 272, 17, '#ffb703', 680, { align: 'left', font: SANS });
+      const cost = L.isRookie(d) ? 'starts small in a Rookie career' : L.powerPts(w) + ' points';
+      line(ctx, (w.shout ? 'He shouts “' + w.shout + '”  ·  ' : '') + cost + (w.by ? '  ·  invented by ' + w.by : ''), 548, 272, L.isRookie(d) ? 20 : 17, '#ffb703', 680, { align: 'left', font: SANS });
       panel(ctx, 404, 312, 852, 148);
       ratings(ctx, d, 830, 350, 160);
       line(ctx, 'ALWAYS: ' + L.PERKS[d.perk].name + '  ·  ' + L.PERKS[d.perk].tip, 830, 432, 19, '#6dfc9a', 800, { font: SANS });
-      line(ctx, !S.guest ? 'Plays in Legends Draft, the boss ladder and practice.' : L.store.list.length < L.MAX ? 'He leads your career team, and goes on your shelf too.' : 'Your shelf is full, so he lives in your career team only.', 830, 672, 19, 'rgba(255,255,255,0.7)', 800, { font: SANS });
+      const where = L.isRookie(d) ? 'In quick matches and on the ladder, everybody gets the same points.' : 'Plays in Legends Draft, the boss ladder and practice.';
+      line(ctx, !S.guest ? where : L.store.list.length < L.MAX ? 'He leads your career team, and goes on your shelf too.' : 'Your shelf is full, so he lives in your career team only.', 830, 672, L.isRookie(d) ? 20 : 19, 'rgba(255,255,255,0.7)', 800, { font: SANS });
     }
   }
 
@@ -1092,6 +1201,36 @@
   }
 
   // ---------------------------------------------------------------- the others
+  function rookieItems() {
+    const full = L.store.list.length >= L.MAX;
+    return [
+      item('make', 340, 624, 360, 76, '✓ MAKE A ROOKIE', makeRookie, { fill: '#ffe600', fg: '#111111', size: 34, off: full, first: !full }),
+      item('no', 730, 624, 210, 76, '◀ BACK', () => {
+        sfx('back');
+        go('home');
+      }, { size: 30 }),
+    ];
+  }
+  // Before and after, side by side. Nothing is made yet.
+  function rookieBg(ctx) {
+    const l = L.store.list[S.from];
+    if (!l) return;
+    const r = L.toRookie(l);
+    line(ctx, l.n.toUpperCase() + ' AS A ROOKIE', 640, 50, 46, '#ffe600', 900, { italic: true });
+    panel(ctx, 140, 90, 1000, 516);
+    [[l, 'NOW', 280, 540], [r, 'AS A ROOKIE', 1000, 740]].forEach(([q, title, x, num]) => {
+      line(ctx, title, x, 132, 32, '#ffffff', 260, { italic: true });
+      line(ctx, 'OVERALL ' + L.star(q).ovr, x, 174, 26, '#ffb703', 260);
+      person(ctx, q, x, 400, 2.5, 'idle', S.t);
+      L.STATS.forEach((s, i) => line(ctx, String(q.stats[s]), num, 140 + i * 46, 36, '#ffffff', 60));
+    });
+    L.STATS.forEach((s, i) => line(ctx, STAT[s], 640, 140 + i * 46, 22, 'rgba(255,255,255,0.75)', 140));
+    line(ctx, 'A second Legend. The one you have stays exactly as he is.', 640, 440, 24, '#ffffff', 960, { font: SANS });
+    line(ctx, 'Same looks and power. He starts small and grows in a Rookie career.', 640, 482, 24, '#ffffff', 960, { font: SANS });
+    line(ctx, 'In quick matches and on the ladder, everybody gets the same points.', 640, 524, 22, 'rgba(255,255,255,0.8)', 960, { font: SANS });
+    if (L.store.list.length >= L.MAX) line(ctx, 'Your shelf is full. Delete a Legend first, then come back.', 640, 574, 24, '#ffb703', 960, { font: SANS });
+  }
+
   function offerItems() {
     if (S.view === 'broken') return [item('ok', 510, 500, 260, 70, 'OKAY', () => {
       sfx('ok');
@@ -1115,7 +1254,7 @@
     line(ctx, 'A LEGEND HAS ARRIVED!', 640, 50, 48, '#ffe600', 900, { italic: true });
     panel(ctx, 190, 90, 900, 520);
     line(ctx, l.n.toUpperCase(), 420, 134, 44, '#ffffff', 400, { italic: true });
-    line(ctx, POS[l.pos][0] + '  ·  No. ' + l.num + '  ·  OVERALL ' + L.star(l).ovr, 420, 172, 19, POS[l.pos][1], 400);
+    line(ctx, POS[l.pos][0] + '  ·  No. ' + l.num + '  ·  OVERALL ' + L.star(l).ovr + (L.isRookie(l) ? '  ·  ROOKIE' : ''), 420, 172, L.isRookie(l) ? 22 : 19, POS[l.pos][1], 440);
     person(ctx, l, 420, 570, 3.8, Math.floor(S.t / 1.5) % 2 ? 'cheer' : 'idle', S.t);
     R().emoji(ctx, w.icon, 840, 170, 80);
     line(ctx, w.name, 840, 250, 36, w.color, 440, { italic: true });
@@ -1136,9 +1275,10 @@
       if (S.quiz.length < QUIZ.length) return;
       const r = quiz(S.quiz);
       S.quiz = null;
-      S.weights = r.weights;
+      const rookie = L.isRookie(S.d);
+      S.weights = rookie ? null : r.weights;
       S.d.perk = r.perk;
-      S.d.stats = spread(r.weights, S.d.power);
+      S.d.stats = rookie ? shape(r.weights) : spread(r.weights, S.d.power);
       sfx('full');
       toast('Done! Fiddle with it if you like.');
     }, { size: 28, fill: '#3b3b60' }));
@@ -1163,6 +1303,7 @@
     if (S.modal) return modalItems();
     if (S.view === 'home') return homeItems();
     if (S.view === 'make') return S.quiz ? quizItems() : makeItems();
+    if (S.view === 'rookie') return rookieItems();
     return offerItems();
   }
 
@@ -1175,6 +1316,7 @@
     S.quiz = null;
     if (S.view === 'home') homeBg(ctx);
     else if (S.view === 'make') makeBg(ctx);
+    else if (S.view === 'rookie') rookieBg(ctx);
     else offerBg(ctx);
     let list = items();
     for (const b of list) paint(ctx, b);
@@ -1293,6 +1435,9 @@
       } else if (S.view === 'home') {
         sfx('back');
         App.toTitle();
+      } else if (S.view === 'rookie') {
+        sfx('back');
+        go('home');
       } else if (S.view === 'offer') answer(false);
       else if (S.view === 'broken') go('home');
       else if (S.step) {
