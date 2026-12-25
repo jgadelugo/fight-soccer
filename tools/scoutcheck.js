@@ -143,10 +143,12 @@ section(KINDS.length + ' packs, ' + THEMES.length + ' themes, three drawn with s
       ok(got.length <= Sc.PACKS[kind].n && new Set(got).size === got.length && got.every((id) => may.includes(id)), kind + ' offered ' + got + ' out of ' + may);
       ok(!!got.length === !!may.length, kind + ' is empty with somebody to give');
       const themed = theme && Sc.THEMES[theme].of ? may.filter((id) => Sc.THEMES[theme].of.includes(id)) : may;
-      const pool = themed.length ? themed : may;
+      ok(got.length === Math.min(Sc.PACKS[kind].n, may.length), kind + ' has ' + got.length + ' cards out of ' + may.length);
       const least = kind === 'boss' ? 3 : kind === 'champion' ? 4 : 0;
       if (least && may.some((id) => TIER[id] >= least)) ok(got.some((id) => TIER[id] >= least), kind + ' broke its promise: ' + got);
-      ok(got.filter((id) => !pool.includes(id)).length <= (least ? 1 : 0), kind + ' left its theme: ' + got);
+      // The theme first: somebody from outside it only when it cannot fill the pack.
+      const outside = got.filter((id) => !themed.includes(id)).length;
+      ok(outside <= Math.max(0, got.length - themed.length) + (least ? 1 : 0), kind + ' left its theme: ' + got);
     }
   }
   same(JSON.stringify(c), keep, 'ctx was changed');

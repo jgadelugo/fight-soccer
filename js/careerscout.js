@@ -78,14 +78,20 @@
     let pool = kind === 'training' ? ids(ctx.crew).slice() : kind === 'poach' ? ids(ctx.beaten).filter((id) => free.includes(id)) : free.slice();
     pool = pool.filter((id, i) => pool.indexOf(id) === i);
     if (ctx.from) pool = pool.filter((id) => ctx.from.includes(id));
-    // A theme that has run dry falls back to everybody: a pack is never empty.
-    if (has(Sc.THEMES, ctx.theme) && inTheme(Sc.THEMES[ctx.theme], pool).length) pool = inTheme(Sc.THEMES[ctx.theme], pool);
+    // The theme comes first. When it cannot fill the pack, anybody else makes it up:
+    // there is always a choice, and a pack is never empty.
+    let rest = [];
+    if (has(Sc.THEMES, ctx.theme)) {
+      const themed = inTheme(Sc.THEMES[ctx.theme], pool);
+      rest = pool.filter((id) => !themed.includes(id));
+      pool = themed;
+    }
     // Training is for your own people, however rare. A rivalry pack leans to stars.
     const weight = kind === 'training' ? () => 1 : (id) => WEIGHT[rarity(id)] * (kind === 'rivalry' && rank(id) >= 2 ? 2.5 : 1);
     const n = Sc.PACKS[kind].n;
     const out = [];
     const least = kind === 'boss' ? 3 : kind === 'champion' ? 4 : 0;
-    // The promised card first, out of the whole theme if the drawn pool has none.
+    // The promised card first, out of everybody if the theme has none.
     let sure = least ? pool.filter((id) => rank(id) >= least) : [];
     if (least && !sure.length) sure = free.filter((id) => rank(id) >= least && (!ctx.from || ctx.from.includes(id)));
     if (sure.length) {
@@ -93,6 +99,8 @@
       pool = pool.filter((id) => id !== out[0]);
     }
     while (out.length < n && pool.length) out.push(take(pool, weight, random));
+    rest = rest.filter((id) => !out.includes(id));
+    while (out.length < n && rest.length) out.push(take(rest, weight, random));
     // Mixed up, so that the promised one is not always the first card.
     const mixed = [];
     while (out.length) mixed.push(take(out, () => 1, random));
