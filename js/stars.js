@@ -399,6 +399,7 @@
         }
       }
       if (p.sig.k === 'zilla' && p.eff.star > 0) this.stepZilla(p, dt);
+      if (p.sig.mv === 'caroloca.rewind') FS.Moves.trail(this, p, dt);
       if (p.sig.k === 'legend' && p.powRun && p.eff.star > 0) FS.Powers.run(this, p); // only a DASH or a GROW
       if (p.shoveT > 0) FS.Powers.shove(p, dt);
       if (p.fooled > 0) p.fooled -= dt;
@@ -688,7 +689,7 @@
       p.cdSig = this.time + p.sig.wait;
       p.eff.star = p.sig.time;
       if (p.sig.k === 'mind') for (const o of this.players) if (o.team !== p.team && o.role !== 'gk') o.fooled = 0.9 * (p.sig.long || 1);
-      this.say(p.sig.name, p.x, p.y, 130, '#7fe9ff', 32);
+      if (p.sig.k !== 'move') this.say(p.sig.name, p.x, p.y, 130, '#7fe9ff', 32); // a switched move has its own word
       this.puff('star', p.x, p.y, 70, 6, '#7fe9ff');
       FS.Audio.sfx('star');
       if (p.sig.k === 'move') FS.Moves.keeperArm(this, p);
@@ -1039,8 +1040,10 @@
     // The CPU spends its meter when the moment suits the move.
     aiSignature(p, dt) {
       // A switched move wants its exact moment, so he looks for it more often.
-      if (this.meter[p.team] < 1 || Math.random() > (p.sig.k === 'move' ? 9 : 2.5) * dt || !this.canSignature(p)) return false;
+      if (this.meter[p.team] < 1 || Math.random() > (p.sig.k === 'move' ? 20 : 2.5) * dt || !this.canSignature(p)) return false;
       if (p.sig.k === 'move') return FS.Moves.ai(this, p);
+      // Somebody's chosen move comes first: the rest mostly leave him the meter.
+      if (this.players.some((q) => q.team === p.team && q.sig && q.sig.mv && q.state !== 'bin') && Math.random() > 0.1) return false;
       if (p.sig.k === 'legend') return FS.Powers.ai(this, p) && this.signature(p, 0, 0);
       const g = this.goal(1 - p.team);
       const dG = hyp(g.x - p.x, g.cy - p.y);

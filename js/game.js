@@ -962,6 +962,7 @@
         ty = this.aimY(p, aim);
       }
       ty += rand(-1, 1) * err * (p.perk.aim || 1) * (sweet || (strike && p.perk.volley) ? 0.4 : 1);
+      if (this.mvs) ty += FS.Moves.aimErr(this, p);
       // Overcharged: over the bar from range, or past the post on the side aimed at.
       const high = over > 0 && Math.abs(g.x - p.x) > 200 && Math.random() < 0.5;
       if (over > 0 && !high) {
@@ -1185,6 +1186,13 @@
       if (!o || o.team === p.team || o.role === 'gk' || o.z > 22) return;
       if (hyp(o.x - p.x, o.y - p.y) > 30 * (o.perk.glue ? 0.85 : 1)) return;
       p.hit = true;
+      if (o.mvPose === 'dime') {
+        // He stopped dead: the tackler sails past.
+        p.dizzy = 0.9;
+        this.mvNote(o, 'good');
+        this.ole(o);
+        return;
+      }
       if (o.perk.tough && o.eff.star <= 0 && !o.trick && Math.random() < o.perk.tough) {
         this.say('NOPE!', o.x, o.y, 100, '#ffffff', 28); // rides the tackle
         return;
@@ -1523,7 +1531,9 @@
         for (const o of this.players) if (o.team !== p.team && o.state !== 'bin') open = Math.min(open, hyp(o.x - m.x, o.y - m.y));
         if (open < 60) continue;
         const d = hyp(m.x - p.x, m.y - p.y);
-        const s = Math.min(open, 220) * 0.8 + (m.x - p.x) * dir * 0.5 - (d > 600 ? 200 : 0);
+        let s = Math.min(open, 220) * 0.8 + (m.x - p.x) * dir * 0.5 - (d > 600 ? 200 : 0);
+        // With the meter full, the one whose switched move needs the ball wants it.
+        if (m.sig && m.sig.mv && m.sig.when === 'ball' && this.meter[p.team] >= 1) s += 160;
         if (s > bs) {
           bs = s;
           best = m;
@@ -1764,6 +1774,7 @@
             const pen = this.pens && !this.stars ? Match.PEN : null; // the stars are good enough already
             const read = Math.random() < kd.read + (pen ? pen.read : 0) + (p.perk.read || 0) + (lob ? 0.35 - (b.lastKicker.perk.chip || 0) : 0); // sometimes he guesses right
             p.ai.react = rand(kd.react[0], kd.react[1]) * (read ? 0.15 : 1) * (this.pens ? 1 : p.perk.react || 1) * (pen ? pen.react : 1);
+            if (this.mvs) p.ai.react += FS.Moves.fog(this, p);
             p.ai.caught = !read && Math.abs(p.x - g.x) > 44;
             p.ai.seen = 0;
             p.ai.fake = this.trip ? this.fakeFor(p) : 0; // three balls coming: which one is it?
@@ -2222,7 +2233,7 @@
         const dy = b.y - p.y;
         const mine = !gk && this.passFor(p); // the pass is meant for him: he stretches for it
         const d = hyp(dx, mine ? dy : dy * 1.3);
-        const reach = (gk ? (dive ? 36 : 26) : mine ? PASS.reach : 22) * (p.eff.giant > 0 ? 1.4 : 1) * (gk && p.eff.star > 0 ? (p.sig.mv ? p.sig.grip : 1.7) : 1) + (b.beach > 0 && !gk && !b.shot ? BEACH.reach : 0);
+        const reach = (gk ? (dive ? 36 : 26) : mine ? PASS.reach : 22) * (p.eff.giant > 0 ? 1.4 : 1) * (gk && p.eff.star > 0 ? (p.sig.mv ? p.mvGrip || p.sig.grip : 1.7) : 1) + (b.beach > 0 && !gk && !b.shot ? BEACH.reach : 0);
         const zr = b.z - p.z;
         const top = gk ? (p.eff.star > 0 && p.sig.top ? p.sig.top : dive ? 62 : 98) : 80;
         if (d > reach || zr < -12 || zr > top) continue;
