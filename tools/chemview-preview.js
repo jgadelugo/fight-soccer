@@ -11,7 +11,8 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 http
   .createServer((req, res) => {
     const file = path.join(root, path.normalize(decodeURIComponent(req.url.split('?')[0])));
-    if (!file.startsWith(root + path.sep)) return res.writeHead(404).end();
+    // No sw.js: a kept copy of the game would hide what was just edited.
+    if (!file.startsWith(root + path.sep) || path.basename(file) === 'sw.js') return res.writeHead(404).end();
     fs.readFile(file, (err, data) => {
       if (err) return res.writeHead(404).end();
       res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
