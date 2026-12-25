@@ -269,6 +269,8 @@
         train(g, own, l, q.id);
       }
     }
+    // A card has no place of its own for a mastery, so it is listed with the traits.
+    if (g.mastery) g.traits.push(g.mastery);
     return g;
   };
 
