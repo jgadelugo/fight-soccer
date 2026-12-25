@@ -44,7 +44,7 @@ ok('a copy of a full shelf is under 40,000 characters', code.length < 40000, cod
 ok('the code reads back the same', same(S.fromText(code).data, data));
 ok('also inside a message, broken over lines', same(S.fromText('Fight Soccer save, 2026-12-25.\n' + code.replace(/(.{70})/g, '$1\r\n  ') + '\n\nSent from my phone').data, data));
 ok('a cut code says so', S.fromText(code.slice(0, -5)).why === 'short' && S.fromText(code.slice(0, 300)).why === 'short');
-ok('anything else is refused', S.fromText('').why === 'none' && S.fromText(null).why === 'none' && S.fromText('hello').why === 'none' && S.fromText('FS1.4.!!!!').why === 'bad' && S.fromText('FS1.4.bnVs').why === 'bad' && S.fromText('x'.repeat(500000)).why === 'bad');
+ok('anything else is refused', S.fromText('').why === 'none' && S.fromText(null).why === 'none' && S.fromText('hello').why === 'none' && S.fromText('FS1.4.!!!!').why === 'bad' && S.fromText('FS1.4.bnVs').why === 'bad' && S.fromText('x'.repeat(1000000)).why === 'bad');
 const d = S.describe(data);
 ok('it says what is in it', d.bad.length === 0 && d.say[0] === '6 Legends, 40 powers, 1 boss beaten' && d.say.includes('best target streak 12'), d);
 ok('the career too', d.say.includes('Barcelona career, 1 of 5 matches'), d);

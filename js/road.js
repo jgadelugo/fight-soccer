@@ -181,7 +181,7 @@
     const r = FS.CareerMatch.result(m);
     if (r && mine) {
       const o = own().finished(m, r);
-      if (o) out = { attempt: r.attempt, chem: o.chem, milestones: o.milestones };
+      if (o) out = { attempt: r.attempt, chem: o.chem, milestones: o.milestones, powers: o.powers };
     }
     else if (r) {
       const o = c.finish(r);
@@ -216,6 +216,7 @@
   function beside(ctx, t, o) {
     FS.ChemView.drawResult(ctx, t, o.chem);
     V().drawMilestones(ctx, t, o.milestones);
+    if (o.powers) FS.PowerView.drawNews(ctx, t, o.powers.news);
   }
   // The full-time screen of a career match, in the shape of FS.Ladder.after.
   Road.after = function (m) {

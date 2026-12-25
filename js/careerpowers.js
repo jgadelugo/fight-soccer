@@ -88,7 +88,9 @@ window.FS.CareerPowers = function (H) {
   Q.card = function (s, key, ctx) {
     const id = Q.moveOf(s, key, ctx);
     const q = M.get(id);
-    return q && { id, name: q.name, icon: q.icon, slot: q.slot, tip: q.tip };
+    // ready: he has earned another one and never used it in a match.
+    const ready = CM.open(s.powers, key, levelOf(s, key), ctx).some((o) => o !== id && M.get(o).slot > 1 && !(s.powers.use[o] && s.powers.use[o].uses));
+    return q && { id, name: q.name, icon: q.icon, slot: q.slot, tip: q.tip, ready };
   };
   Q.view = function (s, key, ctx, album) {
     if (key !== 'captain' && !star(key)) return null;
