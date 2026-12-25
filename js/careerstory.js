@@ -174,7 +174,7 @@
         if (q.r) out.push(moment(when(q.r, 2), 'back:' + k, '🔁', title(n) + ' IS BACK', 'Went away. Came back. Nobody asked.', 'crew', Object.assign({ day: day(q.r.d), place: placeOf(q.r.ch) }, o)));
         if (q.j) out.push(moment(when(q.j, 2), 'in:' + k, '✍️', title(n) + ' SIGNS', how.text + '.', 'crew', Object.assign({ day: day(q.j.d), place: placeOf(q.j.ch) }, o)));
         else if (how.k !== 'start' && s.people[k].how.ch) out.push(moment([0, order(s.people[k].how.ch), fixtureAt(s.people[k].how.ch, s.people[k].how.fx), 1e6], 'in:' + k, '✍️', title(n) + ' SIGNS', how.text + '.', 'crew', Object.assign({ place: how.place, old: true }, o)));
-        if (q.l) out.push(moment(when(q.l, 3), 'out:' + k, '👋', title(n) + ' LEAVES', 'After ' + many(count(q.l.g), 'match', 'matches') + ' for you.', 'crew', Object.assign({ day: day(q.l.d), place: placeOf(q.l.ch) }, o)));
+        if (q.l) out.push(moment(when(q.l, 3), 'out:' + k, '👋', title(n) + ' LEAVES', (count(q.l.g) ? 'After ' + many(q.l.g, 'match', 'matches') + ' for you.' : 'Never got to play. Kept the shirt.'), 'crew', Object.assign({ day: day(q.l.d), place: placeOf(q.l.ch) }, o)));
       }
       return out;
     }
@@ -359,7 +359,7 @@
       const held = records(s).filter((r) => r.key === key);
       return {
         here: here(s, key), joined: { text: how.text, day: q.j ? day(q.j.d) : '', place: q.j ? placeOf(q.j.ch) : how.place, back: q.r ? day(q.r.d) || 'YES' : '' },
-        left: here(s, key) ? null : { text: q.l ? 'Left after ' + many(count(q.l.g), 'match', 'matches') : 'No longer in the crew', day: q.l ? day(q.l.d) : '' },
+        left: here(s, key) ? null : { text: q.l ? (count(q.l.g) ? 'Left after ' + many(q.l.g, 'match', 'matches') : 'Left before playing a match') : 'No longer in the crew', day: q.l ? day(q.l.d) : '' },
         titles: held.map((r) => ({ icon: r.icon, label: r.label, text: r.text })),
         derby: count(q.rn) ? { games: q.rn, wins: count(q.rw), goals: count(q.rg) } : null, winners: count(q.win), bosses: count(q.boss),
         moments: all.map((m) => Object.assign(m, m.match && !m.match.old ? { role: role(m.match) } : { role: '' })).reverse(), bonds: bonds(s, key, facts),
