@@ -17,6 +17,7 @@ The owner wants to explore player levels and ranks, mystery packs, recruiting st
 | 1.4 | A rival with a memory: record, heat, moments, banter, levels and signings of their own, and three kinds of challenge. Fourteen homes in seven rivalries, or a home and rival of your own |
 | 2.0 | [Buenos Aires](buenos-aires.md): eight events, stars to earn, a talent scout, a cup and Big Moo |
 | 2.1 | One career across both chapters. Every match says what it did for your crew, your rivalry and your prizes. Packs and training from the chapter's own map. Finished chapters show the stars still to get and can be played again. The Legends screen opens on your career |
+| 2.2 | [Team chemistry](chemistry.md): a bond for every pair that plays together, four tiers, four signature duos and one for show, for your rival as well |
 
 Where the build differs from the ideas below:
 
@@ -26,7 +27,7 @@ Where the build differs from the ideas below:
 - **The album is for life, the crew is for one career.** Starting over keeps the album, your Legends, your powers and boss rewards.
 - **Origins are identity only.** No crew is stronger than another.
 
-Not built: chemistry pairs, street reputation, special editions, the home court, seasons and New Game+, and chapters 3 to 5.
+Not built: street reputation, special editions, the home court, seasons and New Game+, and chapters 3 to 5.
 
 ## Where the career belongs
 

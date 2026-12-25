@@ -202,6 +202,7 @@ Every chapter gets these for free. One that runs itself should know about them, 
 - **Signings.** A `recruit` grant with `passed` lets the rival take the best star passed over. They never take the one being scouted.
 - **Packs.** Packs a chapter earns wait on the career's front page and in `vm.career.packs`. A Scout Pack is closed until a theme is picked: `pack.offer` is null until `c.theme(packId, themeId)`.
 - **Challenges and scouting matches** run in the player's current chapter, on its pitch, without the chapter being asked.
+- **Chemistry.** Bonds grow and signature duos play in every chapter's matches, on both sides, and `ctx.chem` says who gets on with whom. A chapter must be winnable without any. [What to know](chemistry.md#for-chapters-and-the-career-passport).
 - **Going on.** A chapter whose `after` is cleared opens by itself.
 
 ## Checking a chapter

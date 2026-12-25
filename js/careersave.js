@@ -314,6 +314,7 @@
     s.challenge = asks ? q : null;
     s.badges = list(s.badges).filter((b) => obj(b) && word(b.id) && word(b.name) && word(b.icon));
     s.captains = list(s.captains).filter((c) => obj(c) && word(c.id) && FS.Legends.clean(c.legend));
+    s.chem = FS.Chemistry.read(s.chem, s); // who gets on with whom: docs/legends/chemistry.md
     return s;
   }
 

@@ -297,7 +297,7 @@ const PARTS = {
     pad.axes[0] = 0;
     ok(me.x < x - 5, 'pad: the stick moves your player');
     finish(w, 2, 1);
-    for (let i = 0; i < 8 && at() !== 'look'; i++) b(A);
+    for (let i = 0; i < 24 && at() !== 'look'; i++) b(A); // a new bond may be celebrated on the way
     ok(at() === 'look', 'pad: on to the look, not ' + at());
     b(RIGHT);
     b(A);

@@ -67,6 +67,33 @@ const rivalry = {
   matches: list({ place: 'word', title: 'word', won: 'bool', score: pair, pens: maybe(pair), tags: list(mark), hero: 'str' }), moments: list({ icon: 'word', text: 'word', when: 'str' }),
   team: list(card, 4, 4), bench: list(card), signings: list({ card, text: 'word' }), challenge: maybe(challenge), stakes: list(card),
 };
+// Chemistry: docs/legends/chemistry.md.
+const DUO = ['engines', 'magic', 'wall', 'force', 'friends'];
+const share = (v, at, bad) => (Number.isFinite(v) && v >= 0 && v <= 1 ? bad : say(bad, at, 'should be 0 to 1'));
+const tier = { n: [0, 1, 2, 3], name: 'word', icon: 'word', color: 'word', at: 'int', text: 'word' };
+const lite = { id: DUO, name: 'word', icon: 'word', color: 'word', text: 'word', counter: 'str' };
+const duo = Object.assign({ key: 'word', who: list(card, 2, 2), tier: [1, 2, 3] }, lite);
+const bond = {
+  key: 'word', who: list(card, 2, 2), x: 'int', tier, next: maybe({ name: 'word', at: 'int', left: 'int' }), along: share, games: 'int', wins: 'int', fired: 'int',
+  story: list(Object.assign({ how: 'word', have: 'int', need: 'int', open: 'bool' }, lite), 1, 4), // the duos this pair could be
+  duo: maybe(DUO), on: 'bool', tips: list('word', 1, 3), // duo: the one they play, once open. on: in the line-up now
+};
+const swaps = (v, at, bad) => {
+  if (!v || typeof v !== 'object') return say(bad, at, 'should be an object');
+  for (const b of Object.keys(v)) for (const s of Object.keys(v[b])) look(v[b][s], { gain: list(lite, 0, 3), lose: list(lite, 0, 3), bond: 'int' }, at + '.' + b + '.' + s, bad);
+  return bad;
+};
+const chem = {
+  tiers: list(tier, 4, 4), pairs: list(bond), duos: list(duo, 0, 3), lead: maybe('word'), swaps, // pairs: strongest first
+  rival: { pairs: list(bond, 0, 6), duos: list(duo, 0, 2) },
+};
+const chemnews = { k: ['tier', 'duo'], pair: bond, tier, duo: maybe(lite) };
+const reach = { x: 'int', tier: [0, 1, 2, 3] };
+const chemdone = {
+  gains: list({ key: 'word', who: list(card, 2, 2), gained: 'int', parts: list({ text: 'word', n: 'int' }), before: reach, after: reach }, 0, 6),
+  news: list(chemnews), fired: list({ id: DUO, name: 'word', icon: 'word', n: 'int', you: 'bool' }),
+};
+const chempreview = { duos: list(duo, 0, 3), gain: list(lite, 0, 3), lose: list(lite, 0, 3), bond: 'int', pairs: list(bond, 6, 6) };
 const stars = { got: 'int', max: 'int' };
 // The match YOUR CUP offers again: by fx in a told chapter, by e and leg in one that runs itself.
 const again = (v, at, bad) => (v && v.fx ? look(v, { label: 'word', fx: 'word' }, at, bad) : look(v, { label: 'word', e: 'word', leg: 'str' }, at, bad));
@@ -84,7 +111,7 @@ const vm = {
   team: { captain: card, gk: card, out: list(card, 2, 2), bench: list(card), suggested: { gk: 'word', out: list('word', 2, 2), why: 'word' }, 'full?': 'bool' },
   pack: maybe({ id: 'word', kind: 'word', name: 'word', must: 'bool', offer: maybe(list(card, 1, 3)), 'themes?': maybe(list(theme, 3, 3)), 'text?': 'str' }), packs: 'int',
   'packList?': list({ id: 'word', kind: 'word', name: 'word', icon: 'word' }), 'album?': { got: 'int', of: 'int', fresh: list('word') }, 'scouting?': maybe(mission),
-  'rivalry?': { heat: 'int', level, streak, challenge: maybe(challenge) },
+  'rivalry?': { heat: 'int', level, streak, challenge: maybe(challenge) }, 'chem?': maybe(chem),
   signing: maybe(signing), captain: { unlocked: 'bool', custom: 'bool' }, training: list('word'), badges: list(badge),
   summary: maybe({ record, played: maybe('int'), won: maybe('int'), stars: maybe(stars), replay: maybe(again), favorite: card, team: list(card, 4, 4) }),
 };
@@ -92,13 +119,13 @@ const at = { level: 'int', xp: 'int' };
 const gain = { card, gained: 'int', parts: list({ text: 'word', n: 'int' }), before: at, after: at, up: 'bool', marks: list(mark), badges: list({ icon: 'word', name: 'word', text: 'word' }) };
 const feud = { before: 'int', after: 'int', level, tags: list(mark), signed: maybe(card), 'theirs?': maybe(card) };
 // What a match of a chapter that runs itself did for the career: the `report` screen. The chapter's own outcome is in it too.
-const progress = { won: 'bool', replay: 'bool', gains: list(gain, 4, 4), rewards: list({ icon: 'word', name: 'word', text: 'str', 'power?': 'any' }), rivalry: maybe(feud), record, challenge: maybe(challenge), cleared: 'bool' };
+const progress = { won: 'bool', replay: 'bool', gains: list(gain, 4, 4), rewards: list({ icon: 'word', name: 'word', text: 'str', 'power?': 'any' }), rivalry: maybe(feud), record, challenge: maybe(challenge), cleared: 'bool', 'chem?': maybe(chemdone) };
 const outcome = {
   attempt: 'word', chapter: 'word', fixture: 'word', n: 'int', kind: KINDS, title: 'word', replay: 'bool', won: 'bool', score: pair, pens: maybe(pair), headline: 'word', line: 'word',
   opponent: { name: 'word', kit, captain: card }, record, gains: list(gain, 4, 4), goals: list(Object.assign({ fresh: 'bool' }, goal), 0, 3), rewards: list({ icon: 'word', name: 'word', text: 'str' }),
   potm: maybe({ name: 'word', you: 'bool' }), cleared: 'bool', next: STAGES, training: list('word'),
   'rivalry?': maybe(feud),
-  'scouting?': maybe({ star: card, met: 'bool', signed: 'bool', text: 'word' }),
+  'scouting?': maybe({ star: card, met: 'bool', signed: 'bool', text: 'word' }), 'chem?': maybe(chemdone),
 };
 const choice = { level: 'int', kind: ['stat', 'trait', 'evo', 'mastery'], title: 'word', left: 'int', options: list({ id: 'word', name: 'word', icon: 'word', text: 'str', was: maybe('int'), now: maybe('int'), off: 'bool' }, 2, 6) };
 const profile = {
@@ -113,6 +140,6 @@ const report = {
   fights: list({ team: [0, 1], key: 'word', foe: 'word', clock: 'num' }), cards: list({ team: [0, 1], key: 'word', red: 'bool', clock: 'num' }),
   trailed: 'int', led: 'int', comeback: 'bool', late: 'bool', clean: 'bool', potm: { team: [0, 1], key: 'word' },
 };
-const all = { rivalry, album, mission, card, vm, outcome, progress, gain, choice, profile, report, signing, origin };
+const all = { chem, chemnews, chemdone, chempreview, bond, duo, rivalry, album, mission, card, vm, outcome, progress, gain, choice, profile, report, signing, origin };
 for (const k of Object.keys(all)) module.exports[k] = (v) => look(v, all[k], k, []);
 module.exports.COUNTS = COUNTS;
