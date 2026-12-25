@@ -450,4 +450,70 @@ module.exports = function (t) {
     check(!effect(s.m, 'firefly') && !s.p.mvK, id + ': over at the first pass');
     basics(id, setup, noBall, 'without the ball');
   };
+  // ------------------------------------------------------------ feats
+  const lineOf = (s, p) => FS.MoveTrack.report(s.m)[s.m.players.indexOf(p)];
+  // p shoots from close in at an empty goal; true when it has gone in.
+  const tapIn = (s, p) => {
+    const g = s.m.goal(1 - p.team);
+    s.m.aiKeeper = () => {};
+    place(s.theirs, 300, 40);
+    s.foes.forEach((q, i) => place(q, 150 + i * 60, 520));
+    p.state = 'free';
+    p.noBallT = 0;
+    place(p, g.x - 150, g.cy);
+    give(s.m, p);
+    s.m.shoot(p, 0.8, 0, 0);
+    return run(s.m, 1.5, () => s.m.score[p.team] > 0);
+  };
+  const also = (id, more) => {
+    const was = CASES[id];
+    CASES[id] = () => {
+      was();
+      more(id);
+      FS.CareerMatch.end();
+    };
+  };
+  also('becks.corner', (id) => {
+    const s = stage(id, 800, 440);
+    place(s.mates[0], 1000, 200);
+    s.foes.forEach((q, i) => place(q, 200 + i * 60, 60));
+    give(s.m, s.p);
+    fire(s, 0.55, -0.8, id);
+    check(run(s.m, 2.5, () => s.m.ball.owner === s.mates[0]), 'feat ' + id + ': the cross arrives');
+    check(tapIn(s, s.mates[0]) && lineOf(s, s.p).feat === 1, 'feat ' + id + ': a goal set up counts ' + JSON.stringify(lineOf(s, s.p)));
+  });
+  also('loco.pinball', (id) => {
+    const s = stage(id, 0, 0);
+    place(s.mates[0], 700, 300);
+    place(s.mates[1], 420, 380);
+    shotAt(s);
+    run(s.m, 1.2, () => !!effect(s.m, 'drop'));
+    const e = effect(s.m, 'drop');
+    s.foes.forEach((q, i) => place(q, 1100, 60 + i * 440));
+    send(s.m, s.mates[0], () => (s.m.ball.z > 60 ? e : s.m.ball));
+    check(run(s.m, 3, () => s.m.ball.owner === s.mates[0]), 'feat ' + id + ': his side gets it');
+    run(s.m, 0.2);
+    check(lineOf(s, s.keeper).feat === 1, 'feat ' + id + ': the bounced ball counts');
+  });
+  also('c.charge', (id) => {
+    const s = stage(id, 440, 284);
+    place(s.foes[0], 600, 284);
+    give(s.m, s.foes[0]);
+    fire(s, 0, 0, id);
+    run(s.m, 2);
+    check(tapIn(s, s.p) && lineOf(s, s.p).feat === 1, 'feat captain: a quick goal after the special counts ' + JSON.stringify(lineOf(s, s.p)));
+  });
+  also('oscar.freight', () => {
+    const s = stage('oscar.freight', 500, 284);
+    // The original again, on the same man.
+    s.p.sig = Object.assign({}, FS.STARS.find((q) => q.id === 'oscar').sig);
+    s.p.cdSig = 0;
+    give(s.m, s.mates[0]);
+    check(s.m.signature(s.p, 1, 0), 'feat oscar: OSCARZILLA goes off');
+    for (let i = 0; i < 2; i++) {
+      place(s.foes[i], s.p.x + 34, s.p.y + i * 12);
+      run(s.m, 0.3);
+    }
+    check(lineOf(s, s.p).feat === 1, 'feat oscar: two sent flying in one counts ' + JSON.stringify(lineOf(s, s.p)));
+  });
 };
