@@ -295,6 +295,7 @@
       if (!this.canSignature(p)) return false;
       const s = p.sig;
       this.meter[p.team] = 0;
+      this.credit(p, 'special');
       this.banner = { txt: '★ ' + p.name.toUpperCase() + ': ' + s.name + ' ★', color: '#ffe94a', t: 0, dur: 2.2, team: p.team };
       this.puff('star', p.x, p.y, 70, 10, '#ffe94a');
       this.puff('spark', p.x, p.y, 40, 16, this.teams[p.team].def.c1);
@@ -406,6 +407,7 @@
         o.noBallT = 1.2;
         this.give(p);
         this.stats[p.team].steals++;
+        this.credit(p, 'steal');
         this.say('NOT TODAY!', p.x, p.y, 90, '#ffffff', 34);
         this.shake = 9;
         FS.Audio.sfx('tackle');
@@ -455,6 +457,7 @@
         if (had && p.noBallT <= 0) {
           this.give(p);
           this.stats[p.team].steals++;
+          this.credit(p, 'steal');
           this.say('MINE!', p.x, p.y, 150, '#ffffff', 36);
         } else {
           this.say(FS.pick(['BOING!', 'HAIR FLIP!', 'OUT OF THE WAY!']), o.x, o.y, 90, '#7cff6b', 28);
@@ -605,6 +608,7 @@
       p.noBallT = 0.5; p.state = 'kick'; p.st = 0.3; p.faceX = p.dir; p.faceY = 0;
       if (s.k === 'legend') FS.Powers.shot(this, p); // may send him off, so after his state is set
       this.stats[p.team].shots++;
+      this.credit(p, 'shot', { special: true });
       this.shake = 10;
       this.puff('spark', b.x, b.y, b.z, 14, s.k === 'trueno' ? '#7fe9ff' : '#ffe94a');
       FS.Audio.sfx(s.k === 'trueno' ? 'boom' : 'fire');
@@ -740,6 +744,7 @@
       p.noBallT = 0.5; p.state = 'kick'; p.st = 0.3; p.dir = p.faceX = p.team === 0 ? 1 : -1; p.faceY = 0;
       this.markSpecial(p);
       this.stats[p.team].shots++;
+      this.credit(p, 'shot', { special: true });
       this.shake = 10;
       this.puff('spark', b.x, b.y, b.z, 14, '#ffe94a');
       FS.Audio.sfx('fire');
