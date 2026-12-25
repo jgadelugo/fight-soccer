@@ -102,6 +102,7 @@ same([C.id, C.n, C.name, C.city, C.venue, C.after, C.SCREENS, C.ACTS], ['par', 3
 same(C.EVENTS.map((q) => [q.e, q.title, q.icon, q.who, q.kind, q.station]), fx.E, 'events as agreed');
 for (const q of C.EVENTS) same(q.stars.map((t) => t.text), fx.STARS[q.e], q.e + ' star texts');
 same([C.stars(C.fresh()), C.cleared(C.fresh())], [{ got: 0, max: 24 }, false], 'nothing yet');
+same([C.summary(C.fresh()), C.summary(null).next], [{ played: 0, won: 0, done: 0, of: 8, next: 'THE LAST TRAIN', finale: null }, ''], 'where you stand');
 same(reload(C.fresh(), 'fresh'), C.fresh(), 'a new chapter');
 ok(C.fresh().events !== C.fresh().events && C.fresh().night !== C.fresh().night, 'fresh objects');
 section('registered: the eight events and a new chapter');
@@ -315,6 +316,13 @@ for (const home of fx.HOMES.concat('mine')) {
   let c = career(home);
   c.to(8, ALL);
   same([c.s.at, C.cleared(c.s), C.stars(c.s).got, c.s.played, c.s.cold, c.s.lost], [8, true, 24, 10, 0, 0], home + ' won first');
+  same(C.summary(c.s), { played: 10, won: 10, done: 8, of: 8, next: '', finale: { label: 'REPLAY LADY PIGEON', e: 'pigeon', leg: '' } }, home + ' summed up');
+  {
+    // A career that keeps the record: its count and its list, and nothing added.
+    const all = c.ctx.meetings.concat({ chapter: 'par', n: 5, won: true, score: [2, 1], pens: null }, { chapter: 'par', n: 0, won: false, score: [0, 4], pens: null, challenge: true });
+    const v = C.view(c.s, Object.assign({}, c.ctx, { meetings: all, record: { w: 31, l: 12 } }));
+    same([v.rival.record, v.rival.last.score, v.champion.record], [{ w: 31, l: 12 }, [0, 4], { w: 31, l: 12 }], home + ' one record');
+  }
   same(c.s.claimed.slice().sort(), KEYS.slice().sort(), home + ' every key');
   same(Object.keys(c.grants).sort(), KEYS.concat('par:guests:pass:xp').sort(), home + ' every key granted');
   same([c.grants['par:guests:pass:xp'].amount, c.grants['par:guests:pass:xp'].who, c.grants['par:night:thread'].power.name], [30, 'captain', 'THE LAST TRAIN'], home + ' xp and thread');

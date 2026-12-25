@@ -249,6 +249,7 @@
     if ((vm.at || 0) >= 1 && vm.look) out.push(item('look', 858, 12, 112, 58, 'LOOK', () => send({ a: 'look' }), { size: 21 }));
     if (atelier) out.push(item('atelier', 982, 12, 140, 58, 'ATELIER', () => send({ a: 'atelier' }), { size: 21, edge: C().lamp, badge: vm.atelier.sewn ? '' : 'NEW' }));
     out.push(item('crew', 1134, 12, 130, 58, 'MY CREW', () => send({ a: 'crew' }), { size: 19 }));
+    waiting(out);
     events()
       .slice(0, 8)
       .forEach((ev, i) => {
@@ -256,6 +257,17 @@
         out.push(item('stop:' + ev.e, x, y, w, h, ev.title, () => send({ a: 'open', e: ev.e }), { first: !cleared && ev.state === 'next', draw: (ctx, b) => stopSign(ctx, b, ev, i) }));
       });
     return out;
+  }
+  // What waits in the career, when it tells us (vm.career, update 2.1): packs and
+  // training side by side, and the way on once Paris is done.
+  function waiting(out) {
+    const k = S.vm.career;
+    if (!k) return;
+    const two = k.packs > 0 && k.training > 0;
+    const w = two ? 124 : 256;
+    if (k.packs > 0) out.push(item('packs', 530, 82, w, 56, (two ? 'PACKS ' : 'OPEN PACKS  ·  ') + k.packs, () => send({ a: 'packs' }), { size: 18, edge: C().lamp }));
+    if (k.training > 0) out.push(item('train', two ? 662 : 530, 82, w, 56, (two ? 'TRAIN ' : 'TRAINING  ·  ') + k.training, () => send({ a: 'train' }), { size: 18, edge: C().teal }));
+    if (S.vm.stage === 'cleared' && k.next) out.push(main('travel', 530, k.packs > 0 || k.training > 0 ? 146 : 82, 256, 56, 'NEXT: ' + upper(k.next.place) + ' ▶', () => send({ a: 'travel', id: k.next.id }), { size: 19 }));
   }
   function stopSign(ctx, b, ev, i) {
     const a = A();
@@ -938,7 +950,7 @@
       a.say(ctx, '× ' + m.n, mx + mw / 2, 435, 15, c.lamp, mw - 12);
     });
     // what was won
-    const rewards = list(o.rewards).slice(0, 4);
+    const rewards = list(o.rewards).slice(0, 6);
     if (t > PAPER_DONE - 0.3) {
       const rw = rewards.length ? (1240 - (rewards.length - 1) * 8) / rewards.length : 0;
       rewards.forEach((r, i) => {
@@ -949,7 +961,8 @@
         if (rewards.length < 3) {
           a.say(ctx, upper(r.name), rx + 50, 493, 19, c.lamp, 200, { align: 'left' });
           a.wrap(ctx, r.text || '', rx + 262, 493, 15, c.cream, rw - 274, 2, Object.assign({ mid: true }, note));
-        } else {
+        } else if (rewards.length > 4) a.wrap(ctx, upper(r.name), rx + 50, 493, 16, c.lamp, rw - 58, 2, { align: 'left', mid: true });
+        else {
           a.say(ctx, upper(r.name), rx + 50, 483, 19, c.lamp, rw - 58, { align: 'left' });
           a.say(ctx, r.text || '', rx + 50, 506, 15, c.cream, rw - 58, note);
         }

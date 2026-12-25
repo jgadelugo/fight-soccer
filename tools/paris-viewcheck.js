@@ -165,13 +165,14 @@ function long(v) {
   if (v.champion) Object.assign(v.champion, { played: 128, won: 117, record: { w: 112, l: 111 }, mvp: v.you.team[1], duo: { a: v.you.team[1], b: v.you.team[2], n: 99 }, style: { total: 99999, best: 9999, ovations: 999 }, news: { title: TITLE, sub: SUB }, lines: [0, 1, 2, 3].map(() => ({ who: 'pigeon', text: LINE })) });
   return v;
 }
+let n = 0;
 function longOutcome(o) {
   o.score = [18, 17];
   o.pens = [12, 11];
   o.lines = [0, 1, 2, 3].map((i) => ({ who: i % 2 ? 'you' : o.foe.id, text: LINE }));
   o.news = { title: TITLE, sub: SUB };
   o.stars = o.stars.map(() => ({ text: 'Score within 5 seconds of three passes in a row', had: false, got: true }));
-  o.rewards = [0, 1, 2, 3].map(() => ({ kind: 'trophy', name: 'THE VERY GOLDEN HANGER', icon: '🏆', text: 'Two shows out of three. Holds one coat.' }));
+  o.rewards = [0, 1, 2, 3, 4, 5].slice(0, 3 + (n++ % 4)).map(() => ({ kind: 'trophy', name: 'THE VERY GOLDEN HANGER', icon: '🏆', text: 'Two shows out of three. Holds one coat.' }));
   o.show.moves = [0, 1, 2].map(() => ({ id: 'combo', name: 'THREE PASSES', n: 99 }));
   return o;
 }
@@ -195,6 +196,10 @@ function screens(tag, v) {
     add(tag + ' champion 2', 'champion', v, undefined, ['more']);
     add(tag + ' champion 3', 'champion', v, undefined, ['more', 'more']);
   }
+}
+// What the career of update 2.1 puts beside it.
+for (const s of SAMPLES) {
+  for (const [packs, training, next] of [[1, 0, null], [0, 2, null], [3, 6, { id: 'riv', place: 'Buenos Aires' }], [0, 0, { id: 'riv', place: 'Tokyo' }]]) add(s + ' map with ' + packs + ' ' + training, 'map', Object.assign({}, fx.vm(s), { career: { packs, training, challenge: null, next } }));
 }
 for (const home of HOMES) {
   for (const s of SAMPLES) screens(s + ' ' + home, fx.vm(s, home));
@@ -336,6 +341,14 @@ function sends(what, setup, steps, want) {
   same(said(), want ? [want] : [], what);
 }
 const map = (s) => screen('map', fx.vm(s));
+{
+  const v = Object.assign({}, fx.vm('cleared'), { career: { packs: 1, training: 2, challenge: null, next: { id: 'riv', place: 'Tokyo' } } });
+  sends('map packs', screen('map', v), ['packs'], { a: 'packs' });
+  sends('map training', screen('map', v), ['train'], { a: 'train' });
+  sends('map onwards', screen('map', v), ['travel'], { a: 'travel', id: 'riv' });
+  map('cleared')();
+  ok(!at('packs') && !at('train') && !at('travel'), 'nothing waits when nobody says so');
+}
 for (const s of SAMPLES) {
   const v = fx.vm(s);
   for (const e of EVENTS) sends('map opens ' + e + ' (' + s + ')', map(s), ['stop:' + e], { a: 'open', e });

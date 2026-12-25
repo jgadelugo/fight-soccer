@@ -362,8 +362,14 @@
   }
 
   // ---------------------------------------------------------------- what is said
-  const meetingsOf = (s, ctx) => list(ctx.meetings).filter((r) => r && r.chapter !== 'par').concat(s.meetings).map(record);
-  const recordOf = (all) => ({ w: all.filter((r) => r.won).length, l: all.filter((r) => !r.won).length });
+  // A career that keeps the record itself (ctx.record, update 2.1) lists every meeting,
+  // this chapter's too. Before that, ours come from the state.
+  const meetingsOf = (s, ctx) => {
+    const all = list(ctx.meetings).filter(Boolean);
+    return (ctx.record ? all : all.filter((r) => r.chapter !== 'par').concat(s.meetings)).map(record);
+  };
+  const recordOf = (all, ctx) => (ctx.record ? { w: ctx.record.w, l: ctx.record.l } : { w: all.filter((r) => r.won).length, l: all.filter((r) => !r.won).length });
+  const winsOf = (s) => Object.keys(s.events).reduce((a, e) => a + s.events[e].won, 0);
   const nameOf = (id) => (found(id) ? found(id).n : '');
   const friendsOf = (s) => s.claimed.filter((k) => k.startsWith('par:friend:')).length;
   // Lulu helps after two losses in a row, Gérard after two to Lady Pigeon.
@@ -373,6 +379,7 @@
   // Info for FS.ParisCast. s: the state before the match being talked about.
   function info(s, ctx, i, o) {
     const all = meetingsOf(s, ctx);
+    const rec = recordOf(all, ctx);
     const g = ctx.signing || {};
     const boss = i === PIGEON;
     const lost = boss ? s.lost : 0;
@@ -385,7 +392,7 @@
       you: ctx.origin.name, rival: ctx.rivalOrigin.name, captain: ctx.you.name || ctx.you.captain.n, rivalCaptain: ctx.rival.captain.n,
       home: '', cold: helping(s), friends: friendsOf(s), look: s.look, duo: d && { a: d.a.n, b: d.b.n, name: d.name, n: d.n },
       dented: claimed.includes('bue:cup:trophy'), nina: claimed.includes('bue:friend:nina'),
-      first: all[0] || null, last: all[all.length - 1] || null, record: recordOf(all), count: all.length,
+      first: all[0] || null, last: all[all.length - 1] || null, record: rec, count: rec.w + rec.l,
       signedYou: nameOf(g.you), signedRival: nameOf(g.rival), stars: starsOf(s).got,
       wins: showsWon(s.night), rank: 0, marks: null, best: 0, power: s.sewn ? s.sewn.power.name : '', wear: s.wear, style: s.style.total,
     }, o);
@@ -443,7 +450,7 @@
       const about = info(s, ctx, PIGEON, { won: true, lost: s.lost, score: best.score.slice(), pens: best.pens && best.pens.slice() });
       champion = {
         news: headline('pigeon', about), lines: scene('pigeon', 'champion', about), played: s.played,
-        won: Object.keys(s.events).reduce((a, e) => a + s.events[e].won, 0), record: recordOf(all), stars: Object.assign({}, stars),
+        won: winsOf(s), record: recordOf(all, ctx), stars: Object.assign({}, stars),
         mvp: captain(), style: Object.assign({}, style), duo: duoOf(s, ctx),
       };
     }
@@ -452,7 +459,7 @@
       you: { origin: Object.assign({}, ctx.origin, { kit: kit(ctx.origin.kit) }), captain: you, team: [starFace(ctx.you.gk), you].concat(ctx.you.out.map(starFace)) },
       rival: {
         origin: Object.assign({}, ctx.rivalOrigin, { kit: kit(ctx.rivalOrigin.kit) }), captain: legendFace('rival', ctx.rival.captain, 'YOUR RIVAL'),
-        record: recordOf(all), last: last ? record(last) : null, line: said ? said.text : '',
+        record: recordOf(all, ctx), last: last ? record(last) : null, line: said ? said.text : '',
       },
       events, stars, lights: stars.got, cold: helping(s),
       look: { id: s.look, lines: scene('', 'look', info(s, ctx, 0)), choices: LOOKS.map(([id, name, icon, text]) => ({ id, name, icon, text, on: s.look === id })) },
@@ -588,7 +595,7 @@
     const rewards = [];
     const give = (grant, kind, name, icon, text) => {
       grants.push(grant);
-      rewards.push({ kind, name, icon, text });
+      rewards.push({ key: grant.key, kind, name, icon, text });
     };
     const givePower = (key, w) => {
       const power = L.cleanPower(w);
@@ -736,6 +743,15 @@
     cleared: (state) => {
       const s = read(state);
       return !!s && s.at === EVENTS.length;
+    },
+    // Where the player stands, for the career's own screens.
+    summary: (state) => {
+      const s = read(state);
+      const over = !!s && s.at === EVENTS.length;
+      return {
+        played: s ? s.played : 0, won: s ? winsOf(s) : 0, done: s ? s.at : 0, of: EVENTS.length,
+        next: s && !over ? EVENTS[s.at].title : '', finale: over ? { label: 'REPLAY LADY PIGEON', e: 'pigeon', leg: '' } : null,
+      };
     },
   });
 })();
