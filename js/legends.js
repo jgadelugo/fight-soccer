@@ -264,6 +264,7 @@
   L.MAX = 6; // Legends kept
   const SPARES = 24; // more than that only wait: two tabs can fill the same last place
   L.MAX_POWERS = 40;
+  L.WON_POWERS = 20; // room on top of that for powers won in a career, so none pushes an older one out
   L.NEED = 5; // wins in a row that open the power forge
   const count = (v) => (Number.isInteger(v) && v >= 0 ? v : 0);
   L.cleanStore = function (o) {
@@ -278,7 +279,7 @@
       beaten: (Array.isArray(o.beaten) ? o.beaten : []).filter((s, i, a) => typeof s === 'string' && s.length < 20 && a.indexOf(s) === i).slice(0, 30),
       forge: o.forge === true, // typed powers are open
       accs: (Array.isArray(o.accs) ? o.accs : []).filter((s, i, a) => has(L.ACCS, s) && a.indexOf(s) === i),
-      powers: (Array.isArray(o.powers) ? o.powers : []).filter((w) => w && typeof w === 'object').map(L.cleanPower).slice(0, L.MAX_POWERS),
+      powers: (Array.isArray(o.powers) ? o.powers : []).filter((w) => w && typeof w === 'object').map(L.cleanPower).slice(0, L.MAX_POWERS + L.WON_POWERS),
     };
     if (all.length > L.MAX) out.spare = all.slice(L.MAX, L.MAX + SPARES);
     return out;
@@ -379,9 +380,10 @@
   L.hasAcc = (k) => !L.ACCS[k].boss || L.store.accs.includes(k);
   // Keeps a power for later (fusing, or giving it to another Legend). The newest is
   // first; the same one twice is kept once.
-  L.keepPower = function (w) {
+  L.keepPower = function (w, won) {
     const c = L.cleanPower(w);
-    L.store.powers = [c].concat(L.store.powers.filter((q) => !samePower(q, c))).slice(0, L.MAX_POWERS);
+    const room = won ? L.MAX_POWERS + L.WON_POWERS : Math.max(L.MAX_POWERS, L.store.powers.length);
+    L.store.powers = [c].concat(L.store.powers.filter((q) => !samePower(q, c))).slice(0, room);
   };
 
   // After a match against the CPU. r: { won, drew, diff: a key of UI.DIFFS, boss: id or '' }

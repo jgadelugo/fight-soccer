@@ -805,6 +805,7 @@
       },
       meetings: s.meetings.map((m) => ({ chapter: m.ch, n: m.n, won: m.won, score: m.score.slice(), pens: m.pens && m.pens.slice() })),
       signing: s.signing ? { you: s.signing.you, rival: s.signing.rival } : null,
+      claimed: s.claimed.slice(), // what the chapters have handed out so far, by key
       saved, random,
     };
   }

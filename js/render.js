@@ -2345,6 +2345,9 @@
     drawGoal(ctx, m, 1, false);
     drawKeeperZone(ctx, m);
     drawRings(ctx, m);
+    // A chapter may paint on its own match: m.paint = { under, over, hud }. js/chapters/paris-hud.js
+    const paint = !opts.replay && !opts.attract && m.paint;
+    if (paint) paint.under(ctx, m);
     if (m.prac && m.prac.tgt && !opts.attract) drawTarget(ctx, m);
 
     const list = [];
@@ -2383,6 +2386,7 @@
     drawParts(ctx, m);
     if (m.room && !opts.attract && !m.fight && !m.magic) drawTags(ctx, m);
     if (!opts.attract && !m.fight) for (const p of m.players.concat(copies.length && !inOnIt(m, m.trip.p) ? copies : [])) if (p.charging) drawShot(ctx, m, p);
+    if (paint) paint.over(ctx, m);
     drawTexts(ctx, m);
     if (!opts.attract) drawThrowMark(ctx, m);
     ctx.restore();
@@ -2392,7 +2396,10 @@
     if (!opts.attract) drawPhase(ctx, m);
     if (m.magic) FS.drawMagic(ctx, m);
     else if (m.fight) drawFight(ctx, m);
-    else drawHUD(ctx, m, opts);
+    else {
+      drawHUD(ctx, m, opts);
+      if (paint) paint.hud(ctx, m);
+    }
     if (m.flash > 0) {
       ctx.fillStyle = 'rgba(255,255,255,' + (m.flash * 0.8).toFixed(3) + ')';
       ctx.fillRect(0, 0, FS.W, FS.H);

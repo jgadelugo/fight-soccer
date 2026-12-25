@@ -118,7 +118,7 @@
   // A power somebody won goes in the forge box, like a ladder boss's.
   function powers(list) {
     const won = (list || []).filter((r) => r.power);
-    for (const r of won) FS.Legends.keepPower(r.power);
+    for (const r of won) FS.Legends.keepPower(r.power, true);
     if (won.length) FS.Legends.save();
   }
   // Leaving by choice: no result, no XP. true when it was over already, so it counts.

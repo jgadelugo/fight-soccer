@@ -7,6 +7,8 @@
   const R = (FS.RoadChapter = {});
   // The screens a chapter's own buttons may ask for by name.
   const SCREENS = ['map', 'bracket', 'offer', 'champion'];
+  // Those, and the ones a chapter names itself: SCREENS and ACTS next to its other fields.
+  const screen = (k) => SCREENS.includes(k) || (ch.SCREENS || []).includes(k);
   let c = null; // the career
   let ch = null; // the chapter
   let road = null; // what js/road.js does for us: { play(plan, dress), crew(), home(), told(), grew(then), powers(rewards) }
@@ -50,7 +52,7 @@
     back: () => road.home(),
     next: () => {
       // Training first, then wherever the story goes.
-      const to = last && SCREENS.includes(last.next) ? last.next : 'map';
+      const to = last && screen(last.next) ? last.next : 'map';
       last = null;
       road.grew(() => show(to));
     },
@@ -60,12 +62,13 @@
   };
   function decide(q) {
     if (c.own.act(ch.id, q)) road.powers(c.own.rewards());
-    if (q.a !== 'seen') show('map');
+    if (q.a !== 'seen') show(screen(q.to) ? q.to : 'map');
     else ch.ui().refresh(c.own.view(ch.id));
   }
   function act(q) {
-    if (SCREENS.includes(q.a)) return show(q.a);
+    if (screen(q.a)) return show(q.a);
     if (DO[q.a]) DO[q.a](q);
+    else if ((ch.ACTS || []).includes(q.a)) decide(q);
   }
 
   // Full time. What the chapter says happened, or null when it did not count.
