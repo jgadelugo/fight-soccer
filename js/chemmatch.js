@@ -11,10 +11,10 @@
   // Every number, by duo. Lists are tiers 1 to 3. Times are seconds of play.
   // last: how long it works. window: how long the second half may take. wait: until it may again.
   M.TUNE = {
-    engines: { speed: [1.1, 1.12, 1.14], last: 2.5, window: 4, wait: [14, 14, 11] },
-    magic: { meter: [0.1, 0.13, 0.16], last: 1.2, window: 8, wait: [20, 20, 16] },
+    engines: { speed: [1.16, 1.19, 1.22], last: 3.5, window: 4, wait: [12, 12, 9] },
+    magic: { meter: [0.12, 0.15, 0.18], last: 1.2, window: 8, wait: [20, 20, 16] },
     wall: { react: [0.78, 0.72, 0.66], dive: [1.08, 1.1, 1.12], last: 7, wait: [18, 18, 14] },
-    force: { speed: [1.08, 1.1, 1.12], last: 4, wait: [25, 25, 20] },
+    force: { speed: [1.12, 1.15, 1.18], last: 5, wait: [20, 20, 16] },
     friends: { last: 2.2 },
   };
   const LOG = 60; // lines of the log that are kept
