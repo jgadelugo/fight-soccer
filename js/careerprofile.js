@@ -31,6 +31,9 @@
   const TOP = 174;
   const ROOM = 432;
   const two = (list) => Array.from({ length: Math.ceil(list.length / 2) }, (_, i) => list.slice(i * 2, i * 2 + 2));
+  // Old marks go two to a row, and a wordy one has a row to itself.
+  const wordy = (q) => q.text.length > 30;
+  const markRows = (list) => two(list.filter((q) => !wordy(q))).concat(list.filter(wordy).map((q) => [q]));
   const gameOf = (m, mark) => !!m.match && m.match.title === mark.when;
   // A number that one of their titles gives already is not given twice.
   const titled = (l, label) => l.titles.some((q) => q.label === label);
@@ -58,7 +61,7 @@
     if (l.moments.length) out.push({ kind: 'head', h: 36, text: 'BIG MOMENTS', keep: true });
     l.moments.forEach((m, i) => out.push({ kind: 'moment', h: 84, m, i }));
     if (marks.length) out.push({ kind: 'head', h: 36, text: 'FIRSTS AND FEATS', keep: true });
-    two(marks).forEach((q) => out.push({ kind: 'marks', h: 78, list: q }));
+    markRows(marks).forEach((q) => out.push({ kind: 'marks', h: 78, list: q }));
     if (!l.moments.length && !marks.length) out.push({ kind: 'none', h: 90 });
     return out;
   }
@@ -307,10 +310,11 @@
   function markRow(ctx, list, y) {
     list.forEach((q, i) => {
       const x = PX + i * 426;
-      tile(ctx, x, y, 418, 70);
+      const w = wordy(q) ? PW : 418;
+      tile(ctx, x, y, w, 70);
       FS.Render.emoji(ctx, q.icon, x + 30, y + 35, 34);
-      say(ctx, q.text, x + 58, y + 22, 24, '#ffffff', 348, { align: 'left' });
-      say(ctx, q.when, x + 58, y + 51, MIN, SOFT, 348, { align: 'left', font: SANS });
+      say(ctx, q.text, x + 58, y + 22, 24, '#ffffff', w - 70, { align: 'left' });
+      say(ctx, q.when, x + 58, y + 51, MIN, SOFT, w - 70, { align: 'left', font: SANS });
     });
   }
   function memories(ctx, p) {

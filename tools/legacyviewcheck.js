@@ -453,7 +453,7 @@ const who = feud.past.timeline[0].match.cast[1];
 once('a face on a ticket opens that profile, once', () => show('rivalry', long, feudExtra(), ['tab:moments', 'moment:0']), 'who:' + who.key, { a: 'profile', key: who.key });
 show('profile', long, { profile: heavy }, ['flip', 'tab:marks']);
 // Where the career has a chemistry screen, a bond leads to it.
-const linked = Object.assign({}, long, { chem: long.chem || { fresh: 0 } });
+const linked = Object.assign({}, long, { chem: long.chem || { pairs: [] } });
 const toBonds = () => {
   show('profile', linked, { profile: heavy }, ['flip', 'tab:marks']);
   for (let i = 0; i < 15 && !at('bond:0'); i++) tap('more');
