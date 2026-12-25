@@ -250,3 +250,7 @@ Each has a wait after it fires. A higher tier makes it a little stronger, the to
 | `node tools/chemviewcheck.js` | every screen and state, sizes, overlaps, keys and taps |
 | `node tools/chembalance.js [matches a row] [row]` | the numbers under [Balance](#balance) |
 | `node tools/chemview-preview.js` | serves the game and `tools/chempreview.html` (every screen with sample data) on port 8796 |
+
+**A check that walks through a career** has to press `next` on `career/chemnews`, as on `career/news`. It comes after the match report and the training, up to three in a row after one match.
+
+**Paris** (`codex/legend-paris` at `da55935`) was tried on top of this branch with 2.1 in both. One line clashes, in `ctxFor` of `js/career.js`: keep `claimed: s.claimed.slice(),` and `chem: chem.facts(s), saved, random,`. In `tools/paris-check.js` the controller gets 8 presses to reach the look, which the celebrations use up: allow 24. With those two, all nineteen career, chemistry, 2.1 and Paris checks pass.
