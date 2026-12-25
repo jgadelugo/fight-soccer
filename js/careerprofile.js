@@ -176,7 +176,7 @@
     if (o.off) ctx.globalAlpha = 0.45;
     box(ctx, x, y, w, h, on ? YELLOW : hot ? '#2e2a52' : '#1c1a32', hot || on ? (on ? '#ffffff' : YELLOW) : 'rgba(255,255,255,0.28)', hot || on ? 6 : 3);
     const nums = o.was !== null && o.was !== undefined;
-    const change = o.off ? 'MAX' : nums ? o.was + ' → ' + o.now : '';
+    const change = o.off && nums ? 'MAX' : nums ? o.was + ' → ' + o.now : '';
     const good = on ? '#111111' : o.off ? YELLOW : GREEN;
     const wide = w > 600;
     FS.Render.emoji(ctx, o.icon, x + 46, y + (wide ? h / 2 : 34), wide ? 52 : 34);

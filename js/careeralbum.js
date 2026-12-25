@@ -210,7 +210,7 @@
       say(ctx, m.title, 250, 332, 28, CYAN, 420, { italic: true });
       wrap(ctx, m.text, 250, 376, 30, '#ffffff', 420, 3);
       say(ctx, m.tries ? m.tries + (m.tries > 1 ? ' tries so far' : ' try so far') : 'Not tried yet', 250, 520, 24, SOFT, 420);
-      if (m.state === 'rival') wrap(ctx, 'The rival has them. A challenge for another day.', 250, 558, 24, PINK, 430, 2);
+      if (m.state === 'rival') wrap(ctx, 'The rival has them. Win their shirt back: open RIVALRY.', 250, 558, 24, PINK, 430, 2);
       else if (m.state === 'done' || m.state === 'mine') say(ctx, 'Already one of yours.', 250, 566, 26, GREEN, 430, { font: SANS });
       else if (m.easy) wrap(ctx, 'EASY NOW: just win, and they sign.', 250, 558, 26, GREEN, 430, 2);
       else wrap(ctx, 'No luck needed. After 3 tries, just winning is enough.', 250, 558, 22, SOFT, 430, 2);

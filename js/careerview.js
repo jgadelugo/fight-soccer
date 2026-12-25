@@ -2,19 +2,14 @@
 // Fight Soccer — Road to Legend: the career's screens. docs/legends/career-interface.md
 // It draws what it is given and turns taps and keys into actions. Nothing else.
 // The two screens about one player, profile and train, are in js/careerprofile.js,
-// the album and the scouting board in js/careeralbum.js.
+// the album and the scouting board in js/careeralbum.js, the packs in
+// js/careerpack.js, and choosing a rivalry and looking at it in
+// js/careerrivalry.js.
 (function () {
   const FS = window.FS;
   const C = FS.CareerCards;
   const { SANS, LOUD, MIN, YELLOW, GREEN, RED, PINK, SOFT, POS, LONG, box, panel, say, lines, wrap, shout, bar, person, special } = C;
 
-  // When the pack does what, in seconds: shaking, bursting, then one card after another.
-  const BURST = 1;
-  const OUT = 1.35;
-  const FLIP = 1.6;
-  const GAP = 0.36;
-  const BEAT = 0.45; // the wait before an elite or a legend turns
-  const TURN = 0.3;
   // When the full-time bars start and stop filling.
   const FILL = 0.35;
   const FILLED = 1.5;
@@ -35,6 +30,9 @@
     looked: null, // the album's close-up that has been closed
     group: '', // the album's page of one rarity, or 'prizes'
     viewing: '', // the scouting board's open file
+    rtab: '', // the rivalry's open page
+    pair: -1, // origin: the rivalry whose sides are on show
+    making: null, // origin: the home being made up
     sel: null, // the bench player waiting for a place, or the training not yet locked in
     skip: false,
     done: false, // the new signing has had an answer
@@ -62,19 +60,12 @@
     const note = S.extra.notice;
     if (note && note !== S.noticed) S.pick = 'notice';
     else if (S.screen === 'album' && S.extra.look && S.extra.look !== S.looked) S.pick = 'look';
-    // New cards on the table: the reveal starts over.
-    const key = S.screen === 'pack' && offer().length ? S.vm.pack.id + ':' + offer().map((c) => c.id) : '';
-    if (key !== S.offerKey) {
-      S.offerKey = key;
-      S.revealAt = S.t;
-      S.skip = false;
-      S.shown = false;
-      S.heard = {};
-    }
+    const sc = SCREENS[S.screen];
+    if (sc && sc.fresh) sc.fresh();
   }
   V.open = function (screen, vm, extra) {
     // The next player, or the album with a card held up: the same place, still.
-    const again = screen === S.screen && (screen === 'profile' || screen === 'album');
+    const again = screen === S.screen && (screen === 'profile' || screen === 'album' || screen === 'rivalry');
     S.screen = V.screen = screen;
     S.vm = vm || null;
     S.extra = extra || {};
@@ -86,7 +77,10 @@
     S.heard = {};
     S.offerKey = null;
     S.looked = null;
+    S.pair = -1;
+    S.making = null;
     if (!again) {
+      S.rtab = '';
       S.flip = false;
       S.tab = 'stats';
       S.page = 0;
@@ -94,6 +88,7 @@
       S.viewing = '';
     }
     fresh();
+    K.fit();
   };
   V.refresh = function (vm, extra) {
     S.vm = vm || S.vm;
@@ -106,7 +101,14 @@
   const theirs = () => (S.vm && S.vm.rival && S.vm.rival.origin.kit) || FS.TEAMS[1];
   const rivalName = () => (S.vm && S.vm.rival ? S.vm.rival.origin.name : 'Your rival');
   // The kit's colour that can be read on a dark screen, picked as the sin bin does it.
-  const bright = (k) => (R().ink(k.c1) === '#ffffff' ? k.c2 : k.c1);
+  const dark = (c) => {
+    const n = parseInt(c.slice(1), 16);
+    return 0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255) < 80;
+  };
+  const bright = (k) => {
+    const c = R().ink(k.c1) === '#ffffff' ? k.c2 : k.c1;
+    return dark(c) ? '#ffffff' : c;
+  };
   const scoreOf = (r) => r.score[0] + '-' + r.score[1] + (r.pens ? ' PENS ' + r.pens[0] + '-' + r.pens[1] : '');
 
   // A speech bubble; `tail` is the x its point is under.
@@ -200,6 +202,7 @@
 
   function send(a) {
     S.sent = true;
+    K.fit(); // the typing boxes go before anybody else draws
     sfx(a.a === 'back' ? 'back' : 'ok');
     V.on(a);
   }
@@ -207,6 +210,7 @@
   function moved(focus, sound) {
     S.since = S.t;
     S.focus = focus || '';
+    K.fit();
     sfx(sound || 'ok');
   }
   function ask(what, focus) {
@@ -228,106 +232,16 @@
   }
   const open = (key) => () => send({ a: 'profile', key });
 
-  // ---------------------------------------------------------------- origin
-  const originBox = (i) => [24 + i * 312, 92, 296, 536];
-  function originCard(ctx, o, b, hot) {
-    const { x, y, w, h } = b;
-    const k = o.origin.kit;
-    box(ctx, x + 4, y + 6, w, h, 'rgba(0,0,0,0.5)');
-    box(ctx, x, y, w, h, hot ? '#2e2a52' : '#1c1a32');
-    ctx.save();
-    ctx.clip();
-    ctx.fillStyle = k.c1;
-    ctx.fillRect(x, y, w, 76);
-    ctx.fillStyle = k.c2;
-    ctx.fillRect(x, y + 76, w, 7);
-    rays(ctx, x + w / 2, y + 220, 190, 'rgba(255,255,255,0.05)', hot ? S.t : 0);
-    ctx.restore();
-    say(ctx, o.origin.name.toUpperCase(), x + w / 2, y + 40, 48, R().ink(k.c1), w - 24, { italic: true });
-    person(ctx, o.captain, x + w / 2, y + 300, 2.3, k, hot ? 'cheer' : 'idle', S.t + o.captain.num);
-    say(ctx, o.captain.n.toUpperCase(), x + w / 2, y + 336, 36, '#ffffff', w - 24, { italic: true });
-    say(ctx, o.origin.crew, x + w / 2, y + 372, 24, bright(k), w - 24);
-    box(ctx, x + 10, y + 396, w - 20, 130, 'rgba(255,80,60,0.16)', 'rgba(255,107,90,0.6)', 2);
-    person(ctx, o.rivalCaptain, x + 50, y + 514, 1.1, o.rival.kit, 'guard', S.t);
-    say(ctx, 'RIVAL', x + 188, y + 418, 22, RED, 178);
-    say(ctx, o.rival.name.toUpperCase(), x + 188, y + 456, 34, '#ffffff', 178, { italic: true });
-    say(ctx, o.rivalCaptain.n, x + 188, y + 496, 24, YELLOW, 178);
-    box(ctx, x, y, w, h, null, hot ? YELLOW : 'rgba(255,255,255,0.22)', hot ? 5 : 2);
+  // ---------------------------------------------------------------- what a pack is for
+  // The rival signs the best of those left behind from these.
+  const contested = (p) => !!p && ['scout', 'boss', 'champion'].includes(p.kind);
+  function hintFor(p) {
+    if (!p) return '';
+    if (p.text) return p.text;
+    if (p.kind === 'training') return 'Who trains extra? +30 XP.';
+    if (contested(p)) return 'Sign one. ' + rivalName() + ' takes one of the others.';
+    return 'Sign one of them.';
   }
-  const FRIENDS = 10; // on one page
-  const friends = () => S.extra.friends || [];
-  const friendBox = (i) => [86 + (i % 5) * 224, 168 + Math.floor(i / 5) * 196, 212, 178];
-  function originItems() {
-    const list = S.extra.origins || [];
-    const replace = !!S.extra.replace;
-    if (S.pick !== null) {
-      const { i, bring } = S.pick;
-      const go = replace ? 'ERASE AND START' : "LET'S GO!";
-      const start = () => send(Object.assign({ a: 'start', origin: list[i].origin.id }, S.sel && { friend: S.sel }));
-      if (!bring) {
-        const on = friends().length ? () => ask({ i, bring: true }) : start;
-        return [
-          item('no', 220, 590, 360, 72, 'NOT YET', cancel, { first: replace }),
-          main('yes', 700, 590, 360, 72, friends().length ? 'NEXT ▶' : go, on, { first: !replace, size: 34 }),
-        ];
-      }
-      const out = [];
-      const n = Math.ceil(friends().length / FRIENDS);
-      friends().slice((S.page % n) * FRIENDS, ((S.page % n) + 1) * FRIENDS).forEach((c, k) => {
-        const b = friendBox(k);
-        const pick = () => {
-          S.sel = S.sel === c.id ? null : c.id;
-          moved('friend:' + c.id);
-        };
-        out.push(item('friend:' + c.id, b[0], b[1], b[2], b[3], c.n, pick, { first: k === 0 && !S.sel, draw: (ctx, it, hot) => C.tile(ctx, c, it.x, it.y, it.w, it.h, { kit: list[i].origin.kit, hot, edge: S.sel === c.id ? GREEN : null, t: S.t }) }));
-      });
-      out.push(item('no', 86, 590, 260, 76, 'NOT YET', cancel));
-      if (n > 1) out.push(item('more', 366, 590, 250, 76, 'MORE ' + ((S.page % n) + 1) + '/' + n + ' ▶', () => ((S.page = (S.page + 1) % n), moved('more', 'menu'))));
-      const who = friends().find((c) => c.id === S.sel);
-      const label = who ? (replace ? 'ERASE, START WITH ' : 'START WITH ') + who.n.toUpperCase() : replace ? 'ERASE AND START ALONE' : 'START ALONE';
-      out.push(main('yes', 636, 590, 558, 76, label, start, { first: !!who, size: 34 }));
-      return out;
-    }
-    return [backItem()].concat(list.map((o, i) => {
-      const b = originBox(i);
-      return item('origin:' + o.origin.id, b[0], b[1], b[2], b[3], o.origin.name, () => ask({ i }), { first: i === 0, draw: (ctx, it, hot) => originCard(ctx, o, it, hot) });
-    }));
-  }
-  // What a new career takes away, and what it cannot.
-  const GOES = 'Starting again erases your crew, their levels and the story.';
-  const STAYS = 'Your album, your cups and your Legends stay.';
-  function originBg(ctx) {
-    backdrop(ctx, '#ff7a1a');
-    title(ctx, 'WHERE ARE YOU FROM?', 1060);
-    const warn = S.extra.broken ? 'Your saved career could not be read. A new one replaces it.' : S.extra.replace ? GOES + ' ' + STAYS : 'One cage. One crew. One rival who will not let it go.';
-    say(ctx, warn, 640, 674, 26, S.extra.broken || S.extra.replace ? PINK : SOFT, 1220, { font: SANS });
-  }
-  function originConfirm(ctx) {
-    const o = (S.extra.origins || [])[S.pick.i];
-    dim(ctx, 0.9);
-    panel(ctx, 60, 30, 1160, 660, YELLOW);
-    if (S.pick.bring) {
-      shout(ctx, 'BRING A FRIEND?', 640, 84, 58, 1000);
-      say(ctx, 'One star from your album can start with you. Tap one, or go alone.', 640, 136, 24, '#ffffff', 1100, { font: SANS });
-      if (S.extra.replace) say(ctx, GOES + ' ' + STAYS, 640, 572, 22, PINK, 1120, { font: SANS });
-      return;
-    }
-    shout(ctx, o.origin.name.toUpperCase() + ' v ' + o.rival.name.toUpperCase(), 640, 82, 56, 1000);
-    [[o.captain, o.origin, 370, 'YOUR CAPTAIN', GREEN, 'cheer'], [o.rivalCaptain, o.rival, 910, 'YOUR RIVAL', RED, 'guard']].forEach((p) => {
-      const c = p[0];
-      say(ctx, p[3], p[2], 134, 28, p[4], 440);
-      person(ctx, c, p[2], 348, 2.1, p[1].kit, p[5], S.t + c.num);
-      say(ctx, c.n.toUpperCase(), p[2], 386, 44, '#ffffff', 440, { italic: true });
-      special(ctx, c, p[2], 428, 28, YELLOW, 440);
-      wrap(ctx, c.special.tip, p[2], 464, 22, '#ffffff', 440, 2);
-    });
-    say(ctx, 'VS', 640, 270, 76, YELLOW, 100, { italic: true, stroke: '#111111' });
-    if (S.extra.replace) {
-      say(ctx, GOES, 640, 532, 24, PINK, 1100, { font: SANS });
-      say(ctx, STAYS, 640, 562, 24, GREEN, 1100, { font: SANS });
-    }
-  }
-
   // ---------------------------------------------------------------- hub
   const openOnes = () => (S.vm.chapters || []).filter((c) => c.state === 'open');
   function mapRow(c, i, n) {
@@ -368,6 +282,7 @@
       ];
     }
     const out = [backItem()];
+    if (vm.rivalry) out.push(item('rivalry', 16, 86, 302, 524, 'RIVALRY', go('rivalry'), { draw: (ctx, b, hot) => rivalPanel(ctx, vm, hot) }));
     if (vm.captain.unlocked && vm.stage === 'match') out.push(item('captain', 712, 10, 164, 64, 'CAPTAIN', go('captain'), { size: 26 }));
     if ((vm.chapters || []).length > 1) out.push(item('map', 884, 10, 164, 64, '🗺 MAP', () => ask('map'), { size: 28 }));
     out.push(item('new', 1056, 10, 208, 64, 'NEW CAREER', go('origin'), { size: 24 }));
@@ -378,7 +293,7 @@
       out.push(item('fx:' + f.id, b[0], b[1], b[2], b[3], f.title, () => ask(f), { draw: (ctx, it, hot) => chip(ctx, f, it, hot) }));
     });
 
-    // The bottom row. The gap after SCOUTING is for RIVALRY, later.
+    // The bottom row.
     const y = 626;
     out.push(item('crew', 16, y, 172, 80, 'MY CREW', go('lineup'), { size: 30 }));
     if (vm.album) {
@@ -395,25 +310,36 @@
     else if (vm.stage === 'cleared') {
       out.push(big('summary', '🏆 YOUR CUP', go('summary')));
       if (next) out.push(item('next', 610, 510, 390, 76, 'GO TO ' + next.place.toUpperCase() + ' ▶', () => send({ a: 'travel', id: next.id }), { size: 32, fill: '#1f7a4c' }));
-    } else out.push(big('play', vm.fixture.retry ? '▶ RUN IT BACK' : '▶ PLAY', () => send({ a: 'play' })));
+    } else if (derbyDay(vm)) out.push(main('play', 1024, y, 240, 80, vm.fixture.retry ? '▶ RUN IT BACK' : '⚔ FACE THEM', () => send({ a: 'play' }), { size: 32, fill: '#d4202a', fg: '#ffffff' }));
+    else out.push(big('play', vm.fixture.retry ? '▶ RUN IT BACK' : '▶ PLAY', () => send({ a: 'play' })));
     return out;
   }
 
-  function rivalPanel(ctx, vm) {
+  // The panel is the way into the rivalry, once there is one to look at.
+  function rivalPanel(ctx, vm, hot) {
     const r = vm.rival;
     const k = r.origin.kit;
-    panel(ctx, 16, 86, 302, 524, RED);
-    say(ctx, 'YOUR RIVAL', 167, 112, 26, RED, 270, { italic: true });
-    person(ctx, r.captain, 167, 262, 1.5, k, 'guard', S.t);
-    say(ctx, r.captain.n.toUpperCase(), 167, 292, 32, '#ffffff', 282, { italic: true });
-    say(ctx, r.origin.name.toUpperCase() + ' · ' + r.origin.crew, 167, 324, 22, bright(k), 282);
-    box(ctx, 30, 344, 274, 80, 'rgba(255,255,255,0.08)');
-    say(ctx, 'YOU', 70, 372, 24, GREEN, 70);
-    say(ctx, r.record.w + ' - ' + r.record.l, 167, 372, 44, '#ffffff', 110);
-    say(ctx, 'THEM', 264, 372, 24, RED, 70);
+    const feud = vm.rivalry;
+    const call = feud && feud.challenge;
+    panel(ctx, 16, 86, 302, 524, hot ? YELLOW : RED);
+    if (call) box(ctx, 24, 94, 286, 36, Math.floor(S.t * 2) % 2 ? '#a3282f' : '#7a3ff2', '#ffffff', 2, 8);
+    say(ctx, call ? '⚔ CHALLENGE! ▸' : feud ? 'YOUR RIVAL ▸' : 'YOUR RIVAL', 167, 112, 26, call ? '#ffffff' : RED, 270, { italic: true });
+    person(ctx, r.captain, 167, 244, 1.3, k, 'guard', S.t);
+    say(ctx, r.captain.n.toUpperCase(), 167, 270, 32, '#ffffff', 282, { italic: true });
+    say(ctx, r.origin.name.toUpperCase() + ' · ' + r.origin.crew, 167, 300, 22, bright(k), 282);
+    box(ctx, 30, 320, 274, 76, 'rgba(255,255,255,0.08)');
+    say(ctx, 'YOU', 70, 346, 24, GREEN, 70);
+    say(ctx, r.record.w + ' - ' + r.record.l, 167, 346, 44, '#ffffff', 110);
+    say(ctx, 'THEM', 264, 346, 24, RED, 70);
     const last = r.last;
-    say(ctx, last ? 'Last: you ' + (last.won ? 'won ' : 'lost ') + scoreOf(last) : 'Never played', 167, 408, MIN, last ? (last.won ? GREEN : PINK) : SOFT, 262, { font: SANS });
-    wrap(ctx, '"' + r.line + '"', 167, 450, 22, '#ffd7a8', 280, 3);
+    say(ctx, last ? 'Last: you ' + (last.won ? 'won ' : 'lost ') + scoreOf(last) : 'Never played', 167, 381, MIN, last ? (last.won ? GREEN : PINK) : SOFT, 262, { font: SANS });
+    if (feud) {
+      const n = feud.level.n;
+      const step = C.HEAT()[n];
+      say(ctx, step.icon + ' ' + step.name, 167, 420, 28, step.color, 274);
+      for (let i = 0; i < 5; i++) box(ctx, 32 + i * 55, 440, 50, 12, i <= n ? C.HEAT()[i].color : 'rgba(255,255,255,0.14)', null, 0, 5);
+    }
+    wrap(ctx, '"' + r.line + '"', 167, feud ? 476 : 440, 22, '#ffd7a8', 280, 2);
     const c = r.signed;
     box(ctx, 30, 530, 274, 72, c ? 'rgba(255,80,60,0.2)' : 'rgba(255,255,255,0.05)', c ? RED : null, 2);
     if (!c) return say(ctx, 'No signings yet', 167, 567, 22, SOFT, 254, { font: SANS });
@@ -421,6 +347,8 @@
     say(ctx, 'THEY SIGNED', 195, 550, MIN, RED, 200);
     say(ctx, c.n.toUpperCase(), 195, 580, 28, '#ffffff', 204, { italic: true });
   }
+  // The next match is the one against them.
+  const derbyDay = (vm) => vm.stage === 'match' && ['rival', 'derby'].includes(vm.fixture.kind);
 
   // One to nine fixtures in a row.
   const chipBox = (i, n) => {
@@ -463,7 +391,8 @@
   }
   function nextPanel(ctx, vm) {
     const f = vm.fixture;
-    panel(ctx, 332, 180, 932, 430);
+    const derby = derbyDay(vm);
+    panel(ctx, 332, 180, 932, 430, derby ? RED : undefined);
     const mid = 798;
     if (vm.stage === 'pack') {
       rays(ctx, 520, 395, 180, 'rgba(255,230,0,0.09)', S.t);
@@ -479,7 +408,7 @@
       wrap(ctx, vm.chapter.line || 'Tap a match above to play it again.', mid, 445, 24, SOFT, 800, 2);
       return;
     }
-    say(ctx, 'MATCH ' + f.n + '  ·  ' + f.title, 350, 212, 34, YELLOW, f.twist ? 520 : 896, { align: 'left', italic: true });
+    say(ctx, (derby ? '⚔ DERBY DAY' : 'MATCH ' + f.n) + '  ·  ' + f.title, 350, 212, 34, derby ? '#ff6b5a' : YELLOW, f.twist ? 520 : 896, { align: 'left', italic: true });
     if (f.twist) {
       box(ctx, 894, 192, 356, 42, '#c93a20', '#111111', 3, 10);
       say(ctx, '⚡ ' + f.twist, 1072, 214, 22, '#ffffff', 340);
@@ -513,10 +442,15 @@
     const vm = S.vm;
     backdrop(ctx);
     const ch = vm.chapter;
+    if (derbyDay(vm)) {
+      // The night turns red.
+      ctx.fillStyle = 'rgba(212,32,42,' + (0.16 + Math.sin(S.t * 2.4) * 0.05) + ')';
+      ctx.fillRect(0, 0, FS.W, FS.H);
+    }
     shout(ctx, ch.name, 182, 32, 40, 510, { align: 'left' });
     if (vm.saved === false) say(ctx, '⚠ NOT SAVING: closing the page loses it', 182, 68, 22, PINK, 510, { align: 'left', font: SANS });
     else say(ctx, ch.place.toUpperCase() + '  ·  ' + vm.origin.crew, 182, 68, 22, bright(vm.origin.kit), 510, { align: 'left' });
-    rivalPanel(ctx, vm);
+    if (!vm.rivalry) rivalPanel(ctx, vm);
     fixtureRow(ctx, vm);
     nextPanel(ctx, vm);
   }
@@ -599,6 +533,10 @@
     });
     if (coming) {
       out.push(item('look', 16, 628, 340, 80, "SEE " + coming.n.toUpperCase() + "'S CARD", open(coming.key), { size: 30 }));
+      if (fresh) {
+        const same = wanted(t.suggested.gk, t.suggested.out) === wanted(t.gk.id, starters);
+        out.push(item('suggested', 372, 628, 412, 80, same ? '✓ BEST CREW ON' : '⚡ SUGGESTED CREW', () => arrange(t.suggested.gk, t.suggested.out.slice()), { off: same, fill: '#1f7a4c', size: 32 }));
+      }
       if (!fresh) out.push(item('drop', 372, 628, 180, 80, 'LET GO', () => ask(coming.id), { size: 30, fill: '#6b2a34' }));
       if (fresh) out.push(item('keep', 800, 628, 464, 80, 'START ON THE BENCH', () => send({ a: 'back' }), { size: 34, fill: '#1f7a4c' }));
       else out.push(item('no', 944, 628, 320, 80, 'CANCEL', cancel, { size: 32 }));
@@ -622,8 +560,8 @@
       box(ctx, b[0], b[1], b[2], b[3], 'rgba(255,255,255,0.04)', 'rgba(255,255,255,0.16)', 2);
       say(ctx, 'EMPTY', b[0] + b[2] / 2, b[1] + b[3] / 2, 22, 'rgba(255,255,255,0.4)', 160);
     }
-    if (coming) wrap(ctx, fresh ? 'New signing! The bench is fine too.' : 'Keepers swap with keepers.', fresh ? 578 : 748, fresh ? 655 : 655, 22, SOFT, fresh ? 420 : 360, 2);
-    else wrap(ctx, t.suggested.why, 650, lines(ctx, t.suggested.why, 22, 540, 2).out.length > 1 ? 655 : 668, 22, SOFT, 540, 2);
+    if (coming && !fresh) wrap(ctx, 'Keepers swap with keepers.', 748, 655, 22, SOFT, 360, 2);
+    else if (!coming) wrap(ctx, t.suggested.why, 650, lines(ctx, t.suggested.why, 22, 540, 2).out.length > 1 ? 655 : 668, 22, SOFT, 540, 2);
   }
 
   function lineupOver(ctx) {
@@ -636,226 +574,6 @@
     say(ctx, 'You may sign them again one day.', 640, 410, 28, GREEN, 700, { font: SANS });
   }
 
-  // ---------------------------------------------------------------- pack
-  const offer = () => (S.vm && S.vm.pack && S.vm.pack.offer) || [];
-  const sealed = () => (S.vm.pack && !S.vm.pack.offer && S.vm.pack.themes) || null;
-  const training = () => !!S.vm.pack && S.vm.pack.kind === 'training';
-  // The rival signs the best of those left behind from these.
-  const contested = (p) => !!p && ['scout', 'boss', 'champion'].includes(p.kind);
-  function hintFor(p) {
-    if (!p) return '';
-    if (p.text) return p.text;
-    if (p.kind === 'training') return 'Who trains extra? +30 XP.';
-    if (contested(p)) return 'Sign one. ' + rivalName() + ' takes one of the others.';
-    return 'Sign one of them.';
-  }
-  // When each card turns: the best one last, after a breath if it is a rare one.
-  function schedule() {
-    const list = offer();
-    const order = list.map((c, i) => i).sort((a, b) => C.rank(list[a]) - C.rank(list[b]) || a - b);
-    const at = [];
-    let t = FLIP;
-    let beat = null;
-    order.forEach((i, k) => {
-      if (k === order.length - 1 && !training() && C.rank(list[i]) >= 4) {
-        beat = { i, from: t, to: t + BEAT };
-        t += BEAT;
-      }
-      at[i] = t;
-      t += GAP;
-    });
-    return { at, beat, end: list.length ? t - GAP + TURN : 0 };
-  }
-  const since = () => S.t - S.revealAt;
-  const revealed = () => S.skip || !offer().length || since() >= schedule().end;
-  const offerBox = (i, n) => [640 - (n * 340 + (n - 1) * 50) / 2 + i * 390, 90, 340, 548];
-  function skip() {
-    S.skip = true;
-    S.shown = true;
-    // Longer than usual, so that a second tap of the same hurry does nothing.
-    S.since = S.t + 0.25;
-  }
-  const packCard = (ctx, c, x, y, w, h, hot) => C.front(ctx, c, x, y, w, h, { kit: mine(), hot, stats: true, tip: true, quiet: true, t: S.t });
-  const themeBox = (i) => [86 + i * 384, 92, 340, 548];
-  function themeCard(ctx, th, b, hot) {
-    const { x, y, w, h } = b;
-    box(ctx, x + 4, y + 6, w, h, 'rgba(0,0,0,0.5)');
-    box(ctx, x, y, w, h, hot ? '#2e2a52' : '#1c1a32', hot ? YELLOW : 'rgba(255,255,255,0.24)', hot ? 5 : 2);
-    C.wrapper(ctx, S.vm.pack.kind, S.vm.pack.name, x + w / 2, y + 180, 0.74, hot ? Math.sin(S.t * 8) * 0.04 : 0);
-    R().emoji(ctx, th.icon, x + w / 2, y + 376, 46);
-    say(ctx, th.name.toUpperCase(), x + w / 2, y + 434, 38, YELLOW, w - 24, { italic: true });
-    wrap(ctx, th.text, x + w / 2, y + 478, 24, '#ffffff', w - 36, 2);
-  }
-  const bench = () => S.vm.team.bench;
-  const leaveBox = (i) => [178 + (i % 3) * 316, 196 + Math.floor(i / 3) * 188, 292, 176];
-  function packItems() {
-    const list = offer();
-    const themes = sealed();
-    if (themes) {
-      return [backItem('◀ LATER')].concat(themes.map((th, i) => {
-        const b = themeBox(i);
-        return item('theme:' + th.id, b[0], b[1], b[2], b[3], th.name, () => send({ a: 'theme', pack: S.vm.pack.id, id: th.id }), { first: i === 0, draw: (ctx, it, hot) => themeCard(ctx, th, it, hot) });
-      }));
-    }
-    if (!revealed()) return [backItem('◀ LATER')];
-    if (S.pick !== null) {
-      const c = list[S.pick.i];
-      const choose = (leaves) => send(Object.assign({ a: 'choose', id: c.id, pack: S.vm.pack.id }, leaves && { leaves }));
-      if (S.pick.who) {
-        const gone = bench().find((q) => q.id === S.pick.who);
-        return [
-          item('no', 300, 560, 300, 80, 'NOT YET', cancel, { first: true }),
-          main('yes', 660, 560, 320, 80, 'DO IT!', () => choose(gone.id), { first: false }),
-        ];
-      }
-      if (S.pick.leaving) {
-        return bench().slice(0, 6).map((q, i) => {
-          const b = leaveBox(i);
-          return item('leave:' + q.id, b[0], b[1], b[2], b[3], q.n, () => ask({ i: S.pick.i, who: q.id }), { first: i === 0, draw: (ctx, it, hot) => C.tile(ctx, q, it.x, it.y, it.w, it.h, { kit: mine(), hot, t: S.t }) });
-        }).concat([item('no', 490, 596, 300, 76, 'NOT YET', cancel)]);
-      }
-      const full = S.vm.team.full && !training();
-      const go = full ? () => ask({ i: S.pick.i, leaving: true }) : () => choose();
-      return [
-        item('no', 600, 570, 260, 80, 'NOT YET', cancel),
-        main('yes', 880, 570, 370, 80, (training() ? 'TRAIN ' : 'SIGN ') + c.n.toUpperCase() + '!', go, { size: 36 }),
-      ];
-    }
-    return [backItem('◀ LATER')].concat(list.map((c, i) => {
-      const b = offerBox(i, list.length);
-      return item('card:' + c.id, b[0], b[1], b[2], b[3], c.n, () => ask({ i }), { first: i === 0, lift: 8, draw: (ctx, it, hot) => packCard(ctx, c, it.x, it.y - (hot ? 8 : 0), it.w, it.h, hot) });
-    }));
-  }
-  function packBg(ctx) {
-    const p = S.vm.pack;
-    backdrop(ctx, '#c79bff');
-    const done = revealed();
-    const t = since();
-    if (!sealed() && !done && t < BURST) {
-      // The wrapper shakes harder and harder.
-      const k = t / BURST;
-      rays(ctx, 640, 370, 300 + k * 500, 'rgba(255,230,0,' + (0.05 + k * 0.2) + ')', S.t * 4);
-      C.wrapper(ctx, p.kind, p.name, 640 + Math.sin(S.t * 55) * k * k * 20, 380, 0.9 + k * 0.22, Math.sin(S.t * 41) * k * 0.1);
-    } else rays(ctx, 640, 370, 800, 'rgba(255,230,0,0.06)', S.t);
-    shout(ctx, ((p && p.name) || 'PACK').toUpperCase(), 640, 42, 48, 660);
-    if (sealed()) say(ctx, 'Three packs. Open ONE.', 640, 676, 30, '#ffffff', 1100, { font: SANS });
-    else if (!done) say(ctx, 'Tap to skip', 640, 692, 26, SOFT, 400, { font: SANS });
-  }
-  // How good, told by light before there is a face.
-  function glow(ctx, c, x, y, r, strength) {
-    const color = (C.RARITY[c.rarity] || C.RARITY.common).color;
-    const g = ctx.createRadialGradient(x, y, 20, x, y, r);
-    g.addColorStop(0, color);
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.save();
-    ctx.globalAlpha = strength;
-    ctx.fillStyle = g;
-    ctx.fillRect(x - r, y - r, r * 2, r * 2);
-    ctx.restore();
-  }
-  // The cards on their way out of the wrapper.
-  function packReveal(ctx) {
-    const list = offer();
-    const t = since();
-    if (sealed() || revealed() || t < BURST) return;
-    const plan = schedule();
-    const fly = FS.clamp((t - BURST) / (OUT - BURST), 0, 1);
-    const holding = plan.beat && t >= plan.beat.from && t < plan.beat.to ? plan.beat.i : -1;
-    list.forEach((c, i) => {
-      const b = offerBox(i, list.length);
-      const cx = FS.lerp(640, b[0] + b[2] / 2, fly);
-      const cy = b[1] + b[3] / 2;
-      const flip = FS.clamp((t - plan.at[i]) / TURN, 0, 1);
-      const rank = training() ? 1 : C.rank(c);
-      if (fly >= 1 && flip < 1) glow(ctx, c, cx, cy, 190 + rank * 34 + (i === holding ? 110 : 0), 0.25 + rank * 0.11 + Math.sin(S.t * 14) * 0.07);
-      if (i === holding) {
-        ctx.fillStyle = 'rgba(4,3,10,0.45)';
-        ctx.fillRect(0, 0, FS.W, FS.H);
-        rays(ctx, cx, cy, 620, 'rgba(255,255,255,0.14)', S.t * 6);
-        glow(ctx, c, cx, cy, 460, 0.8);
-      }
-      const squash = Math.max(0.03, Math.abs(Math.cos(flip * Math.PI)));
-      const size = 0.6 + fly * 0.4 + (i === holding ? 0.05 : 0);
-      ctx.save();
-      ctx.translate(cx + (i === holding ? Math.sin(S.t * 50) * 6 : 0), cy);
-      ctx.scale(squash * size, size);
-      ctx.translate(-b[2] / 2, -b[3] / 2);
-      if (flip < 0.5) {
-        C.back(ctx, null, 0, 0, b[2], b[3]);
-        if (fly >= 1 && !training()) box(ctx, 0, 0, b[2], b[3], null, (C.RARITY[c.rarity] || C.RARITY.common).color, 6 + rank * 2);
-      } else packCard(ctx, c, 0, 0, b[2], b[3], flip < 1);
-      ctx.restore();
-      // A rare one lands with a flash of its own colour.
-      const landed = t - plan.at[i] - TURN;
-      if (rank >= 4 && landed >= 0 && landed < 0.3) glow(ctx, c, cx, cy, 620, 0.8 * (1 - landed / 0.3));
-    });
-    const flash = 1 - (t - BURST) / 0.35;
-    if (flash > 0) {
-      ctx.fillStyle = 'rgba(255,255,255,' + flash * 0.9 + ')';
-      ctx.fillRect(0, 0, FS.W, FS.H);
-    }
-  }
-  function packHint(ctx) {
-    if (sealed() || !revealed()) return;
-    if (!offer().length) return say(ctx, 'No pack to open.', 640, 360, 40, '#ffffff', 1100);
-    say(ctx, hintFor(S.vm.pack), 640, 682, 28, '#ffffff', 1200, { font: SANS });
-  }
-  function packConfirm(ctx) {
-    const list = offer();
-    const c = list[S.pick.i];
-    dim(ctx, 0.92);
-    if (S.pick.leaving) {
-      shout(ctx, 'YOUR BENCH IS FULL', 640, 80, 62, 900);
-      say(ctx, 'Who leaves for ' + c.n + '? They keep their level, and may come back.', 640, 148, 28, '#ffffff', 1180, { font: SANS });
-      return;
-    }
-    if (S.pick.who) {
-      const gone = bench().find((q) => q.id === S.pick.who);
-      shout(ctx, 'SIGN ' + c.n.toUpperCase() + '?', 640, 100, 66, 900);
-      say(ctx, 'COMING IN', 440, 180, 28, GREEN, 340);
-      say(ctx, 'LEAVING', 840, 180, 28, RED, 340);
-      C.tile(ctx, c, 290, 204, 300, 220, { kit: mine(), edge: GREEN, t: S.t });
-      C.tile(ctx, gone, 690, 204, 300, 220, { kit: mine(), edge: RED, t: S.t });
-      wrap(ctx, gone.n + ' keeps level ' + gone.level + ' and may be signed again.', 640, 476, 28, '#ffffff', 900, 2);
-      return;
-    }
-    rays(ctx, 370, 360, 520, 'rgba(255,230,0,0.1)', S.t);
-    packCard(ctx, c, 190, 60, 360, 600, true);
-    shout(ctx, (training() ? 'TRAIN ' : 'SIGN ') + c.n.toUpperCase() + '?', 925, 130, 68, 650);
-    special(ctx, c, 925, 222, 40, YELLOW, 640);
-    wrap(ctx, c.special.tip, 925, 282, 28, '#ffffff', 620, 4);
-    say(ctx, c.perk, 925, 440, 26, GREEN, 640, { font: SANS });
-    const after = training() ? '+30 XP, for good.' : contested(S.vm.pack) ? (list.length > 1 ? rivalName() + ' gets one you leave behind.' : rivalName() + ' gets nothing.') : S.vm.team.full ? 'Your bench is full: somebody leaves.' : 'They start on the bench.';
-    wrap(ctx, after, 925, 500, 26, PINK, 620, 2);
-  }
-
-  // ---------------------------------------------------------------- packs waiting
-  const PACKS = 8; // on one page
-  const waitBox = (i) => [16 + (i % 4) * 314, 90 + Math.floor(i / 4) * 264, 302, 252];
-  function packsItems() {
-    const list = S.vm.packList || [];
-    const n = Math.max(1, Math.ceil(list.length / PACKS));
-    const out = [backItem()];
-    list.slice((S.page % n) * PACKS, ((S.page % n) + 1) * PACKS).forEach((p, i) => {
-      const b = waitBox(i);
-      const draw = (ctx, it, hot) => {
-        box(ctx, it.x + 4, it.y + 6, it.w, it.h, 'rgba(0,0,0,0.5)');
-        box(ctx, it.x, it.y, it.w, it.h, hot ? '#2e2a52' : '#1c1a32', hot ? YELLOW : 'rgba(255,255,255,0.24)', hot ? 5 : 2);
-        C.wrapper(ctx, p.kind, p.name, it.x + it.w / 2, it.y + 108, 0.45, hot ? Math.sin(S.t * 8) * 0.05 : 0);
-        say(ctx, p.name.toUpperCase(), it.x + it.w / 2, it.y + 228, 28, '#ffffff', it.w - 20, { italic: true });
-      };
-      out.push(item('open:' + p.id, b[0], b[1], b[2], b[3], p.name, () => send({ a: 'open', pack: p.id }), { first: i === 0, draw }));
-    });
-    if (n > 1) out.push(item('more', 515, 628, 250, 80, 'MORE ' + ((S.page % n) + 1) + '/' + n + ' ▶', () => ((S.page = (S.page + 1) % n), moved('more', 'menu'))));
-    return out;
-  }
-  function packsBg(ctx) {
-    const list = S.vm.packList || [];
-    backdrop(ctx, '#c79bff');
-    title(ctx, 'YOUR PACKS', 500);
-    say(ctx, list.length ? list.length + ' waiting. Pick one to open.' : 'No packs waiting. Go win one.', 1264, 44, 28, '#ffffff', 560, { align: 'right', font: SANS });
-  }
-
   // ---------------------------------------------------------------- news
   function newsItems() {
     return [main('next', 944, 640, 320, 68, 'CONTINUE ▶', () => send({ a: 'next' }), { size: 32 })];
@@ -866,8 +584,14 @@
     const kit = theirs();
     backdrop(ctx, '#d4202a');
     shout(ctx, 'BREAKING NEWS', 640, 42, 50, 700);
-    say(ctx, 'YOU SIGNED', 186, 102, 32, GREEN, 320);
-    C.front(ctx, s.you, 24, 126, 324, 498, { kit: mine(), edge: GREEN, stats: true, tip: true, t: S.t });
+    // With nothing of yours to show, they went shopping on their own.
+    if (s.you) {
+      say(ctx, 'YOU SIGNED', 186, 102, 32, GREEN, 320);
+      C.front(ctx, s.you, 24, 126, 324, 498, { kit: mine(), edge: GREEN, stats: true, tip: true, t: S.t });
+    } else {
+      say(ctx, 'WHILE YOU PLAYED', 186, 250, 30, PINK, 320);
+      wrap(ctx, rivalName() + ' have been busy. Look out for this one.', 186, 310, 28, '#ffffff', 300, 4);
+    }
 
     // The paper slams down a moment after the screen opens.
     const k = FS.clamp((S.t - 0.45) / 0.22, 0, 1);
@@ -909,7 +633,8 @@
     if (S.vm && S.vm.rival) {
       const boss = S.vm.rival.captain;
       person(ctx, boss, 46, 710, 0.85, kit, 'cheer', S.t);
-      say(ctx, boss.n + ':  "Sure you picked the right one?"', 92, 676, 26, '#ffd7a8', 830, { align: 'left', font: SANS });
+      const jab = s.you ? '"Sure you picked the right one?"' : '"Say hello. You will be seeing a lot of each other."';
+      say(ctx, boss.n + ':  ' + jab, 92, 676, 26, '#ffd7a8', 830, { align: 'left', font: SANS });
     }
   }
 
@@ -931,9 +656,16 @@
   // The middle of the full-time screen: [250, 344, 780, 262].
   V.drawResult = function (ctx, t, o) {
     box(ctx, 250, 344, 780, 262, '#0e0c1c', o.won ? GREEN : RED, 4, 16); // solid: the match's figures are under it
-    say(ctx, o.headline, 266, 369, 32, YELLOW, 560, { align: 'left', italic: true });
+    const feud = o.rivalry;
+    say(ctx, o.headline, 266, 369, 32, YELLOW, feud ? 400 : 560, { align: 'left', italic: true });
+    if (feud) {
+      const step = C.HEAT()[feud.level.n];
+      const d = feud.after - feud.before;
+      say(ctx, step.icon + ' ' + step.name + (d ? (d > 0 ? ' ▲' : ' ▼') + Math.abs(d) : ''), 790, 369, 24, step.color, 210);
+    }
     const hunt = o.scouting;
-    say(ctx, hunt || o.kind === 'side' ? 'SCOUTING' : 'RIVAL ' + o.record.w + ' - ' + o.record.l, 1014, 369, 24, hunt ? '#19e6ff' : SOFT, 170, { align: 'right' });
+    const where = hunt || o.kind === 'side' ? 'SCOUTING' : o.kind === 'challenge' ? 'CHALLENGE' : 'RIVAL ' + o.record.w + ' - ' + o.record.l;
+    say(ctx, where, 1014, 369, 24, hunt ? '#19e6ff' : SOFT, feud ? 110 : 170, { align: 'right' });
     // What they said takes a second row only when it needs one.
     const quote = lines(ctx, o.opponent.captain.n + ': "' + o.line + '"', 22, 748, 2);
     quote.out.forEach((row, i) => say(ctx, row, 266, 397 + i * 23, quote.size, o.won ? '#ffffff' : '#ffd7a8', 748, { align: 'left', font: SANS }));
@@ -968,7 +700,8 @@
       sfx('star');
     }
     // Under them: what else was earned, and who was best.
-    const got = o.rewards.map((r) => r.icon + ' ' + r.name).concat(o.goals.filter((g) => g.fresh).map((g) => '✓ ' + g.text));
+    const star = feud && feud.signed ? ['✍ ' + feud.signed.n.toUpperCase() + ' JOINS YOU!'] : [];
+    const got = star.concat(o.rewards.map((r) => r.icon + ' ' + r.name), o.goals.filter((g) => g.fresh).map((g) => '✓ ' + g.text));
     const more = got.length > 2 ? '  +' + (got.length - 2) + ' more' : '';
     const earned = got.length ? got.slice(0, 2).join('    ') + more : '';
     const potm = o.potm ? '★ PLAYER OF THE MATCH: ' + o.potm.name.toUpperCase() + (o.potm.you ? '' : ' (THEIRS)') : '';
@@ -980,7 +713,10 @@
       return;
     }
     say(ctx, earned || (o.replay ? 'A replay is for fun: no XP.' : o.won ? 'Nothing extra this time.' : 'Even losing counts: everybody learned something.'), 640, 568, 22, got.length ? GREEN : SOFT, 748, { font: SANS });
-    if (potm) say(ctx, potm, 640, 592, 22, o.potm.you ? YELLOW : PINK, 748);
+    // What the two of you will remember goes before who played best.
+    const tags = feud ? feud.tags.slice(0, 3).map((q) => q.icon + ' ' + q.text).join('    ') : '';
+    if (tags) say(ctx, tags, 640, 592, 22, '#ffa23a', 748);
+    else if (potm) say(ctx, potm, 640, 592, 22, o.potm.you ? YELLOW : PINK, 748);
   };
 
   // ---------------------------------------------------------------- captain
@@ -1048,7 +784,6 @@
 
   // ---------------------------------------------------------------- the screens
   Object.assign(SCREENS, {
-    origin: { items: originItems, bg: originBg, over: originConfirm },
     hub: { items: hubItems, bg: hubBg, over: hubOver },
     lineup: {
       items: lineupItems,
@@ -1056,8 +791,6 @@
       over: lineupOver,
       back: () => (S.sel && !freshId() && !S.extra.fresh ? cancel() : send({ a: 'back' })),
     },
-    pack: { items: packItems, bg: packBg, top: packReveal, hint: packHint, over: packConfirm },
-    packs: { items: packsItems, bg: packsBg },
     // News has nowhere to go back to: back means carry on.
     news: { items: newsItems, bg: newsBg, back: () => send({ a: 'next' }) },
     captain: { items: captainItems, bg: captainBg },
@@ -1093,6 +826,7 @@
       sc.over(ctx);
       for (const b of items) paint(ctx, b, !!ring && b === f);
     }
+    K.fit();
     if (ring) {
       // A card that lifts when focused takes its ring with it.
       const lift = f.lift || 0;
@@ -1116,7 +850,8 @@
         return b.act();
       }
     }
-    if (S.screen === 'pack' && !revealed()) skip();
+    const sc = SCREENS[S.screen];
+    if (sc.busy && sc.busy()) sc.skip();
   };
 
   // The nearest item in that direction, counting sideways distance double.
@@ -1147,15 +882,9 @@
     }
   }
   function sounds() {
-    if (S.screen === 'pack' && !S.skip && offer().length) {
-      const at = S.revealAt;
-      const plan = schedule();
-      for (let i = 0; i < 3; i++) beat('shake' + i, at + 0.15 + i * 0.3, 'count');
-      beat('burst', at + BURST, 'boom');
-      if (plan.beat) beat('beat', at + plan.beat.from, 'star');
-      plan.at.forEach((t, i) => beat('flip' + i, at + t + TURN / 2, 'card'));
-      beat('done', at + plan.end, 'full');
-    } else if (S.screen === 'news') beat('slam', 0.6, 'boom');
+    const sc = SCREENS[S.screen];
+    if (sc.sounds) sc.sounds(beat);
+    else if (S.screen === 'news') beat('slam', 0.6, 'boom');
     else if (S.screen === 'train') beat('level', 0.15, S.extra.choice && S.extra.choice.kind === 'mastery' ? 'full' : 'star');
     else if (S.screen === 'summary') beat('cup', 0.2, 'full');
   }
@@ -1164,11 +893,7 @@
     if (!SCREENS[S.screen]) return;
     S.t += dt;
     sounds();
-    // The cards have just come up: a press meant to hurry them does nothing.
-    if (S.screen === 'pack' && !S.shown && offer().length && revealed()) {
-      S.shown = true;
-      S.since = S.t;
-    }
+    if (SCREENS[S.screen].tick) SCREENS[S.screen].tick();
     if (S.sent) return;
     if (M.back) {
       S.keys = true;
@@ -1179,8 +904,9 @@
     if (!dx && !dy && !M.ok) return;
     const first = !S.keys;
     S.keys = true;
-    if (S.screen === 'pack' && !revealed()) {
-      if (M.ok && !early()) skip();
+    const sc = SCREENS[S.screen];
+    if (sc.busy && sc.busy()) {
+      if (M.ok && !early()) sc.skip();
       return;
     }
     const items = list();
@@ -1200,7 +926,8 @@
   };
 
   // What js/careerprofile.js and js/careeralbum.js build their screens from.
-  V.kit = { S, SCREENS, item, main, backItem, send, moved, cancel, open, mine, rivalName, rays, confetti, backdrop, dim, title };
+  // fit: js/careerrivalry.js keeps its typing boxes over the canvas with it.
+  const K = (V.kit = { fit() {}, S, SCREENS, item, main, backItem, send, moved, cancel, ask, open, mine, rivalName, rays, confetti, backdrop, dim, title, bright, scoreOf, contested, hintFor });
   Object.assign(SCREENS, FS.CareerAlbum.screens(V.kit));
   FS.CareerView = V;
 })();

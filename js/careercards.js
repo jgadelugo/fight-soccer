@@ -137,6 +137,14 @@
   }
   Object.assign(C, { box, panel, say, lines, wrap, shout, bar, along, person, special, kitFor });
 
+  // ---------------------------------------------------------------- heat
+  // The five steps of a rivalry. The words are js/careerrival.js's when it has them.
+  const HOT = [['COLD', '🧊', '#8ec5ff'], ['NEEDLE', '🌡', '#ffe08a'], ['HEATED', '🔥', '#ffa23a'], ['BOILING', '🌋', '#ff6a3d'], ['WAR', '💥', '#ff4d94']];
+  C.HEAT = () => HOT.map(([name, icon, color], i) => {
+    const step = (FS.CareerRival && FS.CareerRival.HEAT && FS.CareerRival.HEAT[i]) || {};
+    return { name: step.name || name, icon: step.icon || icon, color };
+  });
+
   // ---------------------------------------------------------------- rarity
   // Told apart by the shape in the corners and the word, not only the colour.
   const RARITY = {
