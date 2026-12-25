@@ -567,6 +567,8 @@ for (const key of [KEY, OLD]) {
   const o = shown[shown.length - 1][2].outcome;
   ok(o.gains.length === 4 && o.dressed, 'the outcome, with what everybody earned');
   own({ a: 'next' });
+  at(w, 'career/report', 'what it did for the career');
+  act(w, { a: 'next' });
   for (let i = 0; i < 20 && where(w) === 'career/train'; i++) act(w, { a: 'later' });
   same(ui.screen, 'offer', 'where the chapter wanted to go');
   const free = w.FS.STARS.find((s) => s.pos !== 'gk' && !JSON.stringify(w.mem[KEY]).includes('\\"' + s.id + '\\"')).id;

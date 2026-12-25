@@ -247,7 +247,7 @@
         score: r.score.slice(), pens: pens && pens.slice(),
         headline: (won ? me(s).name : other.name).toUpperCase() + ' WIN THE CHALLENGE', line: Ch.say(t[won ? 'won' : 'lost'], ctx) || says(s, won ? 'won' : 'lost'),
         opponent: { name: other.name, kit: Object.assign({}, other.kit), captain: speaker }, record: record(s),
-        gains: gainsFrom(s, open.keys, got.before, got.parts, got.marks), goals: [], rewards, potm: potmOf(r, names), cleared: false,
+        gains: gainsFrom(s, open.keys, got), goals: [], rewards, potm: potmOf(r, names), cleared: false,
         next: stageOf(s), training: training(s), scouting: null, rivalry: feud,
       };
     }

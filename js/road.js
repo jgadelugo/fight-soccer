@@ -13,16 +13,20 @@
   let later = []; // whose training was put off, until the next match
   let then = null; // where to go once nobody has training left to choose
   let away = null; // where BACK goes from a screen that was opened on the way somewhere else
+  let camp = null; // where the shared screens lead back to: null is the hub, else a chapter's own screen or the report
+  let onward = null; // where CONTINUE goes from the report, or from news a chapter made
 
   // Read again each time the road is opened, unless this device cannot save:
   // then the career in memory is the only one there is.
-  function wake() {
+  // peek: only looking, so nothing is written.
+  function wake(peek) {
     if (c && !c.saved) return;
     c = c || FS.Career.create();
-    how = c.load();
+    how = c.load(peek);
   }
   function show(screen, extra) {
     const App = FS.App;
+    onward = null; // whoever wants CONTINUE to go somewhere says so after this
     own().leave();
     App.state = 'career';
     App.t = 0;
@@ -33,13 +37,19 @@
   const notice = () => ({ notice: c.notice() });
   const isOwn = () => FS.CareerChapters.runsItself(FS.CareerChapters.get(c.view().chapter.id));
   function hub() {
-    away = then = null;
+    away = then = camp = onward = null;
     if (!c.exists()) return origins();
     show('hub', notice());
   }
+  // Done with a shared screen: back to whatever it was opened from.
+  function rest() {
+    away = then = onward = null;
+    if (camp) camp();
+    else hub();
+  }
   // The chapter's front page: the shared hub, or its own map.
   function front() {
-    if (c.exists() && isOwn()) own().open(c, c.view().chapter.id, HELP);
+    if (c.exists() && isOwn()) HELP.told() || own().open(c, c.view().chapter.id, HELP);
     else hub();
   }
   const origins = () => show('origin', { origins: FS.Career.origins(), friends: c.friends(), replace: c.exists(), broken: how === 'broken' });
@@ -60,18 +70,24 @@
     calm();
     hub();
   };
-  // For the button on the Legends screen: is there a career, and what is next in it.
-  Road.news = function () {
-    wake();
-    const v = c.view();
+  // For the Legends screen: { state: 'none' | 'broken' | 'ok', news, vm }. vm: the career's
+  // view model, or null. Nothing is written.
+  Road.preview = function () {
+    wake(true);
+    const vm = c.view();
+    return { state: vm ? 'ok' : how === 'broken' ? 'broken' : 'none', news: news(vm), vm };
+  };
+  // What is next in the career, in a few words. '' without one.
+  Road.news = () => Road.preview().news;
+  function news(v) {
     if (!v) return '';
     if (v.stage === 'pack') return 'A PACK IS WAITING';
     if (v.stage === 'captain') return 'PICK YOUR CAPTAIN';
     const next = v.chapters.find((q) => q.state === 'open');
     if (v.stage === 'cleared') return next ? 'NEXT STOP: ' + next.place.toUpperCase() : v.chapter.place.toUpperCase() + ' IS YOURS';
-    if (isOwn()) return v.chapter.place.toUpperCase();
+    if (v.chapter.own) return v.chapter.next ? 'STOP ' + (v.chapter.done + 1) + ' OF ' + v.chapter.of + '  ·  ' + v.chapter.next : v.chapter.place.toUpperCase();
     return 'MATCH ' + v.fixture.n + ' OF ' + v.fixtures.length + '  ·  ' + v.fixture.title;
-  };
+  }
   // Another tab saved. Take it, unless a match is on: full time sorts that out.
   window.addEventListener('storage', (e) => {
     if (!c || (e && e.key && e.key !== FS.Career.KEY)) return;
@@ -82,7 +98,7 @@
   // ---------------------------------------------------------------- a match
   function kick(what) {
     const plan = c.begin(what);
-    if (!plan) return hub();
+    if (!plan) return HELP.told() || rest();
     if (start(plan)) mine = false;
   }
   // dress: the last word on the match, for a chapter with rules of its own.
@@ -96,6 +112,7 @@
       return false;
     }
     if (dress) dress(m);
+    if (camp) camp = own().resume; // the report that was up is over: afterwards the chapter's own screen
     out = null;
     later = [];
     own().leave();
@@ -132,7 +149,7 @@
     FS.CareerMatch.end();
     calm();
     if (mine) front();
-    else hub();
+    else rest();
     return false;
   };
   // The full-time screen of a career match, in the shape of FS.Ladder.after.
@@ -150,7 +167,7 @@
     const side = !!o.scouting;
     const retry = side ? !o.scouting.met : !o.won && o.next === 'match' && c.view().fixture.id === o.fixture;
     const again = { label: 'TRY AGAIN', go: () => { FS.Audio.sfx('ok'); kick(side ? { scout: true } : o.replay ? { fx: o.fixture } : undefined); } };
-    return { buttons: retry ? [again, on] : [on, { label: 'CAREER', go: home }], draw: (ctx, t) => V().drawResult(ctx, t, o) };
+    return { buttons: retry ? [again, on] : [on, { label: 'CAREER', go: quiet(hub) }], draw: (ctx, t) => V().drawResult(ctx, t, o) };
   };
   // Where the story goes once the match has been talked about.
   function next() {
@@ -158,7 +175,7 @@
     if (v.stage === 'pack') show('pack');
     else if (v.stage === 'captain') captain();
     else if (v.stage === 'cleared' && out && out.cleared) show('summary');
-    else hub();
+    else rest();
   }
 
   // ---------------------------------------------------------------- training
@@ -174,13 +191,13 @@
   function train(key) {
     const choice = c.choice(key);
     const p = choice && c.profile(key);
-    if (!p) return then ? grew(then) : hub();
+    if (!p) return then ? grew(then) : rest();
     show('train', { key, card: p.card, choice });
   }
   function profile(key, from) {
     const p = c.profile(key);
     if (p) show('profile', { profile: p, from });
-    else hub();
+    else rest();
   }
 
   // ---------------------------------------------------------------- your captain
@@ -203,21 +220,72 @@
   const rivalry = () => (c.rivalry ? show('rivalry', { rivalry: c.rivalry() }) : hub());
   const GO = { origin: origins, captain, album, scouting: board, rivalry, train: (key) => train(key || c.view().training[0]) };
 
+  // After a match of a chapter that runs itself: what it did for the career. Its own
+  // screens have told the story and shown the prizes. Skipped when nothing happened.
+  function report(o, go) {
+    const quiet = o.replay && !o.rivalry && !o.challenge && !o.gains.some((g) => g.gained || g.up || g.marks.length || g.badges.length);
+    if (quiet) return grew(go);
+    // Opening a pack from here comes back here, so CONTINUE still goes on.
+    const again = (seen) => {
+      show('report', { report: o, seen });
+      camp = () => again(true);
+      onward = () => {
+        camp = null;
+        grew(go);
+      };
+    };
+    again(false);
+  }
+
   // What js/roadchapter.js needs of us.
   const HELP = {
     play(plan, dress) {
       mine = start(plan, dress);
     },
-    crew() {
-      show('lineup');
-      away = () => own().open(c, c.view().chapter.id, HELP);
+    // Its screens are on: the shared ones lead back to them from now on.
+    here() {
+      away = then = onward = null;
+      camp = own().resume;
     },
+    // What a chapter's own map may show of the career, beside its story: vm.career.
+    career() {
+      const v = c.view();
+      const next = v.chapters.find((q) => q.state === 'open');
+      const dare = v.rivalry && v.rivalry.challenge;
+      return { packs: v.packs, training: v.training.length, challenge: dare ? { kind: dare.kind, title: dare.title } : null, next: next ? { id: next.id, place: next.place } : null };
+    },
+    // The shared screens it may open.
+    crew: () => show('lineup'),
+    packs: () => (c.view().packs ? show(c.view().packs > 1 ? 'packs' : 'pack') : own().resume()),
+    train() {
+      later = [];
+      grew(own().resume);
+    },
+    rivalry: () => rivalry(),
+    travel: (id) => DO.travel({ id }),
+    // Somebody your rival took, then on.
+    news(signing, go) {
+      show('news', { signing });
+      onward = go;
+    },
+    report,
     home: hub,
+    // Its saved state is damaged. The rest of the career goes on without it.
+    unreadable() {
+      hub();
+      show('hub', { notice: 'The progress of this chapter could not be read. The rest of your career is fine.' });
+    },
     // Something happened that the chapter's own screens cannot tell. true when it was told.
     told() {
       const x = notice();
-      if (x.notice) show('hub', x);
-      return !!x.notice;
+      const stage = c.exists() && c.view().stage;
+      if (x.notice) {
+        hub();
+        show('hub', x);
+      } else if (isOwn() && stage === 'pack') show('pack');
+      else if (isOwn() && stage === 'captain') captain();
+      else return false;
+      return true;
     },
     grew,
     powers,
@@ -230,7 +298,12 @@
       hub();
     },
     play: () => (isOwn() ? front() : kick()),
-    replay: (q) => kick({ fx: q.fx }),
+    // A told chapter's match goes by fx, one of a chapter that runs itself by e and leg.
+    replay: (q) => {
+      if (!isOwn()) return kick({ fx: q.fx });
+      front();
+      if (own().on) own().play({ e: q.e, leg: q.leg });
+    },
     travel: (q) => {
       c.travel(q.id);
       calm();
@@ -243,6 +316,7 @@
       if (from !== 'profile') {
         const was = away;
         away = () => {
+          if (from === 'report') return camp();
           show(from);
           away = was;
         };
@@ -256,18 +330,18 @@
     choose: (q) => {
       if (V().screen !== 'pack') return; // a second press: that pack is open already
       const signing = c.choose(q.id, q.pack, q.leaves);
-      if (signing && signing.training) grew(hub);
+      if (signing && signing.training) grew(rest);
       else if (signing) show('news', { signing });
-      else hub();
+      else rest();
     },
     theme: (q) => {
       c.theme(q.pack, q.id);
       if (c.view().pack) V().refresh(c.view());
-      else hub();
+      else rest();
     },
     open: (q) => {
       if (c.open(q.pack)) show('pack');
-      else hub();
+      else rest();
     },
     drop: (q) => {
       c.drop(q.id);
@@ -287,25 +361,32 @@
       c.train(q.key, q.id);
       if (then) grew(then);
       else if (c.choice(q.key)) train(q.key);
-      else hub();
+      else rest();
     },
     later: () => {
       later = later.concat(c.view().training);
       if (then) grew(then);
-      else hub();
+      else rest();
     },
-    next: () => (V().screen === 'news' ? show('lineup', { fresh: (c.view().signing || { you: {} }).you.key }) : hub()),
+    next: () => {
+      const go = onward;
+      onward = null;
+      if (go) go();
+      else if (V().screen === 'news') show('lineup', { fresh: (c.view().signing || { you: {} }).you.key });
+      else rest();
+    },
     captain: (q) => {
       if (q.how === 'create') FS.Workshop.makeFor((l) => (l ? lead(l) : captain()));
       else if (q.how !== 'shelf') lead(null);
       else lead(q.i < won().length ? won()[q.i].id : FS.Legends.store.list[q.i - won().length]);
     },
     back: () => {
-      if (away) {
+      if (onward) DO.next();
+      else if (away) {
         const go = away;
         away = null;
         go();
-      } else if (c.exists() && V().screen !== 'hub') hub();
+      } else if (c.exists() && V().screen !== 'hub') rest();
       else FS.Workshop.open();
     },
   };

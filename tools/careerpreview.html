@@ -15,7 +15,7 @@
   delete window.module;
   // The game's own scripts, in index.html's order, without the ones that run it.
   const SKIP = ['road', 'roadchapter', 'touch', 'main'];
-  const FILES = 'core data audio game stars words legends powers rivals forge careerchapters chapters/rio careergrowth collection careerscout careerrival careerorigins careersave careerfeud career net venues render ending replay starfx magicview ui draft workshop ladder save offline tally careermatch careercards careeralbum careerview careerpack careerprofile careerrivalry'.split(' ');
+  const FILES = 'core data audio game stars words legends powers rivals forge careerchapters chapters/rio careergrowth collection careerscout careerrival careerorigins careersave careerfeud career net venues render ending replay starfx magicview ui draft workshop ladder save offline tally careermatch careercards careeralbum careerview careerpack careerprofile careerrivalry careerreport'.split(' ');
   for (const f of FILES) if (!SKIP.includes(f)) document.write('<script src="../js/' + f + '.js"><\/script>');
 </script>
 <script>
@@ -108,6 +108,18 @@
     },
     'captain:empty': (fx) => ['captain', fx.vm('captain'), { shelf: [] }],
     'summary': (fx) => ['summary', fx.vm('cleared')],
+    'hub:own': (fx) => ['hub', fx.vm('own')],
+    'hub:ownCleared': (fx) => ['hub', fx.vm('ownCleared')],
+    'hub:ownmap': (fx) => ['hub', fx.vm('own'), {}, ['map']],
+    'hub:ownClearedmap': (fx) => ['hub', fx.vm('ownCleared'), {}, ['map']],
+    'hub:clearedmap': (fx) => ['hub', fx.vm('cleared'), {}, ['map']],
+    'summary:own': (fx) => ['summary', fx.vm('ownCleared')],
+    'summary:long': (fx) => ['summary', fx.vm('long')],
+    'report:quiet': (fx) => reportCase(fx, 'quiet', 'signed'),
+    'report:big': (fx) => reportCase(fx, 'big', 'long'),
+    'report:rival': (fx) => reportCase(fx, 'rival', 'own'),
+    'report:challenge': (fx) => reportCase(fx, 'challenge', 'own'),
+    'report:cleared': (fx) => reportCase(fx, 'cleared', 'ownCleared'),
     'result:lost': (fx) => ['result', null, fx.outcome('lost')],
     'result:won': (fx) => ['result', null, fx.outcome('won')],
     'result:big': (fx) => ['result', null, fx.outcome('big')],
@@ -115,6 +127,9 @@
     'result:scout': (fx) => ['result', null, fx.outcome('scout')],
     'result:missed': (fx) => ['result', null, fx.outcome('missed')],
   };
+  function reportCase(fx, name, vm) {
+    return ['report', fx.vm(vm), { report: fx.progress(name) }];
+  }
   function packCase(fx, kind, n, rare, t, vm, taps) {
     const v = fx.vm(vm || 'pack');
     v.pack = fx.pack(kind, n, rare);

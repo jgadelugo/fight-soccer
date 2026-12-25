@@ -258,7 +258,10 @@
   // ---------------------------------------------------------------- moving about
   function go(view, step) {
     blur();
-    if (view === 'home') S.guest = null;
+    if (view === 'home') {
+      S.guest = null;
+      S.road = peek();
+    }
     S.view = view;
     if (step !== undefined) S.step = step;
     S.focus = '';
@@ -271,10 +274,18 @@
     App.t = 0;
     sfx('ok');
     go('home');
-    S.road = FS.Road ? FS.Road.news() : '';
     const n = (L.store.spare || []).length; // two tabs filled the same last place
     if (n) toast(n + (n > 1 ? ' more Legends are' : ' more Legend is') + ' waiting. Delete one to make room.');
   };
+  // What the career is up to, read when the screen opens. Nothing is written.
+  function peek() {
+    if (!FS.Road) return null;
+    try {
+      return FS.Road.preview();
+    } catch (e) {
+      return { state: 'broken', news: '', vm: null };
+    }
+  }
   // The creator for a new career captain. done gets the Legend, or null when the
   // player backs out. A full shelf is no trouble: then only the career has him.
   W.makeFor = function (done) {
@@ -541,6 +552,7 @@
   }
 
   // ---------------------------------------------------------------- home
+  // The road on top, then the shelf, what to do with the chosen one, and who that is.
   function homeItems() {
     const s = L.store;
     const list = s.list;
@@ -548,24 +560,24 @@
       sfx('back');
       App.toTitle();
     })];
+    out.push(road(24, 94, 1232, 296));
     if (!list.length) {
-      out.push(road(240, 516, 800, 80));
-      out.push(item('new', 240, 612, 488, 72, 'MAKE YOUR FIRST LEGEND', () => fresh(), { fill: '#ffe600', fg: '#111111', size: 31, first: true }));
-      out.push(item('lucky', 744, 612, 296, 72, '🎲 SURPRISE ME', () => lucky(true), {}));
+      out.push(item('new', 240, 648, 488, 62, 'MAKE YOUR FIRST LEGEND', () => fresh(), { fill: '#ffe600', fg: '#111111', size: 31 }));
+      out.push(item('lucky', 744, 648, 296, 62, '🎲 SURPRISE ME', () => lucky(true), {}));
     }
     list.forEach((l, i) => {
-      out.push(item('card' + i, 24 + i * 207, 102, 196, 288, '', () => {
+      out.push(item('card' + i, 24 + i * 207, 402, 195, 136, '', () => {
         s.cur = i;
         L.save();
         sfx('menu');
       }, { draw: (ctx, b) => card(ctx, b, l, i === s.cur) }));
     });
     if (list.length && list.length < L.MAX) {
-      out.push(item('new', 24 + list.length * 207, 102, 196, 288, '', () => fresh(), {
+      out.push(item('new', 24 + list.length * 207, 402, 195, 136, '', () => fresh(), {
         draw: (ctx, b) => {
           box(ctx, b.x, b.y, b.w, b.h, '#1f1f38', '#ffe600', 3);
-          R().txt(ctx, '+', b.x + b.w / 2, b.y + 118, 110, '#ffe600', { italic: true });
-          R().txt(ctx, 'NEW LEGEND', b.x + b.w / 2, b.y + 222, 24, '#ffffff', { stroke: false });
+          R().txt(ctx, '+', b.x + b.w / 2, b.y + 54, 80, '#ffe600', { italic: true });
+          R().txt(ctx, 'NEW LEGEND', b.x + b.w / 2, b.y + 112, 24, '#ffffff', { stroke: false });
         },
       }));
     }
@@ -582,25 +594,20 @@
       ['try', 'TRY IT', () => tryOut(l), { fill: '#1f6b46' }],
     ];
     if (FS.Ladder) acts.push(['ladder', '🏆 LADDER', () => W.ladder(), { fill: '#6b2f8a' }]);
-    const w = (1232 - (acts.length - 1) * 12) / acts.length;
-    out.push(road(24, 640, 796, 68));
-    acts.forEach((a, i) => out.push(item(a[0], 24 + i * (w + 12), 566, w, 60, a[1], a[2], a[3])));
-    out.push(item('play', 836, 640, 420, 68, '▶  PLAY', play, { fill: '#ffe600', fg: '#111111', size: 40 }));
+    const w = (940 - (acts.length - 1) * 12) / acts.length;
+    acts.forEach((a, i) => out.push(item(a[0], 24 + i * (w + 12), 552, w, 60, a[1], a[2], a[3])));
+    out.push(item('play', 976, 552, 280, 60, '▶  PLAY', play, { fill: '#2456c8', size: 34 }));
     return out;
   }
-  // The career lives in js/road.js; this is its only door.
+  // The career lives in js/road.js; this is its only door. The panel is drawn by js/workshophome.js.
   const road = (x, y, w, h) => item('road', x, y, w, h, '', () => {
+    if (!FS.Road) return toast('The road is closed');
     blur();
     sfx('ok');
     FS.Road.open();
   }, {
-    draw: (ctx, b) => {
-      box(ctx, b.x + 3, b.y + 4, b.w, b.h, 'rgba(0,0,0,0.45)');
-      box(ctx, b.x, b.y, b.w, b.h, '#d4145a', '#111111', 3);
-      R().emoji(ctx, '🛣️', b.x + 44, b.y + b.h / 2, 38);
-      line(ctx, 'ROAD TO LEGEND', b.x + 84, b.y + b.h / 2 + 1, 36, '#ffffff', 330, { align: 'left', italic: true });
-      line(ctx, S.road || 'NEW: pick a home, meet your rival', b.x + b.w - 20, b.y + b.h / 2 + 1, 20, '#ffe600', b.w - 450, { align: 'right' });
-    },
+    first: true,
+    draw: (ctx, b) => W.roadPanel(ctx, b, W.roadInfo(S.road), S.t),
   });
   // The boss ladder lives in js/ladder.js; this is its only door.
   W.ladder = function () {
@@ -616,25 +623,25 @@
     ctx.save();
     ctx.clip();
     ctx.fillStyle = col;
-    ctx.fillRect(b.x, b.y, b.w, 34);
-    const g = ctx.createRadialGradient(b.x + b.w / 2, b.y + 130, 5, b.x + b.w / 2, b.y + 130, 120);
-    g.addColorStop(0, l.power.color + '55');
+    ctx.fillRect(b.x, b.y, b.w, 30);
+    const g = ctx.createRadialGradient(b.x + b.w / 2, b.y + 70, 5, b.x + b.w / 2, b.y + 70, 80);
+    g.addColorStop(0, l.power.color + '66');
     g.addColorStop(1, l.power.color + '00');
     ctx.fillStyle = g;
-    ctx.fillRect(b.x, b.y + 34, b.w, 190);
+    ctx.fillRect(b.x, b.y + 30, b.w, 78);
     ctx.restore();
-    R().txt(ctx, POS[l.pos][0], b.x + 10, b.y + 18, 16, '#111111', { stroke: false, align: 'left' });
-    R().txt(ctx, String(st.ovr), b.x + b.w - 26, b.y + 18, 27, '#111111', { stroke: false });
-    person(ctx, l, b.x + b.w / 2, b.y + 202, 1.55, mine ? 'cheer' : 'idle', S.t);
-    line(ctx, l.n.toUpperCase(), b.x + b.w / 2, b.y + 225, 27, '#ffffff', b.w - 16);
-    line(ctx, l.power.icon + ' ' + l.power.name, b.x + b.w / 2, b.y + 254, 17, l.power.color, b.w - 14);
+    R().txt(ctx, POS[l.pos][0], b.x + 10, b.y + 16, 20, '#111111', { stroke: false, align: 'left' });
+    R().txt(ctx, String(st.ovr), b.x + b.w - 24, b.y + 16, 26, '#111111', { stroke: false });
+    person(ctx, l, b.x + b.w / 2, b.y + 105, 0.82, mine ? 'cheer' : 'idle', S.t);
+    R().emoji(ctx, l.power.icon, b.x + 30, b.y + 66, 30);
+    W.fit(ctx, l.n.toUpperCase(), b.x + b.w / 2, b.y + 121, 26, '#ffffff', b.w - 16);
     ctx.lineWidth = mine ? 5 : 2;
     ctx.strokeStyle = mine ? '#ffe600' : 'rgba(255,255,255,0.2)';
     R().rr(ctx, b.x, b.y, b.w, b.h, 12);
     ctx.stroke();
     if (mine) {
-      box(ctx, b.x + 30, b.y + b.h - 15, b.w - 60, 30, '#ffe600', '#111111', 3, 8);
-      R().txt(ctx, '✓ YOURS', b.x + b.w / 2, b.y + b.h + 1, 19, '#111111', { stroke: false });
+      box(ctx, b.x + b.w - 46, b.y + 50, 34, 34, '#ffe600', '#111111', 3, 17);
+      R().txt(ctx, '✓', b.x + b.w - 29, b.y + 68, 24, '#111111', { stroke: false });
     }
   }
 
@@ -648,30 +655,56 @@
     });
   }
 
+  // The run of wins towards the forge, in words a phone can show.
+  function forgeRun(ctx, x, y, w, h) {
+    const s = L.store;
+    box(ctx, x, y, w, h, s.forge ? '#3a2410' : '#1b1b30', s.forge ? '#ffb703' : 'rgba(255,255,255,0.25)', 2);
+    if (s.forge) {
+      line(ctx, '⚒ POWER FORGE IS OPEN', x + w / 2, y + 23, 26, '#ffb703', w - 20, { italic: true });
+      line(ctx, 'Wins in a row: ' + s.streak + '  ·  best ' + s.best, x + w / 2, y + 52, 20, '#ffffff', w - 20, { font: SANS });
+      return;
+    }
+    line(ctx, 'WINS IN A ROW  ' + Math.min(s.streak, L.NEED) + ' / ' + L.NEED, x + 14, y + 22, 24, '#ffffff', w - 180, { align: 'left' });
+    for (let i = 0; i < L.NEED; i++) {
+      ctx.fillStyle = i < s.streak ? '#ffb703' : 'rgba(255,255,255,0.15)';
+      ctx.beginPath();
+      ctx.arc(x + w - 138 + i * 29, y + 22, 9, 0, FS.TAU);
+      ctx.fill();
+    }
+    line(ctx, 'or beat a boss, to open the forge', x + w / 2, y + 52, 20, 'rgba(255,255,255,0.8)', w - 24, { font: SANS });
+  }
+
   function homeBg(ctx) {
-    R().txt(ctx, 'YOUR LEGENDS', 520, 52, 52, '#ffe600', { italic: true });
-    progress(ctx, 896, 12, 360, 76);
+    R().txt(ctx, 'YOUR LEGENDS', 470, 50, 52, '#ffe600', { italic: true });
+    forgeRun(ctx, 788, 12, 468, 70);
     const l = L.current();
     if (!l) {
-      panel(ctx, 240, 110, 800, 390);
+      panel(ctx, 24, 402, 1232, 232);
       // Three of the sort of thing you can make.
       const demo = [
         { look: { skin: 2, hair: 'bun', hc: '#f2f2f2', acc: 'shades', ac: '#ffd60a' } },
         { look: { skin: 4, hair: 'mohawk', hc: '#ff2bd6', acc: 'cape', ac: '#ff4b4b' } },
         { look: { skin: 0, hair: 'bald', hc: '#111111', stache: true, acc: 'chain', ac: '#ffd60a' } },
       ];
-      demo.forEach((p, i) => person(ctx, p, 440 + i * 200, 360, 2.3, ['idle', 'cheer', 'guard'][i], S.t + i));
-      line(ctx, 'Make your own player: his look, his ratings, his super power.', 640, 420, 24, '#ffffff', 760, { font: SANS });
-      line(ctx, 'He plays in Legends Draft, the boss ladder and practice.', 640, 460, 19, 'rgba(255,255,255,0.75)', 760, { font: SANS });
+      demo.forEach((p, i) => person(ctx, p, 120 + i * 130, 618, 1.8, ['idle', 'cheer', 'guard'][i], S.t + i));
+      line(ctx, 'Make your own player: his look, his ratings, his super power.', 850, 488, 26, '#ffffff', 760, { font: SANS });
+      line(ctx, 'He plays in Legends Draft, the boss ladder and practice.', 850, 540, 22, 'rgba(255,255,255,0.8)', 760, { font: SANS });
       return;
     }
-    panel(ctx, 24, 414, 1232, 138);
+    panel(ctx, 24, 622, 1232, 92);
     const w = l.power;
-    R().emoji(ctx, w.icon, 76, 462, 54);
-    line(ctx, w.name, 122, 446, 30, w.color, 520, { align: 'left', italic: true });
-    para(ctx, L.describe(w), 122, 482, 18, '#ffffff', 500, 'left');
-    ratings(ctx, l, 940, 448, 112);
-    line(ctx, 'ALWAYS: ' + L.PERKS[l.perk].name + '  ·  ' + L.PERKS[l.perk].tip, 940, 524, 17, '#6dfc9a', 560, { font: SANS });
+    const C = FS.CareerCards;
+    R().emoji(ctx, w.icon, 66, 668, 46);
+    line(ctx, w.name, 104, 644, 28, w.color, 620, { align: 'left', italic: true });
+    const text = C.lines(ctx, L.describe(w), 20, 630, 2);
+    text.out.forEach((row, i) => C.say(ctx, row, 104, 675 + i * 25, text.size, '#ffffff', 630, { align: 'left', font: SANS }));
+    L.STATS.forEach((s, i) => {
+      const cx = 800 + i * 102;
+      const v = l.stats[s];
+      R().txt(ctx, String(v), cx, 642, 28, v >= 90 ? '#6dfc9a' : v >= 75 ? '#ffffff' : '#ff9d5c', { stroke: false });
+      R().txt(ctx, STAT[s], cx, 671, 20, 'rgba(255,255,255,0.75)', { stroke: false });
+    });
+    C.say(ctx, 'ALWAYS: ' + L.PERKS[l.perk].name + '  ·  ' + L.PERKS[l.perk].tip, 1004, 700, 20, '#6dfc9a', 490, { font: SANS });
   }
 
   // ---------------------------------------------------------------- the creator
@@ -1177,8 +1210,8 @@
       // In the creator: along the bottom beside NEXT, or over the step buttons on the forge.
       const make = S.view === 'make';
       const w = Math.min(make ? 624 : 820, ctx.measureText(S.toast).width + 60);
-      const x = make ? 716 : S.view === 'home' ? 420 : 640;
-      const y = make ? (S.step === 2 && S.tab === 'forge' ? 26 : 652) : S.view === 'home' ? 650 : 570;
+      const x = make ? 716 : 640;
+      const y = make ? (S.step === 2 && S.tab === 'forge' ? 26 : 652) : S.view === 'home' && L.store.list.length ? 640 : 570;
       box(ctx, x - w / 2, y, w, 46, '#ffffff', '#111111', 3, 23);
       line(ctx, S.toast, x, y + 24, 20, '#111111', w - 30, { font: SANS });
       ctx.globalAlpha = 1;

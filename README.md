@@ -243,6 +243,8 @@ A career for one player against the CPU, inside **LEGENDS**. It starts in Rio an
 5. **Beat Capt. Salsa** to win Rio. Lose and you can try again at once.
 6. **Buenos Aires: No Rules.** Eight events on the hostile end of the street: a crew that hits first, a scout with a player to offer, a match you start with somebody in the sin bin, a cup, two dates with your rival, and Big Moo, who charges. Each has three optional stars. You can replay any of them for the stars you missed.
 
+The **LEGENDS** screen opens on your career: who you are up against, how far you have come and what is waiting. A finished chapter stays open: **MAP** in the career shows which stars you still miss, and takes you back and forth.
+
 The matches are 90 seconds, with penalties if they are tied.
 
 **Levels.** Everyone who plays gets XP, win or lose: more for a win, and some for what each player did, whether that was goals, passes, saves, steals or fights won. Doing the same thing over and over soon stops counting. There are ten levels, and each one is a choice:
@@ -330,6 +332,7 @@ js/starfx.js      star draft: meters, glow and goal fireworks
 js/legends.js     Legends: the lists a power is made from, the budget, checking, links, saving
 js/powers.js      Legends: what each power does in a match, and when the CPU uses it
 js/workshop.js    Legends: the creator and its screens
+js/workshophome.js  Legends: the Road to Legend panel on top of them
 js/forge.js, js/words.js  Legends: typed words into powers, fusing, and words we do not show
 js/rivals.js      Legends: the CPU's six rivals in the Legends draft
 js/ladder.js      Legends: the boss ladder and the fusion screen
@@ -343,6 +346,7 @@ js/collection.js   Road to Legend: the album, which only ever grows
 js/careerrival.js  Road to Legend: what the rival remembers, says and wants
 js/tally.js       Road to Legend: who did what in a career match
 js/careerview.js  Road to Legend: the career's screens
+js/careerreport.js  Road to Legend: what a chapter's match did for the career
 js/road.js        Road to Legend: joins those three to the rest of the game
 js/chapters/       Road to Legend: Rio, and the eight events of Buenos Aires
 forge-server/     Legends: the optional AI server for typed powers
@@ -391,6 +395,7 @@ tools/tallycheck.js   Road to Legend: who did what, and that repeating it does n
 tools/careersavecheck.js  Road to Legend: old careers, two tabs and a browser that cannot save
 tools/roadcheck.js  Road to Legend from end to end: eight whole careers with a reload after every step
 LEGENDS.md        how the parts of Legends fit together
+tools/legend21check.js  Road to Legend from the Legends menu through Buenos Aires and back: prizes, record, old saves
 tools/buenosaires-*.js  Road to Legend: Buenos Aires, its checks and a preview of its own
 docs/legends/career-interface.md  how the parts of Road to Legend fit together
 tools/seatcheck.js  several people a team: who controls whom, bins, fights, shootouts, snapshots
