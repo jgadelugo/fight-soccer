@@ -14,7 +14,7 @@ const vm = require('vm');
 const { fork } = require('child_process');
 
 const root = path.join(__dirname, '..');
-const SCRIPTS = fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/<script src="[^"]+"/g).map((s) => s.slice(13, -1));
+const SCRIPTS = fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/<script src="[^"]+"/g).map((s) => s.slice(13, -1).split('?')[0]);
 const CODE = SCRIPTS.map((f) => new vm.Script(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f }));
 const WORKER = process.argv[2] === 'worker';
 const N = Number(process.argv[WORKER ? 4 : 2]) || 120;

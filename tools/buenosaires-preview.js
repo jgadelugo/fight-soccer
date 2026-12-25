@@ -14,7 +14,7 @@ const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const tag = (f) => '<script src="' + f + '"></script>';
 
 function page() {
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace(/[?]v=[0-9]+"/g, '"');
   // No js/offline.js: a kept copy of the game would hide what was just edited.
   const last = tag('js/main.js');
   return html.replace(tag('js/offline.js'), '').replace(last, [last].concat(['tools/buenosaires-fixture.js', 'tools/buenosaires-host.js'].map(tag)).join('\n'));

@@ -11,7 +11,7 @@ const kit = require('./passportkit.js');
 const shape = require('./careershape.js');
 
 const root = path.join(__dirname, '..');
-const SCRIPTS = fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/<script src="[^"]+"/g).map((s) => s.slice(13, -1));
+const SCRIPTS = fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/<script src="[^"]+"/g).map((s) => s.slice(13, -1).split('?')[0]);
 const MIN = 20; // words, in the game's 1280x720
 const HIGH = 60; // buttons
 const GAP = 8; // between two of them

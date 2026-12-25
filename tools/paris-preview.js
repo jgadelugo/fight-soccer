@@ -14,7 +14,7 @@ const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const tag = (f) => '<script src="' + f + '"></script>';
 
 function page() {
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace(/[?]v=[0-9]+"/g, '"');
   // Chapter files index.html does not name yet come before js/touch.js.
   const extra = CHAPTER.filter((f) => !GAME.includes(f) && fs.existsSync(path.join(root, f)));
   const touch = tag('js/touch.js');

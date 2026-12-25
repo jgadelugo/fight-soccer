@@ -91,7 +91,10 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const pattern = /matchAll\((\/.*\/g)\)/.exec(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'))[1];
 const found = [...html.matchAll(new RegExp(pattern.slice(1, -2), 'g'))].map((m) => m[1]);
 const scripts = html.split('<script src=').length - 1;
-ok('the offline copy has every script, and they exist', found.filter((f) => f.endsWith('.js')).length === scripts && scripts > 20 && found.every((f) => fs.existsSync(path.join(root, f))), found);
+ok('the offline copy has every script, and they exist', found.filter((f) => /\.js(\?|$)/.test(f)).length === scripts && scripts > 20 && found.every((f) => fs.existsSync(path.join(root, f.split('?')[0]))), found);
+// One version on every script, or a browser can mix the new page with files it kept from the old one.
+const versions = new Set([...html.matchAll(/<script src="[^"?]+([^"]*)"/g)].map((m) => m[1]));
+ok('every script has the same ?v= number', versions.size === 1 && /^\?v=\d+$/.test([...versions][0]), [...versions]);
 
 console.log(bad ? 'FAILED' : 'OK');
 process.exit(bad ? 1 : 0);

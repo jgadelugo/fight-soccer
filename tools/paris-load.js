@@ -9,7 +9,7 @@ const vm = require('vm');
 
 const root = path.join(__dirname, '..');
 const CHAPTER = ['cast', 'chem', 'flair', 'track', 'rules', 'hud', 'art', 'view', ''].map((n) => 'js/chapters/paris' + (n && '-' + n) + '.js');
-const GAME = fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/<script src="[^"]+"/g).map((s) => s.slice(13, -1));
+const GAME = fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/<script src="[^"]+"/g).map((s) => s.slice(13, -1).split('?')[0]);
 
 // The game's scripts in order, with the chapter's put in before js/touch.js
 // (those that are not in index.html yet, and exist).
