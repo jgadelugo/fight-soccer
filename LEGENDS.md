@@ -13,6 +13,7 @@ The rule that keeps it safe: **a power is one word from each of a few fixed list
 | `js/legends.js` | The lists, the budget, checking, share codes, saving, unlocks. No drawing, no match rules |
 | `js/powers.js` | What a power does in a match, and when the CPU uses it |
 | `js/workshop.js` | The Legends screens: your Legends, the creator, the forge |
+| `js/workshophome.js` | The Road to Legend panel on top of them, drawn from `FS.Road.preview()` |
 | `js/words.js` | `FS.Words.bad(text)`: words and real players' names we do not put on other people's screens |
 | `js/forge.js` | Typed words into powers and looks, on the device or through the AI server; fusing two powers |
 | `js/rivals.js` | The CPU's rivals in the Legends draft |

@@ -17,6 +17,7 @@ Files with one job each. They share the shapes below. `tools/careershape.js` che
 | `js/careercards.js` | `FS.CareerCards` | Draws a player card, front and back, at any size | Input |
 | `js/careerview.js` | `FS.CareerView` | Draws the view model, turns taps and keys into actions | Storage, rules, matches |
 | `js/careerprofile.js` | part of `FS.CareerView` | The profile and the training screen | Storage, rules |
+| `js/careerreport.js` | part of `FS.CareerView` | The report after a match of a chapter that runs itself | Storage, rules |
 | `js/roadchapter.js` | `FS.RoadChapter` | Goes between the career and a chapter that runs itself | Decide rules |
 | `js/road.js` | `FS.Road` | The only one that passes things between the others, `js/main.js` and the creator | Decide rules, draw screens |
 
