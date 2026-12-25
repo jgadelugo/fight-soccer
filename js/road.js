@@ -42,7 +42,7 @@
     if (c.exists() && isOwn()) own().open(c, c.view().chapter.id, HELP);
     else hub();
   }
-  const origins = () => show('origin', { origins: FS.Career.origins(), replace: c.exists(), broken: how === 'broken' });
+  const origins = () => show('origin', { origins: FS.Career.origins(), friends: c.friends(), replace: c.exists(), broken: how === 'broken' });
   function home() {
     FS.Audio.sfx('ok');
     calm();
@@ -147,8 +147,9 @@
     if (mine) return { buttons: [{ label: 'CONTINUE', go: quiet(own().paper) }, { label: 'MAP', go: home }], draw: (ctx, t) => own().drawResult(ctx, t) };
     const o = out;
     const on = { label: 'CONTINUE', go: quiet(() => grew(next)) };
-    const retry = !o.won && o.next === 'match' && c.view().fixture.id === o.fixture;
-    const again = { label: 'TRY AGAIN', go: () => { FS.Audio.sfx('ok'); kick(o.replay ? { fx: o.fixture } : undefined); } };
+    const side = !!o.scouting;
+    const retry = side ? !o.scouting.met : !o.won && o.next === 'match' && c.view().fixture.id === o.fixture;
+    const again = { label: 'TRY AGAIN', go: () => { FS.Audio.sfx('ok'); kick(side ? { scout: true } : o.replay ? { fx: o.fixture } : undefined); } };
     return { buttons: retry ? [again, on] : [on, { label: 'CAREER', go: home }], draw: (ctx, t) => V().drawResult(ctx, t, o) };
   };
   // Where the story goes once the match has been talked about.
@@ -183,11 +184,24 @@
   }
 
   // ---------------------------------------------------------------- your captain
-  const captain = () => show('captain', { shelf: FS.Career.cards(FS.Legends.store.list) });
+  // Legends won along the way stand in front of the player's own shelf.
+  const won = () => c.view().captain.offers || [];
+  const captain = () => show('captain', { shelf: won().concat(FS.Career.cards(FS.Legends.store.list)) });
   function lead(legend) {
     c.captain(legend);
     front();
   }
+
+  // ---------------------------------------------------------------- the album, scouting, the rival
+  // Every screen that needs more than the career itself.
+  function album(id) {
+    c.albumSeen();
+    const a = c.album();
+    show('album', { album: a, look: a.stars.find((q) => q.id === id) && Object.assign({}, a.stars.find((q) => q.id === id)) });
+  }
+  const board = () => show('scouting', { missions: c.missions() });
+  const rivalry = () => (c.rivalry ? show('rivalry', { rivalry: c.rivalry() }) : hub());
+  const GO = { origin: origins, captain, album, scouting: board, rivalry, train: (key) => train(key || c.view().training[0]) };
 
   // What js/roadchapter.js needs of us.
   const HELP = {
@@ -212,7 +226,7 @@
   // ---------------------------------------------------------------- what the screens ask for
   const DO = {
     start: (q) => {
-      if (c.start(q.origin)) how = 'ok';
+      if (c.start(q.origin, q.friend)) how = 'ok';
       hub();
     },
     play: () => (isOwn() ? front() : kick()),
@@ -222,12 +236,8 @@
       calm();
       front();
     },
-    go: (q) => {
-      if (q.to === 'origin') origins();
-      else if (q.to === 'captain') captain();
-      else if (q.to === 'train') train(q.key || c.view().training[0]);
-      else show(q.to);
-    },
+    go: (q) => (GO[q.to] ? GO[q.to](q.key) : show(q.to)),
+    card: (q) => album(q.id),
     profile: (q) => {
       const from = V().screen;
       if (from !== 'profile') {
@@ -245,9 +255,33 @@
     },
     choose: (q) => {
       if (V().screen !== 'pack') return; // a second press: that pack is open already
-      const signing = c.choose(q.id, q.pack);
-      if (signing) show('news', { signing });
+      const signing = c.choose(q.id, q.pack, q.leaves);
+      if (signing && signing.training) grew(hub);
+      else if (signing) show('news', { signing });
       else hub();
+    },
+    theme: (q) => {
+      c.theme(q.pack, q.id);
+      if (c.view().pack) V().refresh(c.view());
+      else hub();
+    },
+    open: (q) => {
+      if (c.open(q.pack)) show('pack');
+      else hub();
+    },
+    drop: (q) => {
+      c.drop(q.id);
+      V().refresh(c.view());
+    },
+    target: (q) => {
+      c.target(q.id);
+      board();
+    },
+    scout: () => kick({ scout: true }),
+    challenge: () => kick({ challenge: true }),
+    stake: (q) => {
+      c.stake(q.id);
+      V().refresh(c.view(), { rivalry: c.rivalry() });
     },
     train: (q) => {
       c.train(q.key, q.id);
@@ -263,7 +297,8 @@
     next: () => (V().screen === 'news' ? show('lineup', { fresh: (c.view().signing || { you: {} }).you.key }) : hub()),
     captain: (q) => {
       if (q.how === 'create') FS.Workshop.makeFor((l) => (l ? lead(l) : captain()));
-      else lead(q.how === 'shelf' ? FS.Legends.store.list[q.i] : null);
+      else if (q.how !== 'shelf') lead(null);
+      else lead(q.i < won().length ? won()[q.i].id : FS.Legends.store.list[q.i - won().length]);
     },
     back: () => {
       if (away) {
