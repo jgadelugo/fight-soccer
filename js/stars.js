@@ -290,6 +290,7 @@
       if (p.state !== 'free' || p.trick || p.z > 0 || p.dizzy > 0 || p.frozen > 0) return false;
       // A Legend's power: not in a shootout, and not on top of itself.
       if (p.sig.k === 'legend' && (this.pens || p.eff.star > 0)) return false;
+      if (p.sig.k === 'move') return FS.Moves.can(this, p) === ''; // a switched move: js/moves.js
       if (p.sig.when === 'any') return true;
       if (p.sig.when === 'ball') return this.ball.owner === p;
       return p.sig.when !== 'auto' && !!this.sigTarget(p);
@@ -314,6 +315,12 @@
         this.banner.txt = s.w.icon + ' ' + p.name.toUpperCase() + ': ' + s.name + ' ' + s.w.icon;
         this.banner.color = s.w.color;
         FS.Powers.shout(this, p);
+      }
+      if (s.k === 'move') {
+        this.banner.txt = s.icon + ' ' + p.name.toUpperCase() + ': ' + s.name + ' ' + s.icon;
+        if (s.color) this.banner.color = s.color;
+        FS.Moves.use(this, p, mx, my);
+        return true;
       }
       if (s.shot || (s.k === 'onetime' && this.ball.owner === p)) {
         // Wind up first; stepWindup takes the shot.
@@ -520,6 +527,10 @@
     },
 
     stepWindup(p, dt) {
+      if (p.sig.k === 'move') {
+        FS.Moves.windup(this, p, dt);
+        return;
+      }
       if (p.state !== 'free' || this.ball.owner !== p) {
         p.trick = 0;
         return;
@@ -538,6 +549,12 @@
 
     // Where the ball is during the wind-up.
     windupBall(p, b) {
+      if (p.sig.k === 'move') {
+        b.x = p.x + p.dir * 16;
+        b.y = p.y + 2;
+        b.z = 0;
+        return;
+      }
       const u = clamp(p.trT / WINDUP, 0, 1);
       b.x = p.x + p.dir * 16;
       b.y = p.y + 2;
@@ -674,6 +691,7 @@
       this.say(p.sig.name, p.x, p.y, 130, '#7fe9ff', 32);
       this.puff('star', p.x, p.y, 70, 6, '#7fe9ff');
       FS.Audio.sfx('star');
+      if (p.sig.k === 'move') FS.Moves.keeperArm(this, p);
     },
 
     // El Loco heels the save upfield to his most advanced team-mate.
@@ -1020,7 +1038,9 @@
 
     // The CPU spends its meter when the moment suits the move.
     aiSignature(p, dt) {
-      if (this.meter[p.team] < 1 || Math.random() > 2.5 * dt || !this.canSignature(p)) return false;
+      // A switched move wants its exact moment, so he looks for it more often.
+      if (this.meter[p.team] < 1 || Math.random() > (p.sig.k === 'move' ? 9 : 2.5) * dt || !this.canSignature(p)) return false;
+      if (p.sig.k === 'move') return FS.Moves.ai(this, p);
       if (p.sig.k === 'legend') return FS.Powers.ai(this, p) && this.signature(p, 0, 0);
       const g = this.goal(1 - p.team);
       const dG = hyp(g.x - p.x, g.cy - p.y);

@@ -43,7 +43,9 @@
       // In a family match, your own team's meter names your own player's move.
       const own = m.room && m.net.side === t && m.seats[m.net.seat];
       const c = own ? own.ctrl : m.teams[t].ctrl;
-      const label = !full ? '★ STAR METER' : c && c.sig ? '★ ' + c.sig.name : '★ STAR POWER';
+      // A switched move says why it cannot go off just now.
+      const why = full && c && c.sig && c.sig.mv && c.sig.k === 'move' && c.sig.when !== 'auto' ? FS.Moves.ready(m, c) : '';
+      const label = !full ? '★ STAR METER' : why && why !== 'Busy' ? why : c && c.sig ? '★ ' + c.sig.name : '★ STAR POWER';
       txt(ctx, label, x + w / 2, y + 10, 13, full ? '#111111' : '#ffffff', full ? { stroke: false } : { lw: 3 });
     }
   };

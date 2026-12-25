@@ -576,7 +576,7 @@
   // How far into OSCARZILLA a player is: 0 not at all, 1 full size. It swells
   // up in half a second and shrinks back in the last half.
   function zillaOf(p) {
-    if (!p.sig || p.sig.k !== 'zilla' || p.eff.star <= 0) return 0;
+    if (!p.sig || (p.sig.k !== 'zilla' && !p.sig.beast) || p.eff.star <= 0) return 0;
     return FS.easeOutBack(clamp((p.sig.time - p.eff.star) / 0.5, 0, 1)) * clamp(p.eff.star / 0.5, 0, 1);
   }
   // The Legend power a player is running right now (DASH or GROW), or null.
@@ -670,6 +670,7 @@
       const c = Math.cos(clamp(p.trT / FS.Match.TRICK_TIME[2], 0, 1) * TAU);
       ctx.scale(Math.abs(c) < 0.12 ? (c < 0 ? -0.12 : 0.12) : c, 1);
     }
+    if (p.mvPose) FS.Moves.FX.pose(ctx, p, m.time);
     const el = FS.Match.PUNCH_TIME - p.st;
     figure(ctx, { look: p.look, kit: kitOf(p, def), pose, a: p.anim, t: m.time, seed: p.seed, gk: p.role === 'gk', ext: el > 0.08 && el < 0.27, angry: pose === 'punch' || zillaOf(p) > 0, big: !!(m.prac && m.prac.heads), mane: zillaOf(p) });
     ctx.restore();
@@ -2345,6 +2346,7 @@
     drawGoal(ctx, m, 1, false);
     drawKeeperZone(ctx, m);
     drawRings(ctx, m);
+    if (m.mvs) FS.Moves.FX.under(ctx, m);
     // A chapter may paint on its own match: m.paint = { under, over, hud }. js/chapters/paris-hud.js
     const paint = !opts.replay && !opts.attract && m.paint;
     if (paint) paint.under(ctx, m);
@@ -2384,6 +2386,7 @@
     tags = [];
     for (const d of list) d.f();
     drawParts(ctx, m);
+    if (m.mvs && !opts.attract) FS.Moves.FX.over(ctx, m);
     if (m.room && !opts.attract && !m.fight && !m.magic) drawTags(ctx, m);
     if (!opts.attract && !m.fight) for (const p of m.players.concat(copies.length && !inOnIt(m, m.trip.p) ? copies : [])) if (p.charging) drawShot(ctx, m, p);
     if (paint) paint.over(ctx, m);
