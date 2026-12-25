@@ -204,8 +204,8 @@ The famous ones go by nicknames on purpose: no real names, faces or badges. Star
 Make your own player. Tap **LEGENDS** on the title screen (or press `L`).
 
 1. **Look:** skin, hair, beard, colours and something to wear.
-2. **Ratings:** one budget to share out. A stronger power leaves fewer points for ratings. **HELP ME** asks three questions and does the sums for you.
-3. **Power:** pick a move, what it does to people, how big it is and what it costs him, then a name, a shout, an icon and a colour.
+2. **Ratings:** a new Legend is a rookie: 375 points over five ratings, each from 65 to 80, and only one of them 80. The screen says what level 2 brings and how good he can be at level 10. **HELP ME** asks three questions and does the sums for you.
+3. **Power:** it costs no points. Pick a move, what it does to people, how big it is and what it costs him, then a name, a shout, an icon and a colour.
 4. **Done:** save him, try him in practice, or send him to a friend as a link. You can keep six.
 
 In a match his power works like a star's special: fill the star meter, then press the skill button. Keepers are never knocked about by a power, and a good jump clears a thrown thing.
@@ -221,11 +221,15 @@ In a match his power works like a star's special: fill the star meter, then pres
 
 **MY POWERS**, in the power step, keeps the ones you won, forged or fused, for any of your Legends. **FUSE TWO POWERS** there mixes two into three new ones, and you keep one.
 
+In Legends Draft, on the boss ladder, online and against a friend, a rookie plays with the full points of any other Legend, so nobody starts behind. The Legends you made before are as you left them.
+
 Legends are saved on that device, in that browser. A link is also a way to keep a copy.
 
 ### Road to Legend
 
 A career for one player against the CPU, inside **LEGENDS**. It starts in Rio and goes on to Buenos Aires and Paris.
+
+**Rookie and Classic.** A new career is a **Rookie** career: everybody in both crews starts at about 75 and grows from there. A career from before is your **Classic** career. It keeps its own save, its players, its ratings and its rules, and nothing in a Rookie career touches it. The **LEGENDS** screen has a door for each.
 
 1. **Pick a home.** There are seven old rivalries, and you can take either side:
    - Barcelona and Madrid
@@ -255,6 +259,8 @@ The matches are 90 seconds, with penalties if they are tied.
 - **Level 5:** an upgrade for the player's special move.
 - **Level 10:** mastery.
 
+In a **Rookie** career every level also adds one to every rating, and has a ceiling: 80 at level 1, 90 at level 5, 99 at level 10. The profile shows it. **RETRAIN** there gives a player's choices back, free and as often as you like. Playing a finished match again pays half its XP. Whoever you sign comes in one level behind your four, and the first boss you beat pays a little extra. A captain you bring in is a rookie too, at the level your captain had reached, with a small version of his power. The Legend on your shelf stays as it is.
+
 Two players with the same star can end up with quite different ones. All of it counts only in the career. A player on the bench keeps their XP.
 
 **MY CREW** is where you swap players before a match, or ask for a suggested crew. Tap a card for the full profile: ratings, special move, career numbers, and how that player joined. After a signing you choose who makes room.
@@ -275,7 +281,7 @@ Between matches they may have a challenge for you, on the same page. Losing one 
 - **A dare:** they lost, so they pick a silly rule. Win for 30 XP each.
 - **A player on the line:** choose one of their stars. Win and that star joins you. If you keep losing, it gets easier.
 
-Leaving a match gives you nothing and costs you nothing: you play it again. The career saves itself on this device after every step. If the game is open in two tabs, the older one notices and picks up the newer career instead of saving over it. If the browser can't save, the game says so, and a backup still holds your latest progress. There is one career at a time, and starting a new one replaces it.
+Leaving a match gives you nothing and costs you nothing: you play it again. The career saves itself on this device after every step. If the game is open in two tabs, the older one notices and picks up the newer career instead of saving over it. If the browser can't save, the game says so, and a backup still holds your latest progress. There is one Rookie career and one Classic career. Starting a new Rookie career replaces only the Rookie one, and the last one replaced can be brought back from **SAVES**. A copy of your saves holds both.
 
 ## Street rules
 
@@ -342,6 +348,8 @@ js/careerorigins.js, js/careersave.js, js/careerfeud.js
                   Road to Legend: who is who, the save, and you against your rival
 js/careermatch.js Road to Legend: sets up a career match, with the levels in, and reads the result
 js/careergrowth.js Road to Legend: XP, the ten levels and what each one offers
+js/careerrules.js, js/careerrookie.js
+                  Road to Legend: the numbers of a Rookie career, and everybody as a rookie
 js/careerscout.js  Road to Legend: what is in each pack, and a scouting mission for every star
 js/collection.js   Road to Legend: the album, which only ever grows
 js/careerrival.js  Road to Legend: what the rival remembers, says and wants

@@ -107,6 +107,7 @@ FS.CareerChapters.add({
 All pure: never change an argument, keep nothing between calls, no randomness but `ctx.random`.
 
 - **Ctx** is the one in `buenos-aires.md`. `boost` in it is each player's level minus one. `ctx.record` `{ w, l }` and `ctx.meetings` `[{ chapter, n, won, score, pens, challenge }]` are everything that ever counted against the rival, this chapter's matches and side challenges included. Show those. A chapter's own state may remember how its story went, never a second count.
+- **`ctx.cast`** is there in a Rookie career only: `cast.star(id, at)` is how good a star is here, with `at` whose he is: `'you'`, `'rival'` or the event he plays in. A card that shows ratings asks it first, and `FS.STARS` when there is none. The engine puts the plan in Rookie shape itself, after `plan`.
 - **Summary** is where the player stands: matches `played` and `won`, stops `done` `of` how many, the title of the `next` one (`''` at the end), and `finale`: null until cleared, then `{ label: 'REPLAY BIG MOO', e, leg }`, the match YOUR CUP offers again. All zeros, `''` or null in a new chapter are fine.
 - **Outcome.rewards** `[{ key, icon, name, text }]` puts words to grants with the same `key`. The career decides what was really given, adds its own (packs), and hands the finished list back as `outcome.rewards` to `paper` and `drawResult`. Show that list, all of it.
 - **Plan** is the Plan in [career-interface.md](career-interface.md). Leave `up` out of `sides[0]`: the engine puts the player's training there. `sides[1].up` may come from `ctx.rival.up`.

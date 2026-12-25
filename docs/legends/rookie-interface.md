@@ -103,6 +103,13 @@ them they do what they always did.
 `js/roadchapter.js`, `js/workshophome.js`, the chapters, every `js/career*view*`, `careerprofile.js`, `careercards.js`,
 `index.html`, `sw.js` and the documents. `FS.Career.create({ slot: 'rookie' })`; without a slot it is Classic.
 
+- `c.rules`, `c.rookie`, `view().rules`. `c.retrain(key)`: every choice of that player back, or null when there is none.
+- `C.lives` `{ classic, rookie }` are the careers the game is using, `C.live` the one played last, `C.newest(slot)`.
+- `Road.open(slot)`, `Road.preview()` with `slots: { classic, rookie }`. The screens only ever start Rookie careers,
+  so they never replace a Classic one. `S.aside(store)` and `S.swap(store)` are the replaced Rookie career, one deep.
+- A box never writes over text it cannot read or that another game wrote: `write` says `'failed'` and the progress stays in memory.
+- A Rookie plan says so in `ruleset: 'rookie'`: a chapter may keep its match rules in `rules`.
+
 ## Samples
 
 `tools/rookiefixture.js`, after the game's files are loaded: `classic()`, `rookie()` and `long()` saves, `keeper()`,

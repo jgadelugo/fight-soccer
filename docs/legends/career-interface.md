@@ -69,6 +69,9 @@ Choice = { level, kind: 'stat' | 'trait' | 'evo' | 'mastery', title, left: 1,   
 
 ## FS.CareerSave
 
+A Rookie career has its own key and the same shape: [rookie-interface.md](rookie-interface.md). `Save.open(storage, slot)`
+and `C.create({ storage, random, slot })` take `'classic'` (the default) or `'rookie'`.
+
 ```js
 Save.KEY = 'fightsoccer.career.v2'   Save.OLD = 'fightsoccer.career.v1'
 Save.read(object)        // a state that can be played, or null. Takes version 1 too, and moves it over

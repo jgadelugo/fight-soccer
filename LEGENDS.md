@@ -32,7 +32,9 @@ They load in this order after `js/stars.js`: `words`, `legends`, `powers`, `riva
   power: { act: 'throw', fx: 'knock', size: 2, cost: 'tired', name: 'LA CHANCLA', shout: '¡TOMA!', color: '#ff7ad9', icon: '🩴', by: 'Jose' } }
 ```
 
-Ratings plus the power's points may not pass `L.BUDGET`, so a stronger power means weaker ratings. No keepers: they play by themselves.
+A design made now also has `rk: 1`: a rookie, with 375 points from 65 to 80 and a power that costs none. `L.full(l)` is the same design with the old budget, for every mode outside a Rookie career. A design without `rk` is checked as it always was.
+
+For one without `rk`, ratings plus the power's points may not pass `L.BUDGET`, so a stronger power means weaker ratings. No keepers: they play by themselves.
 
 ## In a match
 
@@ -60,7 +62,7 @@ In practice, `practice: { power: 1 }` keeps team 0's star meter full.
 
 A boss match carries his id in `m.boss`. `App.legendDraft(rival, { boss, back })` starts one. At full time `FS.Workshop.count(m, m.boss)` counts it for the run of wins (it calls `L.result`, so nothing else should), and `FS.Ladder.after(m)` gives the prizes and the result screen's two buttons. A boss's rules live in `App.cfg` only while his match does: `FS.Ladder.restore()` puts the player's own back.
 
-A career match carries its attempt in `m.career`. `FS.Workshop.count` and `FS.Ladder` leave such a match alone, so it never counts for the run of wins or the ladder. See `docs/legends/career-interface.md`.
+A career match carries its attempt in `m.career`. `FS.Workshop.count` and `FS.Ladder` leave such a match alone, so it never counts for the run of wins or the ladder. See `docs/legends/career-interface.md`. There are two sets of career rules, Classic and Rookie, each with its own save: `docs/legends/rookie-interface.md`.
 
 ## The forge
 
@@ -79,4 +81,4 @@ Each device sends its Legend once as `{ t: 'legend', c: <share code> }`. The hos
 
 ## Checks
 
-`node tools/legendcheck.js` for the core, `node tools/powercheck.js` for the powers and their fairness, `node tools/forgecheck.js` for typed words, `node tools/legenddraftcheck.js` for the draft and online, `node tools/workshopcheck.js` for the creator, `node tools/laddercheck.js` for the bosses and fusion. Road to Legend has `careercheck.js` (rules), `careersavecheck.js` (saves and two tabs), `growthcheck.js` (levels), `tallycheck.js` (who did what), `collectioncheck.js` and `scoutcheck.js` (album, packs, scouting), `rivalcheck.js` and `rivaltalkcheck.js` (the rival), `careerviewcheck.js` (screens), `careermatchcheck.js` (matches), `chaptercheck.js` (chapters) and, for all of it together through the real screens, `roadcheck.js`.
+`node tools/legendcheck.js` for the core, `node tools/powercheck.js` for the powers and their fairness, `node tools/forgecheck.js` for typed words, `node tools/legenddraftcheck.js` for the draft and online, `node tools/workshopcheck.js` for the creator, `node tools/laddercheck.js` for the bosses and fusion. Road to Legend has `careercheck.js` (rules), `careersavecheck.js` (saves and two tabs), `growthcheck.js` (levels), `tallycheck.js` (who did what), `collectioncheck.js` and `scoutcheck.js` (album, packs, scouting), `rivalcheck.js` and `rivaltalkcheck.js` (the rival), `careerviewcheck.js` (screens), `careermatchcheck.js` (matches), `chaptercheck.js` (chapters), `rookiegrowthcheck.js`, `rookiecreatorcheck.js`, `rookierostercheck.js`, `rookieslotcheck.js` and `rookiecareercheck.js` (Rookie careers: levels, creator, crews, the two saves, and a whole career) and, for all of it together through the real screens, `roadcheck.js`.
