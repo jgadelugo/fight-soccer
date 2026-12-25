@@ -3,7 +3,7 @@
 // docs/legends/career-interface.md. Not a check itself. tools/careershape.js
 // proves the shapes (tools/careerviewcheck.js runs them through it).
 //   const fx = require('./careerfixture.js')(FS);  // after the game's files are loaded
-//   fx.vm('long')  fx.outcome('big')  fx.choice('trait')  fx.profile('full')  fx.origins()
+//   fx.vm('long')  fx.vm('ownCleared')  fx.progress('big')  fx.outcome('big')  fx.choice('trait')  fx.profile('full')  fx.origins()
 //   fx.rivalry('stake')  fx.pack('boss', 2)  fx.album('some')  fx.look('arana')  fx.missions()  fx.friends()
 // plan() and save() are still in the version 1 shape: other checks compare with them.
 module.exports = function (FS) {
@@ -186,8 +186,10 @@ module.exports = function (FS) {
   }
 
   // name: 'new' (before match 1), 'pack', 'signed' (before match 2), 'twist', 'derby',
-  // 'captain', 'boss', 'retry', 'cleared', 'long' (as full as a career gets)
+  // 'captain', 'boss', 'retry', 'cleared', 'long' (as full as a career gets),
+  // 'own' and 'ownCleared' (in a chapter that runs itself)
   function vm(name) {
+    if (name === 'own' || name === 'ownCleared') return ownVm(name === 'ownCleared');
     name = name === 'signing' ? 'pack' : name || 'signed'; // 'signing' was version 1's word for it
     const long = name === 'long';
     const done = { new: 0, pack: 1, signed: 1, twist: 2, derby: 3, captain: 4, boss: 4, retry: 4, cleared: 5, long: 7 }[name];
@@ -232,7 +234,7 @@ module.exports = function (FS) {
       album: { got: long ? 17 : done + 2, of: FS.STARS.length, fresh: long ? ['oscar', 'magic'] : [] },
       scouting: done >= 2 ? missions()[0] : null,
       saved: !long, origin: ORIGINS.barcelona, stage,
-      chapter: { id: 'rio', n: 1, name: 'THE NEIGHBORHOOD', place: 'Rio', venue: 'rio', intro: 'One cage in Rio. One crew. One rival who will not let it go.', cleared: name === 'cleared', line: name === 'cleared' ? 'King of Rio? Fine. Next time, on our streets.' : '', own: false, done, of: list.length, next: done < list.length ? list[done][2] : '', stars: null },
+      chapter: { id: 'rio', n: 1, name: 'THE NEIGHBORHOOD', place: 'Rio', venue: 'rio', intro: 'One cage in Rio. One crew. One rival who will not let it go.', cleared: name === 'cleared', line: name === 'cleared' ? 'King of Rio? Fine. Next time, on our streets.' : '', own: false, done, of: list.length, next: done < list.length ? list[done][2] : '', stars: toldStars(name) },
       chapters: chapters(name),
       rival: { origin: ORIGINS.madrid, captain: captain('chancla', o()), line, record, last, team: rivalTeam, signed: signed ? card('oscar', o()) : null },
       fixtures: list.map((t, i) => ({ id: t[0], n: i + 1, kind: t[1], title: t[2], state: i < done ? 'done' : i === done && stage === 'match' ? 'next' : 'locked', result: i < done ? RESULTS[i] : null, goals: { got: i < done && i % 2 ? 1 : 0, of: i ? 1 : 0 } })),
@@ -250,9 +252,61 @@ module.exports = function (FS) {
       captain: { unlocked: done >= 4, custom: false },
       training: long ? ['tarzan', 'migue'] : name === 'twist' ? ['tarzan'] : [],
       badges: name === 'cleared' || long ? [{ id: 'rio', name: 'King of Rio', icon: '🏆' }] : [],
-      summary: name === 'cleared' || long ? { record, played: long ? 312 : 5, won: long ? 201 : 4, stars: null, replay: { label: 'REPLAY THE FINAL', fx: long ? 'grudge' : 'salsa' }, favorite: chipi, team: [team.gk, team.captain].concat(team.out) } : null,
+      summary: name === 'cleared' || long ? { record, played: long ? 312 : 5, won: long ? 201 : 4, stars: toldStars(name), replay: { label: 'REPLAY THE FINAL', fx: long ? 'grudge' : 'salsa' }, favorite: chipi, team: [team.gk, team.captain].concat(team.out) } : null,
     };
     return v;
+  }
+
+  const toldStars = (name) => (name === 'cleared' ? { got: 2, max: 4 } : name === 'long' ? { got: 8, max: 8 } : null);
+
+  // A chapter that runs itself has no fixtures: the screens get where it stands.
+  function ownVm(cleared) {
+    const v = vm(cleared ? 'cleared' : 'twist');
+    const stars = cleared ? { got: 17, max: 24 } : { got: 6, max: 24 };
+    const done = cleared ? 8 : 2;
+    v.chapter = { id: 'baires', n: 2, name: 'NO RULES', place: 'Buenos Aires', venue: 'rio', intro: '', cleared, line: '', own: true, done, of: 8, next: cleared ? '' : 'TALENT SCOUT', stars };
+    const row = (i, state, done, of, stars) => ({ id: PLACES[i][0], n: i + 1, name: PLACES[i][1], place: PLACES[i][2], venue: 'rio', own: i === 1, state, done, of, stars });
+    v.chapters = [row(0, 'done', 5, 5, { got: 3, max: 8 }), row(1, 'now', done, 8, Object.assign({}, stars)), row(2, cleared ? 'open' : 'locked', 0, 0, null), row(3, 'locked', 0, 0, null)];
+    v.fixtures = [];
+    v.fixture = null;
+    v.captain = { unlocked: true, custom: false };
+    v.packs = 2;
+    v.packList = packList(['victory', 'scout']);
+    v.training = ['tarzan'];
+    if (cleared) Object.assign(v.summary, { played: 11, won: 8, stars: Object.assign({}, stars), replay: { label: 'REPLAY BIG MOO', e: 'moo', leg: '' } });
+    return v;
+  }
+
+  const badge = (icon, name, text) => ({ icon, name, text });
+  const BADGES = [badge('🎩', 'HAT TRICK', 'Three goals in one match'), badge('🧤', 'IRON WALL OF THE STREET', 'Fifty saves, and only some of them with your face'), badge('🕊', 'PEACEMAKER OF THE YEAR', 'Ten matches without throwing one punch'), badge('🎯', 'SHARPSHOOTER', 'Ten perfect green shots'), badge('👑', 'LEGEND OF THE CAGE', 'Every single thing')];
+  // What the `report` screen gets after a match of a chapter that runs itself.
+  // name: 'quiet' (one gain and nothing else), 'big' (the most and the longest there
+  // can be), 'rival', 'challenge' (they dare you again), 'cleared'
+  function progress(name) {
+    const o = outcome(name === 'quiet' ? 'lost' : name === 'big' ? 'big' : 'won');
+    const p = { won: o.won, replay: false, score: o.score.slice(), pens: null, gains: o.gains, rewards: o.rewards, rivalry: null, record: o.record, challenge: null, cleared: name === 'cleared' };
+    const feud = (before, after, n, tags) => ({ before, after, level: LEVELS[n], tags, signed: null, theirs: null });
+    if (name === 'quiet') {
+      p.rewards = [];
+      p.gains.forEach((g, i) => i && Object.assign(g, { gained: 0, parts: [], before: Object.assign({}, g.after) }));
+    } else if (name === 'rival') p.rivalry = feud(58, 41, 2, [TAGS[6]]);
+    else if (name === 'challenge') {
+      p.rivalry = feud(38, 61, 3, [TAGS[1], TAGS[3]]);
+      p.challenge = CHALLENGE.revenge();
+    } else if (name === 'big') {
+      p.gains.forEach((g, i) => {
+        g.card = Object.assign({}, g.card, { n: 'WWWWWWWWWWWW' });
+        g.badges = i === 1 ? BADGES.slice() : i === 3 ? [BADGES[1]] : BADGES.slice(0, 2);
+        g.marks = [{ icon: '🎩', text: 'Hat trick in the last ten seconds of extra time!' }];
+        g.parts = [{ text: 'Played', n: 20 }, { text: 'Won', n: 10 }, { text: 'Goals and saves', n: 20 }, { text: 'Player of the match', n: 5 }];
+      });
+      p.score = [128, 117];
+      p.record = { w: 128, l: 145 };
+      p.rivalry = Object.assign(feud(64, 100, 4, [TAGS[1], TAGS[6], TAGS[5]]), { signed: Object.assign(card('rainha'), { n: 'WWWWWWWWWWWW' }), theirs: Object.assign(card('kyky'), { n: 'MMMMMMMMMMMM' }) });
+      p.challenge = Object.assign(CHALLENGE.stake(null), { title: 'WWWWWWWWWWWWWWWWWWWWWW' });
+      p.cleared = true;
+    }
+    return p;
   }
 
   const signing = () => vm('signed').signing;
@@ -373,5 +427,5 @@ module.exports = function (FS) {
     offer: null, signing: { you: 'chipi', rival: 'oscar', replaced: 'rainha' }, captainDone: false,
   });
 
-  return { offers, KITS, rivalry, ORIGINS, card, captain, legend, origins, vm, signing, shelf, plan, result, outcome, choice, profile, save, pack, packList, album, look, missions, friends };
+  return { progress, offers, KITS, rivalry, ORIGINS, card, captain, legend, origins, vm, signing, shelf, plan, result, outcome, choice, profile, save, pack, packList, album, look, missions, friends };
 };

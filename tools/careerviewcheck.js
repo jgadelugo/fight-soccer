@@ -252,7 +252,8 @@ function screen(name, v, extra, taps, sec) {
   return setup;
 }
 
-const samples = ['new', 'pack', 'signed', 'twist', 'derby', 'captain', 'boss', 'retry', 'cleared', 'long'];
+const samples = ['new', 'pack', 'signed', 'twist', 'derby', 'captain', 'boss', 'retry', 'cleared', 'long', 'own', 'ownCleared'];
+const REPORTS = ['quiet', 'big', 'rival', 'challenge', 'cleared'];
 const OUTCOMES = ['lost', 'won', 'replay', 'big', 'scout', 'missed', 'derby', 'challenge'];
 const CHOICES = ['stat', 'keeper', 'trait', 'evo', 'mastery', 'six'];
 const wrongShape = [];
@@ -268,6 +269,7 @@ fx.origins().forEach((o) => prove('origin ' + o.origin.id, shape.origin(o.origin
 ['some', 'none', 'all'].forEach((s) => prove('album ' + s, shape.album(fx.album(s))));
 fx.missions().forEach((m) => prove('mission ' + m.star.id, shape.mission(m)));
 fx.friends().forEach((c) => prove('friend ' + c.id, shape.card(c)));
+REPORTS.forEach((s) => prove('progress ' + s, shape.progress(fx.progress(s))));
 ok('the samples have the shapes in careershape.js', !wrongShape.length, wrongShape.slice(0, 5));
 
 const cases = [];
@@ -363,6 +365,24 @@ for (const tab of ['matches', 'moments', 'crew']) {
 }
 add('news, their own signing', 'news', fx.vm('long'), { signing: { you: null, rival: fx.card('kyky'), replaced: null } });
 add('lineup, a new signing with a full bench', 'lineup', fx.vm('long'), { fresh: 'migue' });
+
+// Update 2.1: a chapter that runs itself, the road, the stars, and what a match did.
+const noReplay = fx.vm('ownCleared');
+Object.assign(noReplay.summary, { replay: null, played: null, won: null });
+add('hub own, road', 'hub', fx.vm('own'), {}, ['map']);
+add('hub own cleared, road', 'hub', fx.vm('ownCleared'), {}, ['map']);
+add('hub cleared, road', 'hub', fx.vm('cleared'), {}, ['map']);
+add('hub cleared, a match to replay', 'hub', fx.vm('cleared'), {}, ['fx:turbo']);
+const blank2 = fx.vm('own');
+Object.assign(blank2.chapter, { done: 0, of: 0, next: '', stars: null });
+add('hub own, a chapter that says nothing', 'hub', blank2);
+add('summary own', 'summary', fx.vm('ownCleared'));
+add('summary own, nothing said', 'summary', noReplay);
+const reportVm = (n) => fx.vm(n === 'big' ? 'long' : n === 'quiet' ? 'signed' : n === 'cleared' ? 'ownCleared' : 'own');
+for (const n of REPORTS) {
+  add('report ' + n, 'report', reportVm(n), { report: fx.progress(n) }, [], 2);
+  add('report ' + n + ', seen', 'report', reportVm(n), { report: fx.progress(n), seen: true });
+}
 
 // ------------------------------------------- drawing, words and button shapes
 const broke = [];
@@ -785,6 +805,74 @@ sends('summary replay', cup, ['replay'], { a: 'replay', fx: 'salsa' });
 sends('summary done', cup, ['back'], { a: 'back' });
 sends('a champion opens big', cup, ['team:0'], { a: 'profile', key: 'loco' });
 
+// ------------------------------------------------------------ update 2.1
+function textNow() {
+  const p = paper();
+  V.draw(p);
+  return p.words.map((w) => w.s).join(' | ');
+}
+const own = (s) => screen('hub', fx.vm(s));
+sends('own chapter: the big button goes back to the street', own('own'), ['play'], { a: 'play' });
+ok('and it is where the focus starts, with no word of matches above', (own('own')(), V.items().find((b) => b.on).id === 'play' && !/match above/i.test(textNow()) && /2 OF 8 STOPS/.test(textNow()) && /6 \/ 24 STARS/.test(textNow()) && /TALENT SCOUT/.test(textNow())), textNow());
+sends('own chapter cleared: visit', own('ownCleared'), ['play'], { a: 'play' });
+sends('own chapter cleared: on to the next', own('ownCleared'), ['next'], { a: 'travel', id: 'paris' });
+ok('own chapter cleared says what is left', (own('ownCleared')(), /7 stars are still hiding/.test(textNow()) && !/match above/i.test(textNow())), textNow());
+for (const s of ['own', 'ownCleared', 'cleared']) {
+  const extra = s === 'cleared' ? Object.assign(fx.vm(s), { captain: { unlocked: true, custom: false }, training: ['tarzan'] }) : fx.vm(s);
+  const h = screen('hub', extra);
+  sends(s + ': the captain can still be changed', h, ['captain'], { a: 'go', to: 'captain' });
+  sends(s + ': the crew', h, ['crew'], { a: 'go', to: 'lineup' });
+  sends(s + ': training', h, ['train'], { a: 'go', to: 'train', key: 'tarzan' });
+}
+const road = (s) => screen('hub', fx.vm(s), {}, ['map']);
+sends('road: the chapter you are in opens when it has a place of its own', road('own'), ['travel:baires'], { a: 'play' });
+sends('road: a finished chapter can be visited again', road('own'), ['travel:rio'], { a: 'travel', id: 'rio' });
+sends('road: the next one', road('ownCleared'), ['travel:paris'], { a: 'travel', id: 'paris' });
+ok('road says what is left in a finished chapter', (road('own')(), /REPLAY/.test(textNow()) && /5 STARS TO GET/.test(textNow()) && /PLAY ON/.test(textNow())), textNow());
+ok('road names the next stop', (road('ownCleared')(), /NEXT STOP/.test(textNow())), textNow());
+ok('a told chapter you are in is not a button on the road', (road('cleared')(), !at('travel:rio')));
+ok('a played match with a star left in it is marked', (screen('hub', fx.vm('cleared'))(), textNow().includes('☆') && /2 STARS TO GET/.test(textNow())), textNow());
+const sum = (v) => screen('summary', v);
+sends('YOUR CUP, own chapter: back for the stars', sum(fx.vm('ownCleared')), ['stars'], { a: 'play' });
+sends('YOUR CUP, told chapter: back for the stars', sum(fx.vm('cleared')), ['stars'], { a: 'back' });
+sends('YOUR CUP, own chapter: the finale again', sum(fx.vm('ownCleared')), ['replay'], { a: 'replay', e: 'moo', leg: '' });
+ok('YOUR CUP with no finale has no button for one', (sum(noReplay)(), at('replay') === undefined && !!at('visit') && !/matches played/.test(textNow())));
+sends('and goes back to the street', sum(noReplay), ['visit'], { a: 'play' });
+
+const rep = (n, seen) => screen('report', reportVm(n), { report: fx.progress(n), seen }, [], 2);
+for (const n of REPORTS) sends('report ' + n + ': continue', rep(n), ['next'], { a: 'next' });
+sends('report: a player opens big', rep('quiet'), ['player:tarzan'], { a: 'profile', key: 'tarzan' });
+sends('report: the packs that wait', rep('big'), ['packs'], { a: 'go', to: 'packs' });
+sends('report: one pack', screen('report', Object.assign(reportVm('rival'), { packs: 1 }), { report: fx.progress('rival') }, [], 2), ['packs'], { a: 'go', to: 'pack' });
+sends('report: to the challenge', rep('challenge'), ['rivalry'], { a: 'go', to: 'rivalry' });
+ok('report: no button for what is not there', (rep('quiet')(), !at('packs') && !at('rivalry')));
+ok('report: CONTINUE has the focus', (rep('big')(), V.items().find((b) => b.on).id === 'next'));
+rep('big')();
+const bigWords = textNow();
+ok('report: achievements, the rivalry, training, and the flourish', ['NEW ACHIEVEMENTS!', 'HAT TRICK', 'JOINS YOU', 'THEY SIGNED', 'EPIC', 'TRAINING IS NEXT', 'IS YOURS', 'YOU 128 - 145 THEM'].every((w) => bigWords.includes(w)), bigWords);
+ok('report: the prizes are not listed again', !/Scout Pack|Poach Pack/.test(bigWords), bigWords);
+const fresh2 = (seen) => {
+  V.open('none');
+  V.open('report', reportVm('cleared'), { report: fx.progress('cleared'), seen });
+  said();
+};
+fresh2(false);
+ok('report: the bars fill from the start', !textNow().includes('LEVEL UP!'));
+fresh2(true);
+ok('report: seen is the end at once', textNow().includes('LEVEL UP!'));
+fresh2(false);
+wait(0.4);
+press('ok');
+ok('report: the first Enter only skips', !said().length && textNow().includes('LEVEL UP!'));
+wait(0.4);
+press('ok');
+ok('report: and the next one continues', said().map((a) => a.a).join() === 'next');
+fresh2(false);
+wait(2);
+press('ok');
+ok('report: Enter alone continues', said().map((a) => a.a).join() === 'next');
+twice('report', rep('big'), ['next']);
+
 // ------------------------------------------------------------ the rivalry
 const feudFor = (r) => screen('rivalry', fx.vm('long'), { rivalry: fx.rivalry(r) });
 sends('accept a dare', feudFor('dare'), ['challenge'], { a: 'challenge' });
@@ -799,11 +887,6 @@ tap('tab:moments');
 wait(0.4);
 V.open('rivalry', fx.vm('long'), { rivalry: fx.rivalry('stake') });
 ok('the page stays when the road hands the rivalry over again', !at('challenge') && !at('stake:rainha'));
-const textNow = () => {
-  const p = paper();
-  V.draw(p);
-  return p.words.map((w) => w.s).join(' | ');
-};
 feudFor('full')();
 ok('the five steps of heat each have their word', ['COLD', 'EPIC'].every((s) => textNow().includes(s)) && C_HEAT().every((h) => textNow().includes(h.name)), textNow());
 screen('rivalry', fx.vm('new'), { rivalry: fx.rivalry('empty') })();
@@ -920,10 +1003,10 @@ for (const [name, setup] of cases) {
     if (got.length) wrong.push([name, got]);
     continue;
   }
-  const want = V.screen === 'news' ? 'next' : V.screen === 'train' ? 'later' : 'back';
+  const want = V.screen === 'news' || V.screen === 'report' ? 'next' : V.screen === 'train' ? 'later' : 'back';
   if (got.length !== 1 || got[0].a !== want) wrong.push([name, got]);
 }
-ok('Escape drops a question first, else goes back (news carries on, train waits)', !wrong.length, wrong.slice(0, 4));
+ok('Escape drops a question first, else goes back (news and the report carry on, train waits)', !wrong.length, wrong.slice(0, 4));
 
 // A rarity frame has its own word, so it is not told by colour alone.
 const rare = ['common', 'rising', 'star', 'elite', 'legend'].map((r) => {
