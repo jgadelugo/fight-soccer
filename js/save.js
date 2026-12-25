@@ -424,7 +424,6 @@
     el.remove();
     for (const k of ['keydown', 'keyup']) window.removeEventListener(k, keys, true);
   }
-  S.close = () => S.isOpen && close();
 
   // After a restore: say so. The rest of the game has loaded by then.
   window.addEventListener('load', () => {
