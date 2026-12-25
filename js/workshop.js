@@ -98,7 +98,7 @@
   // are losing is a loss; quitting level or ahead counts for nothing. The ladder
   // uses this too: boss is its boss's id. Returns null if it did not count.
   W.count = function (m, boss, quit) {
-    if (!m || m.counted || m.prac || m.net || m.attract || m.teams[0].human === null || m.teams[1].human !== null) return null;
+    if (!m || m.counted || m.prac || m.net || m.attract || m.career || m.teams[0].human === null || m.teams[1].human !== null) return null;
     const sc = m.pens ? m.pens.n : m.score;
     if (quit && !(m.done || m.phase === 'fulltime') && !(sc[0] < sc[1])) return null;
     m.counted = true;
@@ -124,6 +124,7 @@
     modal: null,
     quiz: null,
     offer: null,
+    guest: null, // making a captain for the career: who to tell when he is done
     back: null, // where to return after an offered Legend
     forge: { text: '', wait: false, list: null, sel: 0, n: 0 },
     say: { text: '', wait: false, n: 0 },
@@ -257,6 +258,7 @@
   // ---------------------------------------------------------------- moving about
   function go(view, step) {
     blur();
+    if (view === 'home') S.guest = null;
     S.view = view;
     if (step !== undefined) S.step = step;
     S.focus = '';
@@ -269,6 +271,15 @@
     App.t = 0;
     sfx('ok');
     go('home');
+    S.road = FS.Road ? FS.Road.news() : '';
+  };
+  // The creator for a new career captain. done gets the Legend, or null when the
+  // player backs out. A full shelf is no trouble: then only the career has him.
+  W.makeFor = function (done) {
+    App.state = 'legends';
+    App.t = 0;
+    edit(-1, null, 0);
+    S.guest = done;
   };
   // Called by App.toTitle: a try-out goes back where it came from.
   W.left = function () {
@@ -303,7 +314,9 @@
     const out = () => {
       S.forge.n++; // an answer still on its way is for nobody
       S.say.n++;
+      const guest = S.guest;
       go('home');
+      if (guest) guest(null);
     };
     if (S.idx >= 0 && !changed()) return out();
     if (S.idx < 0 && S.step === 0 && JSON.stringify(S.d) === JSON.stringify(L.fresh())) return out();
@@ -321,6 +334,12 @@
   function save() {
     const l = L.clean(S.d);
     const s = L.store;
+    const guest = S.guest;
+    if (guest && S.idx < 0 && s.list.length >= L.MAX) {
+      sfx('full');
+      go('home');
+      return guest(l);
+    }
     if (S.idx >= 0) s.list[S.idx] = l;
     else {
       if (s.list.length >= L.MAX) return toast('Your shelf is full. Delete one first.');
@@ -331,6 +350,7 @@
     const kept = L.save();
     sfx('full');
     go('home');
+    if (guest) return guest(l);
     toast(kept ? l.n.toUpperCase() + ' IS SAVED' : 'Saved until you close the page');
   }
   function remove() {
@@ -527,8 +547,9 @@
       App.toTitle();
     })];
     if (!list.length) {
-      out.push(item('new', 390, 520, 500, 86, 'MAKE YOUR FIRST LEGEND', () => fresh(), { fill: '#ffe600', fg: '#111111', size: 34 }));
-      out.push(item('lucky', 390, 622, 500, 58, '🎲 SURPRISE ME', () => lucky(true), {}));
+      out.push(road(240, 516, 800, 80));
+      out.push(item('new', 240, 612, 488, 72, 'MAKE YOUR FIRST LEGEND', () => fresh(), { fill: '#ffe600', fg: '#111111', size: 31, first: true }));
+      out.push(item('lucky', 744, 612, 296, 72, '🎲 SURPRISE ME', () => lucky(true), {}));
     }
     list.forEach((l, i) => {
       out.push(item('card' + i, 24 + i * 207, 102, 196, 288, '', () => {
@@ -560,10 +581,25 @@
     ];
     if (FS.Ladder) acts.push(['ladder', '🏆 LADDER', () => W.ladder(), { fill: '#6b2f8a' }]);
     const w = (1232 - (acts.length - 1) * 12) / acts.length;
+    out.push(road(24, 640, 796, 68));
     acts.forEach((a, i) => out.push(item(a[0], 24 + i * (w + 12), 566, w, 60, a[1], a[2], a[3])));
     out.push(item('play', 836, 640, 420, 68, '▶  PLAY', play, { fill: '#ffe600', fg: '#111111', size: 40 }));
     return out;
   }
+  // The career lives in js/road.js; this is its only door.
+  const road = (x, y, w, h) => item('road', x, y, w, h, '', () => {
+    blur();
+    sfx('ok');
+    FS.Road.open();
+  }, {
+    draw: (ctx, b) => {
+      box(ctx, b.x + 3, b.y + 4, b.w, b.h, 'rgba(0,0,0,0.45)');
+      box(ctx, b.x, b.y, b.w, b.h, '#d4145a', '#111111', 3);
+      R().emoji(ctx, '🛣️', b.x + 44, b.y + b.h / 2, 38);
+      line(ctx, 'ROAD TO LEGEND', b.x + 84, b.y + b.h / 2 + 1, 36, '#ffffff', 330, { align: 'left', italic: true });
+      line(ctx, S.road || 'NEW: pick a home, meet your rival', b.x + b.w - 20, b.y + b.h / 2 + 1, 20, '#ffe600', b.w - 450, { align: 'right' });
+    },
+  });
   // The boss ladder lives in js/ladder.js; this is its only door.
   W.ladder = function () {
     sfx('ok');
@@ -634,7 +670,6 @@
     para(ctx, L.describe(w), 122, 482, 18, '#ffffff', 500, 'left');
     ratings(ctx, l, 940, 448, 112);
     line(ctx, 'ALWAYS: ' + L.PERKS[l.perk].name + '  ·  ' + L.PERKS[l.perk].tip, 940, 524, 17, '#6dfc9a', 560, { font: SANS });
-    line(ctx, 'Legends play in Legends Draft, the boss ladder and practice.', 24, 674, 19, 'rgba(255,255,255,0.75)', 780, { font: SANS, align: 'left' });
   }
 
   // ---------------------------------------------------------------- the creator
@@ -922,7 +957,7 @@
   }
 
   function doneItems(out, d) {
-    out.push(item('save', 404, 476, 852, 86, '✓  SAVE ' + d.n.toUpperCase(), save, { fill: '#ffe600', fg: '#111111', size: 40, first: true }));
+    out.push(item('save', 404, 476, 852, 86, S.guest ? '✓  ' + d.n.toUpperCase() + ' IS MY CAPTAIN' : '✓  SAVE ' + d.n.toUpperCase(), save, { fill: '#ffe600', fg: '#111111', size: 40, first: true }));
     out.push(item('try', 404, 578, 420, 58, 'TRY IT IN PRACTICE', () => tryOut(d), { fill: '#1f6b46' }));
     out.push(item('share', 836, 578, 420, 58, 'SHARE WITH A FRIEND', () => share(d), { share: true }));
   }
@@ -992,7 +1027,7 @@
       panel(ctx, 404, 312, 852, 148);
       ratings(ctx, d, 830, 350, 160);
       line(ctx, 'ALWAYS: ' + L.PERKS[d.perk].name + '  ·  ' + L.PERKS[d.perk].tip, 830, 432, 19, '#6dfc9a', 800, { font: SANS });
-      line(ctx, 'Plays in Legends Draft, the boss ladder and practice.', 830, 672, 19, 'rgba(255,255,255,0.7)', 800, { font: SANS });
+      line(ctx, !S.guest ? 'Plays in Legends Draft, the boss ladder and practice.' : L.store.list.length < L.MAX ? 'He leads your career team, and goes on your shelf too.' : 'Your shelf is full, so he lives in your career team only.', 830, 672, 19, 'rgba(255,255,255,0.7)', 800, { font: SANS });
     }
   }
 

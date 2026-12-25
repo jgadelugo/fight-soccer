@@ -15,7 +15,8 @@
   const mySeat = (m) => (m.room && m.net.seat >= 0 ? m.seats[m.net.seat] : undefined);
 
   const App = (FS.App = {
-    // title | setup | online | room | draft | match | result | legends (js/workshop.js) | ladder | fuse (js/ladder.js)
+    // title | setup | online | room | draft | match | result | legends (js/workshop.js) | ladder | fuse (js/ladder.js) |
+    // career (js/road.js)
     state: 'title',
     news: null, // what the last match against the CPU did for the run of wins
     t: 0,
@@ -133,6 +134,10 @@
   // Leaving a match by choice. Against the CPU, leaving while behind is a loss.
   App.quitMatch = function () {
     const m = App.match;
+    if (m.career) {
+      if (FS.Road.quit(m)) toResult(); // it was over: the result counts
+      return;
+    }
     if (m.phase === 'fulltime') m.done = true; // it was over: a boss still pays up
     FS.Workshop.count(m, m.boss, true);
     FS.Ladder.ended(m);
@@ -175,11 +180,21 @@
       }
     }
     App.asked = false;
+    onPitch(m);
+  };
+  function onPitch(m) {
     App.state = 'match';
     App.paused = false;
     App.t = 0;
     FS.Audio.music(m.venueKey);
     FS.Audio.crowd(1);
+  }
+  // A match somebody else has made: the career's, from js/road.js.
+  App.enter = function (m) {
+    FS.Workshop.note = null; // the last match's news
+    App.match = m;
+    App.menu = App.asked = false;
+    onPitch(m);
   };
 
   // ------------------------------------------------------------------ star draft
@@ -226,6 +241,7 @@
     App.heard = [];
     FS.Ladder.restore(); // a boss's rules never outlive his match
   }
+  App.noLegends = noLegends;
   function tellCfg() {
     N.send({ t: 'cfg', c: App.cfg, l: App.cfg.stars === 3 ? lineup().map(L.toCode) : undefined });
   }
@@ -916,6 +932,9 @@
       case 'fuse':
         FS.Ladder.tap(x, y);
         break;
+      case 'career':
+        FS.Road.tap(x, y);
+        break;
       case 'title':
         if (UI.hit('saves', x, y)) {
           FS.Save.open();
@@ -1021,7 +1040,7 @@
           break;
         }
         if (App.t < 0.6 || FS.Workshop.tapResult(x, y)) break;
-        const a = FS.Ladder.after(App.match); // a boss match has its own two buttons
+        const a = UI.after(App.match); // a boss or career match has its own two buttons
         if (UI.hit('rematch', x, y)) a ? a.buttons[0].go() : rematch();
         else if (UI.hit('menu', x, y)) a ? a.buttons[1].go() : App.toTitle();
         break;
@@ -1097,6 +1116,9 @@
       case 'ladder':
       case 'fuse':
         FS.Ladder.update(M);
+        break;
+      case 'career':
+        FS.Road.step(M, dt);
         break;
       case 'title':
         App.match.update(dt);
@@ -1182,6 +1204,10 @@
         if (m.done) {
           if (m.net && N.role === 'host') N.hostFrame(0, m, false, true); // make sure the guest sees the end
           toResult();
+          if (m.career) {
+            FS.Road.finished(m);
+            break;
+          }
           App.news = FS.Workshop.count(m, m.boss, false);
           FS.Ladder.ended(m); // boss prizes, and your own setup back
         }
@@ -1196,7 +1222,7 @@
           break;
         }
         if (FS.Workshop.stepResult(M) || App.t < 0.6) break;
-        const a = FS.Ladder.after(App.match);
+        const a = UI.after(App.match);
         if (M.back) a ? a.buttons[1].go() : App.toTitle();
         else if (M.ok) a ? a.buttons[0].go() : rematch();
         break;
@@ -1257,6 +1283,9 @@
       case 'ladder':
       case 'fuse':
         FS.Ladder.draw(ctx);
+        break;
+      case 'career':
+        FS.Road.draw(ctx);
         break;
       case 'title':
         FS.Render.match(ctx, App.match, { attract: true });
