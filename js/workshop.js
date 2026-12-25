@@ -272,6 +272,8 @@
     sfx('ok');
     go('home');
     S.road = FS.Road ? FS.Road.news() : '';
+    const n = (L.store.spare || []).length; // two tabs filled the same last place
+    if (n) toast(n + (n > 1 ? ' more Legends are' : ' more Legend is') + ' waiting. Delete one to make room.');
   };
   // The creator for a new career captain. done gets the Legend, or null when the
   // player backs out. A full shelf is no trouble: then only the career has him.

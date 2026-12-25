@@ -76,7 +76,7 @@
     kit('#facc15', '#18181f', '#18181f', '#facc15', '#19e6ff'),
     kit('#18181f', '#ffffff', '#18181f', '#ffffff', '#c7f000'),
     kit('#f4f4f5', '#3f3f46', '#d4d4d8', '#f4f4f5', '#7a3ff2'),
-    kit('#7a3ff2', '#ffffff', '#32176b', '#ffffff', '#6dfc9a'),
+    kit('#7e22ce', '#ffffff', '#32176b', '#ffffff', '#6dfc9a'),
     kit('#ff6fb5', '#12343b', '#12343b', '#ff6fb5', '#ffe94a'),
   ];
   // '' for nothing left, or a word the creator would not put on a screen.

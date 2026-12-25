@@ -68,6 +68,7 @@
     return p;
   }
   function savePrac() {
+    App.prac.best = Math.max(App.prac.best, loadPrac().best); // another tab may have done better
     try {
       localStorage.setItem(PKEY, JSON.stringify(App.prac));
     } catch (e) {
