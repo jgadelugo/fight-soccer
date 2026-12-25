@@ -72,6 +72,26 @@ section('a profile from the Passport, and back to the same page', () => {
   at(w, 'career/passport', 'and back');
   ok('the same tab and page', ids(w).filter((id) => id.startsWith('p:')).join() === on, ids(w));
   // Through chemistry and all the way back.
+  hit(w, 'tab:crew');
+  hit(w, 'p:tarzan');
+  hit(w, 'flip');
+  hit(w, 'tab:marks');
+  for (let i = 0; i < 12 && !has(w, 'bond:0'); i++) hit(w, 'more');
+  const page = ids(w).join();
+  hit(w, 'bond:0');
+  at(w, 'career/bonds', 'a bond from the memories');
+  back(w);
+  at(w, 'career/profile', 'back from the bonds');
+  ok('on the same page of the memories', ids(w).join() === page, ids(w));
+  back(w);
+  at(w, 'career/passport', 'back from there');
+  hit(w, 'p:tarzan');
+  ok('opened again it starts at the front', !has(w, 'tab:marks'), ids(w));
+  hit(w, 'bonds');
+  at(w, 'career/bonds', 'the best bond');
+  back(w);
+  at(w, 'career/profile', 'back from the best bond');
+  back(w);
   back(w);
   at(w, 'career/hub', 'and out');
   // From a ticket.

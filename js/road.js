@@ -204,9 +204,10 @@
     if (!p) return then ? grew(then) : rest();
     show('train', { key, card: p.card, choice });
   }
-  function profile(key, from) {
+  // back: from a screen that was opened there, so on the page it was left on.
+  function profile(key, from, back) {
     const p = c.profile(key);
-    if (p) show('profile', { profile: p, from });
+    if (p) show('profile', { profile: p, from, back: !!back });
     else rest();
   }
 
@@ -310,7 +311,7 @@
     const was = away;
     away = () => {
       if (from === 'report') return camp();
-      if (at) profile(at, from);
+      if (at) profile(at, from, true);
       else again(from);
       away = was;
     };
@@ -344,7 +345,7 @@
     // The bonds of the crew, opened on one pair (q.key) or one player (q.who).
     bonds: (q) => {
       const from = V().screen;
-      const at = from === 'profile' && q.who;
+      const at = from === 'profile' && (q.who || V().kit.S.extra.profile.card.key);
       if (from !== 'bonds') aside(from, at);
       show('bonds', { key: q.key || null, who: q.who || null });
     },

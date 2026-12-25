@@ -99,6 +99,8 @@
   // The row whose ticket was held up, so the keys come back to it.
   let held = '';
   let whose = '';
+  // Where a bond was opened from: coming back is to the same page of the same person.
+  let left = null;
   // Somebody else starts from their first page.
   function arrive() {
     const key = S.extra.profile.card.key;
@@ -107,11 +109,18 @@
       held = '';
     }
     whose = key;
+    if (left && S.extra.back && left.key === key) Object.assign(S, { flip: true, tab: 'marks', page: left.page, focus: left.id });
+    left = null;
   }
   const hold = (id, m) => () => {
     held = id;
     V.kit.keep.open(m);
   };
+
+  function toBond(pair, id) {
+    left = { key: S.extra.profile.card.key, page: S.page, id };
+    send({ a: 'bonds', key: pair });
+  }
 
   function flip() {
     S.flip = !S.flip;
@@ -164,7 +173,7 @@
         for (const b of onPage()) {
           if (b.kind === 'bonds' && linked()) {
             p.legacy.bonds.slice(0, 3).forEach((q, i) => {
-              out.push(item('bond:' + i, ...bondBox(i, b.y), q.name, () => send({ a: 'bonds', key: q.pair }), { draw: (ctx, it, hot) => bond(ctx, q, it.x, it.y, it.w, it.h, hot) }));
+              out.push(item('bond:' + i, ...bondBox(i, b.y), q.name, () => toBond(q.pair, 'bond:' + i), { draw: (ctx, it, hot) => bond(ctx, q, it.x, it.y, it.w, it.h, hot) }));
             });
           }
           if (b.kind !== 'moment' || !V.kit.keep.can(b.m)) continue;
