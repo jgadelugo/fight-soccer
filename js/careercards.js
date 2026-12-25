@@ -1,6 +1,316 @@
 'use strict';
 // Fight Soccer — Road to Legend: draws a player card, front and back. docs/legends/career-interface.md
+// It also holds the few drawing tools every career screen shares.
+//   C.front(ctx, card, x, y, w, h, o)   the card: figure, name, position, rating, level, special
+//   C.tile(ctx, card, x, y, w, h, o)    a small card for lists
+//   C.back(ctx, card, x, y, w, h, o)    the other side. No card: a sealed one, as in a pack
+// o: kit, t (seconds, for the figure), hot, edge, off, stats (ratings row), tip (the special
+// in words), quiet (no TRAIN badge), lines (back: [[heading, text]]). card.rarity, when there is one, gets a frame.
 (function () {
   const FS = window.FS;
-  FS.CareerCards = {};
+  const C = (FS.CareerCards = {});
+
+  const SANS = 'Arial, sans-serif';
+  const LOUD = 'Impact, "Arial Black", "Helvetica Neue", sans-serif';
+  // The screen is about 13 cm wide on a phone: nothing to be read is smaller.
+  const MIN = 20;
+  const YELLOW = '#ffe600';
+  const GREEN = '#6dfc9a';
+  const RED = '#ff6b5a';
+  const PINK = '#ff9a8a';
+  const SOFT = 'rgba(255,255,255,0.74)';
+  const POS = { gk: ['KEEPER', '#ffb703'], def: ['DEFENDER', '#5cc8ff'], fwd: ['FORWARD', '#ff6b5a'] };
+  const SHORT = { spd: 'SPD', sho: 'SHO', pas: 'PAS', skl: 'SKL', str: 'STR', ref: 'REF', div: 'DIV', thr: 'THR' };
+  const LONG = { spd: 'SPEED', sho: 'SHOOTING', pas: 'PASSING', skl: 'SKILL', str: 'STRENGTH', ref: 'REFLEXES', div: 'DIVING', thr: 'THROWING' };
+  Object.assign(C, { SANS, LOUD, MIN, YELLOW, GREEN, RED, PINK, SOFT, POS, SHORT, LONG });
+
+  const R = () => FS.Render;
+
+  // ---------------------------------------------------------------- drawing bits
+  function box(ctx, x, y, w, h, fill, stroke, lw, r) {
+    R().rr(ctx, x, y, w, h, r === undefined ? 14 : r);
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = lw || 3;
+      ctx.stroke();
+    }
+  }
+  const panel = (ctx, x, y, w, h, edge) => box(ctx, x, y, w, h, 'rgba(14,12,28,0.93)', edge || 'rgba(255,255,255,0.16)', edge ? 4 : 2, 16);
+
+  const fontOf = (size, o) => (o.italic ? 'italic ' : '') + size + 'px ' + (o.font || LOUD);
+  // One line. It shrinks to fit, and is squeezed once it cannot shrink any more.
+  function say(ctx, s, x, y, size, color, max, o) {
+    o = Object.assign({ stroke: false }, o);
+    s = String(s);
+    ctx.font = fontOf(size, o);
+    let w = ctx.measureText(s).width;
+    if (max && w > max) {
+      size = Math.max(MIN, Math.floor((size * max) / w));
+      ctx.font = fontOf(size, o);
+      w = ctx.measureText(s).width;
+    }
+    if (max && w > max) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(max / w, 1);
+      R().txt(ctx, s, 0, 0, size, color, o);
+      ctx.restore();
+    } else R().txt(ctx, s, x, y, size, color, o);
+  }
+  function breaks(ctx, s, size, max, o) {
+    ctx.font = fontOf(size, o);
+    const out = [''];
+    for (const word of String(s).split(' ')) {
+      const last = out[out.length - 1];
+      const t = last ? last + ' ' + word : word;
+      if (last && ctx.measureText(t).width > max) out.push(word);
+      else out[out.length - 1] = t;
+    }
+    return out;
+  }
+  // The rows some words take, never more than `rows`: what does not fit ends in "…".
+  function lines(ctx, s, size, max, rows, o) {
+    o = Object.assign({ font: SANS }, o);
+    let out = breaks(ctx, s, size, max, o);
+    while (out.length > rows && size > MIN) out = breaks(ctx, s, --size, max, o);
+    if (out.length > rows) {
+      out = out.slice(0, rows);
+      let last = out[rows - 1];
+      while (last && ctx.measureText(last + '…').width > max) last = last.slice(0, -1);
+      out[rows - 1] = last.replace(/[ ,.:;]+$/, '') + '…';
+    }
+    return { out, size };
+  }
+  // Wrapped words. Returns the y under the last row.
+  function wrap(ctx, s, x, y, size, color, max, rows, o) {
+    o = Object.assign({ stroke: false, font: SANS }, o);
+    const l = lines(ctx, s, size, max, rows, o);
+    for (const row of l.out) {
+      say(ctx, row, x, y, l.size, color, max, o);
+      y += l.size * 1.24;
+    }
+    return y;
+  }
+  // The loud kind of heading: yellow on a red shadow, like the game's logo.
+  function shout(ctx, s, x, y, size, max, o) {
+    o = Object.assign({ italic: true }, o);
+    say(ctx, s, x + 4, y + 5, size, '#d4202a', max, o);
+    say(ctx, s, x, y, size, o.color || YELLOW, max, Object.assign(o, { stroke: '#111111' }));
+  }
+  function bar(ctx, x, y, w, h, k, color) {
+    box(ctx, x, y, w, h, '#05040c', 'rgba(255,255,255,0.18)', 1, h / 2);
+    const f = FS.clamp(k, 0, 1) * (w - 4);
+    if (f >= 1) box(ctx, x + 2, y + 2, Math.max(h - 4, f), h - 4, color || YELLOW, null, 0, (h - 4) / 2);
+  }
+  // How far along the level a card is, 0 to 1.
+  const along = (c) => (c.next ? (c.xp - c.from) / (c.next - c.from) : 1);
+
+  const kitFor = (card, kit) => {
+    const k = kit || FS.TEAMS[0];
+    return card.pos === 'gk' ? { c1: k.gk, c2: '#18181f', shorts: '#18181f', socks: k.gk } : k;
+  };
+  // A player standing with his feet at x, y. About 90 * sc high.
+  function person(ctx, card, x, y, sc, kit, pose, t) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 19 * sc, 6 * sc, 0, 0, FS.TAU);
+    ctx.fill();
+    ctx.scale(sc, sc);
+    R().figure(ctx, { look: card.star, kit: kitFor(card, kit), pose: pose || 'idle', t: t || 0, a: (t || 0) * 6, seed: card.num, gk: card.pos === 'gk' });
+    ctx.restore();
+  }
+  // The special move: its icon and name, centred on x.
+  function special(ctx, card, x, y, size, color, max, chip) {
+    const icon = card.special.icon || '★';
+    ctx.font = size + 'px ' + LOUD;
+    const w = Math.min(ctx.measureText(card.special.name).width, max - size * 1.5);
+    // On paper a white star needs something dark behind it.
+    if (chip) box(ctx, x - w / 2 - size * 0.88, y - size * 0.68, size * 1.36, size * 1.36, '#22143f', null, 0, 8);
+    R().emoji(ctx, icon, x - w / 2 - size * 0.2, y, size);
+    say(ctx, card.special.name, x + size * 0.7, y, size, color || YELLOW, max - size * 1.5);
+  }
+  Object.assign(C, { box, panel, say, lines, wrap, shout, bar, along, person, special, kitFor });
+
+  // ---------------------------------------------------------------- rarity
+  // Told apart by the shape in the corners and the word, not only the colour.
+  const RARITY = {
+    common: { name: 'COMMON', color: '#c9c9d6', lw: 3, rings: 0, corner: 0 },
+    rising: { name: 'RISING', color: '#6dfc9a', lw: 4, rings: 1, corner: 3 },
+    star: { name: 'STAR', color: '#5cc8ff', lw: 4, rings: 1, corner: 5 },
+    elite: { name: 'ELITE', color: '#d59bff', lw: 6, rings: 1, corner: 4 },
+    legend: { name: 'LEGEND', color: '#ffd23a', lw: 7, rings: 2, corner: 8 },
+  };
+  C.RARITY = RARITY;
+  const rarity = (card) => (card && Object.prototype.hasOwnProperty.call(RARITY, card.rarity) ? RARITY[card.rarity] : null);
+  // A shape with that many points: 3 a triangle, 4 a diamond, 5 and 8 stars.
+  function shape(ctx, x, y, r, points, color) {
+    const star = points >= 5;
+    const n = star ? points * 2 : points;
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + (i * FS.TAU) / n;
+      const rad = star && i % 2 ? r * 0.48 : r;
+      ctx[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rad, y + Math.sin(a) * rad);
+    }
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+  function frame(ctx, r, x, y, w, h) {
+    box(ctx, x, y, w, h, null, r.color, r.lw);
+    for (let i = 1; i <= r.rings; i++) {
+      const d = r.lw / 2 + i * 4;
+      box(ctx, x + d, y + d, w - d * 2, h - d * 2, null, r.color, 1.5, 10);
+    }
+    if (!r.corner) return;
+    for (const [cx, cy] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) shape(ctx, cx, cy, 6 + r.lw, r.corner, r.color);
+  }
+  function ribbon(ctx, r, x, y) {
+    ctx.font = MIN + 'px ' + LOUD;
+    const w = ctx.measureText(r.name).width + 44;
+    box(ctx, x, y, w, 30, '#111111', r.color, 2, 6);
+    shape(ctx, x + 16, y + 15, 9, r.corner || 12, r.color);
+    say(ctx, r.name, x + 30, y + 16, MIN, r.color, w - 34, { align: 'left' });
+  }
+
+  // ---------------------------------------------------------------- the front
+  const skin = (ctx, x, y, w, h, fill) => {
+    box(ctx, x + 4, y + 6, w, h, 'rgba(0,0,0,0.5)');
+    box(ctx, x, y, w, h, fill);
+  };
+  function edgeOf(ctx, card, x, y, w, h, o) {
+    const r = rarity(card);
+    if (r) frame(ctx, r, x, y, w, h);
+    else if (!o.hot && !o.edge) box(ctx, x, y, w, h, null, 'rgba(255,255,255,0.24)', 2);
+    if (o.hot || o.edge) box(ctx, x, y, w, h, null, o.edge || YELLOW, 5);
+  }
+  C.front = function (ctx, c, x, y, w, h, o) {
+    o = o || {};
+    const pos = POS[c.pos];
+    const big = h >= 440;
+    const head = big ? 50 : 42;
+    const cx = x + w / 2;
+    ctx.save();
+    if (o.off) ctx.globalAlpha = 0.45;
+    skin(ctx, x, y, w, h, o.hot ? '#2e2a52' : '#1c1a32');
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = pos[1];
+    ctx.fillRect(x, y, w, head);
+    ctx.restore();
+    say(ctx, pos[0], x + 14, y + head / 2 + 1, big ? 26 : 22, '#111111', w - 92, { align: 'left' });
+    say(ctx, c.ovr, x + w - 14, y + head / 2 + 2, big ? 40 : 34, '#111111', 60, { align: 'right' });
+
+    // From the bottom up; the figure gets whatever is left.
+    let b = y + h - 12;
+    const c2 = x + 14;
+    say(ctx, 'LEVEL ' + c.level, c2, b - 24, big ? 22 : MIN, '#ffffff', w * 0.45, { align: 'left' });
+    say(ctx, c.next ? 'XP ' + c.xp + '/' + c.next : 'MAX', x + w - 14, b - 24, MIN, c.next ? SOFT : GREEN, w * 0.45, { align: 'right' });
+    bar(ctx, c2, b - 10, w - 28, 10, along(c), c.next ? YELLOW : GREEN);
+    b -= 40;
+    if (o.stats) {
+      const keys = Object.keys(c.stats);
+      const step = (w - 16) / keys.length;
+      keys.forEach((k, i) => {
+        const sx = x + 8 + step * (i + 0.5);
+        const v = c.stats[k];
+        say(ctx, v, sx, b - 36, big ? 30 : 26, v >= 90 ? GREEN : v >= 80 ? '#ffffff' : '#ff9d5c', step - 4);
+        say(ctx, SHORT[k] || k.toUpperCase(), sx, b - 11, MIN, SOFT, step - 4);
+      });
+      b -= 56;
+    }
+    if (o.tip) {
+      const l = lines(ctx, c.special.tip, MIN, w - 24, 3);
+      l.out.forEach((row, i) => say(ctx, row, cx, b - 12 - (l.out.length - 1 - i) * 25, l.size, '#ffffff', w - 24, { font: SANS }));
+      b -= l.out.length * 25 + 4;
+    }
+    special(ctx, c, cx, b - 16, big ? 24 : 22, YELLOW, w - 18);
+    b -= 32;
+    say(ctx, c.n.toUpperCase(), cx, b - 18, big ? 36 : 30, '#ffffff', w - 22, { italic: true });
+    b -= 36;
+
+    const room = b - (y + head);
+    const sc = FS.clamp((room - 8) / 104, 0.5, 2.7);
+    const glow = ctx.createRadialGradient(cx, b - room / 2, 4, cx, b - room / 2, room * 0.62);
+    glow.addColorStop(0, 'rgba(255,255,255,0.3)');
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(x + 4, y + head, w - 8, room);
+    person(ctx, c, cx, b - 6 * sc - 1, sc, o.kit, o.hot ? 'cheer' : 'idle', (o.t || 0) + c.num);
+    say(ctx, '#' + c.num, x + w - 14, y + head + 20, 24, SOFT, 56, { align: 'right' });
+    if (c.key === 'captain') {
+      box(ctx, x + w - 46, y + head + 40, 32, 32, YELLOW, '#111111', 2, 8);
+      say(ctx, 'C', x + w - 30, y + head + 57, 24, '#111111', 24);
+    }
+    if (c.pending > 0 && !o.quiet) {
+      box(ctx, x + 10, b - 44, 104, 36, GREEN, '#111111', 2, 8);
+      say(ctx, '▲ TRAIN', x + 62, b - 25, MIN, '#111111', 96);
+    }
+    const r = rarity(c);
+    if (r) ribbon(ctx, r, x + 10, y + head + 8);
+    edgeOf(ctx, c, x, y, w, h, o);
+    ctx.restore();
+  };
+
+  // ---------------------------------------------------------------- the small one
+  C.tile = function (ctx, c, x, y, w, h, o) {
+    o = o || {};
+    const pos = POS[c.pos];
+    ctx.save();
+    if (o.off) ctx.globalAlpha = 0.45;
+    skin(ctx, x, y, w, h, o.hot ? '#2e2a52' : '#1c1a32');
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = pos[1];
+    ctx.fillRect(x, y, w, 8);
+    ctx.restore();
+    say(ctx, c.n.toUpperCase(), x + w / 2, y + 30, 26, '#ffffff', w - 16, { italic: true });
+    const sc = FS.clamp((h - 62) / 90, 0.5, 1.6);
+    const left = Math.min(80, w * 0.34);
+    person(ctx, c, x + left / 2 + 6, y + h - 8, sc, o.kit, o.hot ? 'cheer' : 'idle', (o.t || 0) + c.num);
+    const tx = x + left + 8 + (w - left - 16) / 2;
+    const tw = w - left - 18;
+    const room = h - 46;
+    say(ctx, c.ovr, tx, y + 46 + room * 0.2, 34, '#ffffff', tw);
+    say(ctx, pos[0], tx, y + 46 + room * 0.52, MIN, pos[1], tw);
+    if (h >= 180) special(ctx, c, tx, y + 46 + room * 0.71, MIN, YELLOW, tw);
+    if (c.level) say(ctx, 'LEVEL ' + c.level, tx, y + 46 + room * (h >= 180 ? 0.9 : 0.82), MIN, c.pending > 0 ? GREEN : SOFT, tw);
+    const r = rarity(c);
+    if (r && r.corner) shape(ctx, x + w - 16, y + 30, 11, r.corner, r.color);
+    edgeOf(ctx, c, x, y, w, h, o);
+    ctx.restore();
+  };
+
+  // ---------------------------------------------------------------- the other side
+  C.back = function (ctx, c, x, y, w, h, o) {
+    o = o || {};
+    skin(ctx, x, y, w, h, '#2a1c4e');
+    box(ctx, x + 12, y + 12, w - 24, h - 24, null, 'rgba(255,230,0,0.4)', 3);
+    const cx = x + w / 2;
+    if (!c) {
+      R().emoji(ctx, '⚽', cx, y + h / 2 - 30, Math.min(90, w * 0.3));
+      say(ctx, o.label || 'WHO IS IT?', cx, y + h / 2 + 60, 30, YELLOW, w - 40, { italic: true });
+      box(ctx, x, y, w, h, null, YELLOW, 6);
+      return;
+    }
+    say(ctx, c.n.toUpperCase(), cx, y + 50, 36, YELLOW, w - 40, { italic: true });
+    say(ctx, POS[c.pos][0] + '  ·  NUMBER ' + c.num, cx, y + 86, 22, POS[c.pos][1], w - 40);
+    person(ctx, c, cx, y + 200, 1.15, o.kit, 'idle', (o.t || 0) + c.num);
+    let at = y + 232;
+    for (const [head, text] of o.lines || []) {
+      if (at > y + h - 60) break;
+      say(ctx, head, cx, at, MIN, GREEN, w - 40);
+      at = wrap(ctx, text, cx, at + 27, 22, '#ffffff', w - 40, at > y + h - 90 ? 1 : 3) + 10;
+    }
+    edgeOf(ctx, c, x, y, w, h, o);
+  };
 })();
