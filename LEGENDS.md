@@ -2,7 +2,7 @@
 
 A Legend is a player you make yourself: looks, ratings, one thing he is always good at, and a power. Anyone can make one with a power from the lists. Beating a boss, or 5 wins in a row against the CPU on normal or hard, opens the power forge, where you type a power in your own words.
 
-**Legends only play in their own modes:** the Legends draft, the boss ladder, and practice from the Legends screens. Crew matches, the star draft and the cash draft never have one. So it does not matter much if a Legend is a bit too strong: everyone in the match has one.
+**Legends only play in their own modes:** the Legends draft, the boss ladder, the career (Road to Legend), and practice from the Legends screens. Crew matches, the star draft and the cash draft never have one. So it does not matter much if a Legend is a bit too strong: everyone in the match has one.
 
 The rule that keeps it safe: **a power is one word from each of a few fixed lists.** Typed words, the AI, a fused power, a link from a friend and a saved file all end up as the same small object, and `L.clean` / `L.cleanPower` in `js/legends.js` check every one. Nothing from outside ever brings its own numbers or code.
 
@@ -59,6 +59,8 @@ In practice, `practice: { power: 1 }` keeps team 0's star meter full.
 
 A boss match carries his id in `m.boss`. `App.legendDraft(rival, { boss, back })` starts one. At full time `FS.Workshop.count(m, m.boss)` counts it for the run of wins (it calls `L.result`, so nothing else should), and `FS.Ladder.after(m)` gives the prizes and the result screen's two buttons. A boss's rules live in `App.cfg` only while his match does: `FS.Ladder.restore()` puts the player's own back.
 
+A career match carries its attempt in `m.career`. `FS.Workshop.count` and `FS.Ladder` leave such a match alone, so it never counts for the run of wins or the ladder. See `docs/legends/career-interface.md`.
+
 ## The forge
 
 ```js
@@ -76,4 +78,4 @@ Each device sends its Legend once as `{ t: 'legend', c: <share code> }`. The hos
 
 ## Checks
 
-`node tools/legendcheck.js` for the core, `node tools/powercheck.js` for the powers and their fairness, `node tools/forgecheck.js` for typed words, `node tools/legenddraftcheck.js` for the draft and online, `node tools/workshopcheck.js` for the creator, `node tools/laddercheck.js` for the bosses and fusion.
+`node tools/legendcheck.js` for the core, `node tools/powercheck.js` for the powers and their fairness, `node tools/forgecheck.js` for typed words, `node tools/legenddraftcheck.js` for the draft and online, `node tools/workshopcheck.js` for the creator, `node tools/laddercheck.js` for the bosses and fusion. Road to Legend has `careercheck.js`, `careerviewcheck.js`, `careermatchcheck.js` and, for all of it together, `roadcheck.js`.

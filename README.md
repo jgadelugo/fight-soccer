@@ -203,6 +203,7 @@ In a match his power works like a star's special: fill the star meter, then pres
 **Legends only play in their own modes**, so nobody's crew match meets an overpowered one:
 
 - **Legends draft.** Set **PLAYERS** to **LEGENDS DRAFT**. Each team is your Legend and three stars you pick. Against the CPU a made-up rival brings his own. Not in the family room (PLAY TOGETHER). Online, each of you brings the one saved on your device.
+- **Road to Legend.** The career, see below. You need no Legend to start it.
 - **Boss ladder.** Five made-up bosses, one after another, each with his own power and one twist. Beat one to win something to wear and his power.
 - **Practice** from the Legends screens, where the star meter stays full.
 
@@ -211,6 +212,20 @@ In a match his power works like a star's special: fill the star meter, then pres
 **MY POWERS**, in the power step, keeps the ones you won, forged or fused, for any of your Legends. **FUSE TWO POWERS** there mixes two into three new ones, and you keep one.
 
 Legends are saved on that device, in that browser. A link is also a way to keep a copy.
+
+### Road to Legend
+
+A career for one player against the CPU, inside **LEGENDS**. This is the first chapter, in Rio.
+
+1. **Pick a home:** Barcelona, Madrid, Brazil or Argentina. That picks your rival too: Barcelona against Madrid, Brazil against Argentina, either way round. You get a captain, a keeper and two stars.
+2. **Meet the rival.** Win or lose, you then open a Scout Pack with three players. You sign one. Your rival signs one of the others.
+3. **Play on:** a pickup game, a match where only TURBO drops, then the rematch, with the player you passed up on the other side.
+4. **Your own captain.** After the rematch you can bring a Legend of your own, make a new one, or stay with the captain you have.
+5. **Beat Capt. Salsa** to win Rio. Lose and you can try again at once.
+
+The matches are 90 seconds, with penalties if they are tied. Everyone who plays gets 20 XP, and 10 more for a win. At 40 and 80 XP a player goes up a level, up to level 3, and each level is 2 points of passing (throwing for a keeper). That only counts in the career. A player on the bench keeps his XP. Swap players under **MY TEAM** before any match.
+
+Leaving a match gives you nothing and costs you nothing: you play it again. The career saves itself on this device after every step. There is one career at a time, and starting a new one replaces it.
 
 ## Street rules
 
@@ -271,6 +286,10 @@ js/workshop.js    Legends: the creator and its screens
 js/forge.js, js/words.js  Legends: typed words into powers, fusing, and words we do not show
 js/rivals.js      Legends: the CPU's six rivals in the Legends draft
 js/ladder.js      Legends: the boss ladder and the fusion screen
+js/career.js      Road to Legend: the career's rules and its save
+js/careermatch.js Road to Legend: sets up a career match, with the levels in, and reads the result
+js/careerview.js  Road to Legend: the career's screens
+js/road.js        Road to Legend: joins those three to the rest of the game
 forge-server/     Legends: the optional AI server for typed powers
 js/magicview.js   star draft: Magic Juan's shot through his own eyes
 js/net.js         online play: connecting, snapshots from the host, controls from the guest
@@ -305,7 +324,12 @@ tools/legenddraftcheck.js  the Legends draft, offline and online
 tools/forgecheck.js  typed words into powers (phrases in tools/forgephrases.js), and the AI server's rules
 tools/workshopcheck.js  the creator's sums, links and the run of wins
 tools/laddercheck.js  the boss ladder and fusion, and how often each boss is beaten
+tools/careercheck.js  Road to Legend: the rules, the pack's odds, saves and damaged saves
+tools/careerviewcheck.js  Road to Legend: every screen by tap and by keys, with no browser
+tools/careermatchcheck.js  Road to Legend: all five matches, what a level does, and that nothing leaks out
+tools/roadcheck.js  Road to Legend from end to end: eight whole careers with a reload after every step
 LEGENDS.md        how the parts of Legends fit together
+docs/legends/career-interface.md  how the parts of Road to Legend fit together
 tools/seatcheck.js  several people a team: who controls whom, bins, fights, shootouts, snapshots
 tools/roomcheck.js  the family server with real connections, bad data and strangers (about 90 seconds)
 tools/lagcheck.js  the family room on a slow line: your own player answers at once and ends up where the server has him

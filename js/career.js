@@ -63,7 +63,7 @@
   // won, lost: what the local says after you won or lost. head: the headline for each.
   const LOCAL_TALK = {
     2: { hello: 'Shoes on? Good. Let us play.', won: 'Not bad. Class dismissed.', lost: 'Homework: losing less. Due tomorrow.', head: ['CLASS DISMISSED', 'SCHOOL IS IN SESSION'] },
-    3: { hello: 'Eat first. Then we play. Fast!', won: 'So quick! Sit, you earned a meatball.', lost: 'Too slow, tesoro. Eat more pasta.', head: ['NONNA IS IMPRESSED', 'NONNA WINS THE DASH'] },
+    3: { hello: 'Eat first. Then we play. Fast!', won: 'So quick! Sit, you earned a meatball.', lost: 'Too slow! Go home, eat, come back faster.', head: ['NONNA IS IMPRESSED', 'NONNA WINS THE DASH'] },
     5: { won: 'Too hot for me! Rio is yours.', lost: 'Ha! Extra spicy. Come back thirsty.', head: ['RIO IS YOURS', 'SALSA STAYS ON TOP'] },
   };
   const SALSA_AGAIN = 'Back already? I saved you some sauce.';

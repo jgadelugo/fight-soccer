@@ -626,6 +626,9 @@
     button(ctx, 'mute', (FS.Audio.muted ? 'SOUND ON' : 'MUTE') + (kb ? ' · M' : ''), '#2a2a3a', '#ffffff');
   };
 
+  // What a career or boss match puts on the full-time screen: { buttons, draw }, or null.
+  UI.after = (m) => FS.Road.after(m) || FS.Ladder.after(m);
+
   UI.result = function (ctx, app) {
     const m = app.match;
     dim(ctx, 0.78);
@@ -672,7 +675,7 @@
     });
     if (FS.Lobby && FS.Room.on) return FS.Lobby.result(ctx);
     const kb = !touch();
-    const bm = FS.Ladder.after(m); // a boss match
+    const bm = UI.after(m);
     if (bm) {
       bm.draw(ctx, app.t); // over the figures: the prizes, or the boss gloating
       button(ctx, 'rematch', bm.buttons[0].label + (kb ? ' · ENTER' : ''), '#ffe600', '#111111', 26);

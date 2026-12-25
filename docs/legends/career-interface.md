@@ -28,6 +28,7 @@ FS.Career.ORIGINS        // { barcelona: Origin, ... }, see Origin below, plus r
 FS.Career.CAPTAINS
 FS.Career.origins()      // [{ origin: Origin, rival: Origin, captain: Card, rivalCaptain: Card }] x4, for the first screen
 FS.Career.levelOf(xp)    // { level: 1..3, next: XP total of the next level or null }
+FS.Career.cards(legends)  // saved Legends as Cards, for the captain screen's shelf
 FS.Career.create({ storage, random })  // storage: { getItem, setItem } or null, default localStorage inside try. random: default Math.random
 
 c.load()            // 'none' | 'ok' | 'broken'. broken: unreadable or invalid. The bad text is kept until a new career is started
@@ -47,7 +48,7 @@ c.saved             // false when the last write failed (private browsing, full)
 Rules:
 
 - Every method that changes something writes the save before it returns. Choosing a card is one write with both signings. The offer is drawn and saved in the same write as the result of match 1, so no refresh can reroll it.
-- Attempt ids are new for every `begin()`. An attempt open when the page was closed is dropped on load: same fixture, no result.
+- Attempt ids are new for every `begin()`. The open attempt is only in memory, so one open when the page was closed is gone: same fixture, no result. Do not call `load()` between `begin()` and `finish()`.
 - Loading validates everything, resolves the captain through `FS.Legends.clean`, and gives `'broken'` rather than guessing when ids are unknown, rosters are illegal or a player is in both teams.
 - 20 XP to each of the four who played, +10 for a win. 40 XP is level 2, 80 is level 3. +2 per level gained: passing for outfield, throwing for keepers, at most 99. Bench players keep their XP and earn none. A replay of the cleared final gives nothing.
 - Fixtures 1 to 4 move on when finished, won or lost. Fixture 5 only on a win. `winner` must be 0 or 1.
@@ -70,7 +71,7 @@ Rules:
 | 4 | `derby` | the rival, with the signing on the pitch | normal | the usual ones |
 | 5 | `boss` | Capt. Salsa, keeper `arana` | normal | `['fuego', 'turbo']` |
 
-Outfield team-mates in 2, 3 and 5 are stars in neither roster, the same ones every time that match is played. All in Rio, 90 seconds, `pens` when tied.
+Outfield team-mates in 2, 3 and 5 are stars in neither roster, the same ones every time that match is played. (Only if the star list ever shrinks to about seven outfielders does the rival lend theirs.) All in Rio, 90 seconds, `pens` when tied.
 
 ## FS.CareerMatch (C)
 
@@ -115,7 +116,7 @@ FS.CareerView.items()                  // [{ id, x, y, w, h, label, off }] on sh
 
 ## FS.Road (orchestrator)
 
-`FS.Road.open()`, `.step(M, dt)`, `.tap(x, y)`, `.draw(ctx)`, `.finished(m)`, `.quit(m)`, `.after(m)`. The screens are App state `'career'`.
+`FS.Road.open()`, `.news()` (one line for the button on the Legends screen), `.step(M, dt)`, `.tap(x, y)`, `.draw(ctx)`, `.finished(m)`, `.quit(m)`, `.after(m)`. The screens are App state `'career'`. `App.enter(m)` puts a ready-made match on the pitch, `UI.after(m)` asks the career and then the ladder what the full-time screen shows, and `FS.Workshop.makeFor(done)` opens the creator for a career captain.
 
 ## Shapes
 

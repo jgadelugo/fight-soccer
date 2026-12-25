@@ -6,7 +6,7 @@ Written 23 Dec 2026. The comparisons with other games below come from general kn
 
 Street soccer with no referee to protect you, only one to punish you. Small sides, a cage, and a punch button. Every punch that lands turns into a fight, and every fight costs both teams something: the loser sits out, the winner is one card closer to sitting out too.
 
-For the career proposal, see [Road to Legend](docs/legends/road-to-legend.md), the [MVP handoff](docs/legends/mvp-handoff.md) and the [parallel build prompt](docs/legends/start-mvp.md).
+The first chapter of the career is in. For the wider plan see [Road to Legend](docs/legends/road-to-legend.md), for its first scope the [MVP handoff](docs/legends/mvp-handoff.md), and for how it is built the [career interface](docs/legends/career-interface.md).
 
 ## What makes it its own game
 
@@ -74,7 +74,8 @@ In: a creator, powers made from fixed lists, a forge for typed powers, five boss
 
 - A boss that changes every week, the same for everyone.
 - Sound made from the power's words, not one sound for all.
-- A Legend who grows: small rewards for matches played with him.
+- A Legend who grows outside the career: small rewards for matches played with him.
+- Road to Legend after Rio: Buenos Aires, Paris, more packs, scouting by challenge.
 
 ## Open questions
 
