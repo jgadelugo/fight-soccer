@@ -9,7 +9,7 @@
   const SCREENS = ['map', 'bracket', 'offer', 'champion'];
   let c = null; // the career
   let ch = null; // the chapter
-  let road = null; // what js/road.js does for us: { play(plan), crew(), home(), grew(then), powers(rewards) }
+  let road = null; // what js/road.js does for us: { play(plan, dress), crew(), home(), told(), grew(then), powers(rewards) }
   let last = null; // what the last match did: the chapter's own outcome
 
   R.on = false; // its screens are the ones on show
@@ -39,7 +39,8 @@
 
   function play(q) {
     const plan = c.own.begin(ch.id, { e: q.e, leg: q.leg });
-    if (!plan) return show('map');
+    if (!plan) return road.told() || show('map');
+    last = null;
     road.play(plan, (m) => ch.dress && ch.dress(m, plan));
   }
   const DO = {
@@ -58,7 +59,7 @@
     seen: decide,
   };
   function decide(q) {
-    c.own.act(ch.id, q);
+    if (c.own.act(ch.id, q)) road.powers(c.own.rewards());
     if (q.a !== 'seen') show('map');
     else ch.ui().refresh(c.own.view(ch.id));
   }
@@ -70,8 +71,9 @@
   // Full time. What the chapter says happened, or null when it did not count.
   R.finished = function (m, result) {
     const r = c.own.finish(result, ch.report(m));
-    last = r ? Object.assign({}, r.outcome, { gains: r.gains, rewards: r.outcome.rewards || r.rewards }) : null;
-    if (r) road.powers(r.rewards);
+    if (!r) return null; // told twice, or another tab got there first
+    last = Object.assign({}, r.outcome, { gains: r.gains, rewards: r.outcome.rewards || r.rewards });
+    road.powers(r.rewards);
     return last;
   };
   // Left halfway, or the full-time screen was closed.

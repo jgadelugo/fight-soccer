@@ -267,6 +267,17 @@ Every star has a mission: a small match with one condition. One target at a time
 Mission = { star: Card, title, text: 'Survive Oscarzilla and win', tries, easy: bool, state: 'open' | 'on' | 'done' | 'rival' | 'mine' }
 ```
 
+```js
+Sc.PACKS[kind]                 // { id, name, icon, text, n, rival }   n: how many cards. rival: they sign the best of those passed over
+Sc.THEMES[id]                  // { id, name, icon, text }
+Sc.themes(ctx, random)         // three theme ids for a scout pack, each with somebody in it
+Sc.offer(kind, ctx, random)    // [starId], none twice, never empty while somebody fits
+                               // ctx: { free: [starId], crew: [starId], beaten: [starId], theme: id | null, from: [starId] | null, target: id | null }
+Sc.mission(starId)             // { id, title, text }
+Sc.fixture(starId, tries)      // a Fixture as in chapter-interface.md, kind 'side', with him in the other team
+Sc.met(starId, report, tries)  // did they do it. Always a win at least; after Sc.EASY tries only that
+```
+
 ### New in FS.Career
 
 ```js
@@ -291,3 +302,73 @@ VM adds: `team.full: bool`, `pack.themes: null | [{ id, name, icon, text }]`, `p
 | `album` | `extra.album` | silhouettes and clues, frames, progress and rewards | `{ a: 'card', id }`, `{ a: 'go', to: 'scouting' }`, `back` |
 | `scouting` | `extra.missions` | the board: pick a target, play for him | `{ a: 'target', id }`, `{ a: 'scout' }`, `back` |
 | `lineup` | | LET GO for a bench player, asked once | `{ a: 'drop', id }` |
+
+## Update 1.4: rivalries
+
+| File | Object | Job | Never does |
+| --- | --- | --- | --- |
+| `js/careerrival.js` | `FS.CareerRival` | What the rival remembers, says, becomes and wants. Pure functions | Storage, drawing |
+| `js/careerrivalry.js` | part of `FS.CareerView` | The rivalry screen | Storage, rules |
+
+`careerrival` loads after `careerscout`, `careerrivalry` after `careerprofile`.
+
+### Origins
+
+`C.ORIGINS` holds fourteen crews in seven pairs: Barcelona and Madrid, Brazil and Argentina, Portugal and Spain, Mexico and USA, Colombia and Venezuela, Milan and Turin, London and Manchester. All are made-up street crews with kits and captains of our own, and no pair is stronger than another. `C.origins()` gives all fourteen, each pair next to each other.
+
+A home of your own: `c.start({ custom: { name, crew, kit, rival, rivalCrew, rivalKit } }, friendId)`. Names go through `C.cleanName` (12 characters, crews 18, the creator's word list). Kits are indexes into `C.KITS`, which hold eight each easy to tell from the others. In the save, `origin` is that object, and its `id` on screen is `'custom'`.
+
+The rival stays the same person in every chapter.
+
+### FS.CareerRival
+
+```js
+R.HEAT                        // five steps: [{ at: 0, name, icon, text }]
+R.level(heat)                 // { n: 0..4, name, icon, text }
+R.tags(report, won, pens)     // what was memorable, strongest first: ids of R.TAGS. Works without a report, from the score
+R.TAGS[id]                    // { icon, text, you: bool }   you: it flatters you
+R.heatAfter(heat, meeting)    // 0..100. Cools a little with every match against somebody else
+R.grow(rival, ev, random)     // a new rival after one of your matches: XP, now and then a signing of their own, and who starts.
+                              // ev: { story: bool, meeting: bool, yourLevel, free: [starId], chapter }
+R.up(rival, key, base)        // picks for one of theirs: the way that crew trains
+R.talk(when, ctx)             // when: 'hub' | 'hello' | 'won' | 'lost' | 'signed' | 'challenge'. won, lost: how it went for you
+                              // ctx: { you, rival, captain, meetings, heat, signing, tries, chapter, seq }
+R.challenge(ctx)              // null, or { id, kind: 'revenge' | 'dare' | 'stake', title, text, reward, star: starId | null, fixture: Fixture }
+R.profile(ctx)                // the parts of Rivalry that are words and counts
+Meeting = { ch, fx, n, seq, won, score, pens, tags: [tagId], hero: key | null, fights: [2, 1], cards: [1, 0], challenge: null | kind }
+```
+
+What they say comes from what happened: thrashings, late winners, penalties, fights, red cards, hat-tricks, signings, streaks, a comeback, a clean sheet. Never the same line twice running.
+
+**The rival grows with you.** They earn XP for every story match you play, stay within a level or two of your crew, and train to a plan of their own. Now and then they sign a free star by themselves (never your scouting target) and the best three start.
+
+**Challenges.** One at a time, and a new one only after another match in between:
+
+- `revenge`: you lost the last one and want it back. A win gives a rivalry pack.
+- `dare`: they lost, and pick a silly rule. A win gives 30 XP for the four who played.
+- `stake`: win, and one of their stars joins you. You name him. After three tries they play a level down. This is how a star with the rival can always be had.
+
+Losing one costs nothing but pride. XP counts as for a scouting match.
+
+### New in FS.Career
+
+```js
+c.rivalry()                 // Rivalry
+c.stake(starId | null)      // whom you want from them. true or false
+c.begin({ challenge: true })
+```
+
+VM adds `rivalry: { heat, level: { n, name, icon, text }, streak: { you: bool, n }, challenge: null | { kind, title, text, reward, star: null | Card } }`. Outcome adds `rivalry: null | { before, after, level, tags: [{ icon, text }], signed: null | Card }`. `kind: 'challenge'` is such a match.
+
+```js
+Rivalry = { origin, rival: Origin, captains: [Card, Card], heat, level, record: { w, l }, goals: [9, 7], fights: [3, 2], pens: { w, l }, streak: { you, n },
+            best: null | { score, place }, worst: null | { score, place },
+            matches: [{ place, title, won, score, pens, tags: [{ icon, text }], hero: name | '' }],   // newest first
+            moments: [{ icon, text, when }], team: [Card x4], bench: [Card], signings: [{ card: Card, text }],
+            challenge: as in VM, stakes: [Card] }                                                     // stakes: who may be asked for
+```
+
+| Screen | Needs | Shows | Actions |
+| --- | --- | --- | --- |
+| `rivalry` | `extra.rivalry` | heat, the record, matches, moments, their crew, the challenge | `{ a: 'challenge' }`, `{ a: 'stake', id }`, `back` |
+| `origin` | `extra.origins` | seven rivalries, then which side; or a home of your own | `{ a: 'start', origin: id \| { custom }, friend }` |
