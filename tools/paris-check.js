@@ -126,9 +126,9 @@ const PARTS = {
     ok(v.at === 7 && v.night.over && !v.night.won && v.atelier.open, 'a lost night still ends at the atelier');
     ok(keysOf(w).includes('par:night:thread') && !keysOf(w).includes('par:night:trophy'), 'the thread, not the hanger: ' + keysOf(w));
     play('pigeon', '', 0, 1);
-    ok(v.at === 7 && v.events[7].retry && !v.events[7].help, 'one lost to Lady Pigeon');
+    ok(v.at === 7 && v.events[7].retry && !/Gérard/.test(v.events[7].help), 'one lost to Lady Pigeon');
     play('pigeon', '', 0, 1);
-    ok(!!v.events[7].help, 'help after two');
+    ok(/Gérard/.test(v.events[7].help), 'help after two');
     H(w).kick('pigeon');
     ok(H(w).open.difficulty === 'easy' && H(w).open.rules.boss.warn > 1.8, 'and it is real');
     finish(w, 1, 0);

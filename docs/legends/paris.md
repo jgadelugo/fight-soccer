@@ -106,7 +106,7 @@ It never drops below the rank you have reached, so a beginner never loses ground
 | 3 | `rush` | CORRESPONDANCE | RUSH HOUR | Odile Vroum | normal | 90 | `turbo`, `shield`, `banana` | `rush` | win or lose |
 | 4 | `roof` | LES TOITS | LIGHTS OUT | Jo Projo | normal | 90 | usual | `spot`, both | win or lose |
 | 5 | `guests` | TAPIS ROUGE | THE GUEST LIST | your rival | normal | 120 | usual | both, and the crowd is warm for whoever won last time | win or lose |
-| 6 | `duo` | DEUX PAR DEUX | TABLE FOR TWO | Dédé Duo | normal | 90 | usual | `duo` | win or lose |
+| 6 | `duo` | DEUX PAR DEUX | TABLE FOR TWO | Dédé Duo | easy | 90 | usual | `duo` | win or lose |
 | 7 | `night` | NUIT BLANCHE | THE SLEEPLESS NIGHT | Chef Beurre, Mime Boum, Mme Ourlet | easy, easy, normal | 60 each | see below | `butter`, `wall`, `strict` | after three shows, whoever won them. Then the atelier |
 | 8 | `pigeon` | LA TOUR | LADY PIGEON | Lady Pigeon (`pigeon` in `FS.Ladder.BOSSES`) | normal | 120 | `gallina` | `boss`, both | a win |
 
@@ -122,13 +122,13 @@ It never drops below the rank you have reached, so a beginner never loses ground
 | e | 2 | 3 |
 | --- | --- | --- |
 | `train` | `chic`: Reach CHIC | `merci`: Give the crowd what it wants |
-| `critic` | `trick`: Score a trick goal | `nine`: Get a 9 or a 10 for a goal |
+| `critic` | `trick`: Score a trick goal | `eight`: Get an 8 for a goal and watch him faint |
 | `rush` | `dodge`: Beat a rushing courier with a skill move | `tight`: Let in one goal at most |
 | `roof` | `lit`: Score from inside the spotlight | `ovation`: Earn an ovation |
-| `guests` | `outshine`: Finish with more style than your rival | `range`: Show five different moves |
+| `guests` | `outshine`: Finish with more style than your rival | `range`: Show seven different moves |
 | `duo` | `made`: Score two goals with an assist | `chain`: Score within 5 seconds of three passes in a row |
 | `night` (any show) | `sweep`: Win all three shows | `encore`: Score during an ovation |
-| `pigeon` | `mob`: Make the flock turn on Lady Pigeon | `chicken`: Score with the Chicken Ball |
+| `pigeon` | `unpecked`: Win over the flock: nobody of yours is pecked | `chicken`: Score with the Chicken Ball |
 
 `tight` and `outshine` need the match finished, not won. The `night` star 1 and `sweep` go by the best result of each show, so replaying one lost show can still win the night.
 
@@ -277,8 +277,8 @@ Outcome = as in buenos-aires.md, `cup` left out, and
   next: 'map' | 'look' | 'night' | 'atelier' | 'champion'
   // look: after the first match when none is chosen. night: between shows. atelier: once, after the third show
 
-// The judges, 0..10 each, whole numbers. x = min(1, style / 160)
-//   bof     = min(7, round(1 + 7x)), but 8 when you got a 10 for a goal. He leaves the room afterwards
+// The judges, 0..10 each, whole numbers. x = min(1, style / 220)
+//   bof     = min(7, round(1 + 7x)), but 8 when a goal got 8 or more: he fainted. He leaves the room afterwards
 //   ourlet  = min(10, round(2 + 5x + (different moves)/2)), at most 10
 //   gerard  = 0 against Lady Pigeon unless you beat her, then 10. Else min(10, 2 × wishes granted + 3 × ovations + 2)
 
@@ -321,6 +321,7 @@ Info = Buenos Aires' Info without home and target, and
 ```js
 ParisChem.best(ctx, pairs)     // null | { a, b, n, name, from: 'chem' | 'report' }: your pair. ids. name: '' without chemistry
 ParisChem.fold(pairs, report)  // a new `pairs` with this match's assists. report: Result.report, may be null
+ParisChem.last(m)              // [id, id]: the two who fired last, or []
 ParisChem.fired(m)             // how often duos of yours have fired in this match. 0 without chemistry
 ```
 

@@ -55,14 +55,14 @@
     ['night', 'THE SLEEPLESS NIGHT', '🌙', 'ourlet', 'cup', 'NUIT BLANCHE'], ['pigeon', 'LADY PIGEON', '🕊️', 'pigeon', 'boss', 'LA TOUR'],
   ];
   const STARS = {
-    train: ['Win the match', 'Reach CHIC', 'Give the crowd what it wants'], critic: ['Win the match', 'Score a trick goal', 'Get a 9 or a 10 for a goal'],
+    train: ['Win the match', 'Reach CHIC', 'Give the crowd what it wants'], critic: ['Win the match', 'Score a trick goal', 'Get an 8 for a goal and watch him faint'],
     rush: ['Win the match', 'Beat a rushing courier with a skill move', 'Let in one goal at most'], roof: ['Win the match', 'Score from inside the spotlight', 'Earn an ovation'],
-    guests: ['Win the match', 'Finish with more style than your rival', 'Show five different moves'], duo: ['Win the match', 'Score two goals with an assist', 'Score within 5 seconds of three passes in a row'],
-    night: ['Win two of the three shows', 'Win all three shows', 'Score during an ovation'], pigeon: ['Win the match', 'Make the flock turn on Lady Pigeon', 'Score with the Chicken Ball'],
+    guests: ['Win the match', 'Finish with more style than your rival', 'Show seven different moves'], duo: ['Win the match', 'Score two goals with an assist', 'Score within 5 seconds of three passes in a row'],
+    night: ['Win two of the three shows', 'Win all three shows', 'Score during an ovation'], pigeon: ['Win the match', 'Win over the flock: nobody of yours is pecked', 'Score with the Chicken Ball'],
   };
   const LEGS = ['chef', 'mime', 'ourlet'];
   const SHOWS = { chef: ['BUTTERFINGERS', '🧈', 'The pitch is buttered. Nobody can turn.'], mime: ['THE FOURTH WALL', '🤍', 'He builds a wall you cannot see. Chip it.'], ourlet: ['FINAL FITTING', '🪡', 'Nothing twice. A repeated move is worth nothing.'] };
-  const HARD = { rush: 'normal', roof: 'normal', guests: 'normal', duo: 'normal', pigeon: 'normal' };
+  const HARD = { rush: 'normal', roof: 'normal', guests: 'normal', pigeon: 'normal' };
   const RULES = {
     train: { coach: true }, critic: { critic: true }, rush: { rush: { every: 20, warn: 2, secs: 4.5 } }, roof: { spot: { r: 125 } }, guests: {}, duo: { duo: true },
     chef: { butter: true }, mime: { wall: { every: 14, warn: 1.2, secs: 6 } }, ourlet: { strict: true }, pigeon: { boss: { every: 13, warn: 1.8, r: 100, peck: 1.5, mob: 3, last: 30 } },

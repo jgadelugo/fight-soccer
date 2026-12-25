@@ -62,5 +62,11 @@
 
   // How often duos of yours have done their thing in this match. CHILDHOOD FRIENDS
   // is a picture of a goal, and the goal has counted already.
-  Chem.fired = (m) => list(m && m.chem && m.chem.log).filter((e) => obj(e) && e.team === 0 && has(e.id)).length;
+  const yours = (m) => list(m && m.chem && m.chem.log).filter((e) => obj(e) && e.team === 0 && has(e.id));
+  Chem.fired = (m) => yours(m).length;
+  // The two who did it last: [id, id], or [] when nobody has.
+  Chem.last = (m) => {
+    const e = yours(m).pop();
+    return e && typeof e.key === 'string' && e.key.split('|').length === 2 ? e.key.split('|') : [];
+  };
 })();

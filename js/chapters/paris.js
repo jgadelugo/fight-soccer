@@ -19,7 +19,7 @@
     }),
     event('critic', 'PLACE DU BOF', 'EVERYBODY’S A CRITIC', '🧐', 'bof', 'local', {
       rules: { critic: true }, twist: 'He marks every goal out of ten',
-      stars: [win(), star('trick', 'Score a trick goal'), star('nine', 'Get a 9 or a 10 for a goal')],
+      stars: [win(), star('trick', 'Score a trick goal'), star('eight', 'Get an 8 for a goal and watch him faint')],
     }),
     event('rush', 'CORRESPONDANCE', 'RUSH HOUR', '🛵', 'odile', 'local', {
       difficulty: 'normal', items: ['turbo', 'shield', 'banana'], rules: { rush: { every: 20, warn: 2, secs: 4.5 } }, twist: 'Every train makes them faster',
@@ -31,10 +31,10 @@
     }),
     event('guests', 'TAPIS ROUGE', 'THE GUEST LIST', '🎟️', 'rival', 'rival', {
       difficulty: 'normal', duration: 120, twist: 'The crowd remembers who won last time', reward: 'THE GUEST LIST',
-      stars: [win(), star('outshine', 'Finish with more style than your rival'), star('range', 'Show five different moves')],
+      stars: [win(), star('outshine', 'Finish with more style than your rival'), star('range', 'Show seven different moves')],
     }),
     event('duo', 'DEUX PAR DEUX', 'TABLE FOR TWO', '🎭', 'dede', 'local', {
-      difficulty: 'normal', rules: { duo: true }, twist: 'Three passes and somebody is IN TUNE',
+      rules: { duo: true }, twist: 'Three passes and somebody is IN TUNE',
       stars: [win(), star('made', 'Score two goals with an assist'), star('chain', 'Score within 5 seconds of three passes in a row')],
     }),
     // Three short shows. Who, and what is special, is in SHOWS.
@@ -45,7 +45,7 @@
     event('pigeon', 'LA TOUR', 'LADY PIGEON', '🕊️', 'pigeon', 'boss', {
       difficulty: 'normal', duration: 120, items: ['gallina'], rules: { boss: { every: 13, warn: 1.8, r: 100, peck: 1.5, mob: 3, last: 30 } },
       twist: 'The flock lands where you stand', reward: 'CITY OF LIGHTS',
-      stars: [win(), star('mob', 'Make the flock turn on Lady Pigeon'), star('chicken', 'Score with the Chicken Ball')],
+      stars: [win(), star('unpecked', 'Win over the flock: nobody of yours is pecked'), star('chicken', 'Score with the Chicken Ball')],
     }),
   ];
   const SHOWS = {
@@ -87,6 +87,8 @@
     trophy('par:tower', 'par-tower', 'THE TOWER, LIT', '✨', 'All 24. You can see it from the ghost station.'),
   ];
   const PASS_XP = 30;
+  const FAINT = 8; // the mark that Monsieur Bof cannot stand up to
+  const FULL = 220; // style that fills a judge's eye
   const THREAD_KEY = 'par:night:thread';
   const SEWN_KEY = 'par:atelier:power';
   const KEYS = [THREAD_KEY, SEWN_KEY].concat(TROPHIES.map((t) => t.key), Object.keys(FRIENDS).map((who) => 'par:friend:' + who));
@@ -553,18 +555,18 @@
       chic: () => facts.rank >= 2,
       merci: () => facts.wants >= 1,
       trick: () => goals.some((g) => g.trick),
-      nine: () => goals.some((g) => g.mark >= 9),
+      eight: () => goals.some((g) => g.mark >= FAINT),
       dodge: () => facts.dodges > 0,
       tight: () => facts.conceded <= 1,
       lit: () => goals.some((g) => g.lit),
       ovation: () => facts.ovations > 0,
       outshine: () => styleOf(facts, 0) > styleOf(facts, 1),
-      range: () => different(facts) >= 5,
+      range: () => different(facts) >= 7,
       made: () => goals.filter((g) => g.assist).length >= 2,
       chain: () => goals.some((g) => g.chain),
       sweep: () => showsWon(night) === LEGS.length,
       encore: () => goals.some((g) => g.ovation),
-      mob: () => facts.mobbed > 0,
+      unpecked: () => facts.mobbed > 0 && facts.pecked === 0,
       chicken: () => goals.some((g) => g.chicken),
     };
     return EVENTS[i].stars.map((t) => !!test[t.id]());
@@ -577,9 +579,9 @@
   // What the three judges and Lulu make of it. up: the best you have shown yet.
   function showOf(i, won, facts, before) {
     const style = styleOf(facts, 0);
-    const x = Math.min(1, style / 160);
+    const x = Math.min(1, style / FULL);
     const best = mine(facts).reduce((a, g) => Math.max(a, count(g.mark, 10)), 0);
-    const bof = best === 10 ? 8 : Math.min(7, Math.round(1 + 7 * x));
+    const bof = best >= FAINT ? 8 : Math.min(7, Math.round(1 + 7 * x));
     const ourlet = Math.min(10, Math.round(2 + 5 * x + different(facts) / 2));
     const gerard = i === PIGEON ? (won ? 10 : 0) : Math.min(10, 2 * count(facts.wants, 10) + 3 * count(facts.ovations, 10) + 2);
     const moves = movesOf(facts)

@@ -342,8 +342,8 @@
     if (m.fight || m.magic) return;
     const duos = FS.ParisChem ? FS.ParisChem.fired(m) : 0;
     if (duos > s.duos) {
-      const e = m.chem.log[m.chem.log.length - 1] || {};
-      for (; s.duos < duos; s.duos++) F.add(m, 0, 'duo', m.ball.owner && m.ball.owner.team === 0 ? m.ball.owner : null, { pair: isPair(m, e.a, e.b) });
+      const [a, b] = FS.ParisChem.last(m);
+      for (; s.duos < duos; s.duos++) F.add(m, 0, 'duo', m.ball.owner && m.ball.owner.team === 0 ? m.ball.owner : null, { pair: isPair(m, a, b) });
     }
     if (m.phase !== 'play') return;
     flips(m);

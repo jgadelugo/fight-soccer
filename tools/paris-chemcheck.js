@@ -32,5 +32,6 @@ same(Chem.best(withChem, pairs), { a: 'captain', b: 'chipi', n: 2, name: 'TWIN E
 for (const chem of [null, 7, {}, { you: null }, { you: { duos: 'x' } }, { you: { duos: [null, { id: 'new', a: 'captain', b: 'chipi' }, { id: 'wall', a: 'nobody', b: 'loco' }] } }]) same(Chem.best(Object.assign({}, c, { chem }), pairs).from, 'report', 'odd chemistry: by the reports');
 ok(Chem.best({}, pairs) === null && Chem.best(null, null) === null, 'nothing at all');
 same([Chem.fired(null), Chem.fired({}), Chem.fired({ chem: { log: [{ team: 0, id: 'wall' }, { team: 1, id: 'wall' }, { team: 0, id: 'friends' }, { team: 0, id: 'magic' }, null] } })], [0, 0, 2], 'duos that fired');
+same([Chem.last(null), Chem.last({ chem: { log: [{ team: 0, id: 'wall', key: 'loco|tarzan' }, { team: 1, id: 'wall', key: 'a|b' }] } }), Chem.last({ chem: { log: [{ team: 0, id: 'wall', key: 7 }] } })], [[], ['loco', 'tarzan'], []], 'who did it last');
 section('with chemistry: the duos a crew really has');
 done('chemistry or not: all good');

@@ -92,7 +92,7 @@ function career(home, o) {
 const ALL = {
   rank: 3, ovations: 1, wants: 2, dodges: 1, mobbed: 1, conceded: 0, style: [200, 10],
   goals: [G({ trick: true, mark: 10, lit: true, assist: 'loco', chain: true, ovation: true, chicken: true }), G({ assist: 'captain', by: 'loco' })],
-  moves: ['roulette', 'chip', 'combo', 'green', 'volley'].map((id, i) => ({ id, n: 1, pts: 20 - i })),
+  moves: ['roulette', 'chip', 'combo', 'green', 'volley', 'flip', 'olay'].map((id, i) => ({ id, n: 1, pts: 20 - i })),
 };
 
 // ------------------------------------------------------------------ the data
@@ -208,16 +208,16 @@ section('dress and report');
 const goals = (...a) => ({ goals: a });
 const theirs = (o) => G(Object.assign({ team: 1 }, o));
 const own = (o) => G(Object.assign({ own: true }, o));
-const moves = (n, extra) => ({ moves: ['roulette', 'chip', 'combo', 'green', 'volley', 'flip'].slice(0, n).map((id) => ({ id, n: 1, pts: 5 })).concat(extra || []) });
+const moves = (n, extra) => ({ moves: ['roulette', 'chip', 'combo', 'green', 'volley', 'flip', 'olay'].slice(0, n).map((id) => ({ id, n: 1, pts: 5 })).concat(extra || []) });
 const flag = (k) => [[false, goals(G({ [k]: true })), true], [true, goals(theirs({ [k]: true }), own({ [k]: true }), G()), false]];
 const CASES = {
   train: [[[false, { rank: 2 }, true], [true, { rank: 1 }, false]], [[false, { wants: 1 }, true], [true, { wants: 0 }, false]]],
-  critic: [flag('trick'), [[false, goals(G({ mark: 9 })), true], [false, goals(G({ mark: 10 })), true], [true, goals(G({ mark: 8 })), false]]],
+  critic: [flag('trick'), [[false, goals(G({ mark: 8 })), true], [false, goals(G({ mark: 10 })), true], [true, goals(G({ mark: 7 })), false]]],
   rush: [[[false, { dodges: 1 }, true], [true, { dodges: 0 }, false]], [[false, { conceded: 1 }, true], [true, { conceded: 2 }, false]]],
   roof: [flag('lit'), [[false, { ovations: 1 }, true], [true, { ovations: 0 }, false]]],
-  guests: [[[false, { style: [50, 49] }, true], [true, { style: [50, 50] }, false]], [[false, moves(5), true], [true, moves(4, [{ id: 'goal', n: 1, pts: 15 }, { id: 'flip', n: 0, pts: 0 }]), false]]],
+  guests: [[[false, { style: [50, 49] }, true], [true, { style: [50, 50] }, false]], [[false, moves(7), true], [true, moves(6, [{ id: 'goal', n: 1, pts: 15 }, { id: 'olay', n: 0, pts: 0 }]), false]]],
   duo: [[[false, goals(G({ assist: 'loco' }), G({ assist: 'chipi' })), true], [true, goals(G({ assist: 'loco' }), G(), theirs({ assist: 'bala' })), false]], flag('chain')],
-  pigeon: [[[false, { mobbed: 1 }, true], [true, { mobbed: 0 }, false]], flag('chicken')],
+  pigeon: [[[false, { mobbed: 1, pecked: 0 }, true], [true, { mobbed: 3, pecked: 1 }, false]], flag('chicken')],
 };
 C.EVENTS.forEach((q, i) => {
   if (q.e === 'night') return;
@@ -374,9 +374,9 @@ section('whole chapter: won, lost, mixed, saved after every step');
     return c.match(won, f).out.show.marks;
   };
   same(marks('train', true, {}), [1, 2, 2], 'nothing to see');
-  same(marks('train', true, { style: [160, 0], wants: 1, ovations: 1 }), [7, 7, 7], 'all the style');
+  same(marks('train', true, { style: [220, 0], wants: 1, ovations: 1 }), [7, 7, 7], 'all the style');
   same(marks('train', true, { style: [500, 0], goals: [G({ mark: 10 })], moves: ALL.moves.concat(ALL.moves.map((q) => ({ id: q.id + 'x', n: 1, pts: 1 }))), wants: 9 }), [8, 10, 10], 'a ten');
-  same(marks('train', true, { style: [80, 0], moves: ALL.moves.slice(0, 3) }), [5, 6, 2], 'halfway');
+  same(marks('train', true, { style: [110, 0], moves: ALL.moves.slice(0, 3) }), [5, 6, 2], 'halfway');
   same(marks('pigeon', false, { wants: 5, ovations: 3 })[2], 0, 'Gérard will not judge for her loser');
   same(marks('pigeon', true, {})[2], 10, 'Gérard is won over');
 

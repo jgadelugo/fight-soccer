@@ -56,13 +56,13 @@ module.exports = { makePlan, start, train };
 const mine = (f) => f.goals.filter((g) => g.team === 0 && !g.own);
 const STARS = {
   train: [(f) => f.rank >= 2, (f) => f.wants >= 1],
-  critic: [(f) => mine(f).some((g) => g.trick), (f) => mine(f).some((g) => g.mark >= 9)],
+  critic: [(f) => mine(f).some((g) => g.trick), (f) => mine(f).some((g) => g.mark >= 8)],
   rush: [(f) => f.dodges >= 1, (f) => f.conceded <= 1],
   roof: [(f) => mine(f).some((g) => g.lit), (f) => f.ovations >= 1],
-  guests: [(f) => f.style[0] > f.style[1], (f) => f.moves.length >= 5],
+  guests: [(f) => f.style[0] > f.style[1], (f) => f.moves.length >= 7],
   duo: [(f) => mine(f).filter((g) => g.assist).length >= 2, (f) => mine(f).some((g) => g.chain)],
   night: [(f) => f.winner === 0, (f) => mine(f).some((g) => g.ovation)],
-  pigeon: [(f) => f.mobbed >= 1, (f) => mine(f).some((g) => g.chicken)],
+  pigeon: [(f) => f.mobbed >= 1 && !f.pecked, (f) => mine(f).some((g) => g.chicken)],
 };
 
 // name, event, leg
