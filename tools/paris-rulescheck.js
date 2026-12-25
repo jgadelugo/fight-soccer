@@ -503,7 +503,7 @@ section('full time only once, and only for this state');
   // else pins down, a shootout, an empty list of pairs.
   const harmless = (path, j) => {
     const p = path.join('.');
-    if (path[0] === 'last' || path[0] === 'seen' || p === 'sewn.power.by') return true;
+    if (path[0] === 'last' || path[0] === 'seen' || (path[1] === 'power' && typeof j === 'string')) return true; // words go through the forge's rules
     if (p === 'pairs') return J(j) === '{}';
     if (j === null) return /pens$/.test(p);
     return j === true && (/\.stars\.[12]$/.test(p) || p === 'wear');
@@ -557,7 +557,7 @@ section('full time only once, and only for this state');
   broken('a meeting missing', (m) => m.meetings.pop());
   broken('a score that disagrees', (m) => (m.meetings[0].score = [0, 3]));
   broken('a power too big', (m) => (m.sewn.power.size = 4));
-  broken('a name the forge would change', (m) => (m.sewn.power.name = 'far too long a name for any power'));
+  broken('a power without a name', (m) => (m.sewn.power.name = 7));
   broken('a field too many', (m) => (m.sewn.power.more = 1));
   broken('a made-up cut', (m) => (m.sewn.cut = 3));
   broken('worn and never sewn', (m) => ((m.sewn = null), (m.wear = true), (m.claimed = m.claimed.filter((k) => k !== 'par:atelier:power'))));

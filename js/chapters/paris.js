@@ -97,8 +97,7 @@
     bicycle: 'BICYCLE KICK', special: 'SPECIAL', combo: 'THREE PASSES', duo: 'DUO', 'goal:assist': 'ASSISTED GOAL', 'goal:trick': 'TRICK GOAL',
     'goal:chip': 'CHIP GOAL', 'goal:volley': 'VOLLEY GOAL', 'goal:bicycle': 'BICYCLE GOAL', 'goal:special': 'SPECIAL GOAL',
   };
-  const ARRIVAL = { title: 'NEW CREW UNDERGROUND', sub: 'Canal Minuit goes on air after midnight. Bring a coat.' };
-  const HELP_PIGEON = 'Gérard told Lulu where they will land. Worth the croissant';
+    const HELP_PIGEON = 'Gérard told Lulu where they will land. Worth the croissant';
   const HELP_COLD = 'Lulu turned the lights up. Flair comes easier until you win';
 
   // ---------------------------------------------------------------- small things
@@ -197,17 +196,13 @@
   }
 
   const POWER_KEYS = ['act', 'fx', 'size', 'cost', 'name', 'shout', 'color', 'icon', 'by'];
-  // A power exactly as the forge would let it out.
-  const allowed = (w) => {
-    if (!shaped(w, POWER_KEYS) || !POWER_KEYS.every((k) => (k === 'size' ? int(w[k], 1, 3) : typeof w[k] === 'string'))) return false;
-    const c = L.cleanPower(w);
-    return POWER_KEYS.every((k) => c[k] === w[k]);
-  };
+  const isPower = (w) => shaped(w, POWER_KEYS) && POWER_KEYS.every((k) => (k === 'size' ? int(w[k], 1, 3) : typeof w[k] === 'string'));
   function readSewn(o) {
     const w = o.sewn;
     if (w === null) return null;
-    if (o.at < NIGHT + 1 || !shaped(w, ['cloth', 'cut', 'power']) || !CLOTHS.includes(w.cloth) || !int(w.cut, 0, 2) || !allowed(w.power)) return undefined;
-    return { cloth: w.cloth, cut: w.cut, power: Object.assign({}, w.power) };
+    if (o.at < NIGHT + 1 || !shaped(w, ['cloth', 'cut', 'power']) || !CLOTHS.includes(w.cloth) || !int(w.cut, 0, 2) || !isPower(w.power)) return undefined;
+    // Through the forge's own rules again: if those change, the power does, not the save.
+    return { cloth: w.cloth, cut: w.cut, power: L.cleanPower(w.power) };
   }
 
   function starsOf(s) {
@@ -317,9 +312,6 @@
     return { id: who, name: o.name, nick: p.nick, kit: o.kit, captain, team: [starFace(o.gk), captain].concat(o.out.map(starFace)), bio: p.bio, style: p.style };
   }
 
-  // Only the goals somebody made. FS.ParisChem reads an empty assist as a name.
-  const made = (report) => ({ goals: list(obj(report) ? report.goals : null).filter((g) => obj(g) && typeof g.key === 'string' && typeof g.assist === 'string') });
-
   // Your pair as cards, and as names.
   function duoOf(s, ctx) {
     const d = FS.ParisChem.best(ctx, s.pairs);
@@ -342,12 +334,20 @@
   }
   const cutsOf = (cloth) => FS.Forge.fuse(cloth, FS.ParisCast.THREAD, 'Mme Ourlet');
 
+  // Your captain as they go out tonight. A dearer power leaves less for the ratings,
+  // as it does in the creator.
+  const wearing = (ctx, power) => L.clean(Object.assign({}, L.clean(ctx.you.captain), { power }));
+  const sum = (l) => L.STATS.reduce((a, k) => a + l.stats[k], 0);
+  const drop = (ctx, power) => Math.max(0, sum(L.clean(ctx.you.captain)) - sum(wearing(ctx, power)));
+  const cut = (ctx) => (w) => Object.assign(pow(w), { drop: drop(ctx, w) });
+
   function atelierView(s, ctx) {
     return {
+      lines: scene('', s.sewn ? 'sewn' : 'atelier', info(s, ctx, NIGHT)),
       open: s.at > NIGHT,
       thread: pow(FS.ParisCast.THREAD),
-      cloths: clothsOf(ctx).map((c) => ({ id: c.id, from: c.from, pow: pow(c.w), cuts: cutsOf(c.w).map(pow) })),
-      sewn: s.sewn ? pow(s.sewn.power) : null,
+      cloths: clothsOf(ctx).map((c) => ({ id: c.id, from: c.from, pow: pow(c.w), cuts: cutsOf(c.w).map(cut(ctx)) })),
+      sewn: s.sewn ? cut(ctx)(s.sewn.power) : null,
       cloth: s.sewn ? s.sewn.cloth : '',
       wear: s.wear,
     };
@@ -397,7 +397,7 @@
   };
   // The talk of the morning, from the best of the last event behind you.
   function lastNews(s, ctx) {
-    if (!s.at) return Object.assign({}, ARRIVAL);
+    if (!s.at) return headline('arrive', info(s, ctx, 0));
     const i = s.at - 1;
     const e = i === NIGHT ? 'ourlet' : IDS[i];
     const r = i === NIGHT ? s.night.ourlet : s.events[IDS[i]].best;
@@ -455,7 +455,7 @@
         record: recordOf(all), last: last ? record(last) : null, line: said ? said.text : '',
       },
       events, stars, lights: stars.got, cold: helping(s),
-      look: { id: s.look, choices: LOOKS.map(([id, name, icon, text]) => ({ id, name, icon, text, on: s.look === id })) },
+      look: { id: s.look, lines: scene('', 'look', info(s, ctx, 0)), choices: LOOKS.map(([id, name, icon, text]) => ({ id, name, icon, text, on: s.look === id })) },
       night, atelier: atelierView(s, ctx), duo, style,
       trophies: TROPHIES.filter((t) => s.claimed.includes(t.key)).map((t) => ({ id: t.id, name: t.name, icon: t.icon, text: t.text })),
       news: lastNews(s, ctx), champion,
@@ -506,7 +506,7 @@
     if (slow) rules.boss.warn = SLOW_WARN;
     // The finale is the one place the sewn power is worn. Yours stays as it is.
     let captain = L.clean(ctx.you.captain);
-    if (i === PIGEON && s.wear && s.sewn) captain = L.clean(Object.assign({}, captain, { power: s.sewn.power }));
+    if (i === PIGEON && s.wear && s.sewn) captain = wearing(ctx, s.sewn.power);
     const out = {
       v: 2, attempt, chapter: 'par', fixture: q.e + (leg && '-' + leg), n: i + 1, title: q.title, kind: q.kind, replay, venue: 'par',
       difficulty: slow ? 'easy' : f.difficulty, duration: q.duration, items: f.items && f.items.slice(), ending: 'pens', fight: null, start: null,
@@ -653,7 +653,7 @@
     s.style.total = Math.min(1e9, s.style.total + style[0]);
     s.style.best = Math.max(s.style.best, style[0]);
     s.style.ovations = Math.min(1e6, s.style.ovations + count(facts.ovations, 99));
-    s.pairs = FS.ParisChem.fold(s.pairs, made(r.report));
+    s.pairs = FS.ParisChem.fold(s.pairs, r.report);
 
     if (!replay) {
       s.cold = won ? 0 : Math.min(99, s.cold + 1);
@@ -705,7 +705,7 @@
       if (s.at <= NIGHT || s.sewn || !CLOTHS.includes(a.cloth) || !int(a.cut, 0, 2) || (a.wear !== undefined && typeof a.wear !== 'boolean')) return null;
       const cut = cutsOf(clothsOf(ctx).find((c) => c.id === a.cloth).w)[a.cut];
       const power = cut && L.cleanPower(L.cleanPower(cut));
-      if (!power || !allowed(power)) return null;
+      if (!power) return null;
       s.sewn = { cloth: a.cloth, cut: a.cut, power };
       s.wear = a.wear === true;
     } else if (a.a === 'wear') {
