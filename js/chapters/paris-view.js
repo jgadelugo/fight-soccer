@@ -20,7 +20,7 @@
     rush: 'When the doors beep, beat a courier with a skill move: they miss the stop.',
     roof: 'Take the ball into the spotlight first. Then show off.',
     guests: 'Mix skills, shots and passes. The crowd goes to whoever surprises it.',
-    duo: 'Three passes and somebody is IN TUNE. Do it first, and cut theirs out.',
+    duo: 'Pass, pass, pass, shoot. Cut out their third pass before it lands.',
     night: 'Win any two. All three are always played.',
     pigeon: 'Leave the circle. With none of yours in it, the flock turns on her. An ovation sends it home.',
   };
@@ -671,8 +671,8 @@
       const u = still() ? i * 0.9 : S.t * 0.45 + i * 0.9;
       a.pigeon(ctx, 330 + Math.cos(u) * (280 - (i % 3) * 26), 196 + Math.sin(u) * 46 + (i % 4) * 16, 0.3 + (i % 3) * 0.06, { fly: true, flap: 0.5 + 0.5 * Math.sin(S.t * 9 + i), flip: Math.sin(u) > 0 });
     }
-    if (!locked) a.wings(ctx, 330, 330, 290, beat);
-    else a.glow(ctx, 330, 340, 220, '#6a3cff', 0.4);
+    if (locked) a.glow(ctx, 330, 330, 300, '#6a3cff', 0.5);
+    a.wings(ctx, 330, 330, 290, beat, locked);
     const bare = foe.captain && foe.captain.star ? Object.assign({}, foe.captain, { star: Object.assign({}, foe.captain.star, { acc: 'none' }) }) : null;
     a.person(ctx, bare, 326, 530, 3.6, foe.kit, beaten ? 'idle' : 'guard', S.t, { shade: locked, mirror: true });
     // her flock
@@ -693,7 +693,7 @@
       a.wrap(ctx, ev.help, x + 58, 573, 19, c.cream, w - 74, 2, { align: 'left', mid: true });
     } else rewardBox(ctx, ev, x, 540, w, 66);
     if (locked) {
-      notYet(ctx, 330, 470);
+      notYet(ctx, 330, 540);
       lockedBar(ctx);
     }
   }
@@ -841,7 +841,7 @@
       const p = person(id);
       if (p && gone < 1) {
         ctx.globalAlpha = 1 - gone;
-        a.person(ctx, p.face, x - 34 - gone * 76, 428, 2.0, p.kit, gone ? 'run' : up >= 1 ? 'hold' : 'idle', S.t + i, { noShadow: true, flip: gone > 0 });
+        a.person(ctx, p.face, x - 40 - gone * 76, 452, 2.5, p.kit, gone ? 'run' : up >= 1 ? 'hold' : 'idle', S.t + i, { noShadow: true, flip: gone > 0 });
         ctx.globalAlpha = 1;
       }
       if (gone >= 1) {

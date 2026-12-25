@@ -656,7 +656,8 @@
     ctx.restore();
   };
   // A pair of great wings behind somebody whose shoulders are at (x, y). span: each side.
-  A.wings = function (ctx, x, y, span, beat) {
+  // dark: only their shape, against the light.
+  A.wings = function (ctx, x, y, span, beat, dark) {
     for (const side of [-1, 1]) {
       ctx.save();
       ctx.translate(x, y);
@@ -676,9 +677,9 @@
           ctx.quadraticCurveTo(FS.lerp(span * k, 14, u) + span * 0.06, FS.lerp(-span * 0.5 * k, span * 0.34, u) + span * 0.14 * k, px, py);
         }
         ctx.closePath();
-        ctx.fillStyle = ['#5a3fa8', '#8f6ad8', '#cdb8ff'][layer];
+        ctx.fillStyle = (dark ? ['#171040', '#1d154d', '#241a5a'] : ['#5a3fa8', '#8f6ad8', '#cdb8ff'])[layer];
         ctx.fill();
-        ctx.strokeStyle = '#1c1244';
+        ctx.strokeStyle = dark ? '#6a52c8' : '#1c1244';
         ctx.lineWidth = 2.5;
         ctx.stroke();
       }
