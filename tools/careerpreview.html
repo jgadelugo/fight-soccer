@@ -13,7 +13,7 @@
   delete window.module;
   // The game's own scripts, in index.html's order, without the ones that run it.
   const SKIP = ['road', 'roadchapter', 'touch', 'main'];
-  const FILES = 'core data audio game stars words legends powers rivals forge careerchapters chapters/rio careergrowth careersave career net venues render ending replay starfx magicview ui draft workshop ladder save offline tally careermatch careercards careerview careerprofile'.split(' ');
+  const FILES = 'core data audio game stars words legends powers rivals forge careerchapters chapters/rio careergrowth collection careerscout careersave career net venues render ending replay starfx magicview ui draft workshop ladder save offline tally careermatch careercards careeralbum careerview careerprofile'.split(' ');
   for (const f of FILES) if (!SKIP.includes(f)) document.write('<script src="../js/' + f + '.js"><\/script>');
 </script>
 <script>
@@ -35,8 +35,32 @@
     'lineup:swap': (fx) => ['lineup', fx.vm('long'), {}, ['bench:migue']],
     'lineup:fresh': (fx) => ['lineup', fx.vm('signed'), { fresh: 'becks' }],
     'pack': (fx) => ['pack', fx.vm('pack')],
-    'pack:reveal': (fx) => ['pack', fx.vm('pack'), {}, [], 1.55],
+    'pack:themes': (fx) => packCase(fx, 'scout', 0),
+    'pack:shake': (fx) => ['pack', fx.vm('pack'), {}, [], 0.8],
+    'pack:flip': (fx) => packCase(fx, 'boss', 3, ['common', 'elite', 'rising'], 2.1),
+    'pack:beat': (fx) => packCase(fx, 'champion', 3, ['star', 'legend', 'common'], 2.55),
+    'pack:boss': (fx) => packCase(fx, 'boss', 3, ['common', 'elite', 'rising']),
+    'pack:champion': (fx) => packCase(fx, 'champion', 3, ['star', 'legend', 'common']),
+    'pack:victory': (fx) => packCase(fx, 'victory', 2),
+    'pack:one': (fx) => packCase(fx, 'poach', 1),
+    'pack:rivalry': (fx) => packCase(fx, 'rivalry', 2, [], 1.45),
+    'pack:training': (fx) => packCase(fx, 'training', 3),
     'pack:sure': (fx) => ['pack', fx.vm('pack'), {}, ['card:chipi']],
+    'pack:full': (fx) => packCase(fx, 'scout', 3, [], 0, 'long', ['card:magic']),
+    'pack:leave': (fx) => packCase(fx, 'scout', 3, [], 0, 'long', ['card:magic', 'yes', 'leave:josedelu']),
+    'packs': (fx) => ['packs', fx.vm('long')],
+    'album': (fx) => ['album', fx.vm('long'), { album: fx.album() }],
+    'album:common': (fx) => ['album', fx.vm('long'), { album: fx.album() }, ['group:common']],
+    'album:all': (fx) => ['album', fx.vm('long'), { album: fx.album('all') }, ['group:legend']],
+    'album:none': (fx) => ['album', fx.vm('new'), { album: fx.album('none') }],
+    'album:prizes': (fx) => ['album', fx.vm('long'), { album: fx.album() }, ['group:prizes']],
+    'album:look': (fx) => ['album', fx.vm('long'), { album: fx.album(), look: fx.look(fx.album().stars[9].id) }],
+    'album:locked': (fx) => ['album', fx.vm('long'), { album: fx.album(), look: fx.look(fx.album().stars[1].id) }],
+    'scouting': (fx) => ['scouting', fx.vm('twist'), { missions: fx.missions() }],
+    'scouting:easy': (fx) => ['scouting', fx.vm('twist'), { missions: fx.missions() }, ['who:' + fx.missions()[1].star.id]],
+    'scouting:rival': (fx) => ['scouting', fx.vm('twist'), { missions: fx.missions() }, ['who:' + fx.missions()[4].star.id]],
+    'lineup:drop': (fx) => ['lineup', fx.vm('long'), {}, ['bench:migue', 'drop']],
+    'origin:friend': (fx) => ['origin', null, { origins: fx.origins(), replace: true, friends: fx.friends() }, ['origin:brazil', 'yes', 'friend:zizou']],
     'news': (fx) => ['news', fx.vm('signed'), { signing: fx.signing() }],
     'profile': (fx) => ['profile', fx.vm('long'), { profile: fx.profile('full') }],
     'profile:empty': (fx) => ['profile', fx.vm('signed'), { profile: fx.profile('empty') }],
@@ -59,7 +83,14 @@
     'result:won': (fx) => ['result', null, fx.outcome('won')],
     'result:big': (fx) => ['result', null, fx.outcome('big')],
     'result:replay': (fx) => ['result', null, fx.outcome('replay')],
+    'result:scout': (fx) => ['result', null, fx.outcome('scout')],
+    'result:missed': (fx) => ['result', null, fx.outcome('missed')],
   };
+  function packCase(fx, kind, n, rare, t, vm, taps) {
+    const v = fx.vm(vm || 'pack');
+    v.pack = fx.pack(kind, n, rare);
+    return ['pack', v, {}, taps || [], t];
+  }
   function trainCase(fx, kind, taps) {
     const card = kind === 'keeper' ? fx.vm('signed').team.gk : fx.vm('twist').team.out[0];
     return ['train', fx.vm('twist'), { key: card.key, card, choice: fx.choice(kind) }, taps];
@@ -98,7 +129,7 @@
       return name;
     }
     V.open(screen, vm, extra);
-    wait(screen === 'pack' ? 3 : 0.4);
+    wait(screen === 'pack' ? 4 : 0.4);
     for (const id of (taps || []).concat(o.taps || [])) {
       const b = V.items().find((i) => i.id === id);
       if (!b) throw new Error('no ' + id + ' among ' + V.items().map((i) => i.id));

@@ -1,6 +1,6 @@
 'use strict';
 // Headless check of Road to Legend's screens (js/careerview.js, careerprofile.js,
-// careercards.js) with the sample data in tools/careerfixture.js: every screen draws
+// careercards.js, careeralbum.js) with the sample data in tools/careerfixture.js: every screen draws
 // with every sample, words are big enough for a phone, stay on the screen and off
 // the buttons, buttons are big and apart, taps and keys alone reach all of them and
 // send the right actions, once, and drawing changes nothing.
@@ -205,7 +205,7 @@ function screen(name, v, extra, taps, sec) {
   const setup = () => {
     V.open('none');
     V.open(name, v, extra);
-    wait(sec === undefined ? (name === 'pack' ? 2.6 : 0.6) : sec);
+    wait(sec === undefined ? (name === 'pack' ? 3.8 : 0.6) : sec);
     for (const id of taps || []) {
       tap(id);
       wait(0.4);
@@ -216,7 +216,7 @@ function screen(name, v, extra, taps, sec) {
 }
 
 const samples = ['new', 'pack', 'signed', 'twist', 'derby', 'captain', 'boss', 'retry', 'cleared', 'long'];
-const OUTCOMES = ['lost', 'won', 'replay', 'big'];
+const OUTCOMES = ['lost', 'won', 'replay', 'big', 'scout', 'missed'];
 const CHOICES = ['stat', 'keeper', 'trait', 'evo', 'mastery', 'six'];
 const wrongShape = [];
 const prove = (what, found) => found.length && wrongShape.push(what + ': ' + found[0]);
@@ -226,6 +226,9 @@ CHOICES.forEach((s) => prove('choice ' + s, shape.choice(fx.choice(s))));
 ['full', 'empty', 'keeper'].forEach((s) => prove('profile ' + s, shape.profile(fx.profile(s))));
 fx.shelf().forEach((c) => prove('shelf ' + c.id, shape.card(c)));
 prove('signing', shape.signing(fx.signing()));
+['some', 'none', 'all'].forEach((s) => prove('album ' + s, shape.album(fx.album(s))));
+fx.missions().forEach((m) => prove('mission ' + m.star.id, shape.mission(m)));
+fx.friends().forEach((c) => prove('friend ' + c.id, shape.card(c)));
 ok('the samples have the shapes in careershape.js', !wrongShape.length, wrongShape.slice(0, 5));
 
 const cases = [];
@@ -279,6 +282,36 @@ add('captain, long names', 'captain', fx.vm('long'), { shelf: [fx.captain('beto'
 add('summary', 'summary', fx.vm('cleared'));
 add('summary, long', 'summary', fx.vm('long'));
 
+// Update 1.3: packs of every kind, the album, the board, letting go, a friend.
+const KINDS = ['scout', 'victory', 'training', 'rivalry', 'poach', 'boss', 'champion'];
+const opening = (kind, n, rare, vmName) => {
+  const v = fx.vm(vmName || 'pack');
+  v.pack = fx.pack(kind, n, rare);
+  return v;
+};
+for (const k of KINDS) add('pack ' + k, 'pack', opening(k, k === 'victory' || k === 'rivalry' || k === 'poach' ? 2 : 3, k === 'champion' ? ['star', 'legend', 'common'] : ['common', 'elite', 'rising']));
+add('pack, themes', 'pack', opening('scout', 0));
+add('pack, bench full', 'pack', opening('scout', 3, [], 'long'), {}, ['card:magic']);
+add('pack, who leaves', 'pack', opening('scout', 3, [], 'long'), {}, ['card:magic', 'yes']);
+add('pack, sure they leave', 'pack', opening('scout', 3, [], 'long'), {}, ['card:magic', 'yes', 'leave:josedelu']);
+add('pack, training sure', 'pack', opening('training', 3), {}, ['card:becks']);
+add('packs', 'packs', fx.vm('long'));
+add('packs, none', 'packs', fx.vm('signed'));
+for (const a of ['some', 'none', 'all']) add('album ' + a, 'album', fx.vm('long'), { album: fx.album(a) });
+for (const g of ['common', 'rising', 'star', 'elite', 'legend', 'prizes']) add('album, ' + g, 'album', fx.vm('long'), { album: fx.album() }, ['group:' + g]);
+const someStar = fx.album().stars.find((q) => q.got).id;
+const lockedStar = fx.album().stars.find((q) => !q.got).id;
+add('album, one held up', 'album', fx.vm('long'), { album: fx.album(), look: fx.look(someStar) });
+add('album, a locked one held up', 'album', fx.vm('long'), { album: fx.album(), look: fx.look(lockedStar) });
+add('scouting', 'scouting', fx.vm('twist'), { missions: fx.missions() });
+for (const i of [1, 3, 4, 5]) add('scouting, file ' + i, 'scouting', fx.vm('twist'), { missions: fx.missions() }, ['who:' + fx.missions()[i].star.id]);
+add('scouting, nobody left', 'scouting', fx.vm('twist'), { missions: [] });
+add('lineup, letting go', 'lineup', fx.vm('long'), {}, ['bench:migue', 'drop']);
+const withFriends = { origins: fx.origins(), replace: true, friends: fx.friends() };
+add('origin, sure, friends to come', 'origin', null, withFriends, ['origin:brazil']);
+add('origin, bring a friend', 'origin', null, withFriends, ['origin:brazil', 'yes']);
+add('origin, friend picked', 'origin', null, withFriends, ['origin:brazil', 'yes', 'friend:zizou']);
+
 // ------------------------------------------- drawing, words and button shapes
 const broke = [];
 const changed = [];
@@ -326,10 +359,10 @@ for (const [name, setup] of cases) {
   }
 }
 // Halfway through whatever moves, too.
-for (const [name, data] of [['pack', [pack(['chipi', 'oscar', 'magic'])]], ['news', [fx.vm('signed'), { signing }]]]) {
+for (const [name, data] of [['pack', [pack(['chipi', 'oscar', 'magic'])]], ['pack', [opening('champion', 3, ['star', 'legend', 'common'])]], ['pack', [opening('training', 3)]], ['news', [fx.vm('signed'), { signing }]]]) {
   V.open('none');
   V.open(name, ...data);
-  for (let t = 0; t < 3; t += 0.1) {
+  for (let t = 0; t < 4; t += 0.1) {
     wait(0.1);
     const setup = () => {};
     setup.data = data;
@@ -369,6 +402,9 @@ const said2 = (o, t) => {
 const won = fx.outcome('won');
 ok('full time says LEVEL UP once the bars have filled, within 2 seconds', !said2(won, 0).includes('LEVEL UP!') && said2(won, 2).filter((s) => s === 'LEVEL UP!').length === 3 && JSON.stringify(said2(won, 2)) === JSON.stringify(said2(won, 9)), said2(won, 2));
 const big = said2(fx.outcome('big'), 3).join(' | ');
+const hunted = said2(fx.outcome('scout'), 3).join(' | ');
+ok('full time says who was signed, and no rival record', /SIGNS FOR YOU/.test(hunted) && /SCOUTING/.test(hunted) && !/RIVAL/.test(hunted), hunted);
+ok('and what was missed', /You did two/.test(said2(fx.outcome('missed'), 3).join(' | ')));
 ok('full time names what was earned and the best player', /Scout Pack/.test(big) && /more/.test(big) && /PLAYER OF THE MATCH/.test(big), big);
 
 // ------------------------------------------------------ arrows reach everything
@@ -392,7 +428,7 @@ for (const [name, setup] of cases) {
     wait(0.1);
     const acted = said().length > 0 || JSON.stringify(V.items()) !== before;
     // A card that is flipped, a tab already open or a choice already made may look the same.
-    if (!b.off && !acted && !/^(card|flip|more|tab:|opt:|bench:)/.test(b.id)) dead.push(name + ': ' + b.id);
+    if (!b.off && !acted && !/^(card|flip|more|tab:|group:|who:|opt:|bench:)/.test(b.id)) dead.push(name + ': ' + b.id);
     if (b.off && acted) dead.push(name + ': ' + b.id + ' is off but acts');
   }
 }
@@ -440,7 +476,14 @@ sends('hub my crew', hub('signed'), ['crew'], { a: 'go', to: 'lineup' });
 sends('hub new career', hub('signed'), ['new'], { a: 'go', to: 'origin' });
 sends('hub back', hub('signed'), ['back'], { a: 'back' });
 sends('hub open the pack', hub('pack'), ['pack'], { a: 'go', to: 'pack' });
-sends('hub waiting packs', hub('long'), ['packs'], { a: 'go', to: 'pack' });
+sends('hub waiting packs', hub('long'), ['packs'], { a: 'go', to: 'packs' });
+const single = fx.vm('signed');
+single.pack = fx.pack('victory', 2);
+single.packs = 1;
+sends('hub one waiting pack', screen('hub', single), ['packs'], { a: 'go', to: 'pack' });
+sends('hub album', hub('signed'), ['album'], { a: 'go', to: 'album' });
+sends('hub scouting', hub('long'), ['scouting'], { a: 'go', to: 'scouting' });
+ok('no SCOUTING button before there is scouting', (hub('new')(), !at('scouting') && !!at('album')));
 sends('hub training waiting', hub('long'), ['train'], { a: 'go', to: 'train', key: 'tarzan' });
 sends('hub bring your legend', hub('captain'), ['captain'], { a: 'go', to: 'captain' });
 sends('hub change captain later', hub('retry'), ['captain'], { a: 'go', to: 'captain' });
@@ -488,6 +531,86 @@ const offer = screen('pack', fx.vm('pack'));
 for (const id of ['chipi', 'oscar', 'magic']) sends('pack signs ' + id, offer, ['card:' + id, 'yes'], { a: 'choose', id, pack: 'p1' });
 sends('pack later', offer, ['back'], { a: 'back' });
 sends('pack of one', screen('pack', pack(['dibu'])), ['card:dibu', 'yes'], { a: 'choose', id: 'dibu', pack: 'p1' });
+for (const id of ['strikers', 'walls', 'tricks']) sends('theme ' + id, screen('pack', opening('scout', 0)), ['theme:' + id], { a: 'theme', pack: 'p1', id });
+sends('training picks who trains', screen('pack', opening('training', 3)), ['card:becks', 'yes'], { a: 'choose', id: 'becks', pack: 'p1' });
+const fullBench = screen('pack', opening('scout', 3, [], 'long'));
+sends('a full bench says who leaves', fullBench, ['card:magic', 'yes', 'leave:josedelu', 'yes'], { a: 'choose', id: 'magic', pack: 'p1', leaves: 'josedelu' });
+ok('nothing is signed before somebody is named to leave', (fullBench(), tap('card:magic'), wait(0.4), said(), tap('yes'), wait(0.4), !said().length && !!at('leave:dibu')));
+for (const [kind, rare] of [['champion', ['star', 'legend', 'common']], ['victory', []]]) {
+  const v = opening(kind, rare.length || 2, rare);
+  const fresh = () => {
+    V.open('none');
+    V.open('pack', v);
+    wait(0.5);
+    said();
+  };
+  fresh();
+  ok(kind + ': no card can be picked while the reveal runs', V.items().map((b) => b.id).join() === 'back');
+  V.tap(640, 360);
+  V.tap(...middle({ x: 250, y: 90, w: 340, h: 548 }));
+  press('ok');
+  ok(kind + ': one tap skips, and a second never chooses', !said().length && !!at('card:oscar') && !at('yes'), V.items().map((b) => b.id));
+  fresh();
+  press('ok');
+  press('ok');
+  ok(kind + ': the same with OK', !said().length && !at('yes'));
+  fresh();
+  wait(3.3);
+  ok(kind + ': all face up by 3.8 seconds', !!at('card:oscar'));
+}
+for (const id of ['p1', 'p6']) sends('packs open ' + id, screen('packs', fx.vm('long')), ['open:' + id], { a: 'open', pack: id });
+sends('packs second page', screen('packs', fx.vm('long')), ['more', 'open:p9'], { a: 'open', pack: 'p9' });
+sends('packs back', screen('packs', fx.vm('long')), ['back'], { a: 'back' });
+const book = screen('album', fx.vm('long'), { album: fx.album() });
+const commons = fx.album().stars.filter((q) => q.rarity === 'common');
+sends('album opens a star', book, ['group:common', 'star:' + commons[0].id], { a: 'card', id: commons[0].id });
+sends('album to the board', book, ['scouting'], { a: 'go', to: 'scouting' });
+sends('album back', book, ['back'], { a: 'back' });
+const seenStars = new Set();
+for (const g of ['common', 'rising', 'star', 'elite', 'legend']) {
+  screen('album', fx.vm('long'), { album: fx.album() }, ['group:' + g])();
+  for (let i = 0; i < 4; i++) {
+    V.items().forEach((b) => b.id.startsWith('star:') && seenStars.add(b.id));
+    if (at('more')) tap('more');
+    wait(0.4);
+  }
+}
+ok('every one of the ' + fx.album().stars.length + ' stars has a place in the album', seenStars.size === fx.album().stars.length, seenStars.size);
+const allWords = () => {
+  const p = paper();
+  V.draw(p);
+  return p.words.map((w) => w.s);
+};
+const albumWords = () => (V.draw(paper()), allWords().join(' | '));
+screen('album', fx.vm('long'), { album: fx.album() }, ['group:' + fx.album().stars.find((q) => !q.got).rarity])();
+ok('the album says it is for good, and the crew is not', /for good/.test(albumWords()) && /every career/.test(albumWords()) && /only this one/.test(albumWords()), albumWords());
+V.open('none');
+V.open('album', fx.vm('long'), { album: fx.album() });
+wait(0.4);
+V.open('album', fx.vm('long'), { album: fx.album(), look: fx.look(someStar) });
+wait(0.4);
+ok('a star held up can only be put down', V.items().map((b) => b.id).join() === 'no', V.items().map((b) => b.id));
+said();
+press('back');
+ok('Escape puts it down without leaving the album', !said().length && !!at('back'));
+const board = screen('scouting', fx.vm('twist'), { missions: fx.missions() });
+const files = fx.missions();
+sends('scouting plays for the target', board, ['go'], { a: 'scout' });
+sends('scouting goes after somebody else', board, ['who:' + files[2].star.id, 'go'], { a: 'target', id: files[2].star.id });
+sends('scouting back', board, ['back'], { a: 'back' });
+for (const i of [3, 4, 5]) ok('nothing to do about a file that is ' + files[i].state, (board(), tap('who:' + files[i].star.id), wait(0.4), at('go').off));
+ok('after three tries the board says it is easy', (board(), tap('who:' + files[1].star.id), wait(0.4), /EASY NOW/.test(albumWords())));
+const letGo = screen('lineup', fx.vm('long'));
+sends('let go, once asked', letGo, ['bench:migue', 'drop', 'gone'], { a: 'drop', id: 'migue' });
+ok('let go says they keep their level', (letGo(), tap('bench:migue'), wait(0.4), tap('drop'), wait(0.4), /keep level \d/.test(albumWords())));
+said();
+press('back');
+ok('Escape keeps them', !said().length && !!at('done'));
+const bring = screen('origin', null, withFriends);
+sends('start with a friend', bring, ['origin:brazil', 'yes', 'friend:zizou', 'yes'], { a: 'start', origin: 'brazil', friend: 'zizou' });
+sends('start alone', bring, ['origin:brazil', 'yes', 'yes'], { a: 'start', origin: 'brazil' });
+ok('a lost career is spelled out, and what stays', (screen('origin', null, withFriends, ['origin:brazil'])(), /erases your crew/.test(albumWords()) && /album, your cups and your Legends stay/.test(albumWords())));
+
 sends('news next', screen('news', fx.vm('signed'), { signing }), ['next'], { a: 'next' });
 
 const prof = (taps) => screen('profile', fx.vm('long'), { profile: fx.profile('full') }, taps);
@@ -522,7 +645,7 @@ for (const [tab, list, of] of [['picks', data.picks, (q) => 'LEVEL ' + q.level],
   ok(tab + ': every page can be read', rows === n && (tab !== 'picks' || seen.some((s) => s.startsWith('LEVEL 10 '))), [rows, n]);
 }
 prof(['flip'])();
-ok('the other side tells how he joined', wordsNow().some((s) => s.includes('HOW THEY JOINED')));
+ok('the other side tells how they joined', wordsNow().some((s) => s.includes('HOW THEY JOINED')));
 V.open('profile', fx.vm('long'), { profile: fx.profile('full') });
 ok('the next player opens on the same side', wordsNow().includes('NUMBERS'));
 V.open('none');
@@ -628,9 +751,9 @@ for (const how of ['tap', 'ok']) {
   ok('pack: one ' + how + ' finishes the reveal without choosing', hidden && !!at('card:chipi') && !at('yes') && !said().length);
 }
 V.open('pack', fx.vm('pack'));
-wait(2.1);
+wait(2.3);
 const still = !at('card:chipi');
-wait(0.5);
+wait(1.3);
 ok('pack: the reveal ends by itself', still && !!at('card:chipi'));
 
 // Escape, everywhere.

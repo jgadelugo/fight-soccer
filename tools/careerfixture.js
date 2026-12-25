@@ -4,6 +4,7 @@
 // proves the shapes (tools/careerviewcheck.js runs them through it).
 //   const fx = require('./careerfixture.js')(FS);  // after the game's files are loaded
 //   fx.vm('long')  fx.outcome('big')  fx.choice('trait')  fx.profile('full')  fx.origins()
+//   fx.pack('boss', 2)  fx.album('some')  fx.look('arana')  fx.missions()  fx.friends()
 // plan() and save() are still in the version 1 shape: other checks compare with them.
 module.exports = function (FS) {
   const star = (id) => FS.STARS.find((s) => s.id === id);
@@ -48,7 +49,9 @@ module.exports = function (FS) {
     if (o.rarity) c.rarity = o.rarity;
     return c;
   }
-  const card = (id, o) => grown(id, id, star(id), '★', o);
+  const RARITY = ['common', 'rising', 'star', 'elite', 'legend'];
+  const rarityOf = (id) => RARITY[Math.min(4, Math.floor((FS.STARS.findIndex((s) => s.id === id) * 7) % 11 / 2))];
+  const card = (id, o) => grown(id, id, star(id), '★', Object.assign({ rarity: rarityOf(id) }, o, o && o.rarity === undefined && { rarity: rarityOf(id) }));
   function captain(id, o) {
     const l = legend(id);
     return grown('captain', id, FS.Legends.star(FS.Legends.clean(l)), l.power.icon, Object.assign({ legend: true }, o));
@@ -74,6 +77,58 @@ module.exports = function (FS) {
   const goal = (id, text, got) => ({ id, text, got: !!got, reward: '+10 XP' });
   const GOALS = [goal('clean', 'Keep a clean sheet'), goal('three', 'Score three goals'), goal('green', 'Score with a perfect green shot from your own half')];
   const chapters = (name) => PLACES.map((p, i) => ({ id: p[0], n: i + 1, name: p[1], place: p[2], venue: 'rio', own: i === 1, state: i === 0 ? 'now' : i === 1 && name === 'cleared' ? 'open' : i === 1 && name === 'long' ? 'done' : i === 2 && name === 'long' ? 'open' : 'locked' }));
+
+  const PACK_NAMES = { scout: 'Scout Pack', victory: 'Victory Pack', training: 'Training Pack', rivalry: 'Rivalry Pack', poach: 'Poach Pack', boss: 'Boss Pack', champion: 'Champion Pack' };
+  const PACK_ICONS = { scout: '🔭', victory: '🏆', training: '💪', rivalry: '🔥', poach: '🕶', boss: '👑', champion: '🌟' };
+  const THEMES = [
+    { id: 'strikers', name: 'Goal Hunters', icon: '🥅', text: 'People who shoot first and ask later' },
+    { id: 'walls', name: 'Brick Walls', icon: '🧱', text: 'Nobody gets past. Nobody.' },
+    { id: 'tricks', name: 'Show-offs', icon: '✨', text: 'Feet so quick they annoy everyone' },
+  ];
+  // A pack of that kind with n cards in it. n 0: still sealed, three themes to pick from.
+  function pack(kind, n, rare) {
+    kind = kind || 'scout';
+    n = n === undefined ? 3 : n;
+    const ids = kind === 'training' ? ['tarzan', 'becks', 'chipi'] : ['oscar', 'magic', 'zizou'];
+    const offer = n ? ids.slice(0, n).map((id, i) => card(id, rare && rare[i] ? { rarity: rare[i] } : {})) : null;
+    const p = { id: 'p1', kind, name: PACK_NAMES[kind], must: false, offer };
+    if (kind === 'scout') p.themes = THEMES.map((t) => Object.assign({}, t));
+    return p;
+  }
+  const packList = (kinds) => kinds.map((k, i) => ({ id: 'p' + (i + 1), kind: k, name: PACK_NAMES[k], icon: PACK_ICONS[k] }));
+
+  const CLUES = ['Beat a crew they play for', 'Wins the hearts of boss beaters', 'Scout them, then win the match', 'Comes in a Scout Pack, if you are lucky', 'Win a chapter and look in the box', 'Somebody’s rival has them. For now.'];
+  const REWARDS = [[3, '🎽', 'New socks', 'A second kit for every career'], [6, '🤝', 'Bring a friend', 'Start a career with one star from here'], [10, '🖼', 'Big frame', 'Your album gets a gold spine'], [14, '⚽', 'Golden ball', 'A golden ball in every match'], [18, '🎆', 'Fireworks', 'Goals go off with a bang'], [22, '👑', 'Collector', 'Everybody. You did it.']];
+  // name: 'some' (a third of it, every frame), 'none', 'all'
+  function album(name) {
+    name = name || 'some';
+    const stars = FS.STARS.map((s, i) => {
+      const got = name === 'all' || (name === 'some' && i % 3 === 0);
+      const frame = got ? (i / 3) % 4 | 0 : 0;
+      return { id: s.id, card: card(s.id), rarity: rarityOf(s.id), got, times: got ? [1, 2, 4, 7][frame] : 0, frame, best: got ? 1 + (i % 10) : 0, clue: CLUES[i % CLUES.length] };
+    });
+    const got = stars.filter((s) => s.got).length;
+    const rewards = REWARDS.map((r) => ({ id: 'r' + r[0], at: r[0], icon: r[1], name: r[2], text: r[3], got: got >= r[0] }));
+    const cups = name === 'none' ? [] : [{ id: 'rio', name: 'King of Rio', icon: '🏆', times: 3 }, { id: 'midnight', name: 'Midnight Cup', icon: '🥇', times: 1 }];
+    return { got, of: stars.length, stars, rewards, next: rewards.find((r) => !r.got) || null, cups, careers: name === 'none' ? 0 : 7 };
+  }
+  // The close-up of one of them, as the road hands it over.
+  function look(id, name) {
+    const s = album(name).stars.find((q) => q.id === id);
+    return { card: s.card, got: s.got, clue: s.clue, times: s.times, best: s.best };
+  }
+  const MISSIONS = [['STOP THE ROAR', 'Survive Oscarzilla and win'], ['SHOW OFF', 'Do five skill moves and win'], ['LOCK THE DOOR', 'Win without letting one in'], ['THREE OF A KIND', 'Score three goals'], ['NO ITEMS', 'Win a match where nothing drops'], ['ONE FROM DOWNTOWN', 'Score from your own half']];
+  // The board: everybody who is not in the first crew, the target first.
+  function missions() {
+    const ids = FS.STARS.map((s) => s.id).filter((id) => !['loco', 'tarzan', 'becks'].includes(id));
+    return ids.map((id, i) => {
+      const m = MISSIONS[i % MISSIONS.length];
+      const state = i === 0 ? 'on' : i === 3 ? 'done' : i === 4 ? 'rival' : i === 5 ? 'mine' : 'open';
+      const tries = i === 0 ? 2 : i === 1 ? 3 : 0;
+      return { star: card(id), title: m[0], text: m[1], tries, easy: tries >= 3, state };
+    });
+  }
+  const friends = () => ['oscar', 'magic', 'zizou', 'dibu', 'chipi', 'bala', 'rainha', 'arana', 'kyky', 'juancho', 'migue', 'diez'].map((id) => card(id));
 
   // name: 'new' (before match 1), 'pack', 'signed' (before match 2), 'twist', 'derby',
   // 'captain', 'boss', 'retry', 'cleared', 'long' (as full as a career gets)
@@ -116,7 +171,10 @@ module.exports = function (FS) {
       ? { name: captain(who).n, kit: LOCAL_KIT, line: who === 'salsa' ? FS.Ladder.BOSSES[0].taunt : 'Shoes on? Good. Let us play.', captain: captain(who), team: [card(SQUADS[who][0]), captain(who), card(SQUADS[who][1]), card(SQUADS[who][2])] }
       : { name: 'Madrid', kit: ORIGINS.madrid.kit, line, captain: captain('chancla', o()), team: rivalTeam };
 
-    return {
+    team.full = long;
+    const v = {
+      album: { got: long ? 17 : done + 2, of: FS.STARS.length, fresh: long ? ['oscar', 'magic'] : [] },
+      scouting: done >= 2 ? missions()[0] : null,
       saved: !long, origin: ORIGINS.barcelona, stage,
       chapter: { id: 'rio', n: 1, name: 'THE NEIGHBORHOOD', place: 'Rio', venue: 'rio', intro: 'One cage in Rio. One crew. One rival who will not let it go.', cleared: name === 'cleared', line: name === 'cleared' ? 'King of Rio? Fine. Next time, on our streets.' : '' },
       chapters: chapters(name),
@@ -124,19 +182,21 @@ module.exports = function (FS) {
       fixtures: list.map((t, i) => ({ id: t[0], n: i + 1, kind: t[1], title: t[2], state: i < done ? 'done' : i === done && stage === 'match' ? 'next' : 'locked', result: i < done ? RESULTS[i] : null, goals: { got: i < done && i % 2 ? 1 : 0, of: i ? 1 : 0 } })),
       fixture: {
         id: f[0], n: at + 1, kind: f[1], title: f[2], blurb: f[3], twist: f[4], retry: name === 'retry', must: f[1] === 'boss',
-        scene: name === 'derby' || long ? { who: captain('chancla', o()), lines: ['I signed him while you were still reading the card.', 'Bring tissues.'] } : null,
+        scene: name === 'derby' || long ? { who: captain('chancla', o()), lines: ['I signed them while you were still reading the card.', 'Bring tissues.'] } : null,
         goals: long ? [GOALS[0], goal('three', 'Score three goals', true), GOALS[2]] : f[0] === 'pickup' ? [GOALS[0]] : f[0] === 'turbo' ? [GOALS[1]] : [],
         opponent,
       },
       team,
       pack: name === 'pack' || long ? { id: 'p1', kind: 'scout', name: 'Scout Pack', must: !long, offer: [card('chipi'), card('oscar'), card('magic')] } : null,
       packs: long ? 12 : name === 'pack' ? 1 : 0,
+      packList: packList(long ? ['scout', 'victory', 'training', 'rivalry', 'poach', 'boss', 'champion', 'victory', 'training', 'scout', 'poach', 'boss'] : name === 'pack' ? ['scout'] : []),
       signing: signed ? { you: chipi, rival: card('oscar'), replaced: card('rainha') } : null,
       captain: { unlocked: done >= 4, custom: false },
       training: long ? ['tarzan', 'migue'] : name === 'twist' ? ['tarzan'] : [],
       badges: name === 'cleared' || long ? [{ id: 'rio', name: 'King of Rio', icon: '🏆' }] : [],
       summary: name === 'cleared' || long ? { record, played: long ? 312 : 5, won: long ? 201 : 4, favorite: chipi, team: [team.gk, team.captain].concat(team.out) } : null,
     };
+    return v;
   }
 
   const signing = () => vm('signed').signing;
@@ -166,6 +226,7 @@ module.exports = function (FS) {
   // name: 'lost' (the first meeting), 'won' (match 2, with new levels), 'replay',
   // 'big' (the most there can be to say). true and false are 'won' and 'lost'.
   function outcome(name) {
+    if (name === 'scout' || name === 'missed') return scouted(name === 'scout');
     name = name === true ? 'won' : name ? name : 'lost';
     const won = name !== 'lost';
     const big = name === 'big';
@@ -195,9 +256,19 @@ module.exports = function (FS) {
     };
   }
 
+  // A scouting match: 'scout' got them, 'missed' did not.
+  function scouted(signed) {
+    const o = outcome(signed ? 'won' : 'lost');
+    const star_ = card('magic');
+    return Object.assign(o, {
+      kind: 'side', fixture: 'scout', title: 'SCOUTING', headline: signed ? 'THEY ARE IN' : 'NOT TODAY', rewards: [], goals: [], next: 'match', training: [],
+      scouting: { star: star_, met: signed, signed, text: signed ? 'Five skill moves. ' + star_.n + ' was watching.' : 'Do five skill moves and win. You did two.' },
+    });
+  }
+
   const opt = (id, name, icon, text, was, now, off) => ({ id, name, icon, text, was: was === undefined ? null : was, now: now === undefined ? null : now, off: !!off });
   const CHOICES = {
-    stat: { level: 4, kind: 'stat', title: 'What did he work on?', left: 1, options: [opt('spd', 'SPEED', '👟', 'Gets there first', 84, 87), opt('sho', 'SHOOTING', '🥅', 'Harder, truer shots', 99, 99, true), opt('pas', 'PASSING', '🧵', 'Passes that find feet', 82, 85), opt('skl', 'SKILL', '✨', 'Quicker feet', 97, 99), opt('str', 'STRENGTH', '💪', 'Wins the shoving', 76, 79)] },
+    stat: { level: 4, kind: 'stat', title: 'What to work on?', left: 1, options: [opt('spd', 'SPEED', '👟', 'Gets there first', 84, 87), opt('sho', 'SHOOTING', '🥅', 'Harder, truer shots', 99, 99, true), opt('pas', 'PASSING', '🧵', 'Passes that find feet', 82, 85), opt('skl', 'SKILL', '✨', 'Quicker feet', 97, 99), opt('str', 'STRENGTH', '💪', 'Wins the shoving', 76, 79)] },
     keeper: { level: 2, kind: 'stat', title: 'Gloves on. What gets better?', left: 0, options: [opt('ref', 'REFLEXES', '⚡', 'Reacts to close shots', 85, 88), opt('div', 'DIVING', '🤸', 'Reaches the corners', 82, 85), opt('thr', 'THROWING', '🤾', 'Longer, quicker throws', 78, 81)] },
     trait: { level: 3, kind: 'trait', title: 'Pick a trait for good', left: 0, options: [opt('poacher', 'POACHER', '🎯', 'Shots from close in fly much harder. Lives for tap-ins.'), opt('engine', 'NEVER TIRED', '🔋', 'Gets the sprint back much faster than anyone else.')] },
     evo: { level: 5, kind: 'evo', title: 'JUNGLE ROAR grows up. Which way?', left: 0, options: [opt('long', 'LONGER ROAR', '⏳', 'Everybody stays down for a whole second more'), opt('wide', 'WIDER ROAR', '📢', 'Knocks over players much further away'), opt('quick', 'READY SOONER', '⏩', 'The star meter fills faster for this move')] },
@@ -233,5 +304,5 @@ module.exports = function (FS) {
     offer: null, signing: { you: 'chipi', rival: 'oscar', replaced: 'rainha' }, captainDone: false,
   });
 
-  return { ORIGINS, card, captain, legend, origins, vm, signing, shelf, plan, result, outcome, choice, profile, save };
+  return { ORIGINS, card, captain, legend, origins, vm, signing, shelf, plan, result, outcome, choice, profile, save, pack, packList, album, look, missions, friends };
 };
