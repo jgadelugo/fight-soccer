@@ -2,33 +2,19 @@
 // Headless check of js/save.js: a copy brings everything back, survives being pasted
 // about, never half-replaces what is on the device, and can be undone. Also that
 // sw.js would keep every script the page loads.
-//   node tools/savecheck.js [folder with a js/career.js, when this one has none]
+//   node tools/savecheck.js
 const fs = require('fs');
 const path = require('path');
-globalThis.window = globalThis;
-window.addEventListener = () => {};
+const game = require('./headless.js');
 const shelf = (start) => {
   const mem = Object.assign({}, start);
   return { mem, getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => (mem[k] = String(v)), removeItem: (k) => delete mem[k] };
 };
-Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: shelf() });
 const root = path.join(__dirname, '..');
-const js = (f) => path.join(root, 'js', f);
-for (const f of ['core.js', 'data.js']) require(js(f));
-window.FS.Audio = new Proxy({}, { get: () => () => {} });
-for (const f of ['game.js', 'stars.js', 'words.js', 'legends.js', 'powers.js', 'rivals.js', 'forge.js']) require(js(f));
-const career = path.join(path.resolve(process.argv[2] || root), 'js', 'career.js');
-const hasCareer = fs.existsSync(career);
-if (hasCareer) {
-  require(career);
-  const ladder = js('ladder.js');
-  if (!window.FS.Ladder) require(ladder);
-}
-require(js('save.js'));
-const FS = window.FS;
+const FS = game().FS;
 const L = FS.Legends;
 const S = FS.Save;
-const K = { l: 'fightsoccer.legends', c: 'fightsoccer.career.v1', p: 'fightsoccer.practice', u: 'fightsoccer.before-restore' };
+const K = { l: 'fightsoccer.legends', c: 'fightsoccer.career.v2', p: 'fightsoccer.practice', u: 'fightsoccer.before-restore' };
 let bad = 0;
 function ok(what, yes, more) {
   if (!yes) bad++;
@@ -44,12 +30,12 @@ const store = L.cleanStore({
   powers: Array.from({ length: L.MAX_POWERS }, (x, i) => ({ name: 'POWER ' + i, shout: '¡TOMA!', act: 'throw', fx: 'knock' })),
 });
 const full = shelf({ [K.l]: JSON.stringify(store), [K.p]: JSON.stringify({ best: 12, moon: 1 }) });
-if (hasCareer) {
+{
   const c = FS.Career.create({ storage: full });
   c.start('barcelona');
   const p = c.begin();
   c.finish({ attempt: p.attempt, score: [2, 1], pens: null, winner: 0 });
-} else full.setItem(K.c, JSON.stringify({ v: 1, origin: 'barcelona' }));
+}
 
 L.store = L.cleanStore(null);
 const data = S.collect(full, Date.UTC(2026, 11, 25));
@@ -61,7 +47,7 @@ ok('a cut code says so', S.fromText(code.slice(0, -5)).why === 'short' && S.from
 ok('anything else is refused', S.fromText('').why === 'none' && S.fromText(null).why === 'none' && S.fromText('hello').why === 'none' && S.fromText('FS1.4.!!!!').why === 'bad' && S.fromText('FS1.4.bnVs').why === 'bad' && S.fromText('x'.repeat(500000)).why === 'bad');
 const d = S.describe(data);
 ok('it says what is in it', d.bad.length === 0 && d.say[0] === '6 Legends, 40 powers, 1 boss beaten' && d.say.includes('best target streak 12'), d);
-if (hasCareer) ok('the career too', d.say.includes('Barcelona career, 1 of 5 matches'), d);
+ok('the career too', d.say.includes('Barcelona career, 1 of 5 matches'), d);
 ok('an empty device has nothing', S.describe(S.collect(shelf())).say.length === 0 && S.describe(S.collect(null)).say.length === 0);
 
 // Onto a new device.
@@ -82,8 +68,8 @@ const l = JSON.parse(other.mem[K.l]);
 ok('a made-up Legend is cleaned like any other', same(l, L.cleanStore(l)) && l.list.every((x) => L.STATS.every((s) => x.stats[s] <= L.HIGH)));
 S.undo(other);
 ok('nothing usable changes nothing', !S.restore(other, { v: 1 }) && !S.restore(other, { legends: 'x', practice: [] }) && snap(other) === before && !S.canUndo(other));
-if (hasCareer) {
-  ok('a broken career is left out and named', S.describe({ career: { v: 1, origin: 'atlantis' } }).bad[0] === 'career' && !S.restore(other, { career: { v: 1, origin: 'atlantis' } }) && snap(other) === before);
+for (const v of [1, 2, 9]) {
+  ok('a broken career (v ' + v + ') is left out and named', S.describe({ career: { v, origin: 'atlantis' } }).bad[0] === 'career' && !S.restore(other, { career: { v, origin: 'atlantis' } }) && snap(other) === before);
 }
 
 // A browser that runs out of room part of the way.
@@ -107,5 +93,5 @@ const found = [...html.matchAll(new RegExp(pattern.slice(1, -2), 'g'))].map((m) 
 const scripts = html.split('<script src=').length - 1;
 ok('the offline copy has every script, and they exist', found.filter((f) => f.endsWith('.js')).length === scripts && scripts > 20 && found.every((f) => fs.existsSync(path.join(root, f))), found);
 
-console.log((hasCareer ? '' : '(no js/career.js here: the career was only carried, not read)\n') + (bad ? 'FAILED' : 'OK'));
+console.log(bad ? 'FAILED' : 'OK');
 process.exit(bad ? 1 : 0);

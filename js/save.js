@@ -13,8 +13,11 @@
   const LEGENDS = 'fightsoccer.legends';
   const PRACTICE = 'fightsoccer.practice';
   const BEFORE = 'fightsoccer.before-restore'; // what a restore replaced, for UNDO
-  const careerKey = () => (FS.Career && FS.Career.KEY) || 'fightsoccer.career.v1';
-  const PARTS = () => [['legends', LEGENDS], ['career', careerKey()], ['practice', PRACTICE]];
+  const CAREER = FS.CareerSave.KEY;
+  const OLD = FS.CareerSave.OLD; // version 1's own key: only read, or put back by UNDO
+  const KEYS = { legends: LEGENDS, career: CAREER, practice: PRACTICE };
+  const TITLES = { legends: 'Legends', career: 'Career', practice: 'Practice' };
+  const PARTS = Object.keys(KEYS);
   const MOST = 400000; // characters: far more than a full shelf and a career
 
   const isObject = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
@@ -27,6 +30,15 @@
     }
   };
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
+
+  // When the browser would not store the Legends, memory is ahead of it until it does.
+  let unsaved = false;
+  const save = L.save;
+  L.save = () => {
+    const stored = save();
+    unsaved = !stored;
+    return stored;
+  };
 
   // ---------------------------------------------------------------- the code
   const enc = (s) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -55,62 +67,93 @@
   // ---------------------------------------------------------------- what is in it
   // The career checks itself: js/career.js opens a pretend store that holds only this one.
   function careerOf(o) {
-    if (!isObject(o)) return null;
-    if (!FS.Career || !FS.Career.create) return { say: 'a career' };
+    if (!isObject(o) || !FS.CareerSave.read(o)) return null;
     try {
-      const c = FS.Career.create({ storage: { getItem: () => JSON.stringify(o), setItem: () => {} } });
+      const c = FS.Career.create({ storage: { getItem: (k) => (k === CAREER ? JSON.stringify(o) : null), setItem: () => {} } });
       if (c.load() !== 'ok') return null;
       const v = c.view();
       const done = v.fixtures.filter((f) => f.state === 'done').length;
-      return { say: v.origin.name + ' career, ' + done + ' of ' + v.fixtures.length + ' matches' };
+      return v.origin.name + ' career, ' + (v.fixtures.length ? done + ' of ' + v.fixtures.length + ' matches' : 'in ' + v.chapter.name);
     } catch (e) {
       return null;
     }
   }
   const hasLegends = (s) => !!(s.list.length || s.powers.length || s.accs.length || s.beaten.length || s.streak || s.best || s.forge);
 
+  // What a part holds, in words. '' when there is nothing worth keeping, null when
+  // it cannot be read.
+  const SAY = {
+    legends(o) {
+      if (!isObject(o)) return null;
+      const s = L.cleanStore(o);
+      if (!hasLegends(s)) return '';
+      const bits = [plural(s.list.length, 'Legend')];
+      if (s.powers.length) bits.push(plural(s.powers.length, 'power'));
+      if (s.beaten.length) bits.push(plural(s.beaten.length, 'boss', 'bosses') + ' beaten');
+      return bits.join(', ');
+    },
+    career: careerOf,
+    practice: (o) => (isObject(o) && o.best > 0 ? 'best target streak ' + Math.floor(o.best) : ''),
+  };
+  const sayPart = (data, name) => (data[name] === undefined ? '' : SAY[name](data[name]));
+
   // One line per thing worth keeping. Broken things are left out; bad: their names.
   S.describe = function (data) {
     const say = [];
     const bad = [];
-    if (data.legends !== undefined) {
-      if (isObject(data.legends)) {
-        const s = L.cleanStore(data.legends);
-        if (hasLegends(s)) {
-          const bits = [plural(s.list.length, 'Legend')];
-          if (s.powers.length) bits.push(plural(s.powers.length, 'power'));
-          if (s.beaten.length) bits.push(plural(s.beaten.length, 'boss', 'bosses') + ' beaten');
-          say.push(bits.join(', '));
-        }
-      } else bad.push('Legends');
+    for (const name of PARTS) {
+      const t = sayPart(data, name);
+      if (t) say.push(t);
+      else if (t === null) bad.push(name === 'legends' ? 'Legends' : name);
     }
-    if (data.career !== undefined) {
-      const c = careerOf(data.career);
-      if (c) say.push(c.say);
-      else bad.push('career');
-    }
-    if (isObject(data.practice) && data.practice.best > 0) say.push('best target streak ' + Math.floor(data.practice.best));
     return { say, bad };
   };
 
-  // Everything on this device. Never throws; an empty device gives no parts.
+  const stored = (store, key) => {
+    try {
+      return store.getItem(key);
+    } catch (e) {
+      return null; // no storage here
+    }
+  };
+  // The parts where this page knows more than the storage does, as text.
+  function ahead(store) {
+    const out = {};
+    if (L.store && (unsaved || (hasLegends(L.store) && stored(store, LEGENDS) === null))) out.legends = JSON.stringify(L.store);
+    const live = FS.Career.live;
+    const career = live && live.unsaved();
+    if (career) out.career = career;
+    const prac = FS.App && FS.App.prac;
+    const was = parse(stored(store, PRACTICE));
+    if (prac && prac.best > ((was && was.best) || 0)) out.practice = JSON.stringify(Object.assign({}, was, prac));
+    return out;
+  }
+  const textOf = (store, name) => stored(store, KEYS[name]) || (name === 'career' ? stored(store, OLD) : null);
+
+  // Everything on this device, the newest of each. Never throws; an empty device
+  // gives no parts.
   S.collect = function (store, now) {
     const data = { v: 1, at: new Date(now === undefined ? Date.now() : now).toISOString().slice(0, 10) };
-    for (const [name, key] of PARTS()) {
-      let o = null;
-      try {
-        o = parse(store.getItem(key));
-      } catch (e) {
-        // no storage here
-      }
+    const newer = ahead(store);
+    for (const name of PARTS) {
+      const o = parse(newer[name] || textOf(store, name));
       if (o) data[name] = o;
     }
-    // Memory is newer when the browser refuses to store anything.
-    if (L.store && hasLegends(L.store)) data.legends = JSON.parse(JSON.stringify(L.store));
     return data;
   };
 
   // ---------------------------------------------------------------- putting it back
+  // Part by part, what a restore would do. here, copy: what each side holds, in words.
+  // use: the copy's takes the place of what is here. An empty one never does.
+  S.plan = function (store, data) {
+    const have = S.collect(store);
+    return PARTS.map((name) => {
+      const copy = sayPart(data, name);
+      const here = sayPart(have, name);
+      return { name, title: TITLES[name], here: here === null ? 'one that cannot be read' : here, copy: copy || '', use: !!copy };
+    });
+  };
+
   // Writes every key or none. want: { key: text, or null to remove it }
   function writeAll(store, want) {
     const was = {};
@@ -118,7 +161,6 @@
     try {
       for (const key in want) was[key] = store.getItem(key);
       for (const key in want) put(key, want[key]);
-      return true;
     } catch (e) {
       for (const key in was) {
         try {
@@ -129,22 +171,38 @@
       }
       return false;
     }
+    // What was held in memory is stored now, or was replaced on purpose.
+    unsaved = false;
+    if (FS.Career.live) FS.Career.live.reread();
+    return true;
   }
-  // Only the parts the copy has, and that can be read, are replaced. What was there is
-  // kept for UNDO. Returns true, or false when nothing could be written.
+  // Only the parts the copy has something in are replaced. The others stay, written
+  // out if this page holds newer. What was there is kept for UNDO. Returns true, or
+  // false when nothing could be written.
   S.restore = function (store, data) {
+    const use = S.plan(store, data).filter((p) => p.use).map((p) => p.name);
+    if (!use.length) return false;
     const want = {};
-    if (isObject(data.legends)) want[LEGENDS] = JSON.stringify(L.cleanStore(data.legends));
-    if (careerOf(data.career)) want[careerKey()] = JSON.stringify(data.career);
-    if (isObject(data.practice)) want[PRACTICE] = JSON.stringify(data.practice);
-    if (!Object.keys(want).length) return false;
+    const was = {};
+    const newer = ahead(store);
     try {
-      const was = {};
-      for (const key in want) was[key] = store.getItem(key);
-      want[BEFORE] = JSON.stringify(was);
+      for (const name of PARTS) {
+        const key = KEYS[name];
+        if (!use.includes(name) && !newer[name]) continue;
+        was[key] = newer[name] || store.getItem(key);
+        let next = newer[name];
+        if (use.includes(name)) {
+          const o = data[name];
+          // An old career is moved over first, so it is the one that gets read.
+          if (name === 'career') next = JSON.stringify(o.v === 2 ? o : FS.CareerSave.read(o));
+          else next = JSON.stringify(name === 'legends' ? L.cleanStore(o) : o);
+        }
+        want[key] = next;
+      }
     } catch (e) {
       return false;
     }
+    want[BEFORE] = JSON.stringify(was);
     return writeAll(store, want);
   };
   S.canUndo = function (store) {
@@ -158,7 +216,14 @@
     if (!S.canUndo(store)) return false;
     const was = parse(store.getItem(BEFORE));
     const want = {};
-    for (const [, key] of PARTS()) if (was[key] === null || typeof was[key] === 'string') want[key] = was[key];
+    const newer = ahead(store);
+    for (const name of PARTS) if (newer[name]) want[KEYS[name]] = newer[name];
+    for (const key of [LEGENDS, CAREER, OLD, PRACTICE]) if (was[key] === null || typeof was[key] === 'string') want[key] = was[key];
+    // A restore made by version 1 of the career put it under the old key.
+    if (want[OLD] !== undefined && was[CAREER] === undefined) {
+      const moved = FS.CareerSave.read(parse(want[OLD]));
+      want[CAREER] = moved ? JSON.stringify(moved) : null;
+    }
     want[BEFORE] = null;
     return writeAll(store, want);
   };
@@ -288,14 +353,18 @@
     const r = S.fromText(text);
     if (!r.data) return msg(WHY[r.why], true);
     const d = S.describe(r.data);
-    if (!d.say.length) return msg(d.bad.length ? WHY.bad : WHY.empty, true);
-    const have = S.describe(S.collect(box()));
+    const plan = S.plan(box(), r.data);
+    if (!plan.some((p) => p.use)) return msg(d.bad.length ? WHY.bad : WHY.empty, true);
     const day = /^\d{4}-\d\d-\d\d$/.test(r.data.at) ? ' from ' + r.data.at : '';
+    const span = (text) => '<span class="have">' + safe(text) + '</span>';
+    const line = (p) => {
+      if (!p.use) return p.here ? '<p>' + p.title + ' stays as it is: ' + span(p.here) + '</p>' : '';
+      return '<p>' + p.title + ': ' + span(p.copy) + (p.here ? ' takes the place of ' + span(p.here) : ', new on this device') + '</p>';
+    };
     frame(
-      '<h2 id="svT">USE THIS COPY?</h2><p>The copy' + day + ': <span class="have">' + lines(d) + '</span></p>' +
-        '<p>On this device: ' + (have.say.length ? lines(have) : 'nothing yet') + '</p>' +
+      '<h2 id="svT">USE THIS COPY?</h2><p>The copy' + day + ':</p>' + plan.map(line).join('') +
         '<p class="dim">' + (d.bad.length ? 'The ' + d.bad.join(' and ') + ' in the copy cannot be read and will be left out. ' : '') +
-        'What the copy has takes the place of what is here. You can undo it afterwards.</p>' +
+        'You can undo it afterwards.</p>' +
         '<div class="row"><button class="go yes">USE IT</button><button class="no">CANCEL</button></div>'
     );
     on('.yes', () => {
