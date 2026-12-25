@@ -51,6 +51,8 @@
       texts: m.texts.map(copy),
       bigGoal: m.bigGoal.slice(),
       trip: m.trip ? Object.assign({}, m.trip, { p: P.indexOf(m.trip.p) }) : null,
+      // Switched moves: plain data, but the wind-up's plan changes under it.
+      mvs: m.mvs ? m.mvs.map((e) => (e.plan ? Object.assign({}, e, { plan: copy(e.plan) }) : copy(e))) : null,
     };
   }
 
@@ -165,6 +167,7 @@
     v.magic = null;
     v.trip = a.trip ? Object.assign({}, a.trip, { p: at(a.trip.p) }) : null;
     v.banner = null;
+    v.mvs = a.mvs;
     return v;
   };
 
