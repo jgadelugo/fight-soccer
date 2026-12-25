@@ -387,6 +387,7 @@ ok('the arrows reach every button', !lost.length, lost.slice(0, 8));
 const long = careers.long;
 // The tickets' own cards ask for a profile too.
 go(long, 'story', 0);
+for (let i = 0; i < 20 && !V.items().some((b) => b.id.startsWith('m:')); i++) tap('more'), wait(0.3); // a page can be all signings
 tap(V.items().find((b) => b.id.startsWith('m:')).id);
 wait(0.3);
 const who = V.items().find((b) => b.id.startsWith('who:'));
