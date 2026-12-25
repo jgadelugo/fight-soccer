@@ -118,9 +118,9 @@
   }
   const pow = (w) => ({ name: w.name, icon: w.icon, color: w.color, text: L.describe(w), shout: w.shout, power: w });
   function atelier(c, open, sewn) {
-    const cloth = (id, from, w) => ({ id, from, pow: pow(L.cleanPower(w)), cuts: FS.Forge.fuse(w, Cast.THREAD, 'Mme Ourlet').map(pow) });
+    const cloth = (id, from, w) => ({ id, from, pow: pow(L.cleanPower(w)), cuts: FS.Forge.fuse(w, Cast.THREAD, 'Mme Ourlet').map((q, i) => Object.assign(pow(q), { drop: i * 6 })) });
     const cloths = [cloth('bell', 'Big Moo', Cast.BELL), cloth('own', c.you.name, c.you.captain.power), cloth('rival', c.rival.captain.n, c.rival.captain.power)];
-    return { open, thread: pow(L.cleanPower(Cast.THREAD)), cloths, sewn: sewn ? cloths[0].cuts[0] : null, cloth: sewn ? 'bell' : '', wear: !!sewn };
+    return { open, lines: Cast.scene('', sewn ? 'sewn' : 'atelier', { power: 'COWBELL TRAIN' }), thread: pow(L.cleanPower(Cast.THREAD)), cloths, sewn: sewn ? cloths[0].cuts[0] : null, cloth: sewn ? 'bell' : '', wear: !!sewn };
   }
   const R = (won, a, b, pens) => ({ won, score: [a, b], pens: pens || null });
   const BEST = [R(true, 2, 1), R(false, 1, 3), R(true, 3, 1), R(false, 1, 1, [2, 3]), R(true, 1, 0), R(true, 2, 0), R(true, 4, 3), R(true, 2, 1)];
@@ -166,7 +166,7 @@
         };
       }),
       stars: { got: lights, max: 24 }, lights, cold: help,
-      look: { id: at > 1 ? 'feet' : '', choices: LOOKS.map(([id, n, icon, text]) => ({ id, name: n, icon, text, on: at > 1 && id === 'feet' })) },
+      look: { id: at > 1 ? 'feet' : '', lines: Cast.scene('', 'look', {}), choices: LOOKS.map(([id, n, icon, text]) => ({ id, name: n, icon, text, on: at > 1 && id === 'feet' })) },
       night: shows, atelier: atelier(c, at >= 7, help || cleared), duo, style,
       trophies: [at > 4 && 'pass', at > 6 && 'hanger', cleared && 'title', name === 'all' && 'tower'].filter(Boolean).map(trophy),
       news: { title: 'STRANGERS SEEN HAVING FUN', sub: 'Lulu Minuit has it on tape. Monsieur Bof has seen the tape.' },

@@ -285,10 +285,11 @@ Outcome = as in buenos-aires.md, `cup` left out, and
 VM = as in buenos-aires.md with id 'par', stage 'match' | 'cleared', without `cup` and `offer`, and
   events[]: also station, legs: ['chef', 'mime', 'ourlet'] | null, friend: name
   foe of `night`: whoever is next (replay: the last lost show, else ourlet)
-  look: { id, choices: [{ id, name, icon, text, on }] },       // at 0 there is nothing to choose yet: choices still there
+  look: { id, lines: [{ who, text }], choices: [{ id, name, icon, text, on }] },       // at 0 there is nothing to choose yet: choices still there
   lights: 0..24, cold: bool,                                   // cold: Lulu is helping
   night: Night,
-  atelier: { open: bool, thread: Pow, cloths: [{ id, from, pow: Pow, cuts: [Pow x3] }], sewn: null | Pow, cloth: '' | id, wear: bool },
+  atelier: { open: bool, thread: Pow, cloths: [{ id, from, pow: Pow, cuts: [Pow x3] }], sewn: null | Pow, cloth: '' | id, wear: bool, lines },
+                                                               // a cut and sewn also: drop, how many rating points your captain gives up while wearing it
   duo: null | { a: Face, b: Face, name, n },                   // your pair
   style: { total, best, ovations }
   champion: also style, duo
@@ -301,7 +302,7 @@ act: { a: 'dress', id: look } | { a: 'sew', cloth, cut, wear } | { a: 'wear', on
 
 `plan(state, ctx, attempt, { e, leg })`: a replay of `night` needs a `leg` (default: the first lost show, else `ourlet`); during the first run only the show that is next. `finish` gives `trophy`, `power` and `captain` grants by re-deriving what the state has earned, as Buenos Aires does.
 
-`read` trusts nothing: exactly the keys above, values in range, `claimed` exactly what the state has earned, `sewn.power` equal to its own `FS.Legends.cleanPower`, no more than 12 `pairs`. A state it does not trust is null and never an exception.
+`read` trusts nothing: exactly the keys above, values in range, `claimed` exactly what the state has earned, `sewn.power` through `FS.Legends.cleanPower` again, no more than 12 `pairs`. A state it does not trust is null and never an exception.
 
 ### FS.ParisCast
 
