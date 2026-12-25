@@ -8,7 +8,7 @@
   const Chem = (FS.ParisChem = {});
   const obj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
   const list = (a) => (Array.isArray(a) ? a : []);
-  const ID = /^[a-z][a-z0-9_-]{0,23}$/;
+  const isId = (v) => typeof v === 'string' && /^[a-z][a-z0-9_-]{0,23}$/.test(v);
   const KEEP = 12; // pairs remembered
   const TOP = 999;
   const key = (a, b) => (a < b ? a + '|' + b : b + '|' + a);
@@ -20,7 +20,7 @@
     const keys = Object.keys(o);
     const good = (k) => {
       const p = k.split('|');
-      return p.length === 2 && ID.test(p[0]) && ID.test(p[1]) && p[0] < p[1] && Number.isInteger(o[k]) && o[k] >= 1 && o[k] <= TOP;
+      return p.length === 2 && isId(p[0]) && isId(p[1]) && p[0] < p[1] && Number.isInteger(o[k]) && o[k] >= 1 && o[k] <= TOP;
     };
     if (keys.length > KEEP || !keys.every(good)) return null;
     return Object.assign({}, o);
@@ -31,7 +31,7 @@
   Chem.fold = function (pairs, report) {
     const out = Object.assign({}, pairs);
     for (const g of list(obj(report) ? report.goals : null)) {
-      if (!obj(g) || g.team !== 0 || g.own || !ID.test(g.key) || !ID.test(g.assist) || g.key === g.assist) continue;
+      if (!obj(g) || g.team !== 0 || g.own || !isId(g.key) || !isId(g.assist) || g.key === g.assist) continue;
       const k = key(g.key, g.assist);
       out[k] = Math.min(TOP, (out[k] || 0) + 1);
     }
