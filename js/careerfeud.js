@@ -98,6 +98,15 @@
       const got = ask('grow', null, copy(s.rival), ev, random);
       if (!obj(got) || !obj(got.people) || !Array.isArray(got.out)) return null;
       const next = Object.assign({}, s.rival, got, { bench: Array.isArray(got.bench) ? got.bench.slice() : [] });
+      // Whoever you passed up last keeps the shirt: you are meant to meet them again.
+      const passed = s.signing && s.signing.rival;
+      if (passed && s.rival.out.includes(passed) && !next.out.includes(passed)) {
+        const at = next.out.findIndex((id) => !s.rival.out.includes(id));
+        if (at < 0) return null;
+        next.out = next.out.slice();
+        next.bench = next.bench.filter((id) => id !== passed).concat(next.out[at]);
+        next.out[at] = passed;
+      }
       while (next.bench.length > Save.THEIR_BENCH && next.bench.every(star)) next.bench.splice(next.bench.indexOf(Save.weakest(next.bench)), 1);
       const all = [next.gk].concat(next.out, next.bench);
       const mine = squadOf(s);

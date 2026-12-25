@@ -171,6 +171,42 @@ part('without FS.CareerRival', () => {
   standIn();
 });
 
+// ------------------------------------------------------- whom you passed up
+part('the one you passed up keeps the shirt', () => {
+  standIn();
+  const plain = R.grow;
+  // A rival who signs somebody better after every match, and benches whoever is new.
+  R.grow = (rival, ev) => {
+    const out = JSON.parse(JSON.stringify(rival));
+    const id = ev.free.find((k) => FS.STARS.find((q) => q.id === k).pos !== 'gk');
+    if (!id) return out;
+    out.bench = [out.out[0], out.out[1]];
+    out.out = [out.out[1], id];
+    out.bench = out.bench.filter((k) => !out.out.includes(k));
+    out.people[id] = { xp: 0 };
+    return out;
+  };
+  let met = 0;
+  for (const home of ['madrid', 'london', 'mexico', 'turin']) {
+    const c = tab(device());
+    c.start(home);
+    let sig = null;
+    for (let i = 0; i < 4; i++) {
+      const p = c.begin();
+      if (sig && p.sides[1].captain.n === c.view().rival.captain.n && p.sides[1].out.includes(sig)) met++;
+      c.finish({ attempt: p.attempt, score: [2, 0], pens: null, winner: 0, report: null });
+      if (c.view().stage === 'pack') {
+        c.theme(null, c.view().pack.themes[0].id);
+        const s = c.choose(c.view().pack.offer[0].id);
+        sig = s.rival && s.rival.id;
+      }
+    }
+    if (!sig) met++; // three keepers: they signed nobody
+  }
+  R.grow = plain;
+  ok('they are in the derby whatever else the rival signs', met === 4, met);
+});
+
 // ------------------------------------------------------------ one match at a time
 part('once per match', () => {
   standIn();
