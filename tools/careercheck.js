@@ -31,6 +31,7 @@ const Ch = FS.CareerChapters;
 const G = FS.CareerGrowth;
 const KEY = C.KEY;
 const shared = () => J([FS.STARS, Array.from(FS.Rivals), FS.Ladder.BOSSES, L.store, FS.TEAMS, C.ORIGINS, C.CAPTAINS, C.START, FS.legendStars, Ch.list()]);
+for (const q of Array.from(Ch.list())) if (q.id !== 'rio') Ch.drop(q.id); // only Rio and those made up here
 const before = shared();
 
 // ------------------------------------------------------------------- helpers
@@ -516,7 +517,6 @@ const OWN = {
   cleared: (s) => s.wins >= 2,
 };
 part('chapters', () => {
-  for (const q of Array.from(Ch.list())) if (q.id !== 'rio') Ch.drop(q.id); // only Rio and the two made up here
   if (!Ch.add(TOLD) || !Ch.add(OWN)) return ok('the test chapters are accepted', false);
   try {
     const early = upTo(2).c;
