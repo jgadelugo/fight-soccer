@@ -312,7 +312,7 @@
     if (t === 0) {
       const q = s.want;
       if (q) {
-        text(ctx, 'THE CROWD WANTS: ' + q.text, x + 10, y + 50, 15, TEAL);
+        text(ctx, (w < 300 ? 'WANTED: ' : 'THE CROWD WANTS: ') + q.text, x + 10, y + 50, 15, TEAL);
         ctx.fillStyle = TEAL;
         ctx.fillRect(bx, y + 58, bw * clamp(q.t / q.of, 0, 1), 2);
       } else text(ctx, on ? 'Chickens sit still for you' : 'Mix your moves. No repeats', x + 10, y + 50, 15, 'rgba(255,246,228,0.65)');
