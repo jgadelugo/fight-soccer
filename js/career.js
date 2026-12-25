@@ -262,9 +262,9 @@
       const o = local(s, n);
       const cap = readyCard(o.captain);
       const hello = n === 5 ? (retry ? SALSA_AGAIN : FS.Ladder.BOSSES.find((b) => b.id === 'salsa').taunt) : LOCAL_TALK[n].hello;
-      opponent = { name: cap.n, line: hello, captain: cap, team: four(o.gk, cap, o.out) };
+      opponent = { name: cap.n, kit: Object.assign({}, o.kit), line: hello, captain: cap, team: four(o.gk, cap, o.out) };
     } else {
-      opponent = { name: them.name, line, captain: readyCard(s.rival.captain), team: rivalTeam() };
+      opponent = { name: them.name, kit: Object.assign({}, them.kit), line, captain: readyCard(s.rival.captain), team: rivalTeam() };
     }
     const card = (id) => starCard(id, s.xp[id]);
     const cap = captainCard(s);
@@ -472,7 +472,7 @@
       return {
         attempt: id, fixture: n, kind: KINDS[n - 1], replay, won, score: r.score.slice(), pens: pens && pens.slice(),
         line: talking ? talking[won ? 'won' : 'lost'] : talk(meetingsOf(s)), headline,
-        opponent: { name: talking ? speaker.n : them.name, captain: speaker }, record: recordOf(s), gains, next: stageOf(s),
+        opponent: { name: talking ? speaker.n : them.name, kit: Object.assign({}, (LOCALS[n] || them).kit), captain: speaker }, record: recordOf(s), gains, next: stageOf(s),
       };
     };
 

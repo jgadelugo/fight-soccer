@@ -14,9 +14,6 @@
   const RATING = { spd: 'SPD', sho: 'SHO', pas: 'PAS', skl: 'SKL', str: 'STR', ref: 'REF', div: 'DIV', thr: 'THR' };
   const BEST = { spd: 'SPEED', sho: 'SHOOTING', pas: 'PASSING', skl: 'SKILL', str: 'STRENGTH', ref: 'REFLEXES', div: 'DIVING', thr: 'THROWING' };
   const XP_AT = [0, 40, 80];
-  // Kits for people who come without one: the locals and the king of the street.
-  const LOCALS = { c1: '#d43b2a', c2: '#f2f2f2', shorts: '#22222c', socks: '#f2f2f2', gk: '#ffb703' };
-  const KING = { c1: '#20202c', c2: '#ffd60a', shorts: '#20202c', socks: '#ffd60a', gk: '#ffb703' };
   // When the pack does what, in seconds.
   const BURST = 0.9;
   const FLIP = 1.25;
@@ -141,11 +138,8 @@
     return card.pos === 'gk' ? { c1: k.gk, c2: '#18181f', shorts: '#18181f', socks: k.gk } : k;
   };
   const mine = () => (S.vm && S.vm.origin && S.vm.origin.kit) || FS.TEAMS[0];
-  const theirs = () => (S.vm && S.vm.rival && S.vm.rival.origin.kit) || LOCALS;
+  const theirs = () => (S.vm && S.vm.rival && S.vm.rival.origin.kit) || FS.TEAMS[1];
   const rivalName = () => (S.vm && S.vm.rival ? S.vm.rival.origin.name : 'YOUR RIVAL');
-  // The kit of whoever is in a match of this kind.
-  const kitOfKind = (kind) => (kind === 'rival' || kind === 'derby' ? theirs() : kind === 'boss' ? KING : LOCALS);
-
   function person(ctx, card, x, y, sc, kit, pose, t) {
     ctx.save();
     ctx.translate(x, y);
@@ -508,12 +502,11 @@
     box(ctx, 454, 334, 788, 264, 'rgba(0,0,0,0.3)');
     say(ctx, 'VS ' + o.name.toUpperCase(), 470, 362, 28, '#ffffff', 300, { align: 'left', italic: true });
     say(ctx, '"' + o.line + '"', 1228, 362, 19, '#ffd7a8', 440, { align: 'right', font: SANS });
-    const kit = kitOfKind(f.kind);
     o.team.forEach((c, i) => {
       const x = 552 + i * 197;
       const taken = vm.rival.signed && c.id === vm.rival.signed.id;
       if (taken) box(ctx, x - 92, 380, 184, 212, 'rgba(255,230,0,0.12)', YELLOW, 2);
-      person(ctx, c, x, 510, 1.3, kit, 'idle', S.t + i);
+      person(ctx, c, x, 510, 1.3, o.kit, 'idle', S.t + i);
       say(ctx, c.n.toUpperCase(), x, 534, 22, c.key === 'captain' ? YELLOW : '#ffffff', 176);
       say(ctx, POS[c.pos][0] + '  ' + c.ovr, x, 557, 17, POS[c.pos][1], 176);
       say(ctx, taken ? 'YOU PASSED ON THIS ONE' : c.key === 'captain' ? 'CAPTAIN' : c.special.name, x, 580, 15, taken ? YELLOW : SOFT, 176);
@@ -820,7 +813,7 @@
     });
     const boss = o.opponent.captain;
     bubble(ctx, o.line, 946, 150, 310, 150, 1096, 23);
-    person(ctx, boss, 1096, 522, 2.1, kitOfKind(o.kind), o.won ? 'idle' : 'cheer', S.t);
+    person(ctx, boss, 1096, 522, 2.1, o.opponent.kit, o.won ? 'idle' : 'cheer', S.t);
     say(ctx, boss.n.toUpperCase(), 1096, 552, 30, '#ffffff', 300, { italic: true });
     say(ctx, 'RIVAL RECORD  ' + o.record.w + ' - ' + o.record.l, 1096, 592, 20, SOFT, 300);
     if (o.replay) say(ctx, 'A replay is just for fun: no XP.', 40, 670, 22, SOFT, 760, { align: 'left', font: SANS });
@@ -845,7 +838,7 @@
       bar(ctx, x + 10, 490, 164, 12, now.f, now.next ? YELLOW : GREEN);
       say(ctx, up ? '+' + 2 * (g.after.level - g.before.level) + ' ' + c.boost.stat + '!' : now.next ? 'XP ' + now.xp + ' / ' + now.next : 'MAX', x + 92, 518, up ? 18 : 16, up ? YELLOW : SOFT, 170);
     });
-    person(ctx, o.opponent.captain, 284, 602, 0.66, kitOfKind(o.kind), o.won ? 'idle' : 'cheer', t);
+    person(ctx, o.opponent.captain, 284, 602, 0.66, o.opponent.kit, o.won ? 'idle' : 'cheer', t);
     say(ctx, o.opponent.captain.n + ':', 314, 556, 18, o.won ? GREEN : '#ff9a8a', 690, { align: 'left' });
     wrap(ctx, '"' + o.line + '"', 314, 582, 19, '#ffffff', 700, 1, { align: 'left' });
   };

@@ -120,7 +120,7 @@ const reload = (w) => {
 function finish(w, a, b, twice) {
   const m = w.FS.App.match;
   m.score = [a, b];
-  if (a === b) m.pens = { n: [3, 2], turn: 0 };
+  if (a === b) m.pens = { team: 0, n: [3, 2], m: [[1, 1, 0, 1, 0], [1, 0, 1, 0, 0]], t: 0, p: null, res: '' };
   m.winner = a >= b ? 0 : 1;
   m.done = true;
   w.frames(2);

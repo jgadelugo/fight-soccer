@@ -29,6 +29,7 @@ module.exports = function (FS) {
   }
 
   const kit = (c1, c2, shorts, socks, gk) => ({ c1, c2, shorts, socks, gk });
+  const LOCAL_KIT = kit('#d43b2a', '#f2f2f2', '#22222c', '#f2f2f2', '#ffb703');
   const ORIGINS = {
     barcelona: { id: 'barcelona', name: 'Barcelona', kind: 'city', short: 'BCN', crew: 'Rompeolas', kit: kit('#12b5a6', '#fff3d6', '#0d3b4c', '#fff3d6', '#ff8a1f') },
     madrid: { id: 'madrid', name: 'Madrid', kind: 'city', short: 'MAD', crew: 'Gatos del Barrio', kit: kit('#7a3ff2', '#ffd60a', '#22143f', '#ffd60a', '#6dfc9a') },
@@ -77,8 +78,8 @@ module.exports = function (FS) {
       fixture: {
         n, kind: TITLES[n - 1][0], title: TITLES[n - 1][1], blurb: BLURBS[n - 1], twist: TWISTS[n - 1], retry: name === 'retry',
         opponent: who
-          ? { name: captain(who).n, line: who === 'salsa' ? FS.Ladder.BOSSES[0].taunt : 'Shoes on? Good. Let us play.', captain: captain(who), team: [card(SQUADS[who][0]), captain(who), card(SQUADS[who][1]), card(SQUADS[who][2])] }
-          : { name: 'Madrid', line, captain: captain('chancla'), team: rivalTeam },
+          ? { name: captain(who).n, kit: LOCAL_KIT, line: who === 'salsa' ? FS.Ladder.BOSSES[0].taunt : 'Shoes on? Good. Let us play.', captain: captain(who), team: [card(SQUADS[who][0]), captain(who), card(SQUADS[who][1]), card(SQUADS[who][2])] }
+          : { name: 'Madrid', kit: ORIGINS.madrid.kit, line, captain: captain('chancla'), team: rivalTeam },
       },
       team,
       offer: name === 'signing' ? [card('chipi'), card('oscar'), card('magic')] : null,
@@ -95,7 +96,7 @@ module.exports = function (FS) {
     const up = Math.min(4, Math.max(0, n - 2) * 2);
     const O = ORIGINS;
     const them = who
-      ? { name: legend(who).n, short: ['', 'SIE', 'NON', '', 'SAL'][n - 1], full: legend(who).n + '’s crew', kit: kit('#d43b2a', '#f2f2f2', '#22222c', '#f2f2f2', '#ffb703'), captain: FS.Legends.clean(legend(who)), gk: SQUADS[who][0], out: SQUADS[who].slice(1), boost: {} }
+      ? { name: legend(who).n, short: ['', 'SIE', 'NON', '', 'SAL'][n - 1], full: legend(who).n + '’s crew', kit: LOCAL_KIT, captain: FS.Legends.clean(legend(who)), gk: SQUADS[who][0], out: SQUADS[who].slice(1), boost: {} }
       : { name: 'Madrid', short: 'MAD', full: O.madrid.crew, kit: O.madrid.kit, captain: FS.Legends.clean(legend('chancla')), gk: 'dibu', out: n > 1 ? ['bala', 'oscar'] : ['bala', 'rainha'], boost: {} };
     return {
       v: 1, attempt: 'c' + n, fixture: n, kind: TITLES[n - 1][0], replay: false, venue: 'rio', difficulty: n > 3 ? 'normal' : 'easy', duration: 90,
@@ -116,7 +117,7 @@ module.exports = function (FS) {
     return {
       attempt: won ? 'c2' : 'c1', fixture: won ? 2 : 1, kind: won ? 'local' : 'rival', replay: false, won: !!won, score: won ? [3, 1] : [1, 2], pens: null,
       line: won ? 'Not bad. Class dismissed.' : 'Two one. I had it printed on a shirt.', headline: won ? 'CLASS DISMISSED' : 'MADRID TAKE THE FIRST ONE',
-      opponent: won ? { name: 'Profe Siesta', captain: captain('siesta') } : { name: 'Madrid', captain: captain('chancla') }, record: { w: 0, l: 1 },
+      opponent: won ? { name: 'Profe Siesta', kit: LOCAL_KIT, captain: captain('siesta') } : { name: 'Madrid', kit: ORIGINS.madrid.kit, captain: captain('chancla') }, record: { w: 0, l: 1 },
       gains: [v.team.gk, v.team.captain].concat(v.team.out).map((c) => {
         const xp = c.xp - gain;
         const was = xp >= 80 ? 3 : xp >= 40 ? 2 : 1;

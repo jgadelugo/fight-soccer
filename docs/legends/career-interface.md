@@ -112,7 +112,7 @@ FS.CareerView.items()                  // [{ id, x, y, w, h, label, off }] on sh
 | `captain` | vm, `extra.shelf` (Cards of saved Legends) | bring your own Legend: make one, pick one, or stay. Says the captain's XP stays with the place | `{ a: 'captain', how: 'create' }`, `{ a: 'captain', how: 'shelf', i }`, `{ a: 'captain', how: 'stay' }`, `back` |
 | `summary` | vm.summary | Rio is yours: record, favourite signing, levels | `replay`, `back` |
 
-`vm.saved === false` shows a short warning on the hub that progress will not outlive the page. Every action is sent once per press. Buttons are at least 56 high, so a phone held sideways can hit them. The arrow keys walk between the same buttons, Enter presses, Escape is back, and the focus is always visible once a key is used (a gamepad comes in through the same `FS.Input.menu`). Emoji through `FS.Render.emoji`, people through `FS.Render.figure`.
+`vm.saved === false` shows a short warning on the hub that progress will not outlive the page. `go` is `{ a: 'go', to }`. On the hub a CAPTAIN button stays once the place is open, and on `news` and `growth` Escape means carry on (`next`). Presses in the first 0.25 s of a screen are ignored, so a finger still down from the last one cannot choose. Every action is sent once per press. Buttons are at least 56 high, so a phone held sideways can hit them. The arrow keys walk between the same buttons, Enter presses, Escape is back, and the focus is always visible once a key is used (a gamepad comes in through the same `FS.Input.menu`). Emoji through `FS.Render.emoji`, people through `FS.Render.figure`.
 
 ## FS.Road (orchestrator)
 
@@ -138,14 +138,14 @@ Side    = { name, short, full, kit, captain: Legend, gk: starId, out: [starId, s
 Result  = { attempt: 'c3', score: [2, 1], pens: null | [3, 2], winner: 0 | 1 }
 
 Outcome = { attempt, fixture, kind, replay, won, score, pens, line, headline,
-            opponent: { name, captain: Card }, record: { w, l },     // against the rival
+            opponent: { name, kit, captain: Card }, record: { w, l },     // against the rival
             gains: [{ card: Card, gained, before: { level, xp }, after: { level, xp }, up: bool }],
             next: 'match' | 'signing' | 'captain' | 'cleared' }
 
 VM      = { saved, origin: Origin, stage: 'match' | 'signing' | 'captain' | 'cleared',
             rival: { origin: Origin, captain: Card, line, record: { w, l }, last: null | { n, won, score, pens }, team: [Card x4], signed: null | Card },
             fixtures: [{ n, kind, title, state: 'done' | 'next' | 'locked', result: null | { won, score, pens } }] x5,
-            fixture: { n, kind, title, blurb, twist: '' | text, retry: bool, opponent: { name, line, captain: Card, team: [Card x4] } },
+            fixture: { n, kind, title, blurb, twist: '' | text, retry: bool, opponent: { name, kit, line, captain: Card, team: [Card x4] } },
             team: { captain: Card, gk: Card, out: [Card, Card], bench: [Card], suggested: [id, id] },
             offer: null | [Card], signing: null | { you: Card, rival: Card | null, replaced: Card | null },
             captain: { unlocked: bool, custom: bool },
