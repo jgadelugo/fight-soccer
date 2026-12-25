@@ -213,9 +213,11 @@
   Sc.mission = (id) => ({ id, title: missionOf(id).title, text: missionOf(id).text });
 
   // The scouting match: the star plays against you, with a street captain.
-  Sc.fixture = function (id, tries) {
+  // avoid: captains who are busy, yours and your rival's.
+  Sc.fixture = function (id, tries, avoid) {
     const m = missionOf(id);
-    const crew = CREWS[m.captain];
+    const captain = [m.captain].concat(Object.keys(CREWS)).find((k) => !(avoid || []).includes(k)) || m.captain;
+    const crew = CREWS[captain];
     const keeper = KEEPERS.includes(id);
     const mates = MATES.filter((k) => k !== id);
     const r = rarity(id);
@@ -227,7 +229,7 @@
       blurb: easy ? 'No conditions any more. Just win.' : m.text,
       must: true,
       opponent: {
-        captain: m.captain, short: crew.short, kit: Object.assign({}, crew.kit),
+        captain, short: crew.short, kit: Object.assign({}, crew.kit),
         gk: keeper ? id : KEEPERS[id.length % KEEPERS.length], out: keeper ? mates : [id].concat(mates), level: LEVEL[RANK.indexOf(r)],
       },
       rules: Object.assign({ difficulty: r === 'legend' ? 'normal' : 'easy', duration: 90 }, JSON.parse(JSON.stringify(m.rules || {}))),

@@ -326,7 +326,7 @@
     const legend = C.ready(o.captain, ch);
     const xp = G.XP[Math.min(G.MAX, Math.max(1, o.level)) - 1];
     const base = (k) => (k === 'captain' ? L.star(legend) : star(k));
-    return { rival: false, name: fx.opponent.name || legend.n, short: o.short, full: legend.n + '’s crew', kit: o.kit, captain: o.captain, gk: o.gk, out: o.out, xp: () => xp, picks: (k) => autoPicks(base(k), xp) };
+    return { rival: false, name: fx.opponent.name || legend.n, short: o.short, full: legend.n + '’s crew', kit: Ch.kit(o.kit, me(s).kit), captain: o.captain, gk: o.gk, out: o.out, xp: () => xp, picks: (k) => autoPicks(base(k), xp) };
   }
   function foeCards(ch, o) {
     const person = (k) => {
@@ -883,7 +883,7 @@
   // bench holds two: the weakest of those goes free.
   function rivalSigns(s, ids) {
     const free = freeStars(s);
-    const rest = ids.filter((k) => free.includes(k) && !isKeeper(k));
+    const rest = ids.filter((k) => free.includes(k) && !isKeeper(k) && k !== s.target);
     if (!rest.length) return { id: null, replaced: null };
     const id = rest.reduce((a, b) => (star(b).ovr > star(a).ovr ? b : a));
     const i = s.rival.out.indexOf(Save.weakest(s.rival.out));
@@ -893,7 +893,6 @@
     while (s.rival.bench.length > Save.THEIR_BENCH) s.rival.bench.splice(s.rival.bench.indexOf(Save.weakest(s.rival.bench)), 1);
     s.rival.people[id] = s.rival.people[id] || { xp: 0 };
     offTheTable(s, id);
-    if (s.target === id) s.target = null;
     s.passed = id;
     theySigned(s, id, 'pack');
     return { id, replaced };
@@ -1512,7 +1511,8 @@
       const n = copy(s);
       n.seq++;
       const tries = n.tries[id] || 0;
-      const fx = Sc.fixture(id, tries);
+      // Neither captain of the rivalry turns up for somebody else's crew.
+      const fx = Sc.fixture(id, tries, [s.captain.id, s.rival.captain]);
       const got = plan(n, ch, fx, 'c' + n.seq, false);
       if (!commit(n)) return null;
       open = { id: got.attempt, career: s.id, scout: id, tries, fixture: fx, captain: fx.opponent.captain, keys: playing(s), them: [got.sides[1].gk].concat(got.sides[1].out) };
