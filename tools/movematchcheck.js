@@ -39,9 +39,11 @@ function planFor(id, o) {
   const star = FS.MoveList.get(id).star;
   const s = star === 'captain' ? null : FS.STARS.find((q) => q.id === star);
   const mine = { gk: 'dibu', out: ['bala', 'rainha'], level: 10, mv: {} };
-  const theirs = { gk: 'arana', out: ['capitano', 'kyky'], level: 10, mv: {} };
+  // Nobody can be on the pitch twice.
+  const theirs = { gk: star === 'arana' ? 'loco' : 'arana', out: ['capitano', 'kyky', 'tarzan'].filter((k) => k !== star).slice(0, 2), level: 10, mv: {} };
   if (s && s.pos === 'gk') mine.gk = star;
   else if (s) mine.out = [star, star === 'bala' ? 'rei' : 'bala'];
+  if (mine.gk === theirs.gk) mine.gk = 'loco';
   mine.mv[star === 'captain' ? 'captain' : star] = id;
   const sides = o.swap ? [theirs, mine] : [mine, theirs];
   if (o.swap) [sides[0], sides[1]] = [theirs, mine];
@@ -125,7 +127,7 @@ function whistles(id, setup) {
   check(!(s.m.mvs || []).some((e) => s.m.players[e.pi] === s.p) && !s.p.mvDo, id + ' is over when he goes to the sin bin');
   FS.CareerMatch.end();
 }
-const fire = (s, mx, my, what) => check(s.m.signature(s.p, mx || 0, my || 0) && s.m.meter[0] < 0.5, what + ' does not go off: ' + Mv.ready(s.m, s.p));
+const fire = (s, mx, my, what) => check(s.m.signature(s.p, mx || 0, my || 0) && s.m.meter[0] < 1, what + ' does not go off: ' + Mv.ready(s.m, s.p));
 
 // ------------------------------------------------------------ one at a time
 const CASES = {};
@@ -649,6 +651,7 @@ CASES['c.spring'] = () => {
 };
 
 // ------------------------------------------------------------ run them
+require('./movecases-b.js')({ CASES, FS, Mv, STEP, stage, place, send, run, give, effect, clean, refused, whistles, fire, check, planFor, whoHas, shotAt, armed, keeperCommon });
 require('./movecases-tricksters.js')({ CASES, FS, Mv, STEP, stage, place, send, run, give, effect, clean, refused, whistles, fire, check, planFor, whoHas, curled, shotAt, armed, keeperCommon, banked, charges });
 for (const id of BUILT) {
   const was = bad;

@@ -33,9 +33,11 @@ function planFor(move, t) {
   const captain = star === 'captain';
   const s = captain ? null : FS.STARS.find((q) => q.id === star);
   const mine = { gk: 'dibu', out: ['bala', 'rainha'], level: 10, mv: {} };
-  const theirs = { gk: 'arana', out: ['capitano', 'kyky'], level: 10, mv: {} };
+  // Nobody can be on the pitch twice.
+  const theirs = { gk: star === 'arana' ? 'loco' : 'arana', out: ['capitano', 'kyky', 'tarzan'].filter((k) => k !== star).slice(0, 2), level: 10, mv: {} };
   if (s && s.pos === 'gk') mine.gk = star;
   else if (s) mine.out = [star, star === 'bala' ? 'rei' : 'bala'];
+  if (mine.gk === theirs.gk) mine.gk = 'loco';
   if (move.slot !== 1 || captain) mine.mv[star] = move.id;
   if (captain) theirs.mv[star] = 'c.basic';
   return px.plan({ sides: t ? [theirs, mine] : [mine, theirs], difficulty: LEVEL, duration: 90 });
