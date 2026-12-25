@@ -1,6 +1,6 @@
 # Road to Legend, Chapter 2 — Buenos Aires: No Rules
 
-[Notebook](road-to-legend.md) · [Career interface](career-interface.md)
+[Notebook](road-to-legend.md) · [Career interface](career-interface.md) · [Adding a chapter](chapter-interface.md)
 
 Rio was about finding a crew. Buenos Aires is about being taken seriously: hostile streets, opponents who hit first, a player you have to choose, and a rival who has started following you around.
 
@@ -17,7 +17,7 @@ This chapter is content and match rules only. It never saves, never awards, neve
 | `js/chapters/buenosaires-art.js` | `FS.BueArt` | Drawing pieces: the street map, murals, posters, newspaper | Input, rules |
 | `js/chapters/buenosaires-view.js` | `FS.BueView` | The chapter's screens and their input | Storage, rules, matches |
 
-Load in that order, after `js/road.js` and before `js/touch.js`. At load time a file may use `FS.Legends`, `FS.STARS` and `FS.Match`; read everything else (`FS.Ladder`, `FS.UI`, `FS.Render`, the other chapter files) inside functions.
+`js/chapters/buenosaires.js` loads last of them, after the engine's `js/roadchapter.js` and before `js/touch.js`: it is the one that calls `FS.CareerChapters.add`. At load time a file may use `FS.Legends`, `FS.STARS` and `FS.Match`; read everything else (`FS.Ladder`, `FS.UI`, `FS.Render`, the other chapter files) inside functions.
 
 Development only, never loaded by the game:
 
@@ -109,11 +109,12 @@ Dialogue: at most four lines a scene, at most 90 characters a line, in English w
 
 ## The contract
 
-`FS.CareerChapters` is a plain object keyed by chapter id. Provisional until the shared engine publishes its own.
+This is "a chapter that runs itself" in [chapter-interface.md](chapter-interface.md), which wins where the two differ. The shapes are spelled out here.
 
 ```js
-FS.CareerChapters.bue = {
+FS.CareerChapters.add({
   id: 'bue', v: 1, n: 2, name: 'NO RULES', city: 'Buenos Aires', venue: 'bue', after: 'rio', next: 'par',
+  ui: () => FS.BueView,
   EVENTS,                       // the table above, as data
   fresh()                       // State, a new chapter
   read(raw)                     // State, checked and copied, or null for anything it does not trust
@@ -125,7 +126,7 @@ FS.CareerChapters.bue = {
   act(state, ctx, action)       // { state, grants, passed } or null. action: { a: 'sign', id } | { a: 'walk' } | { a: 'seen', what }
   stars(state)                  // { got, max: 24 }
   cleared(state)                // bool
-}
+})
 ```
 
 All pure: they never change what they are given, never keep anything between calls and use no randomness except `ctx.random`. The engine owns attempts, storage and undo. It saves `state` and applies `grants` in one write.
