@@ -101,6 +101,7 @@
       }
     }
     o.hexT = t + SPARE;
+    m.credit(o, 'hurt', p);
     m.say(WORD[w.fx], o.x, o.y, 96, w.color, 30);
     m.puff(w.fx === 'freeze' ? 'spark' : 'star', o.x, o.y, 60, 8, w.color);
     return true;
@@ -196,6 +197,7 @@
           m.give(p);
           m.ball.x = p.x + p.dir * 16; m.ball.y = p.y + 2; m.ball.z = 0;
           m.stats[p.team].steals++;
+          m.credit(p, 'steal');
           m.say('MINE!', p.x, p.y, 120, '#ffffff', 34);
         }
       }
@@ -234,6 +236,7 @@
         m.give(p);
         o.noBallT = Math.max(o.noBallT, 1);
         m.stats[p.team].steals++;
+        m.credit(p, 'steal');
         m.say('MINE!', p.x, p.y, 150, '#ffffff', 34);
       }
     }
