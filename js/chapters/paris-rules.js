@@ -211,15 +211,20 @@
   }
 
   // ---------------------------------------------------------------- table for two
+  // Three passes, or a duo that does it their own way.
   function duo(m) {
     m.par.rule.duo = true;
-    FS.ParisFlair.on(m, 'combo', (team, p) => {
-      p.eff.turbo = Math.max(p.eff.turbo, DUO.turbo);
+    const tune = (team, p, id) => {
       if (m.stars) m.meter[team] = Math.min(1, m.meter[team] + DUO.fill);
+      if (!p) return;
+      // TWIN ENGINES are running already.
+      if (id !== 'engines') p.eff.turbo = Math.max(p.eff.turbo, DUO.turbo);
       m.say('IN TUNE!', p.x, p.y, 205, '#19e6c8', 34);
       m.ring('blast', p.x, p.y, 0, 0, 60, '#19e6c8');
       FS.Audio.sfx('item');
-    });
+    };
+    FS.ParisFlair.on(m, 'combo', tune);
+    FS.ParisFlair.on(m, 'duo', tune);
   }
 
   // ---------------------------------------------------------------- the wall

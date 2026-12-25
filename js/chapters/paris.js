@@ -321,8 +321,24 @@
     const d = FS.ParisChem.best(ctx, s.pairs);
     if (!d) return null;
     const card = (id) => (id === 'captain' ? legendFace('captain', ctx.you.captain, '') : starFace(id));
-    return { a: card(d.a), b: card(d.b), name: d.name, n: d.n };
+    return { a: card(d.a), b: card(d.b), name: d.name, bond: d.bond, n: d.n };
   }
+  // The duo your rival brings, by name. star: the one you passed up is in it.
+  function theirDuo(ctx) {
+    const o = opponent(ctx, 'rival');
+    const all = FS.ParisChem.theirs(ctx, ['captain', o.gk].concat(o.out));
+    const left = ctx.signing && ctx.signing.rival;
+    const d = all.find((q) => q.a === left || q.b === left) || all[0];
+    if (!d) return null;
+    // Whoever is not their captain first; the captain is the one talking.
+    const [x, y] = d.a === 'captain' || d.b === left ? [d.b, d.a] : [d.a, d.b];
+    return { a: nameOf(x), b: y === 'captain' ? '' : nameOf(y), name: d.name, counter: d.counter, star: x === left };
+  }
+  // A duo that plays with the ball has a way of its own to the third star.
+  const starText = (t, ctx) => {
+    const call = t.id === 'chain' && FS.ParisChem.call(ctx);
+    return call ? t.text + ', or ' + call : t.text;
+  };
 
   const pow = (w) => {
     const power = L.cleanPower(w);
@@ -395,7 +411,8 @@
       retry: lost > 0 && s.at === PIGEON, lost, help: boss && bribed(s),
       won: null, score: null, pens: null, replay: i < s.at,
       you: ctx.origin.name, rival: ctx.rivalOrigin.name, captain: ctx.you.name || ctx.you.captain.n, rivalCaptain: ctx.rival.captain.n,
-      home: '', cold: helping(s), friends: friendsOf(s), look: s.look, duo: d && { a: d.a.n, b: d.b.n, name: d.name, n: d.n },
+      home: '', cold: helping(s), friends: friendsOf(s), look: s.look, duo: d && { a: d.a.n, b: d.b.n, name: d.name, bond: d.bond, n: d.n },
+      theirs: i === GUESTS ? theirDuo(ctx) : null, fired: null, foeFired: null,
       dented: claimed.includes('bue:cup:trophy'), nina: claimed.includes('bue:friend:nina'),
       first: all[0] || null, last: all[all.length - 1] || null, record: rec, count: rec.w + rec.l,
       signedYou: nameOf(g.you), signedRival: nameOf(g.rival), stars: starsOf(s).got,
@@ -439,7 +456,7 @@
       return {
         e: q.e, n: i + 1, station: q.station, title: q.title, icon: q.icon, state: done ? 'done' : next ? 'next' : 'locked',
         won: done && (i === NIGHT ? night.won : got.won > 0), best: got ? result(got.best) : null,
-        stars: q.stars.map((t, k) => ({ text: t.text, got: !!got && got.stars[k] })),
+        stars: q.stars.map((t, k) => ({ text: starText(t, ctx), got: !!got && got.stars[k] })),
         foe: foeCard(ctx, who), blurb: FS.ParisCast.blurb(q.e, about), twist: q.twist, reward: q.reward, friend: friend ? FS.ParisCast.PEOPLE[friend].n : '',
         retry: next && i === PIGEON && s.lost > 0, help: !next ? '' : bribed(s) ? (spoiled(s) ? HELP_MOST : HELP_PIGEON) : helping(s) ? HELP_COLD : '',
         scene: scene(i === NIGHT ? who : q.e, 'before', about), legs: i === NIGHT ? LEGS.slice() : null,
@@ -464,11 +481,11 @@
       you: { origin: Object.assign({}, ctx.origin, { kit: kit(ctx.origin.kit) }), captain: you, team: [starFace(ctx.you.gk), you].concat(ctx.you.out.map(starFace)) },
       rival: {
         origin: Object.assign({}, ctx.rivalOrigin, { kit: kit(ctx.rivalOrigin.kit) }), captain: legendFace('rival', ctx.rival.captain, 'YOUR RIVAL'),
-        record: recordOf(all, ctx), last: last ? record(last) : null, line: said ? said.text : '',
+        record: recordOf(all, ctx), last: last ? record(last) : null, line: said ? said.text : '', duo: theirDuo(ctx),
       },
       events, stars, lights: stars.got, cold: helping(s),
       look: { id: s.look, lines: scene('', 'look', info(s, ctx, 0)), choices: LOOKS.map(([id, name, icon, text]) => ({ id, name, icon, text, on: s.look === id })) },
-      night, atelier: atelierView(s, ctx), duo, style,
+      night, atelier: atelierView(s, ctx), duo, call: FS.ParisChem.call(ctx), style,
       trophies: TROPHIES.filter((t) => s.claimed.includes(t.key)).map((t) => ({ id: t.id, name: t.name, icon: t.icon, text: t.text })),
       news: lastNews(s, ctx), champion,
     };
@@ -485,12 +502,11 @@
       if (last) start[last.won ? 0 : 1] = APPLAUSE;
     }
     if (i === PIGEON) start[0] = Math.min(FRONT_MAX, FRONT * friendsOf(s));
-    const d = FS.ParisChem.best(ctx, s.pairs);
     return {
       gain: helped ? GAIN : 1, start, both: BOTH.includes(what), look: s.look,
       wants: helped || i < 2 ? 1 : i <= GUESTS ? 2 : 3,
       stale: (leg === 'ourlet' ? STRICT : STALE).slice(),
-      pair: d ? [d.a, d.b] : null,
+      pairs: FS.ParisChem.pairs(ctx, s.pairs),
     };
   }
 
@@ -645,7 +661,8 @@
     const show = showOf(i, won, facts, s.style.best);
     const rank = count(facts.rank, 3);
     const style = [styleOf(facts, 0), styleOf(facts, 1)];
-    const about = info(s, ctx, i, { leg, won, score: match.score.slice(), pens: match.pens && match.pens.slice(), replay, rank, marks: show.marks.slice(), best: show.best });
+    const duos = FS.ParisChem.told(r);
+    const about = info(s, ctx, i, { fired: duos.you, foeFired: duos.them, leg, won, score: match.score.slice(), pens: match.pens && match.pens.slice(), replay, rank, marks: show.marks.slice(), best: show.best });
     const foe = foeCard(ctx, leg || EVENTS[i].who);
     const at = s.at;
     const played = showsPlayed(s.night);
@@ -688,7 +705,7 @@
     const next = i === NIGHT ? (!replay && s.at > NIGHT ? 'atelier' : 'night') : i === PIGEON && won && !replay ? 'champion' : i === 0 && !replay && !s.look ? 'look' : 'map';
     const outcome = {
       attempt: r.attempt, e: p.e, n: i + 1, leg, replay, won, score: match.score.slice(), pens: match.pens && match.pens.slice(),
-      stars: EVENTS[i].stars.map((t, k) => ({ text: t.text, had: had[k], got: q.stars[k] })),
+      stars: EVENTS[i].stars.map((t, k) => ({ text: starText(t, ctx), had: had[k], got: q.stars[k] })),
       news: headline(leg || p.e, about), lines: scene(leg || p.e, 'after', about), foe, rewards,
       meeting: !replay && i === GUESTS,
       night: i === NIGHT ? nightView(s, ctx) : null,

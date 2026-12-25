@@ -145,6 +145,9 @@ function long(v) {
   v.rival.captain = face(clone(v.rival.captain));
   v.rival.record = { w: 128, l: 117 };
   v.rival.line = LINE;
+  v.rival.duo = { a: NAME, b: '', name: 'THE ENFORCERS', counter: FS.Chemistry.DUOS.force.counter, star: true };
+  if (v.duo) Object.assign(v.duo, { a: v.you.team[1], b: v.you.team[2], name: 'THE MAGICIANS' });
+  v.call = 'two tricks running';
   v.news = { title: TITLE, sub: SUB };
   v.events.forEach((e) => {
     e.title = TITLE;
@@ -162,7 +165,7 @@ function long(v) {
   v.atelier.cloths.forEach((q) => q.cuts.forEach((p) => (p.drop = 25)));
   if (v.atelier.sewn) v.atelier.sewn.drop = 25;
   v.trophies = Array.from({ length: 4 }, (_, i) => ({ id: 't' + i, name: 'THE VERY GOLDEN HANGER', icon: '🏆', text: 'Two shows out of three. Holds one coat, and only the one.' }));
-  if (v.champion) Object.assign(v.champion, { played: 128, won: 117, record: { w: 112, l: 111 }, mvp: v.you.team[1], duo: { a: v.you.team[1], b: v.you.team[2], n: 99 }, style: { total: 99999, best: 9999, ovations: 999 }, news: { title: TITLE, sub: SUB }, lines: [0, 1, 2, 3].map(() => ({ who: 'pigeon', text: LINE })) });
+  if (v.champion) Object.assign(v.champion, { played: 128, won: 117, record: { w: 112, l: 111 }, mvp: v.you.team[1], duo: { a: v.you.team[1], b: v.you.team[2], name: 'THE MAGICIANS', bond: 'PARTNERS IN GRIME', n: 99 }, style: { total: 99999, best: 9999, ovations: 999 }, news: { title: TITLE, sub: SUB }, lines: [0, 1, 2, 3].map(() => ({ who: 'pigeon', text: LINE })) });
   return v;
 }
 let n = 0;
@@ -171,7 +174,7 @@ function longOutcome(o) {
   o.pens = [12, 11];
   o.lines = [0, 1, 2, 3].map((i) => ({ who: i % 2 ? 'you' : o.foe.id, text: LINE }));
   o.news = { title: TITLE, sub: SUB };
-  o.stars = o.stars.map(() => ({ text: 'Score within 5 seconds of three passes in a row', had: false, got: true }));
+  o.stars = o.stars.map(() => ({ text: 'Score within 5 seconds of three passes in a row, or two tricks running', had: false, got: true }));
   o.rewards = [0, 1, 2, 3, 4, 5].slice(0, 3 + (n++ % 4)).map(() => ({ kind: 'trophy', name: 'THE VERY GOLDEN HANGER', icon: '🏆', text: 'Two shows out of three. Holds one coat.' }));
   o.show.moves = [0, 1, 2].map(() => ({ id: 'combo', name: 'THREE PASSES', n: 99 }));
   return o;
@@ -203,6 +206,7 @@ for (const s of SAMPLES) {
 }
 for (const home of HOMES) {
   for (const s of SAMPLES) screens(s + ' ' + home, fx.vm(s, home));
+  for (const s of ['guests', 'cleared']) screens('DUOS ' + s + ' ' + home, fx.vm(s, home, { chem: true }));
   for (const e of EVENTS.concat(fx.LEGS)) {
     for (const won of [true, false]) add(home + ' paper ' + e + (won ? ' won' : ' lost'), 'paper', fx.vm('mid', home), { outcome: fx.outcome(e, won, home) });
   }

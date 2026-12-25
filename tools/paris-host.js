@@ -9,6 +9,8 @@
 //   ?at=5             skip to that many events done (won, with sample results)
 //   ?losing           those events, and Buenos Aires' rival matches, lost instead where they can be
 //   ?lost=2           then lose the next match that many times, to see the help
+//   ?duos             both crews have made signature duos on the way.  ?duos=magic, ?duos=force: that one
+//                     instead of TWIN ENGINES (docs/legends/chemistry.md)
 //   ?look=heart       the look chosen.  ?sewn: the fusion made and worn
 //   ?auto             the CPU plays your side too.  ?fast=8 runs matches eight times as fast
 //   ?show=<screen>:<sample>[:<home>[:<event>]][&lost]   a screen filled from tools/paris-fixture.js
@@ -34,7 +36,7 @@
   // ---------------------------------------------------------------- one screen
   if (arg('show')) {
     const [screen, name, home, e] = arg('show').split(':');
-    const vm = fx.vm(name || 'mid', home || 'barcelona', { custom: arg('custom') !== null, top: arg('losing') !== null });
+    const vm = fx.vm(name || 'mid', home || 'barcelona', { chem: arg('duos') !== null, custom: arg('custom') !== null, top: arg('losing') !== null });
     const next = vm.events.find((x) => x.state === 'next') || vm.events[7];
     V.on = (a) => console.log('ACTION ' + JSON.stringify(a));
     Road.step = (M, dt) => V.step(M, dt);
@@ -52,8 +54,10 @@
   const HOMES = Object.keys(FS.Career.ORIGINS).concat('mine');
   // A home the player makes up, with the longest names there can be.
   const MINE = { custom: { name: 'WWWWWWWWWWWW', crew: 'WWWWWWWWWWWWWWWWWW', kit: 3, rival: 'MMMMMMMMMMMM', rivalCrew: 'MMMMMMMMMMMMMMMMMM', rivalKit: 4 } };
-  const won = (attempt) => ({ attempt, score: [2, 1], pens: null, winner: 0, report: null });
-  const lost = (attempt) => ({ attempt, score: [1, 3], pens: null, winner: 1, report: null });
+  const HOW = arg('duos') === null ? '' : ['magic', 'force'].includes(arg('duos')) ? arg('duos') : 'engines';
+  const ended = (p, score) => ({ attempt: p.attempt, score, pens: null, winner: score[0] > score[1] ? 0 : 1, report: HOW ? fx.tale(p, score, HOW) : null });
+  const won = (p) => ended(p, [2, 1]);
+  const lost = (p) => ended(p, [1, 3]);
 
   // Every training choice that waits: the first thing on offer.
   function train(c) {
@@ -84,7 +88,7 @@
       else if (v.stage === 'captain') c.captain(custom ? fx.ctx('barcelona', { custom: true }).you.captain : null);
       else {
         const p = c.begin();
-        c.finish(i ? won(p.attempt) : { attempt: p.attempt, score: [1, 2], pens: null, winner: 1, report: null });
+        c.finish(i ? won(p) : ended(p, [1, 2]));
         train(c);
       }
     }
@@ -105,7 +109,7 @@
         continue;
       }
       const p = c.own.begin('bue');
-      const r = p.e === 'uninvited' || (p.e === 'revenge' && arg('losing') !== null) ? lost(p.attempt) : won(p.attempt);
+      const r = p.e === 'uninvited' || (p.e === 'revenge' && arg('losing') !== null) ? lost(p) : won(p);
       box((c.own.finish(r, bueFx.facts(Object.assign({ goals: [bueFx.goal(), bueFx.goal({ special: true }), bueFx.goal({ team: 1 })] }, r))) || {}).rewards);
       train(c);
     }
@@ -119,8 +123,8 @@
     if (v.at === 1 && !v.look.id) c.own.act('par', { a: 'dress', id: arg('look') || 'feet' });
     const p = c.own.begin('par');
     if (!p) return console.error('nothing to play at ' + v.at);
-    const r = (lose ? lost : won)(p.attempt);
-    r.report = { players: [], potm: null, goals: [{ team: 0, key: p.sides[0].out[1], assist: 'captain', own: false }] };
+    const r = (lose ? lost : won)(p);
+    if (!HOW) r.report = { players: [], potm: null, goals: [{ team: 0, key: p.sides[0].out[1], assist: 'captain', own: false }] };
     box((c.own.finish(r, fx.facts(Object.assign({ goals: [fx.goal({ assist: p.sides[0].out[1] }), fx.goal({ trick: true, mark: 7 }), fx.goal({ team: 1, mark: 0 })], style: [92, 40], rank: 2, ovations: 1, wants: 1 }, r))) || {}).rewards);
     train(c);
   }
@@ -185,7 +189,7 @@
   // The road plays on with this very one: a browser that cannot save has no other.
   const create = FS.Career.create;
   FS.Career.create = (o) => (o ? create(o) : c);
-  const fresh = ['new', 'home', 'custom', 'at', 'losing', 'lost', 'look', 'sewn'].some((k) => arg(k) !== null);
+  const fresh = ['new', 'home', 'custom', 'at', 'losing', 'lost', 'look', 'sewn', 'duos'].some((k) => arg(k) !== null);
   if (fresh || c.load() !== 'ok' || c.view().chapter.id !== 'par') {
     rio(c, HOMES.includes(arg('home')) ? arg('home') : 'barcelona', arg('custom') !== null);
     bue(c);

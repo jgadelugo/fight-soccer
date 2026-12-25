@@ -126,7 +126,7 @@ async function main() {
   function stage(e, o, tweak) {
     o = o || {};
     const plan = fx.plan(e, Object.assign({ ctx: fx.ctx('barcelona'), start: [0, 0] }, o));
-    plan.rules.flair.pair = o.pair || null;
+    plan.rules.flair.pairs = o.pair ? [o.pair] : [];
     if (tweak) tweak(plan);
     FS.CareerMatch.end();
     const m = start(FS, plan);
@@ -382,7 +382,7 @@ async function main() {
         run(q, STEP);
         all.add(q.par.want.id);
       }
-      same([...all].sort(), Object.keys(F.WANTS).filter((k) => F.WANTS[k].level <= level).sort(), e + ' wishes');
+      same([...all].sort(), Object.keys(F.WANTS).filter((k) => F.WANTS[k].level <= level && !F.WANTS[k].duo).sort(), e + ' wishes');
       q.par.lastWant = '';
       q.meter = [0, 0];
       for (let i = 0; i < 80; i++) {

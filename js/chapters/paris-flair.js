@@ -46,6 +46,9 @@
     special: { text: 'A SPECIAL MOVE', level: 2, ids: ['special'] },
     volley: { text: 'A VOLLEY', level: 3, ids: ['volley', 'bicycle'] },
     assist: { text: 'A TEAM GOAL', level: 3, ids: ['goal:assist'] },
+    // Only asked of a duo of yours that is on the pitch and could go off now.
+    onetwo: { text: 'A ONE-TWO', level: 2, ids: ['duo'], duo: 'engines' },
+    tricks: { text: 'TWO TRICKS RUNNING', level: 2, ids: ['duo'], duo: 'magic' },
   };
   F.LOOKS = {
     feet: { name: 'THE MAGICIAN', family: 'feet', icon: '🎩', text: 'Skill moves are worth half as much again' },
@@ -76,7 +79,7 @@
   const rankOf = (v) => F.RANKS.reduce((n, r, i) => (v >= r.at ? i : n), 0);
 
   // What the rest of the chapter wants to hear about: 'combo', 'goal', 'ovation',
-  // 'stale', 'rank', 'want', 'merci', 'move'.
+  // 'stale', 'rank', 'want', 'merci', 'move', 'duo' (one played with the ball).
   F.on = (m, name, fn) => (m.par.on[name] = m.par.on[name] || []).push(fn);
   const emit = (m, name, a, b, c) => (m.par.on[name] || []).forEach((fn) => fn(a, b, c));
 
@@ -98,13 +101,10 @@
     return n < stale.length ? stale[n] : 0;
   }
 
-  // The chemistry pair, when both of them had a hand in it.
-  const isPair = (m, a, b) => {
-    const q = m.par.rule.pair;
-    return !!q && a !== b && q.includes(a) && q.includes(b);
-  };
+  // One of your pairs, when both of them had a hand in it.
+  const isPair = (m, a, b) => a !== b && m.par.rule.pairs.some((q) => q.includes(a) && q.includes(b));
 
-  // A move happened. p: who. o: { lit, pair }. Gives back its points with
+  // A move happened. p: who. o: { lit, pair, duo: which one it was }. Gives back its points with
   // freshness only, which is what a goal is marked on.
   F.add = function (m, team, id, p, o) {
     const s = m.par;
@@ -114,7 +114,8 @@
     const rule = s.rule;
     const own = team === 0;
     const plain = id === 'goal'; // the base of a goal is whole and forgotten
-    const wished = own && !plain && !!s.want && F.WANTS[s.want.id].ids.includes(id);
+    const want = own && !plain && s.want ? F.WANTS[s.want.id] : null;
+    const wished = !!want && want.ids.includes(id) && (!want.duo || (!!o && o.duo === want.duo));
     const f = plain || wished ? 1 : fresh(m, S, id);
     const base = def.pts * f;
     let mult = wished ? 2 : 1;
@@ -229,7 +230,7 @@
     if (s.wishIn > 0) return;
     const level = s.rule.wants;
     // Nothing is asked twice running, nor a special nobody could pay for.
-    const list = Object.keys(F.WANTS).filter((k) => F.WANTS[k].level <= level && k !== s.lastWant && (k !== 'special' || (m.stars && m.meter[0] >= 0.6)));
+    const list = Object.keys(F.WANTS).filter((k) => F.WANTS[k].level <= level && k !== s.lastWant && (k !== 'special' || (m.stars && m.meter[0] >= 0.6)) && (!F.WANTS[k].duo || FS.ParisChem.ready(m, F.WANTS[k].duo)));
     const id = list[Math.floor(Math.random() * list.length)];
     if (!id) return;
     s.lastWant = id;
@@ -342,10 +343,16 @@
       return;
     }
     if (m.fight || m.magic) return;
-    const duos = FS.ParisChem ? FS.ParisChem.fired(m) : 0;
-    if (duos > s.duos) {
-      const [a, b] = FS.ParisChem.last(m);
-      for (; s.duos < duos; s.duos++) F.add(m, 0, 'duo', m.ball.owner && m.ball.owner.team === 0 ? m.ball.owner : null, { pair: isPair(m, a, b) });
+    for (const d of FS.ParisChem.news(m, s.duos)) {
+      // Your rival may have a duo before you do. Theirs is style only once you have one.
+      if (d.team !== 0 && !FS.ParisChem.yours(m)) continue;
+      const p = m.ball.owner && m.ball.owner.team === d.team ? m.ball.owner : null;
+      F.add(m, d.team, 'duo', p, { duo: d.id, pair: isPair(m, d.pair[0], d.pair[1]) });
+      // Those two do with the ball what others need three passes for.
+      if (has(FS.ParisChem.CALLS, d.id)) {
+        s.comboAt[d.team] = m.time;
+        emit(m, 'duo', d.team, p, d.id);
+      }
     }
     if (m.phase !== 'play') return;
     flips(m);
@@ -374,7 +381,7 @@
       look: has(F.LOOKS, r.look || '') ? r.look : '',
       wants: r.wants || 1,
       stale: Array.isArray(r.stale) && r.stale.length ? r.stale.slice() : [1, 0.5, 0.25, 0],
-      pair: Array.isArray(r.pair) ? r.pair.slice() : null,
+      pairs: (Array.isArray(r.pairs) ? r.pairs : []).map((q) => q.slice()),
       spot: null, // put in by the rules of the event
       duo: false,
     };
@@ -382,7 +389,7 @@
       flair: [side(own.start[0]), own.both ? side(own.start[1]) : null],
       want: null, wishIn: WISH_FIRST, lastWant: '',
       rush: null, spot: null, wall: null, flocks: [], boss: null, act: null, dark: 0, tips: [], told: {}, tipAt: 0,
-      goal: null, dodges: 0, mobbed: 0, pecked: 0, duos: 0,
+      goal: null, dodges: 0, mobbed: 0, pecked: 0, duos: {},
       rule: own, on: {}, shot: null, shown: '',
       had: -1, ole: m.players.map(() => -99), comboAt: [-99, -99], chain: [[], []],
     });

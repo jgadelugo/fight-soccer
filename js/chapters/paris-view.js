@@ -534,7 +534,13 @@
   // Whoever makes goals for each other in your crew, by name, when somebody does.
   function pairLine() {
     const d = S.vm && S.vm.duo;
-    return d && d.a && d.b ? ' You have ' + (d.name ? d.name + ': ' : '') + d.a.n + ' and ' + d.b.n + '.' : '';
+    const call = S.vm && S.vm.call;
+    return d && d.a && d.b ? ' You have ' + (d.name ? d.name + ': ' : '') + d.a.n + ' and ' + d.b.n + '.' + (call ? ' ' + call[0].toUpperCase() + call.slice(1) + ' counts too.' : '') : '';
+  }
+  // The duo your rival brings, and the answer to it. Without one, how to win the crowd.
+  function rivalHow() {
+    const d = (rival() || {}).duo;
+    return d ? 'They have ' + d.name + '. ' + d.counter : HOW.guests;
   }
   function notYet(ctx, x, y) {
     const a = A();
@@ -658,7 +664,7 @@
     a.wrap(ctx, r.line ? '“' + r.line + '”' : '', 640, 298, 17, '#ffd9ec', 400, 2, { mid: true, italic: true });
     if (locked) notYet(ctx, 640, 390);
     ruleBox(ctx, 20, 514, 420, 94, 'THE RULE', ev.twist || '', c.pink, 19);
-    ruleBox(ctx, 450, 514, 380, 94, ev.help ? 'LULU SAYS' : 'HOW TO BEAT IT', ev.help || HOW.guests, c.teal, 17);
+    ruleBox(ctx, 450, 514, 380, 94, ev.help ? 'LULU SAYS' : 'HOW TO BEAT IT', ev.help || rivalHow(), c.teal, 17);
     starRows(ctx, ev, 840, 514, 420, 94, { title: false });
     if (locked) lockedBar(ctx);
     else if (!linesOf(ev).length) rewardBox(ctx, ev, 20, 620, 890, 88);
@@ -1082,7 +1088,7 @@
   function infoFor() {
     const vm = S.vm || {};
     const duo = vm.duo;
-    return { home: '', cold: !!vm.cold, friends: 0, look: (vm.look && vm.look.id) || '', duo: duo ? { a: duo.a && duo.a.n, b: duo.b && duo.b.n, n: duo.n } : null, dented: false, nina: false, wins: night().wins || 0, rank: 0, marks: null, best: 0, power: (vm.atelier && vm.atelier.sewn && vm.atelier.sewn.name) || '', wear: !!(vm.atelier && vm.atelier.wear), style: (vm.style && vm.style.total) || 0, lost: 0, help: false };
+    return { home: '', cold: !!vm.cold, friends: 0, look: (vm.look && vm.look.id) || '', duo: duo ? { a: duo.a && duo.a.n, b: duo.b && duo.b.n, name: duo.name, bond: duo.bond, n: duo.n } : null, dented: false, nina: false, wins: night().wins || 0, rank: 0, marks: null, best: 0, power: (vm.atelier && vm.atelier.sewn && vm.atelier.sewn.name) || '', wear: !!(vm.atelier && vm.atelier.wear), style: (vm.style && vm.style.total) || 0, lost: 0, help: false };
   }
   function castLine(e, when, fallback) {
     let lines = [];
@@ -1458,7 +1464,7 @@
       a.say(ctx, ch.mvp.special ? ch.mvp.special.name : '', 1095, 462, 16, c.lamp, 300);
     }
     const duo = ch.duo;
-    a.say(ctx, duo && duo.a && duo.b ? 'YOUR PAIR' : '', 1095, 500, 15, c.lilac, 300);
+    a.say(ctx, duo && duo.a && duo.b ? 'YOUR PAIR' + (duo.name || duo.bond ? '  ·  ' + (duo.name || duo.bond) : '') : '', 1095, 500, 15, c.lilac, 300);
     a.say(ctx, duo && duo.a && duo.b ? upper(duo.a.n) + ' + ' + upper(duo.b.n) : '', 1095, 524, 19, c.cream, 300);
     const style = ch.style || {};
     a.say(ctx, 'STYLE ' + (style.total || 0) + '  ·  OVATIONS ' + (style.ovations || 0), 1095, 566, 17, '#ff8fc4', 300);

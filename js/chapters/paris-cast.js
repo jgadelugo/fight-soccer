@@ -82,7 +82,7 @@
   // At most four lines a scene and 90 characters a line.
   const BLANK = {
     leg: '', retry: false, lost: 0, help: false, won: false, score: [0, 0], pens: null, replay: false, you: '', rival: '', captain: '', rivalCaptain: '',
-    first: null, last: null, record: { w: 0, l: 0 }, count: 0, signedYou: '', signedRival: '', stars: 0, cold: false, friends: 0, look: '', duo: null,
+    first: null, last: null, record: { w: 0, l: 0 }, count: 0, signedYou: '', signedRival: '', stars: 0, cold: false, friends: 0, look: '', duo: null, theirs: null, fired: null, foeFired: null,
     dented: false, nina: false, wins: 0, rank: 0, marks: null, best: 0, power: '', wear: false, style: 0,
   };
   const read = (info) => {
@@ -269,6 +269,20 @@
 
   const LOOK = { feet: 'the magician', boot: 'the thunder', heart: 'the maestro' };
   const pair = (v) => (v.duo ? v.duo.a + ' and ' + v.duo.b : '');
+  // Dédé on your pair: a duo with a name, two who make goals, two who get on, nobody.
+  function onPair(v) {
+    const d = v.duo;
+    if (!d) return 'Who is your other half? Nobody yet? Pass three times. One will stay.';
+    if (d.name && d.bond === 'RIDE OR DIE') return pair(v) + '. ' + d.name + '. Never let go of that. Never.';
+    if (d.name) return pair(v) + '. ' + d.name + '. We had a name too. Both of ours.';
+    if (d.n) return pair(v) + ': THAT is a duo. You do not even look. I noticed.';
+    return pair(v) + ': you look for each other. That is how it starts.';
+  }
+  // The rival on theirs, the one you passed up first.
+  function theirName(q) {
+    const two = q.b ? q.a + ' and ' + q.b + ' are ' : q.a + ' and I are ';
+    return two + q.name + ' now. ' + (q.star ? 'You had first pick.' : 'I had it printed.');
+  }
 
   function before(e, v) {
     if (v.cold && !v.replay && e !== 'pigeon' && e !== 'guests') {
@@ -307,16 +321,18 @@
       case 'guests':
         return lines(
           say('rival', opening(v)),
-          v.signedRival ? say('rival', voice(v).signed(v.signedRival)) : say('rival', 'It says here “plus one”. You are the one. I am the plus.'),
+          v.theirs ? say('rival', theirName(v.theirs)) : v.signedRival ? say('rival', voice(v).signed(v.signedRival)) : say('rival', 'It says here “plus one”. You are the one. I am the plus.'),
           v.last ? say('lulu', v.last.won ? 'You won last time, so the crowd is warm for you. Do not waste it.' : 'They won last time, so the crowd starts on their side. Take it back.')
             : say('lulu', 'They have been on the carpet for an hour. There is no carpet. It is paint.'),
-          v.signedYou ? say('you', v.signedYou + ' wanted to say something. It was not polite.') : say('you', 'Of all the rooftops in this city.')
+          v.duo && v.duo.name && (v.theirs || !v.signedYou || [v.duo.a, v.duo.b].includes(v.signedYou))
+            ? say('you', v.theirs ? (v.theirs.name === v.duo.name ? 'So are we. We had it first. Ask anybody.' : 'You have a name? So do we: ' + v.duo.name + '.') : 'We are ' + v.duo.name + ' these days. Put that on the list.')
+            : v.signedYou ? say('you', v.signedYou + ' wanted to say something. It was not polite.') : say('you', 'Of all the rooftops in this city.')
         );
       case 'duo':
         return lines(
           say('dede', 'We are Dédé Duo! He is on my left. He is always on my left.'),
           say('lulu', 'He left. That is the whole story. We do not bring it up.'),
-          v.duo ? say('dede', pair(v) + ': THAT is a duo. You do not even look. I noticed.') : say('dede', 'Who is your other half? Nobody yet? Pass three times. One will stay.'),
+          say('dede', onPair(v)),
           say('dede', 'To you, to me, to you. The third one always sings.')
         );
       case 'chef':
@@ -393,11 +409,11 @@
           : lines(say('projo', 'You were in the dark all evening. It suited the result.'), say('lulu', 'Stay in the circle next time. It is the round bright thing.'));
       case 'guests':
         return won
-          ? lines(say('rival', voice(v).won), say('rival', v.pens ? flip(v.pens) + ' on penalties. Nobody is filming this part? Good.' : blowout(v.score) ? flip(v.score) + '. In these shoes.' : flip(v.score) + '. I was only here for the food.'), say('lulu', 'Your name is on the list now. They spelled it wrong. Frame it.'))
-          : lines(say('rival', voice(v).lost), say('rival', flip(v.pens || v.score) + (v.pens ? ' on penalties' : '') + '. I will have it embroidered.'), say('you', 'We will see you again.'), say('lulu', 'You will. They bought a season ticket. For a rooftop.'));
+          ? lines(say('rival', voice(v).won), say('rival', v.pens ? flip(v.pens) + ' on penalties. Nobody is filming this part? Good.' : blowout(v.score) ? flip(v.score) + '. In these shoes.' : flip(v.score) + '. I was only here for the food.'), v.fired && say('lulu', v.fired.name + ', live, on my channel. I ran out of tape.'), say('lulu', 'Your name is on the list now. They spelled it wrong. Frame it.'))
+          : lines(say('rival', voice(v).lost), say('rival', flip(v.pens || v.score) + (v.pens ? ' on penalties' : '') + '. I will have it embroidered.'), say('you', v.foeFired ? v.foeFired.name + ', was it? We will see that coming next time.' : 'We will see you again.'), say('lulu', v.foeFired ? 'There will be one. They bought a season ticket. For a rooftop.' : 'You will. They bought a season ticket. For a rooftop.'));
       case 'duo':
         return won
-          ? lines(say('dede', v.duo ? pair(v) + '. I heard it. The third pass. It sang.' : 'You did it with no other half at all. That is somehow worse.'), say('dede', 'He would have liked you. He is on my left. Say hello.'), say('you', 'Hello.'))
+          ? lines(say('dede', v.fired ? v.fired.name + ', ' + (v.fired.n > 1 ? v.fired.n + ' times' : 'once') + '. I counted. We used to do that.' : v.duo ? pair(v) + '. I heard it. The third pass. It sang.' : 'You did it with no other half at all. That is somehow worse.'), say('dede', 'He would have liked you. He is on my left. Say hello.'), say('you', 'Hello.'))
           : lines(say('dede', 'We won! We... I won. We did. He says well done.'), say('lulu', 'Just wave at the empty bit. It means a lot to him.'));
       case 'chef':
         return won

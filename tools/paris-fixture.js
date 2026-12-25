@@ -20,6 +20,19 @@
   };
   const MINE = L.clean({ n: 'Zurda', num: 77, pos: 'def', look: { skin: 3, hair: 'bun', hc: '#ff2bd6', acc: 'shades', ac: '#111111' }, stats: { spd: 88, sho: 84, pas: 84, skl: 84, str: 80 }, perk: 'quick', power: { act: 'blast', fx: 'push', size: 2, cost: 'none', name: 'HAIRSPRAY', shout: 'PSSSHT!', color: '#ff7ad9', icon: '💇', by: 'You' } });
 
+  // What chemistry says of a crew (docs/legends/chemistry.md). duos, rival: ids of the
+  // ones that play. x: the bond of every pair in it.
+  const PAIRS = { engines: [['captain', 'chipi'], ['bala', 'captain']], magic: [['captain', 'tarzan'], ['captain', 'oscar']], force: [['chipi', 'tarzan'], ['bala', 'oscar']], wall: [['loco', 'tarzan'], ['dibu', 'oscar']] };
+  function chem(duos, rival, x) {
+    const n = x === undefined ? 70 : x;
+    const tier = [150, 65, 20].reduce((t, at, i) => t || (n >= at ? 3 - i : 0), 0);
+    const side = (ids, i) => ({
+      duos: (ids || []).map((id) => ({ id, a: PAIRS[id][i][0], b: PAIRS[id][i][1], tier: tier || 1 })),
+      pairs: Object.keys(PAIRS).map((id) => PAIRS[id][i]).map(([a, b]) => ({ key: a + '|' + b, a, b, x: n, tier, games: 9, wins: 5, fired: 0, duo: null, open: [] })),
+    });
+    return { v: 1, you: side(duos, 0), rival: side(rival, 1) };
+  }
+
   // home: an origin, or 'mine' for one the player made up, with the longest names there can be.
   // o.custom: a captain made in the creator. o.big: a large collection. o.new: no history at all. o.top: the rival leads
   function ctx(home, o) {
@@ -86,7 +99,7 @@
       difficulty: o.difficulty || (leg === 'ourlet' ? 'normal' : HARD[e] || 'easy'), duration: leg ? 60 : e === 'guests' || e === 'pigeon' ? 120 : 90,
       items: ITEMS[what] ? ITEMS[what].slice() : null, ending: 'pens', start: null, fight: null, e, leg, foe: who,
       rules: Object.assign({
-        flair: { gain: o.gain || 1, start: o.start || [0, 0], both: ['roof', 'guests', 'ourlet', 'pigeon'].includes(what), look: o.look || '', wants: o.wants || (n < 3 ? 1 : n < 6 ? 2 : 3), stale: leg === 'ourlet' ? [1, 0] : [1, 0.5, 0.25, 0], pair: ['captain', 'chipi'] },
+        flair: { gain: o.gain || 1, start: o.start || [0, 0], both: ['roof', 'guests', 'ourlet', 'pigeon'].includes(what), look: o.look || '', wants: o.wants || (n < 3 ? 1 : n < 6 ? 2 : 3), stale: leg === 'ourlet' ? [1, 0] : [1, 0.5, 0.25, 0], pairs: [['captain', 'chipi']] },
       }, copy(RULES[what])),
       sides: [
         { name: c.origin.name, short: c.origin.short, full: c.origin.crew, kit: c.origin.kit, captain: L.clean(c.you.captain), gk: c.you.gk, out: c.you.out.slice() },
@@ -147,13 +160,13 @@
     const lights = got.slice(0, at).reduce((a, b) => a + b, 0);
     const shows = night(c, at > 6 ? 3 : at === 6 ? 1 : 0);
     const cleared = at === 8;
-    const duo = at > 1 ? { a: you, b: face('chipi'), name: '', n: 4 } : null;
+    const duo = at > 1 ? { a: you, b: face('chipi'), name: o && o.chem ? 'THE MAGICIANS' : '', bond: o && o.chem ? 'PARTNERS IN GRIME' : '', n: 4 } : null;
     const style = { total: at * 90, best: at ? 148 : 0, ovations: Math.max(0, at - 2) };
     const help = name === 'pigeon';
     return {
       id: 'par', name: 'UNDER THE LIGHTS', saved: true, stage: cleared ? 'cleared' : 'match', at,
       you: { origin: c.origin, captain: you, team: [face(c.you.gk), you].concat(c.you.out.map(face)) },
-      rival: { origin: c.rivalOrigin, captain: lface('rival', c.rival.captain, 'YOUR RIVAL'), record: { w: 2, l: 2 }, last: R(true, 3, 1), line: 'I am on every guest list. I wrote most of them.' },
+      rival: { origin: c.rivalOrigin, captain: lface('rival', c.rival.captain, 'YOUR RIVAL'), record: { w: 2, l: 2 }, last: R(true, 3, 1), line: 'I am on every guest list. I wrote most of them.', duo: o && o.chem ? { a: 'Oscar', b: '', name: 'THE MAGICIANS', counter: FS.Chemistry.DUOS.magic.counter, star: true } : null },
       events: E.map((q, i) => {
         const done = i < at;
         const who = q[0] === 'night' ? shows.leg || 'ourlet' : q[3];
@@ -167,7 +180,7 @@
       }),
       stars: { got: lights, max: 24 }, lights, cold: help,
       look: { id: at > 1 ? 'feet' : '', lines: Cast.scene('', 'look', {}), choices: LOOKS.map(([id, n, icon, text]) => ({ id, name: n, icon, text, on: at > 1 && id === 'feet' })) },
-      night: shows, atelier: atelier(c, at >= 7, help || cleared), duo, style,
+      night: shows, atelier: atelier(c, at >= 7, help || cleared), duo, call: o && o.chem ? 'two tricks running' : '', style,
       trophies: [at > 4 && 'pass', at > 6 && 'hanger', cleared && 'title', name === 'all' && 'tower'].filter(Boolean).map(trophy),
       news: { title: 'STRANGERS SEEN HAVING FUN', sub: 'Lulu Minuit has it on tape. Monsieur Bof has seen the tape.' },
       champion: cleared
@@ -199,9 +212,32 @@
     };
   }
 
+  // What FS.Tally would say of a match both crews played as pairs, so that their duos
+  // open by the career's own rules. how: 'engines', 'magic' or 'force'.
+  const COUNTS = ['goals', 'assists', 'own', 'shots', 'saves', 'steals', 'blocks', 'fights', 'lost', 'skills', 'specials', 'specialGoals', 'green', 'greenGoals', 'chips', 'volleys', 'items', 'touches', 'yellow', 'red', 'hurt'];
+  function tale(p, score, how) {
+    const zero = () => COUNTS.reduce((a, k) => ((a[k] = 0), a), {});
+    const players = [];
+    const goals = [];
+    p.sides.forEach((s, team) => {
+      [s.gk, 'captain'].concat(s.out).forEach((key, place) => {
+        const q = Object.assign({ key, team, place, pos: key === 'captain' ? 'fwd' : star(key).pos, legend: key === 'captain' }, zero());
+        if (!place) q.saves = 3;
+        if (place === 2) q.steals = 3;
+        if (place === 1 || place === 3) Object.assign(q, how === 'magic' ? { skills: 3 } : how === 'force' ? { fights: 1 } : {});
+        players.push(q);
+      });
+      for (let i = 0; i < score[team]; i++) {
+        const two = i % 2 ? ['captain', s.out[1]] : [s.out[1], 'captain'];
+        goals.push({ team, key: two[0], assist: how === 'engines' ? two[1] : null, own: false, clock: 20 + i, special: false, green: false, chip: false, volley: false, score: [1, 0] });
+      }
+    });
+    return { v: 1, score, pens: null, won: score[0] > score[1], team: [zero(), zero()], players, goals, fights: [], cards: [], trailed: 0, led: 1, comeback: false, late: false, clean: false, potm: { team: 0, key: 'captain' } };
+  }
+
   // What the watcher says after a match. o: anything to change.
   const facts = (o) => Object.assign({ v: 1, attempt: 'p1', score: [2, 1], pens: null, winner: 0, conceded: 1, trailed: 0, goals: [], style: [40, 0], rank: 1, ovations: 0, wants: 0, moves: [{ id: 'green', n: 2, pts: 9 }], dodges: 0, mobbed: 0, pecked: 0, duos: 0 }, o);
   const goal = (o) => Object.assign({ team: 0, own: false, by: 'captain', assist: '', clock: 40, special: false, strike: '', chip: false, green: false, trick: false, chain: false, lit: false, ovation: false, chicken: false, mark: 3 }, o);
 
-  return { HOMES, E, LEGS, STARS, SHOWS, LOOKS, ctx, plan, vm, outcome, facts, goal, face, lface, foe, night, pow };
+  return { HOMES, E, LEGS, STARS, SHOWS, LOOKS, chem, ctx, plan, vm, outcome, tale, facts, goal, face, lface, foe, night, pow };
 });

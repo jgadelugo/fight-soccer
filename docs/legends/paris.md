@@ -82,14 +82,14 @@ It never drops below the rank you have reached, so a beginner never loses ground
 | `volley` / `bicycle` | `boot` | 10 / 16 | a strike out of the air |
 | `special` | `boot` | 12 | a special move used |
 | `combo` | `heart` | 9 | three passes in a row that arrive, with at least two different receivers |
-| `duo` | `heart` | 10 | a chemistry duo fires (only with chemistry in the game) |
+| `duo` | `heart` | 10 | a signature duo of yours fires. The rival's counts for them only when you have one too |
 | `goal` | | 15 | any goal of yours that is not their own goal. Never stale |
 | `goal:assist` | `heart` | +10 | a crewmate made it |
 | `goal:trick` | `feet` | +15 | within 6 seconds of the scorer's or the maker's OLÉ |
 | `goal:chip` / `goal:volley` / `goal:bicycle` / `goal:special` | `boot` | +10 / +15 / +25 / +10 | |
 
 - **Freshness.** A move is worth `stale[n]` of its points, `n` being how often it is among your last five moves. `[1, 0.5, 0.25, 0]` as a rule. The base 15 of a goal is always whole and is not remembered.
-- **The crowd wants…** One wish at a time on the screen ("THE CROWD WANTS: A CHIP"), 25 seconds, then another after 5. Granted, that move counts double and always fresh: MERCI! Never the same wish twice running. `wants: 1` asks only for `skill` (any `feet` move), `combo` and `green`; 2 adds `chip`, `special`; 3 adds `volley`, `assist`.
+- **The crowd wants…** One wish at a time on the screen ("THE CROWD WANTS: A CHIP"), 25 seconds, then another after 5. Granted, that move counts double and always fresh: MERCI! Never the same wish twice running. `wants: 1` asks only for `skill` (any `feet` move), `combo` and `green`; 2 adds `chip`, `special`; 3 adds `volley`, `assist`. From 2 on a crew with TWIN ENGINES or THE MAGICIANS may be asked for `onetwo` or `tricks`, only while that duo could go off.
 - **Your look** (below) makes one family worth 1.5.
 - **A mark** from 1 to 10 for each goal of yours: `clamp(round(3 + 7 × (its goal points with extras, freshness applied, before look and gain, − 15) / 35), 1, 10)`. A tap-in is a 3.
 - Small print, so that nothing can be farmed: `boot` moves count from the attacking half only, one trick is one move, and the backflip counts only over a slide or a punch.
@@ -141,7 +141,7 @@ It never drops below the rank you have reached, so a beginner never loses ground
 - **`critic`** After each goal of yours Monsieur Bof holds up the mark, large. 8 or more: he faints, and is dizzy for 3 seconds from the next kickoff.
 - **`rush: { every: 20, warn: 2, secs: 4.5 }`** The 6:42 runs under the pitch. The ground shakes and the doors beep for `warn` seconds, then every courier has TURBO for `secs`. *Counterplay:* a skill move that beats one of them during the rush makes that courier miss the stop: down for a moment, rush over for them.
 - **`spot: { r: 125 }`** One spotlight wanders slowly over a dark pitch. In it, flair counts double and, for whoever has the ball, the star meter fills. In the second half Jo turns the rest of the lamps down. Always dark enough for the mood, never so dark that a player, the ball or a goal is hard to see.
-- **`duo`** Three passes that arrive and the third receiver is IN TUNE: TURBO for 3 seconds and a little star meter. Both crews. `combo` and `goal:assist` count double.
+- **`duo`** Three passes that arrive and the third receiver is IN TUNE: TURBO for 3 seconds and a little star meter. Both crews. `combo` and `goal:assist` count double. With [chemistry](#chemistry-in-paris), a one-two of your TWIN ENGINES or two tricks running of THE MAGICIANS does the same as three passes.
 - **`butter`** Somebody buttered the pitch. Turns are slow, stops are long, for everybody.
 - **`wall: { every: 14, warn: 1.2, secs: 6 }`** Mime Boum builds an invisible wall in front of his own goal, a few metres wide. He says so, loudly. Low balls and players bounce off it. *Counterplay:* chip it, go round it, or wait. It is drawn faintly, with gloves, so that nobody is cheated.
 - **`strict`** Madame Ourlet's dress code: `stale: [1, 0]`. Nothing twice.
@@ -197,8 +197,27 @@ Lady Pigeon's wings and BREADCRUMBS stay the ladder's. Ordinary match XP is the 
 - **The guest list.** Whoever won your last rival match arrives to applause: 25 flair to start with. The talk uses the record, scores, penalties, signings.
 - **The front row.** In the finale each `par:friend` you have made in Paris starts you with 5 flair. At most 30.
 - **Buenos Aires.** `ctx.claimed` tells whether you won the dented cup or have Nina as a friend. It is spoken about, and missing it changes nothing.
-- **Your pair.** Dédé talks about the two of yours who really make goals for each other: a chemistry duo, or else from the match reports. That pair's `combo`, `duo` and `goal:assist` are worth 1.25.
+- **Your pair.** Dédé talks about the two of yours who belong together, and moves they make together are worth 1.25: [chemistry in Paris](#chemistry-in-paris).
 - **How you play.** The state adds up your style. Lulu's intro in the finale uses it.
+
+## Chemistry in Paris
+
+[Chemistry](chemistry.md) is a second way to things here, never the only one. No event, star or reward needs a bond, a duo or anybody in particular.
+
+**Who your pair is**, the first of these that there is: a duo that plays now (two outfield players before BRICK WALL), whoever made the most goals for each other in Paris (`pairs`, out of the match reports), the two of the four with the strongest bond from CAGE MATES up, nobody. Dédé has a line for each, "nobody yet" included.
+
+| Where | With a duo | Without |
+| --- | --- | --- |
+| Any match | its `duo` move, 10 points; moves of that pair are worth 1.25 | the same 1.25 for the pair of the reports or the strongest bond |
+| The crowd, from event 3 | may ask for A ONE-TWO or TWO TRICKS RUNNING when that duo is ready | never asks for it |
+| `duo`, IN TUNE | TWIN ENGINES and THE MAGICIANS do it their own way too | three passes |
+| `duo`, third star | "…three passes in a row, or a one-two" | "…three passes in a row" |
+| `guests` | the rival says what they and their mate are called, first of all the one you passed up; the poster says how to stop it; your crew answers | what they said before |
+| `guests`, their style | their duo earns them flair when you have a duo too | it does not, even when they have one |
+| Full time, `duo` and `guests` | a duo that went off is talked about, theirs when it beat you | the usual words |
+| The ending | YOUR PAIR has the duo's name | the bond's, or only theirs |
+
+The rival's own duo is the career's to give, by the rules of chemistry, so they may have one before you do. Lady Pigeon and the locals have none. Dédé has none on purpose: he is half of one.
 
 ## Characters
 
@@ -255,7 +274,7 @@ Plan = career-interface.md's Plan, with v: 2, venue: 'par', chapter: 'par', n: 1
   fixture: 'train' .. 'night-chef' .. 'pigeon', kind: 'local' | 'rival' | 'cup' | 'boss',
   e, leg: '' | 'chef' | 'mime' | 'ourlet', foe: id | 'rival',
   rules: {
-    flair: { gain: 1, start: [0, 0], both: false, look: '', wants: 1..3, stale: [1, .5, .25, 0], pair: null | [idA, idB] },   // always there
+    flair: { gain: 1, start: [0, 0], both: false, look: '', wants: 1..3, stale: [1, .5, .25, 0], pairs: [[idA, idB]] },   // always there. pairs: two at most, [] for none
     coach, critic, rush: {..}, spot: {..}, duo, butter, wall: {..}, strict, boss: {..} }          // only those that apply
   // wants: 1 for the first two events and whenever Lulu helps, 2 up to event 5, then 3
   // strict only says it out loud: `stale` is what counts
@@ -293,7 +312,9 @@ VM = as in buenos-aires.md with id 'par', stage 'match' | 'cleared', without `cu
   night: Night,
   atelier: { open: bool, thread: Pow, cloths: [{ id, from, pow: Pow, cuts: [Pow x3] }], sewn: null | Pow, cloth: '' | id, wear: bool, lines },
                                                                // a cut and sewn also: drop, how many rating points your captain gives up while wearing it
-  duo: null | { a: Face, b: Face, name, n },                   // your pair
+  duo: null | { a: Face, b: Face, name, bond, n },             // your pair. name of the duo, bond of the tier: '' without
+  call: '' | 'a one-two' | 'two tricks running',               // what your duo does instead of three passes
+  rival: also duo: null | { a: name, b: name | '' for their captain, name, counter, star },   // star: the one you passed up is in it
   style: { total, best, ovations }
   champion: also style, duo
 Night = { leg: '' | 'chef' | 'mime' | 'ourlet',   // the one to play next; '' when all three are played
@@ -314,7 +335,7 @@ PEOPLE, legend(id), squad(id, { you, rival }), THREAD, BELL
 scene(e, when, info)   // when: 'before' | 'after' | 'look' | 'atelier' | 'sewn' | 'champion'. e for the night: 'chef' | 'mime' | 'ourlet'
 news(e, info), blurb(e, info)
 Info = Buenos Aires' Info without home and target, and
-  home: '' , cold, friends: n, look, duo: null | { a: name, b: name, n }, dented: bool, nina: bool,   // from ctx.claimed
+  home: '' , cold, friends: n, look, duo: null | { a: name, b: name, name, bond, n }, theirs: null | VM.rival.duo (guests only), fired, foeFired: null | { name, n }, dented: bool, nina: bool,   // from ctx.claimed
   wins: shows won so far, rank, marks: [3] | null, best, power: '' | name of the sewn one, wear, style: total
   lost, help: about Lady Pigeon
 ```
@@ -322,10 +343,16 @@ Info = Buenos Aires' Info without home and target, and
 ### FS.ParisChem
 
 ```js
-ParisChem.best(ctx, pairs)     // null | { a, b, n, name, from: 'chem' | 'report' }: your pair. ids. name: '' without chemistry
+ParisChem.best(ctx, pairs)     // null | { a, b, n, name, bond, from: 'chem' | 'report' | 'bond' }: your pair. ids. n: goals made here
+ParisChem.pairs(ctx, pairs)    // [[a, b]]: whose moves together are worth more. Two at most
+ParisChem.duos(ctx)            // [{ id, a, b, tier, name, counter }] of yours that play
+ParisChem.theirs(ctx, four)    // the rival's, among the four they line up with
+ParisChem.call(ctx)            // 'a one-two' | 'two tricks running' | ''
 ParisChem.fold(pairs, report)  // a new `pairs` with this match's assists. report: Result.report, may be null
-ParisChem.last(m)              // [id, id]: the two who fired last, or []
-ParisChem.fired(m)             // how often duos of yours have fired in this match. 0 without chemistry
+ParisChem.fired(m)             // how often duos of yours have fired in this match
+ParisChem.news(m, seen)        // [{ team, id, pair }] that fired since it was last asked. seen: {} of the caller's
+ParisChem.yours(m), ready(m, id), shown(m)   // one of yours is on; that one could fire now; there are badges to make room for
+ParisChem.told(result)         // { you, them }: null | { name, n }, out of Result.chem
 ```
 
 ### FS.ParisFlair
@@ -387,6 +414,7 @@ It is the real game with a career that has Rio and Buenos Aires behind it. It is
 | `at=0` .. `at=8` | so many events done. 7 is the finale, 8 is all of it |
 | `home=turin`, `home=mine` | any of the fourteen homes, or one of your own |
 | `custom` | a captain of your own |
+| `duos`, `duos=magic`, `duos=force` | both crews have made signature duos on the way: TWIN ENGINES, or that one |
 | `lost=2`, `losing` | lost to Lady Pigeon so often; lost so far |
 | `look=feet`, `sewn` | look chosen, power sewn |
 | `auto`, `fast=8` | the CPU plays your side; faster |
@@ -403,7 +431,7 @@ In a match: `]` wins it now, `[` loses it, `=` gives 30 flair.
 | `node tools/paris-matchcheck.js` | flair, each rule, the boss, the time there is to walk out of a shadow |
 | `node tools/paris-viewcheck.js` | every screen, button, key and tap; no text cut off or too small |
 | `node tools/paris-castcheck.js` | everybody's lines fit and are clean; every crew is legal |
-| `node tools/paris-chemcheck.js` | with chemistry, without it, and with a broken one |
+| `node tools/paris-chemcheck.js` | with chemistry, without it, and with a broken one: the lines, stars and wishes, real duos under every rule, careers that made theirs |
 | `node tools/paris-balance.js [n] [event]` | the table below |
 
 ## How hard it is
@@ -425,16 +453,19 @@ In a match: `]` wins it now, `[` loses it, `=` gives 30 flair.
 
 Stars are for the normal player, in one match. A beginner who loses to Lady Pigeon wins about half the time after two losses and 85% after four. Buenos Aires for comparison: its easy events 74% and 45%, its normal ones 47% and 16%.
 
+With duos, 200 matches a line, a normal player and then a beginner. One standard error is about 3.5 points, so the wins say only that nobody is worse off without one. What a duo adds is style and the third star.
+
+| | Wins | Star 2 | Star 3 |
+| --- | --- | --- | --- |
+| `duo`, no duo | 74%, 44% | 42%, 17% | 19%, 9% |
+| `duo`, TWIN ENGINES and BRICK WALL | 78%, 44% | 43%, 20% | 33%, 19% |
+| `guests`, no duos | 46%, 10% | 62%, 36% | 70%, 51% |
+| `guests`, only theirs | 50%, 16% | 62%, 42% | 63%, 48% |
+| `guests`, both crews | 51%, 20% | 68%, 54% | 88%, 74% |
+
 ## Still to come together
 
-**Career 2.1** is in: this branch has `main` at `8c466b2` merged into it.
-
-**Chemistry 2.2** was tried on top of Paris (`codex/legend-22` at `793fe60`, before 2.1 was in either) and all nineteen checks of the two passed. What to know when it lands:
-
-- One line clashes, in `ctxFor` of `js/career.js`. Keep both: `claimed: s.claimed.slice(),` and `chem: chem.facts(s), saved, random,`.
-- 2.1 and 2.2 clash with each other in `index.html`, `js/career.js`, `js/road.js`, `js/roadchapter.js` and `tools/careershape.js`. That is not about Paris. In `js/roadchapter.js` keep `screen(k)`, `ch.ACTS` and `q.to`.
-- Nothing in Paris has to be switched on. `ctx.chem.you.duos` gives Dédé your real duo, `m.chem.log` pays the `duo` move, and when `m.chem.duos` has any the flair panels move down to make room for the badges. All of it is in `js/chapters/paris-chem.js`.
-- If the shape of `ctx.chem` or `m.chem` changes, change that file and `tools/paris-chemcheck.js`, nothing else. Should it stop fitting, Paris goes by the match reports and nothing breaks.
+**Career 2.1, chemistry 2.2 and the Passport 2.3** are in: this branch has `main` merged into it. If the shape of `ctx.chem`, `m.chem` or `Result.chem` changes, change `js/chapters/paris-chem.js` and `tools/paris-chemcheck.js`, nothing else. Should it stop fitting, Paris goes by the match reports and nothing breaks.
 
 **The Passport 2.3** can read a chapter's `summary(state)`, `stars`, and the trophies `par-pass`, `par-hanger`, `par-title`, `par-tower`. The state also keeps `style` (total, best match, ovations) for it.
 

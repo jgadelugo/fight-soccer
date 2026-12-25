@@ -140,7 +140,7 @@ section('every event lines up and starts, from all fourteen homes and your own')
 {
   const c = career('madrid');
   c.ctx.meetings = [];
-  same(C.plan(c.s, c.ctx, 'a').rules.flair, { gain: 1, start: [0, 0], both: false, look: '', wants: 1, stale: [1, 0.5, 0.25, 0], pair: null }, 'the first flair rule');
+  same(C.plan(c.s, c.ctx, 'a').rules.flair, { gain: 1, start: [0, 0], both: false, look: '', wants: 1, stale: [1, 0.5, 0.25, 0], pairs: [] }, 'the first flair rule');
   c.to(4);
   same(C.plan(c.s, c.ctx, 'a').rules.flair.start, [0, 0], 'no rival match, no applause');
   c.ctx.meetings = [{ chapter: 'bue', n: 7, won: false, score: [0, 1], pens: null }, { chapter: 'par', n: 5, won: true, score: [9, 0], pens: null }];
@@ -155,7 +155,7 @@ section('every event lines up and starts, from all fourteen homes and your own')
   const p = career('madrid');
   const goals = [{ team: 0, key: 'chipi', assist: 'captain', own: false }, { team: 1, key: 'oscar', assist: 'bala', own: false }];
   p.match(true, {}, undefined, { report: { goals } });
-  same([p.s.pairs, C.plan(p.s, p.ctx, 'a').rules.flair.pair], [{ 'captain|chipi': 1 }, ['captain', 'chipi']], 'who made goals for whom');
+  same([p.s.pairs, C.plan(p.s, p.ctx, 'a').rules.flair.pairs], [{ 'captain|chipi': 1 }, [['captain', 'chipi']]], 'who made goals for whom');
   const d = C.view(p.s, p.ctx).duo;
   same([d.a.id, d.b.id, d.n, d.name], ['captain', 'chipi', 1, ''], 'the duo card');
   p.match(true, {}, undefined, { report: undefined });

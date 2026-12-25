@@ -63,7 +63,8 @@ for (const rivalCaptain of captains.concat('Somebody New')) {
     for (const record of [{ w: 0, l: 0 }, { w: 3, l: 0 }, { w: 0, l: 3 }, { w: 2, l: 2 }]) {
       for (const k of [0, 1, 2, 3]) {
         const some = { rivalCaptain, last, record, count: record.w + record.l, captain: long, you: long, rival: 'MMMMMMMMMMMM', signedRival: k & 1 ? 'Juan Chote' : '', signedYou: k & 2 ? 'Caroloca' : '', cold: k === 3,
-          duo: k ? { a: long, b: 'MMMMMMMMMMMM', n: 3 } : null, friends: k * 2, look: ['', 'feet', 'boot', 'heart'][k], dented: !!(k & 1), nina: !!(k & 2), power: k ? 'WWWWWWWWWWWWWWWWWW' : '', wear: k > 1, style: k * 400, stars: k * 8, wins: k, lost: k, help: k >= 2, best: k * 3 };
+          duo: k ? { a: long, b: 'MMMMMMMMMMMM', name: k > 1 ? 'THE MAGICIANS' : '', bond: k === 3 ? 'RIDE OR DIE' : 'CAGE MATES', n: record.w } : null,
+          theirs: k > 1 ? { a: long, b: k === 2 ? 'MMMMMMMMMMMM' : '', name: 'THE ENFORCERS', counter: '', star: !!record.l } : null, fired: k ? { name: 'THE MAGICIANS', n: k === 1 ? 1 : 99 } : null, foeFired: k > 1 ? { name: 'THE ENFORCERS', n: 2 } : null, friends: k * 2, look: ['', 'feet', 'boot', 'heart'][k], dented: !!(k & 1), nina: !!(k & 2), power: k ? 'WWWWWWWWWWWWWWWWWW' : '', wear: k > 1, style: k * 400, stars: k * 8, wins: k, lost: k, help: k >= 2, best: k * 3 };
         for (const e of EVENTS) {
           const about = Object.assign({}, some, { won: !!(k & 1), score: k & 1 ? [k + 1, 0] : [0, k + 1], pens: k === 2 ? [2, 3] : null });
           hear(Cast.scene(e, 'before', some), rivalCaptain + ' ' + e + ' before');

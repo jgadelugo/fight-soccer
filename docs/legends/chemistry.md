@@ -253,4 +253,4 @@ Each has a wait after it fires. A higher tier makes it a little stronger, the to
 
 **A check that walks through a career** has to press `next` on `career/chemnews`, as on `career/news`. It comes after the match report and the training, up to three in a row after one match.
 
-**Paris** (`codex/legend-paris` at `da55935`) was tried on top of this branch with 2.1 in both. One line clashes, in `ctxFor` of `js/career.js`: keep `claimed: s.claimed.slice(),` and `chem: chem.facts(s), saved, random,`. In `tools/paris-check.js` the controller gets 8 presses to reach the look, which the celebrations use up: allow 24. With those two, all nineteen career, chemistry, 2.1 and Paris checks pass.
+**Paris** says and offers things of its own when a crew has a duo: [chemistry in Paris](paris.md#chemistry-in-paris), checked by `node tools/paris-chemcheck.js`.
