@@ -58,7 +58,7 @@
     if (q.star === 'captain') {
       const w = star.sig && star.sig.w;
       if (!w) return null;
-      Object.assign(sig, { color: w.color, shout: w.shout || w.name + '!' });
+      Object.assign(sig, { color: w.color, powerIcon: w.icon, shout: w.shout || w.name + '!' });
     }
     if (d.variant) Object.assign(sig, { evoOf: Object.assign({}, star.sig), evoOk: d.variant.slice() });
     return Object.assign({}, star, { sig });

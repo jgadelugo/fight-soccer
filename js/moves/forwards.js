@@ -59,7 +59,7 @@
         K.release(m, p, q);
         m.mvBall = { t: 0, T, sp, kick: m.ball.kickId, x0: plan.x0, y0: plan.y0, cx: plan.cx, cy: plan.cy, x1: plan.x1, y1: plan.y1 };
         // The price: the one it is meant for has to set himself and wait for it.
-        K.add(m, p, 'waiting', { dur: T + 0.3, to: plan.to, kick: m.ball.kickId, x: plan.x1, y: plan.y1 });
+        K.add(m, p, 'waiting', { dur: T + 0.3, to: plan.to, kick: m.ball.kickId, x: plan.x1, y: plan.y1, x0: plan.x0, y0: plan.y0, cx: plan.cx, cy: plan.cy });
       },
       // Worth it when the straight ball is shut and he is no worse placed.
       ai(m, p) {
