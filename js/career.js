@@ -10,6 +10,8 @@
   const G = FS.CareerGrowth;
   const Save = FS.CareerSave;
   const Ch = FS.CareerChapters;
+  const Col = FS.Collection;
+  const Sc = FS.CareerScout;
 
   C.KEY = Save.KEY;
 
@@ -25,13 +27,16 @@
   // Your starting captain and your rival's, by where you are from.
   C.PAIRS = { barcelona: ['mareo', 'chancla'], madrid: ['chancla', 'mareo'], brazil: ['iman', 'beto'], argentina: ['beto', 'iman'] };
   C.START = { you: { gk: 'loco', out: ['tarzan', 'becks'] }, them: { gk: 'dibu', out: ['bala', 'rainha'] } };
-  const PACK_NAMES = { scout: 'SCOUT PACK' };
+  const EXTRA_XP = 30; // instead of a pack with nobody in it, and what a training pack gives
+  const HEAD_START = 40;
+  const SCOUT_XP = 2; // scouting matches between two story matches that still teach something
 
   const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
   const obj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
   const copy = (o) => JSON.parse(JSON.stringify(o));
   const star = (id) => FS.STARS.find((s) => s.id === id) || null;
   const isKeeper = (id) => !!star(id) && star(id).pos === 'gk';
+  const packName = (kind) => (has(Sc.PACKS, kind) ? Sc.PACKS[kind].name : 'PACK');
   const originOf = (id) => {
     const o = C.ORIGINS[id];
     return { id: o.id, name: o.name, kind: o.kind, short: o.short, crew: o.crew, kit: Object.assign({}, o.kit) };
@@ -58,7 +63,14 @@
       level: at.level, xp: p.xp, from: at.from, next: at.next, pending: G.pending(p),
     };
   }
-  const starCard = (id, person) => card(star(id), person, id, id, false, '★');
+  const rated = (c) => Object.assign(c, { rarity: Col.rarity(c.id) });
+  const starCard = (id, person) => rated(card(star(id), person, id, id, false, '★'));
+  // For the album: as good as he ever got, with nothing left to choose.
+  C.albumCard = (id, level) => {
+    const p = freshPerson();
+    p.xp = G.XP[level - 1] || 0;
+    return Object.assign(starCard(id, p), { pending: 0 });
+  };
   const legendCard = (id, legend, person) => card(L.star(legend), person, 'captain', id, true, legend.power.icon);
   const readyCard = (id, ch, person) => legendCard(id, C.ready(id, ch), person);
 
@@ -101,10 +113,12 @@
       : starCard(key, s.people[key]);
   const training = (s) => members(s).filter((k) => G.pending(s.people[k]) > 0);
 
-  // Everybody outfield in neither crew, as far as a signing goes.
-  const freeOut = (s) => {
-    const used = s.team.out.concat(s.team.bench, s.rival.out, s.rival.bench);
-    return FS.STARS.filter((q) => q.pos !== 'gk' && !used.includes(q.id)).map((q) => q.id);
+  const squadOf = (s) => [s.team.gk].concat(s.team.out, s.team.bench);
+  const rivalsOf = (s) => [s.rival.gk].concat(s.rival.out, s.rival.bench);
+  // Everybody in neither crew.
+  const freeStars = (s) => {
+    const used = squadOf(s).concat(rivalsOf(s));
+    return FS.STARS.filter((q) => !used.includes(q.id)).map((q) => q.id);
   };
 
   // ---------------------------------------------------------------- the suggested four
@@ -186,7 +200,7 @@
     return last.won ? 'Enjoy it. I am already counting the days.' : theirs + '. I had it printed on a shirt.';
   }
   const record = (s) => ({ w: s.meetings.filter((m) => m.won).length, l: s.meetings.filter((m) => !m.won).length });
-  const passedOn = (s) => (s.signing && s.signing.rival && star(s.signing.rival) ? star(s.signing.rival).n : null);
+  const passedOn = (s) => (s.passed && star(s.passed) ? star(s.passed).n : null);
   function words(s, ch, fx) {
     const r = record(s);
     return { you: me(s).name, rival: them(s).name, signed: passedOn(s), won: r.w, lost: r.l, chapter: ch.id, tries: fx ? (fxOf(s, ch.id, fx.id) || {}).lost || 0 : 0 };
@@ -198,7 +212,7 @@
   function local(s, ch, fx) {
     const d = fx.opponent;
     const used = s.team.out.concat(s.team.bench, s.rival.out);
-    const out = d.out.filter((id) => !!star(id) && !used.includes(id));
+    const out = d.out.filter((id) => !!star(id) && !isKeeper(id) && !used.includes(id));
     const spare = FS.STARS.filter((q) => q.pos !== 'gk' && !used.includes(q.id)).map((q) => q.id);
     for (const id of spare.concat(s.rival.out)) if (!out.includes(id)) out.push(id);
     const ours = members(s);
@@ -233,57 +247,98 @@
   // ---------------------------------------------------------------- rewards
   function rewardText(list) {
     return (list || [])
-      .map((r) => (r.k === 'xp' ? '+' + r.n + ' XP' : r.k === 'badge' ? r.name : r.k === 'captain' ? 'Your own captain' : r.k === 'star' ? (star(r.id) || {}).n : PACK_NAMES[r.pack] || ''))
+      .map((r) => (r.k === 'xp' ? '+' + r.n + ' XP' : r.k === 'badge' ? r.name : r.k === 'captain' ? 'Your own captain' : r.k === 'star' ? (star(r.id) || {}).n : packName(r.pack)))
       .filter(Boolean)
       .join(', ');
-  }
-  // A star who has joined somebody is no longer on offer to you.
-  function offTheTable(s, id) {
-    for (const p of s.packs) p.offer = p.offer.filter((k) => k !== id);
-    s.packs = s.packs.filter((p) => p.offer.length);
-  }
-  // Signs a star: onto the bench, with a Person he keeps for good.
-  function recruit(s, id, how) {
-    s.team.bench.push(id);
-    s.people[id] = (has(s.people, id) && G.read(s.people[id])) || G.fresh(how);
-    offTheTable(s, id);
   }
   const addXp = (s, keys, n) => {
     for (const k of keys) s.people[k].xp += n;
   };
+  // XP for the whole crew, where a pack would have had nobody in it.
+  function comfort(s) {
+    addXp(s, members(s), EXTRA_XP);
+    return { icon: '⭐', name: '+' + EXTRA_XP + ' XP', text: 'Nobody left to offer: XP for the crew' };
+  }
+  // He is spoken for: out of your packs. A pack left with nobody pays in XP.
+  function offTheTable(s, id, training) {
+    s.packs = s.packs.filter((p) => {
+      if (!p.offer || (p.kind === 'training') !== !!training || !p.offer.includes(id)) return true;
+      p.offer = p.offer.filter((k) => k !== id);
+      if (!p.offer.length) comfort(s);
+      return p.offer.length > 0;
+    });
+  }
+  // Signs a star: onto the bench, with the Person he keeps for good.
+  function recruit(s, id, how) {
+    s.team.bench.push(id);
+    s.people[id] = (has(s.people, id) && G.read(s.people[id]) && s.people[id]) || G.fresh(how);
+    offTheTable(s, id);
+    if (s.target === id) s.target = null;
+  }
+  function letGo(s, id) {
+    s.team.bench = s.team.bench.filter((k) => k !== id);
+    offTheTable(s, id, true);
+    if (s.signing && s.signing.you === id) s.signing = null;
+  }
+  const newPack = (s, kind, o) => ({ id: 'k' + ++s.packN, kind, must: o.must === true, ch: o.ch || null, fx: o.fx || null, themes: null, theme: null, offer: null });
+  // A star who is coming to you one way or another. With the bench full he waits as a
+  // pack of one, so nothing is lost. true when he is on the bench already.
+  function join(s, id, how) {
+    if (s.team.bench.length < Save.BENCH) {
+      recruit(s, id, how);
+      return true;
+    }
+    offTheTable(s, id);
+    if (s.target === id) s.target = null;
+    s.packs.push(Object.assign(newPack(s, 'scout', how), { offer: [id], how }));
+    return false;
+  }
   function addBadge(s, b) {
     if (!s.badges.some((q) => q.id === b.id)) s.badges.push({ id: b.id, name: b.name, icon: b.icon });
   }
-  // Up to three of the free stars, each as likely as the others.
-  function draw(s, from, random) {
-    const offered = s.packs.reduce((a, p) => a.concat(p.offer), []);
-    const pool = freeOut(s).filter((id) => !offered.includes(id) && (!from || from.includes(id)));
-    const picks = [];
-    while (picks.length < 3 && pool.length) picks.push(pool.splice(Math.min(pool.length - 1, Math.floor(random() * pool.length)), 1)[0]);
-    return picks;
+
+  // ---------------------------------------------------------------- packs
+  const packCtx = (s, free, o) => ({
+    free, crew: squadOf(s), beaten: o.beaten || [], theme: o.theme || null, from: o.from || null, target: s.target,
+  });
+  // Three at the most, none twice, and only somebody who may be there.
+  function offerFor(kind, ctx, random) {
+    const may = kind === 'training' ? ctx.crew : ctx.free;
+    if (!may.length) return [];
+    return Sc.offer(kind, ctx, random).filter((id, i, a) => may.includes(id) && a.indexOf(id) === i).slice(0, 3);
   }
-  // One reward of a told chapter. Returns what to show for it, or null for one that
-  // cannot be given yet: its key is left out, so it can be made good later.
-  function give(s, r, at, random) {
-    if (r.k === 'pack') {
-      if (r.pack !== 'scout') return null; // the other packs come with a later update
-      const offer = draw(s, r.from, random);
-      if (!offer.length) return null;
-      s.packs.push({ id: 'p' + s.seq + '-' + (s.packs.length + 1), kind: r.pack, offer, must: r.must === true, ch: at.ch, fx: at.fx });
-      return { icon: '🎴', name: PACK_NAMES[r.pack], text: 'Waiting for you' };
+  // Puts a pack in the hub, drawn and ready. A scout pack is drawn in two steps: its
+  // three themes now, its cards when one is picked. Returns what to show for it.
+  function givePack(s, kind, o, random) {
+    if (!has(Sc.PACKS, kind)) return null;
+    const p = newPack(s, kind, o);
+    const free = freeStars(s);
+    const ctx = packCtx(s, free, o);
+    if (kind === 'scout' && free.length) p.themes = Sc.themes(ctx, random).slice(0, 3);
+    else {
+      p.offer = offerFor(kind, ctx, random);
+      if (!p.offer.length) return comfort(s);
     }
+    s.packs.push(p);
+    return { icon: Sc.PACKS[kind].icon, name: Sc.PACKS[kind].name, text: 'Waiting for you' };
+  }
+
+  // One reward of a told chapter. Returns what to show for it, or null when this
+  // copy does not know it: its key is left out, so it can be made good later.
+  function give(s, r, at, random) {
+    if (r.k === 'pack') return givePack(s, r.pack, { ch: at.ch, fx: at.fx, must: r.must, from: r.from, beaten: at.beaten }, random);
     if (r.k === 'xp') {
       addXp(s, at.keys, r.n);
       return { icon: '⭐', name: '+' + r.n + ' XP', text: 'For everyone who played' };
     }
     if (r.k === 'star') {
       const q = star(r.id);
-      if (s.team.bench.concat(s.team.out, s.team.gk, s.rival.out, s.rival.bench, s.rival.gk).includes(r.id)) {
-        addXp(s, at.keys, 30);
-        return { icon: '⭐', name: '+30 XP', text: 'For everyone who played' };
+      if (squadOf(s).concat(rivalsOf(s)).includes(r.id)) {
+        addXp(s, at.keys, EXTRA_XP);
+        return { icon: '⭐', name: '+' + EXTRA_XP + ' XP', text: 'For everyone who played' };
       }
-      recruit(s, r.id, { k: 'mission', ch: at.ch, fx: at.fx });
-      return { icon: '🤝', name: q.n, text: 'Joined your crew' };
+      const now = join(s, r.id, { k: 'mission', ch: at.ch, fx: at.fx });
+      return { icon: '🤝', name: q.n, text: now ? 'Joined your crew' : 'Waiting for a place' };
     }
     if (r.k === 'badge') {
       addBadge(s, r);
@@ -301,6 +356,70 @@
       s.claimed.push(key);
       out.push(shown);
     });
+  }
+  // Winning a chapter, any chapter, is worth a champion's pack.
+  function champion(s, ch, random, out) {
+    const key = Save.rewardKey(ch, 'chapter', 'champion', 0);
+    if (s.claimed.includes(key)) return;
+    s.claimed.push(key);
+    out.push(givePack(s, 'champion', { ch }, random));
+  }
+  // Packs the story has earned already, in a career saved before they were given.
+  function catchUp(s, random) {
+    const owed = (list, when, at) => {
+      (list || []).forEach((r, i) => {
+        const key = Save.rewardKey(at.ch, at.fx || 'chapter', when, i);
+        if (r.k !== 'pack' || s.claimed.includes(key)) return;
+        if (give(s, Object.assign({}, r, { must: false }), at, random)) s.claimed.push(key);
+      });
+    };
+    for (const ch of chapters()) {
+      if (!Ch.runsItself(ch)) {
+        for (const fx of ch.fixtures) {
+          const r = fxOf(s, ch.id, fx.id);
+          if (!played(r)) continue;
+          const beaten = fx.opponent === 'rival' ? s.rival.out : local(s, ch, fx).out;
+          const at = { ch: ch.id, fx: fx.id, keys: playing(s), beaten };
+          owed((fx.rewards || {}).done, 'done', at);
+          if (r.won) owed((fx.rewards || {}).win, 'win', at);
+        }
+      }
+      const won = Ch.runsItself(ch) ? progress(s, ch.id).cleared : !nextFixture(s, ch);
+      if (!won) continue;
+      owed(ch.rewards, 'cleared', { ch: ch.id, fx: null, keys: playing(s) });
+      champion(s, ch.id, random, []);
+    }
+  }
+  // The same numbers for the same career every time.
+  function seeded(text) {
+    let a = 0;
+    for (let i = 0; i < text.length; i++) a = (Math.imul(a, 31) + text.charCodeAt(i)) | 0;
+    return () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  // A career as it was read, with anything it is still owed. Nothing is written for
+  // this: it is drawn from the career itself, so it comes out the same until the
+  // next choice saves it, and a reload cannot reroll it.
+  function upToDate(read) {
+    if (!read) return read;
+    const n = copy(read);
+    catchUp(n, seeded(n.id + ':' + n.packN));
+    return n;
+  }
+
+  // ---------------------------------------------------------------- scouting
+  // Won already, and waiting for a place on the bench.
+  const wonAlready = (s, id) => s.packs.some((p) => !!p.how && !!p.offer && p.offer.includes(id));
+  function mission(s, id) {
+    const m = Sc.mission(id);
+    const tries = s.tries[id] || 0;
+    const mineNow = squadOf(s).includes(id);
+    const state = mineNow ? 'mine' : rivalsOf(s).includes(id) ? 'rival' : wonAlready(s, id) ? 'done' : s.target === id ? 'on' : 'open';
+    return { star: starCard(id, s.people[id]), title: m.title, text: m.text, tries, easy: tries >= Sc.EASY, state };
   }
 
   // ---------------------------------------------------------------- where you are
@@ -359,7 +478,17 @@
     };
   }
 
-  function view(s) {
+  function packView(s, p) {
+    const theme = p.theme && has(Sc.THEMES, p.theme) ? Sc.THEMES[p.theme] : null;
+    return {
+      id: p.id, kind: p.kind, name: packName(p.kind), must: p.must,
+      text: theme ? theme.name : p.how ? 'Waiting for a place' : has(Sc.PACKS, p.kind) ? Sc.PACKS[p.kind].text : '',
+      themes: p.offer ? null : p.themes.map((id) => Object.assign({}, has(Sc.THEMES, id) ? Sc.THEMES[id] : { id, name: id, icon: '❓', text: id })),
+      offer: p.offer ? p.offer.map((id) => starCard(id, s.people[id])) : null,
+    };
+  }
+
+  function view(s, album, looked) {
     const stage = stageOf(s);
     const ch = current(s);
     const info = Ch.info(ch);
@@ -377,7 +506,7 @@
     const last = s.meetings[s.meetings.length - 1];
     const rival = {
       origin: them(s), captain: theirs[1], line, record: record(s),
-      last: last ? result(last) : null, team: theirs, signed: passed ? starCard(g.rival) : null,
+      last: last ? result(last) : null, team: theirs, signed: passed ? starCard(s.passed) : null,
     };
 
     const fixtures = own
@@ -410,7 +539,8 @@
       };
     }
 
-    const p = waiting(s);
+    // A pack that has to be opened comes first, then the one being looked at.
+    const p = s.packs.find((q) => q.must) || s.packs.find((q) => q.id === looked) || waiting(s);
     return {
       origin: me(s), stage,
       chapter: {
@@ -420,9 +550,11 @@
       chapters: chapterList(s),
       rival, fixtures,
       fixture: fixtureView(s, ch, stage, rival),
-      team: { captain: cap, gk, out, bench, suggested: suggest(s) },
-      pack: p ? { id: p.id, kind: p.kind, name: PACK_NAMES[p.kind] || 'PACK', must: p.must, offer: p.offer.map((id) => starCard(id)) } : null,
+      team: { captain: cap, gk, out, bench, suggested: suggest(s), full: bench.length >= Save.BENCH },
+      pack: p ? packView(s, p) : null,
       packs: s.packs.length,
+      packList: s.packs.map((q) => ({ id: q.id, kind: q.kind, name: packName(q.kind), icon: has(Sc.PACKS, q.kind) ? Sc.PACKS[q.kind].icon : '🎁' })),
+      album, scouting: s.target ? mission(s, s.target) : null,
       signing: g ? { you: card(g.you), rival: g.rival ? starCard(g.rival) : null, replaced: g.replaced ? starCard(g.replaced) : null } : null,
       captain: {
         unlocked: s.captainOpen, custom: s.captain.kind === 'custom',
@@ -455,7 +587,7 @@
       if (picks.length) up[k] = picks;
     }
     return {
-      v: 2, attempt, chapter: ch.id, fixture: fx.id, n: ch.fixtures.indexOf(fx) + 1, kind: fx.kind, title: fx.title, replay,
+      v: 2, attempt, chapter: ch.id, fixture: fx.id, n: Math.max(1, (ch.fixtures || []).indexOf(fx) + 1), kind: fx.kind, title: fx.title, replay,
       venue: r.venue || ch.venue, difficulty: r.difficulty || 'easy', duration: r.duration || 90, items: r.items ? r.items.slice() : null,
       ending: r.ending || 'pens', fight: r.fight || null, start: fx.start ? copy(fx.start) : null,
       sides: [mySide, { name: o.name, short: o.short, full: o.full, kit: Object.assign({}, o.kit), captain: legend, gk: o.gk, out: o.out.slice(), up }],
@@ -509,6 +641,46 @@
     return n ? { name: n, you: p.team === 0 } : null;
   }
 
+  // Every third win that moves the story or the scouting on.
+  function victory(s, random, out) {
+    if (++s.wins % 3 === 0) out.push(givePack(s, 'victory', {}, random));
+  }
+
+  // A scouting match, put onto s: win it and do what they asked, and they sign.
+  function settleScout(s, open, r, random) {
+    const ch = current(s);
+    const id = open.scout;
+    const fx = open.fixture;
+    const won = r.winner === 0;
+    const pens = r.pens === undefined ? null : r.pens;
+    const tries = s.tries[id] || 0;
+    const legend = C.ready(open.captain, ch);
+    const speaker = readyCard(open.captain, ch);
+    const names = [{}, { captain: speaker.n }];
+    for (const k of open.keys) names[0][k] = mine(s, k).n;
+    for (const k of open.them) if (star(k)) names[1][k] = star(k).n;
+
+    const teaches = s.scouted < SCOUT_XP;
+    s.scouted++;
+    const got = earn(s, open.keys, r, { replay: false, chapter: ch.id, fixture: fx.id, title: fx.title, xp: teaches });
+    const met = won && (r.report ? !!Sc.met(id, r.report, tries) : tries >= Sc.EASY);
+    s.tries[id] = tries + 1;
+    const signed = met && join(s, id, { k: 'mission', ch: ch.id, fx: fx.id });
+    const rewards = [];
+    if (won) victory(s, random, rewards);
+    const n = star(id).n;
+    const t = fx.talk || {};
+    const text = signed ? n + ' joins your crew.' : met ? n + ' is in, as soon as you make room.' : won ? 'A win, but ' + n + ' wanted more.' : n + ' wants to see a win.';
+    return {
+      attempt: open.id, chapter: ch.id, fixture: fx.id, n: 1, kind: 'side', title: fx.title, replay: false, won,
+      score: r.score.slice(), pens: pens && pens.slice(),
+      headline: (t.heads || ['YOU WIN', 'THEY WIN'])[won ? 0 : 1], line: Ch.say(t[won ? 'won' : 'lost'], words(s, ch, fx)) || (won ? 'Well played.' : 'Come again.'),
+      opponent: { name: fx.opponent.name || legend.n, kit: Object.assign({}, fx.opponent.kit), captain: speaker }, record: record(s),
+      gains: gainsFrom(s, open.keys, got.before, got.parts, got.marks), goals: [], rewards, potm: potmOf(r, names), cleared: false,
+      next: stageOf(s), training: training(s), scouting: { star: starCard(id, s.people[id]), met, signed, text },
+    };
+  }
+
   // The match against a told fixture, put onto s.
   function settle(s, open, r, random) {
     const ch = Ch.get(open.ch);
@@ -529,7 +701,7 @@
     f.plays++;
     const got = earn(s, keys, r, { replay, chapter: ch.id, fixture: fx.id, title: fx.title, xp: !replay });
     const rewards = [];
-    const at = { ch: ch.id, fx: fx.id, keys };
+    const at = { ch: ch.id, fx: fx.id, keys, beaten: open.them.slice(1) };
     const moved = !replay && (won || !fx.must);
     if (!replay && !won && fx.must) f.lost++;
     if (moved) Object.assign(f, { won, score: r.score.slice(), pens: pens && pens.slice() });
@@ -558,7 +730,12 @@
         prog.cleared = true;
         cup(s, keys, ch.id);
         giveAll(s, ch.rewards, 'cleared', { ch: ch.id, fx: null, keys }, random, rewards);
+        champion(s, ch.id, random, rewards);
       }
+    }
+    if (!replay) {
+      s.scouted = 0;
+      if (won) victory(s, random, rewards);
     }
 
     const t = fx.talk || {};
@@ -576,22 +753,27 @@
       gains: gainsFrom(s, keys, got.before, got.parts, got.marks),
       goals: goalsOf(s, ch, fx).map((g) => Object.assign(g, { fresh: fresh.includes(g.id) })),
       rewards, potm: potmOf(r, names), cleared: moved && !nextFixture(s, ch), next: stageOf(s), training: training(s),
+      scouting: null,
     };
   }
 
   // ---------------------------------------------------------------- the rival signs
-  // The best of what was passed over, in place of their weakest outfielder.
+  // The best of what was passed over, in place of their weakest outfielder. Their
+  // bench holds two: the weakest of those goes free.
   function rivalSigns(s, ids) {
-    const free = freeOut(s);
-    const rest = ids.filter((k) => free.includes(k));
+    const free = freeStars(s);
+    const rest = ids.filter((k) => free.includes(k) && !isKeeper(k));
     if (!rest.length) return { id: null, replaced: null };
     const id = rest.reduce((a, b) => (star(b).ovr > star(a).ovr ? b : a));
-    const i = star(s.rival.out[1]).ovr < star(s.rival.out[0]).ovr ? 1 : 0;
+    const i = s.rival.out.indexOf(Save.weakest(s.rival.out));
     const replaced = s.rival.out[i];
     s.rival.out[i] = id;
     s.rival.bench.push(replaced);
+    while (s.rival.bench.length > Save.THEIR_BENCH) s.rival.bench.splice(s.rival.bench.indexOf(Save.weakest(s.rival.bench)), 1);
     s.rival.people[id] = s.rival.people[id] || { xp: 0 };
     offTheTable(s, id);
+    if (s.target === id) s.target = null;
+    s.passed = id;
     return { id, replaced };
   }
 
@@ -632,10 +814,11 @@
       if (!obj(g) || typeof g.key !== 'string' || s.claimed.includes(g.key)) continue;
       if (g.kind === 'recruit' && star(g.star)) {
         const id = g.star;
-        if (!s.team.bench.concat(s.team.out, s.team.gk, s.rival.out, s.rival.gk).includes(id)) {
+        if (!squadOf(s).concat(s.rival.gk, s.rival.out).includes(id)) {
           s.rival.bench = s.rival.bench.filter((k) => k !== id);
-          recruit(s, id, { k: 'mission', ch: ch.id });
-          rewards.push({ icon: '🤝', name: star(id).n, text: 'Joined your crew' });
+          if (s.passed === id) s.passed = null;
+          const now = join(s, id, { k: 'mission', ch: ch.id });
+          rewards.push({ icon: '🤝', name: star(id).n, text: now ? 'Joined your crew' : 'Waiting for a place' });
         }
       } else if (g.kind === 'captain' && L.clean(g.legend)) {
         const legend = L.clean(g.legend);
@@ -658,10 +841,12 @@
     }
     return rewards;
   }
-  function keep(s, ch, state) {
+  function keep(s, ch, state, random, rewards) {
     const prog = enter(s, ch.id);
     prog.state = copy(state);
-    if (ch.cleared(copy(state))) prog.cleared = true;
+    if (!ch.cleared(copy(state))) return;
+    if (!prog.cleared) champion(s, ch.id, random, rewards);
+    prog.cleared = true;
   }
 
   // ---------------------------------------------------------------- one career
@@ -692,19 +877,27 @@
     }
     const random = opts.random || Math.random;
     let box = Save.open(storage);
+    const album = Col.open(storage); // kept over restores and new careers
     let loaded = false;
     let s = null; // the career, the same shape as the save
     let open = null; // the attempt being played
     let message = '';
     let ownRewards = [];
+    let looked = null; // the pack picked in the list
     const c = { saved: true }; // false once a write has failed
     if (opts.storage === undefined) C.live = c;
 
+    // Everybody in the crew goes in the album, with how far they have come.
+    function collect() {
+      if (!s) return;
+      const crew = squadOf(s).map((id) => ({ id, level: G.levelOf((s.people[id] || {}).xp || 0).level }));
+      album.add(s.id, crew, { origin: s.origin, chapters: Object.keys(s.chapters).filter((k) => s.chapters[k] && s.chapters[k].cleared) }, s.badges);
+    }
     // Takes what another tab has written since we last looked.
     function look() {
       const theirs = box.newer();
       if (!theirs) return false;
-      s = theirs;
+      s = upToDate(theirs);
       c.saved = true;
       message = TOOK;
       return true;
@@ -718,6 +911,7 @@
       }
       s = next;
       c.saved = how === 'ok';
+      collect();
       return true;
     }
     // Every choice: look first, try it on a copy, keep it only if it was written.
@@ -738,7 +932,9 @@
       const r = box.load();
       if (r.unread) return s ? 'ok' : 'none';
       loaded = true;
-      s = r.s;
+      s = upToDate(r.s);
+      album.load();
+      collect();
       return r.how;
     };
     // After a restore: forget what is held and read the storage again.
@@ -758,24 +954,40 @@
     };
     c.unsaved = () => (s && !c.saved && !box.newer(true) ? JSON.stringify(s) : null);
 
-    c.start = function (id) {
+    // Who may come along to a new career: anybody in the album but those who start
+    // on one side or the other.
+    const friendIds = () => {
+      if (!album.won('friend')) return [];
+      const taken = [C.START.you.gk, C.START.them.gk].concat(C.START.you.out, C.START.them.out);
+      return FS.STARS.map((q) => q.id).filter((id) => !taken.includes(id) && album.has(id));
+    };
+    c.friends = () => friendIds().map((id) => starCard(id));
+
+    c.start = function (id, friendId) {
       if (!has(C.PAIRS, id)) return false;
       if (!loaded) c.load();
       if (look()) return false;
+      const friend = friendId === undefined || friendId === null ? null : friendId;
+      if (friend && !friendIds().includes(friend)) return false;
       const theirs = C.PAIRS[id][1];
       const people = { captain: G.fresh({ k: 'captain' }) };
       for (const k of [C.START.you.gk].concat(C.START.you.out)) people[k] = freshPerson();
       const rivals = {};
       for (const k of [C.START.them.gk].concat(C.START.them.out)) rivals[k] = { xp: 0 };
       const first = chapters().find((ch) => Ch.info(ch).after === null) || chapters()[0];
+      if (friend) people[friend] = G.fresh({ k: 'gift' });
+      if (album.won('headstart')) for (const k of Object.keys(people)) people[k].xp = HEAD_START;
       open = null;
-      return commit({
+      const next = {
         v: 2, id: Math.floor(random() * 2176782336).toString(36), rev: s ? s.rev : 0, seq: s ? s.seq : 0, origin: id,
         captain: { kind: 'ready', id: C.PAIRS[id][0] }, captainOpen: false, captainDone: false,
-        team: { gk: C.START.you.gk, out: C.START.you.out.slice(), bench: [] }, people,
+        team: { gk: C.START.you.gk, out: C.START.you.out.slice(), bench: friend ? [friend] : [] }, people,
         rival: { captain: theirs, gk: C.START.them.gk, out: C.START.them.out.slice(), bench: [], people: rivals },
         chapter: first.id, chapters: {}, meetings: [], packs: [], claimed: [], signing: null, badges: [], captains: [],
-      });
+        packN: 0, wins: 0, scouted: 0, target: null, tries: {}, passed: null,
+      };
+      if (album.won('house')) givePack(next, 'champion', {}, random);
+      return commit(next);
     };
 
     // { gk, out: [id, id] }, or [a, b] for the two outfield places.
@@ -792,17 +1004,78 @@
         return true;
       });
 
-    c.choose = (starId, packId) =>
+    const packOf = (n, packId) => (packId === undefined || packId === null ? waiting(n) : n.packs.find((q) => q.id === packId));
+    // Picks which waiting pack the view shows. Nothing is saved.
+    c.open = (packId) => {
+      if (!s || !s.packs.some((q) => q.id === packId)) return false;
+      looked = packId;
+      return true;
+    };
+    // Draws the cards of a scout pack, from the theme picked.
+    c.theme = (packId, themeId) =>
+      !!change((n) => {
+        const p = packOf(n, packId);
+        if (!p || p.offer || !p.themes || !p.themes.includes(themeId)) return null;
+        const free = freeStars(n);
+        let offer = offerFor(p.kind, packCtx(n, free, { theme: themeId }), random);
+        if (!offer.length) offer = offerFor(p.kind, packCtx(n, free, {}), random);
+        if (!offer.length) {
+          n.packs = n.packs.filter((q) => q !== p);
+          comfort(n);
+          return true;
+        }
+        p.theme = themeId;
+        p.offer = offer;
+        return true;
+      });
+
+    // leaves: who goes when the bench is full. A training pack signs nobody: starId
+    // is who trains.
+    c.choose = (starId, packId, leaves) =>
       change((n) => {
-        const p = packId === undefined || packId === null ? waiting(n) : n.packs.find((q) => q.id === packId);
-        if (!p || !p.offer.includes(starId)) return null;
+        const p = packOf(n, packId);
+        if (!p || !p.offer || !p.offer.includes(starId)) return null;
+        if (p.kind === 'training') {
+          const xp = album.won('reps') ? EXTRA_XP * 2 : EXTRA_XP;
+          n.packs = n.packs.filter((q) => q !== p);
+          addXp(n, [starId], xp);
+          return { you: mine(n, starId), rival: null, replaced: null, training: xp };
+        }
+        if (n.team.bench.length >= Save.BENCH) {
+          if (!n.team.bench.includes(leaves)) return null;
+          letGo(n, leaves);
+        }
         const rest = p.offer.filter((k) => k !== starId);
         n.packs = n.packs.filter((q) => q !== p);
-        recruit(n, starId, { k: 'pack', pack: p.kind, ch: p.ch, fx: p.fx });
-        const took = rivalSigns(n, rest);
+        recruit(n, starId, p.how || { k: 'pack', pack: p.kind, ch: p.ch, fx: p.fx });
+        const took = has(Sc.PACKS, p.kind) && Sc.PACKS[p.kind].rival ? rivalSigns(n, rest) : { id: null, replaced: null };
         n.signing = { you: starId, rival: took.id, replaced: took.replaced };
         return { you: mine(n, starId), rival: took.id ? starCard(took.id) : null, replaced: took.replaced ? starCard(took.replaced) : null };
       });
+
+    c.drop = (starId) =>
+      !!change((n) => {
+        if (!n.team.bench.includes(starId)) return null;
+        letGo(n, starId);
+        return true;
+      });
+
+    // Whom you are scouting. null: nobody.
+    c.target = (starId) =>
+      !!change((n) => {
+        if (starId !== null && (!star(starId) || squadOf(n).concat(rivalsOf(n)).includes(starId) || wonAlready(n, starId))) return null;
+        n.target = starId;
+        return true;
+      });
+    // Every star's mission, the one you are after first.
+    c.missions = () => {
+      if (!s) return [];
+      const all = FS.STARS.map((q) => mission(s, q.id));
+      return all.sort((a, b) => (b.state === 'on') - (a.state === 'on'));
+    };
+    c.album = () => album.view();
+    c.albumSeen = () => album.see();
+    c.albumData = () => album.data();
 
     // null: stay. A Legend of your own, or the id of one won along the way.
     c.captain = (legend) =>
@@ -840,7 +1113,9 @@
       if (!s || look()) return null;
       const stage = stageOf(s);
       const ch = current(s);
-      if (stage === 'pack' || stage === 'captain' || Ch.runsItself(ch)) return null;
+      if (stage === 'pack' || stage === 'captain') return null;
+      if (what && what.scout) return scout(ch);
+      if (Ch.runsItself(ch)) return null;
       const next = nextFixture(s, ch);
       let fx = next || ch.fixtures[ch.fixtures.length - 1];
       if (what && what.fx !== undefined) {
@@ -856,6 +1131,19 @@
       return got;
     };
 
+    function scout(ch) {
+      const id = s.target;
+      if (!id || squadOf(s).concat(rivalsOf(s)).includes(id)) return null;
+      const n = copy(s);
+      n.seq++;
+      const tries = n.tries[id] || 0;
+      const fx = Sc.fixture(id, tries);
+      const got = plan(n, ch, fx, 'c' + n.seq, false);
+      if (!commit(n)) return null;
+      open = { id: got.attempt, career: s.id, scout: id, tries, fixture: fx, captain: fx.opponent.captain, keys: playing(s), them: [got.sides[1].gk].concat(got.sides[1].out) };
+      return got;
+    }
+
     // A result that fits a match: who won, and a score that says so.
     const fits = (r) => obj(r) && !!open && r.attempt === open.id && (r.winner === 0 || r.winner === 1) && Save.decided(r.score, r.pens === undefined ? null : r.pens, r.winner);
     // Still the same career, and nobody has played this match since.
@@ -870,9 +1158,10 @@
       if (!fits(r) || open.own) return null;
       look();
       // The newest progress takes the result, when this match still means the same there.
-      if (!stillOpen() || (!open.replay && played(fxOf(s, open.ch, open.fx)))) return drop();
+      const moved = () => (open.scout ? s.target !== open.scout || (s.tries[open.scout] || 0) !== open.tries : !open.replay && played(fxOf(s, open.ch, open.fx)));
+      if (!stillOpen() || moved()) return drop();
       const n = copy(s);
-      const got = settle(n, open, r, random);
+      const got = open.scout ? settleScout(n, open, r, random) : settle(n, open, r, random);
       if (!commit(n)) return drop();
       open = null;
       return got;
@@ -883,7 +1172,7 @@
       open = null;
       return true;
     };
-    c.view = () => (s ? Object.assign({ saved: c.saved }, view(s)) : null);
+    c.view = () => (s ? Object.assign({ saved: c.saved }, view(s, album.summary(), looked)) : null);
 
     c.profile = function (key) {
       if (!s || !has(s.people, key) || (key !== 'captain' && !star(key))) return null;
@@ -950,7 +1239,11 @@
           n.meetings.push({ ch: ch.id, fx: open.plan.fixture, n: open.plan.n, seq: n.seq, won: r.winner === 0, score: r.score.slice(), pens: r.pens ? r.pens.slice() : null });
         }
         const rewards = grant(n, ch, done.grants, keys);
-        keep(n, ch, done.state);
+        if (!replay) {
+          n.scouted = 0;
+          if (r.winner === 0) victory(n, random, rewards);
+        }
+        keep(n, ch, done.state, random, rewards);
         if (progress(n, ch.id).cleared && !progress(s, ch.id).cleared) cup(n, keys, ch.id);
         const gains = gainsFrom(n, keys, got.before, got.parts, got.marks);
         if (!commit(n)) return drop();
@@ -966,7 +1259,7 @@
           if (!done) return null;
           ownRewards = grant(n, ch, done.grants, playing(n));
           if (done.passed && done.passed.length) rivalSigns(n, done.passed);
-          keep(n, ch, done.state);
+          keep(n, ch, done.state, random, ownRewards);
           return true;
         });
       },

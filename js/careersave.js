@@ -27,6 +27,10 @@
   const twice = (ids) => new Set(ids).size !== ids.length;
 
   Save.decided = decided;
+  Save.BENCH = 6; // your bench, keepers included
+  Save.THEIR_BENCH = 2;
+  const weakest = (ids) => ids.reduce((a, b) => (star(b).ovr < star(a).ovr ? b : a));
+  Save.weakest = weakest;
   // One key for one reward, so it is given once however it is reached.
   Save.rewardKey = (ch, fx, when, i) => [ch, fx, when, i].join(':');
 
@@ -179,6 +183,8 @@
     if (twice(squad.concat(v.gk, v.out))) return null;
     if (!C.ready(v.captain)) v.captain = theirs;
     v.bench = list(v.bench).filter((id, i, a) => outfielder(id) && a.indexOf(id) === i && !squad.includes(id) && !v.out.includes(id));
+    // Their bench holds two: the weakest go free.
+    while (v.bench.length > Save.THEIR_BENCH) v.bench.splice(v.bench.indexOf(weakest(v.bench)), 1);
     const theirPeople = obj(v.people) ? v.people : {};
     v.people = {};
     for (const id of [v.gk].concat(v.out, v.bench, Object.keys(theirPeople))) {
@@ -205,25 +211,42 @@
 
     s.meetings = list(s.meetings).filter((m) => obj(m) && typeof m.won === 'boolean' && decided(m.score, m.pens === undefined ? null : m.pens, m.won ? 0 : 1));
     for (const m of s.meetings) if (m.pens === undefined) m.pens = null;
-    const used = squad.concat(v.out, v.bench);
-    const free = (id, i, a) => outfielder(id) && a.indexOf(id) === i && !used.includes(id);
-    s.packs = list(s.packs).filter((p) => obj(p) && word(p.id) && Array.isArray(p.offer));
+    const theirs2 = [v.gk].concat(v.out, v.bench);
+    const used = squad.concat(theirs2);
+    const once = (id, i, a) => !!star(id) && a.indexOf(id) === i;
+    const free = (id, i, a) => once(id, i, a) && !used.includes(id);
+    const crew = (id, i, a) => once(id, i, a) && squad.includes(id);
+    s.packs = list(s.packs).filter((p) => obj(p) && word(p.id));
     for (const p of s.packs) {
-      p.offer = p.offer.filter(free).slice(0, 3);
-      p.kind = word(p.kind) ? p.kind : 'scout';
+      p.kind = Object.prototype.hasOwnProperty.call(FS.CareerScout.PACKS, p.kind) ? p.kind : 'scout';
       p.must = p.must === true;
+      p.offer = Array.isArray(p.offer) ? p.offer.filter(p.kind === 'training' ? crew : free).slice(0, 3) : null;
+      p.themes = Array.isArray(p.themes) && p.themes.length === 3 && p.themes.every(word) ? p.themes : null;
+      p.theme = word(p.theme) ? p.theme : null;
     }
-    s.packs = s.packs.filter((p) => p.offer.length);
+    // A pack still waiting for its theme has no cards yet. Any other needs some.
+    s.packs = s.packs.filter((p) => (p.offer ? p.offer.length : !!p.themes));
+    s.packN = count(s.packN);
+    s.wins = count(s.wins); // for the victory pack
+    s.scouted = count(s.scouted); // scouting matches since the last story match
+    s.target = !!star(s.target) && !used.includes(s.target) ? s.target : null;
+    const tries = obj(s.tries) ? s.tries : {};
+    s.tries = {};
+    for (const k of Object.keys(tries)) if (k !== '__proto__' && count(tries[k])) s.tries[k] = tries[k];
     s.claimed = list(s.claimed).filter(word);
     s.captainDone = s.captainDone === true;
     s.captainOpen = s.captainOpen === true || s.captainDone;
 
     const g = s.signing;
-    const sound =
-      obj(g) && squad.includes(g.you) && !!star(g.you) &&
-      (g.rival === null || v.out.includes(g.rival) || v.bench.includes(g.rival)) &&
-      (g.replaced === null || outfielder(g.replaced));
+    const sound = obj(g) && squad.includes(g.you) && !!star(g.you);
+    if (sound) {
+      g.rival = theirs2.includes(g.rival) ? g.rival : null;
+      g.replaced = outfielder(g.replaced) ? g.replaced : null;
+    }
     s.signing = sound ? g : null;
+    // Who your rival last signed from under your nose.
+    if (s.passed === undefined) s.passed = sound ? g.rival : null;
+    s.passed = theirs2.includes(s.passed) ? s.passed : null;
     s.badges = list(s.badges).filter((b) => obj(b) && word(b.id) && word(b.name) && word(b.icon));
     s.captains = list(s.captains).filter((c) => obj(c) && word(c.id) && FS.Legends.clean(c.legend));
     return s;
