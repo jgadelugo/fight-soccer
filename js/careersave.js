@@ -27,6 +27,36 @@
   const twice = (ids) => new Set(ids).size !== ids.length;
 
   Save.decided = decided;
+  Save.MEETINGS = 60; // how many are kept in full; the totals keep them all
+  Save.SIGNINGS = 12;
+  // Every meeting with your rival, added up. Scores are [you, them].
+  const noTotals = () => ({ w: 0, l: 0, goals: [0, 0], fights: [0, 0], pens: { w: 0, l: 0 }, best: null, worst: null, streak: { you: false, n: 0 } });
+  function addUp(t, m) {
+    const won = m.won;
+    t[won ? 'w' : 'l']++;
+    for (const i of [0, 1]) {
+      t.goals[i] += m.score[i];
+      t.fights[i] += Array.isArray(m.fights) ? count(m.fights[i]) : 0;
+    }
+    if (m.pens) t.pens[won ? 'w' : 'l']++;
+    const spot = won ? 'best' : 'worst';
+    const by = (q) => Math.abs(q[0] - q[1]);
+    if (!t[spot] || by(m.score) > by(t[spot].score)) t[spot] = { score: m.score.slice(), ch: m.ch };
+    t.streak = { you: won, n: t.streak.you === won ? t.streak.n + 1 : 1 };
+  }
+  Save.totals = (meetings) => meetings.reduce((t, m) => (addUp(t, m), t), noTotals());
+  Save.meet = (s, m) => {
+    addUp(s.totals, m);
+    s.meetings = s.meetings.concat(m).slice(-Save.MEETINGS);
+  };
+  // Totals as stored, or counted again from the list when they cannot be right.
+  function totalsOf(t, meetings) {
+    const two = (a) => Array.isArray(a) && a.length === 2 && a.every((v) => int(v, 0, 1e9));
+    const spot = (q) => q === null || (obj(q) && pair(q.score) && typeof q.ch === 'string');
+    const sound = obj(t) && int(t.w, 0, 1e9) && int(t.l, 0, 1e9) && t.w + t.l >= meetings.length && two(t.goals) && two(t.fights) &&
+      obj(t.pens) && int(t.pens.w, 0, 1e9) && int(t.pens.l, 0, 1e9) && spot(t.best) && spot(t.worst) && obj(t.streak) && typeof t.streak.you === 'boolean' && int(t.streak.n, 0, 1e9);
+    return sound ? t : Save.totals(meetings);
+  }
   Save.BENCH = 6; // your bench, keepers included
   Save.THEIR_BENCH = 2;
   const weakest = (ids) => ids.reduce((a, b) => (star(b).ovr < star(a).ovr ? b : a));
@@ -162,11 +192,25 @@
     return c;
   }
 
+  // How heated a career saved before there was heat must be by now.
+  function warmth(meetings) {
+    const R = FS.CareerRival;
+    let heat = 0;
+    try {
+      if (R && R.heatAfter) for (const m of meetings) heat = R.heatAfter(heat, m);
+    } catch (e) {
+      console.error(e);
+    }
+    return Number.isFinite(heat) ? Math.round(Math.min(100, Math.max(0, heat))) : 0;
+  }
+
   // Changes s, a fresh copy, into something that can be played. null when it cannot.
   function check(s) {
     const C = FS.Career;
-    if (!has(C.PAIRS, s.origin)) return null;
-    const [mine, theirs] = C.PAIRS[s.origin];
+    // A home of your own that is damaged is repaired; an unknown name is not.
+    if (s.origin && typeof s.origin === 'object') s.origin = C.repair(s.origin);
+    else if (!has(C.PAIRS, s.origin)) return null;
+    const [mine, theirs] = C.pairOf(s.origin);
     s.id = word(s.id) ? s.id : 'k0';
     s.rev = count(s.rev);
     s.seq = count(s.seq);
@@ -191,7 +235,9 @@
       if (id === '__proto__') continue;
       const p = has(theirPeople, id) && obj(theirPeople[id]) ? theirPeople[id] : {};
       v.people[id] = Object.assign({}, p, { xp: count(p.xp) });
+      if (p.picks !== undefined) v.people[id].picks = list(p.picks).filter((q) => obj(q) && Number.isInteger(q.l) && typeof q.id === 'string');
     }
+    if (v.captain !== '__proto__' && !v.people[v.captain]) v.people[v.captain] = { xp: 0 };
 
     // Everybody who was ever signed keeps his Person, on the pitch or not.
     const people = {};
@@ -210,7 +256,17 @@
     s.chapters = chapters;
 
     s.meetings = list(s.meetings).filter((m) => obj(m) && typeof m.won === 'boolean' && decided(m.score, m.pens === undefined ? null : m.pens, m.won ? 0 : 1));
-    for (const m of s.meetings) if (m.pens === undefined) m.pens = null;
+    for (const m of s.meetings) {
+      if (m.pens === undefined) m.pens = null;
+      m.ch = word(m.ch) ? m.ch : 'rio';
+      m.tags = list(m.tags).filter(word);
+      m.title = word(m.title) ? m.title : undefined;
+      m.hero = word(m.hero) ? m.hero : null;
+    }
+    // Counted before the list is cut, so the record never shrinks.
+    s.totals = totalsOf(s.totals, s.meetings);
+    s.meetings = s.meetings.slice(-Save.MEETINGS);
+    if (!int(s.heat, 0, 100)) s.heat = warmth(s.meetings);
     const theirs2 = [v.gk].concat(v.out, v.bench);
     const used = squad.concat(theirs2);
     const once = (id, i, a) => !!star(id) && a.indexOf(id) === i;
@@ -247,6 +303,15 @@
     // Who your rival last signed from under your nose.
     if (s.passed === undefined) s.passed = sound ? g.rival : null;
     s.passed = theirs2.includes(s.passed) ? s.passed : null;
+    const theirStar = (id) => theirs2.includes(id);
+    s.rivalSigned = list(s.rivalSigned).filter((q) => obj(q) && !!star(q.id) && word(q.how)).slice(-Save.SIGNINGS);
+    const tried = obj(s.stakeTries) ? s.stakeTries : {};
+    s.stakeTries = {};
+    for (const k of Object.keys(tried)) if (k !== '__proto__' && count(tried[k])) s.stakeTries[k] = tried[k];
+    const q = s.challenge;
+    const asks = obj(q) && ['revenge', 'dare', 'stake'].includes(q.kind) && word(q.id) && word(q.title) && word(q.text) && word(q.reward);
+    if (asks) q.star = q.kind === 'stake' && theirStar(q.star) ? q.star : null;
+    s.challenge = asks ? q : null;
     s.badges = list(s.badges).filter((b) => obj(b) && word(b.id) && word(b.name) && word(b.icon));
     s.captains = list(s.captains).filter((c) => obj(c) && word(c.id) && FS.Legends.clean(c.legend));
     return s;

@@ -118,30 +118,48 @@ function report(score, did) {
 }
 
 // ------------------------------------------------------------------- origins
-const PAIRS = { barcelona: ['madrid', 'mareo', 'chancla'], madrid: ['barcelona', 'chancla', 'mareo'], brazil: ['argentina', 'iman', 'beto'], argentina: ['brazil', 'beto', 'iman'] };
+const RIVALS = [['barcelona', 'madrid'], ['brazil', 'argentina'], ['portugal', 'spain'], ['mexico', 'usa'], ['colombia', 'venezuela'], ['milan', 'turin'], ['london', 'manchester']];
+const PAIRS = {};
+for (const [a, b] of RIVALS) {
+  PAIRS[a] = [b];
+  PAIRS[b] = [a];
+}
+const ALL = RIVALS.flat();
 part('origins', () => {
   const list = C.origins();
   list.forEach((o) => {
     shaped('origin', o.origin);
     shaped('card', o.captain);
   });
-  ok('four origins, each with the right rival and captains', list.length === 4 && list.every((o, i) => {
-    const p = PAIRS[ORIGINS[i]];
-    return o.origin.id === ORIGINS[i] && o.rival.id === p[0] && o.captain.id === p[1] && o.rivalCaptain.id === p[2] && o.origin.kind === o.rival.kind;
+  ok('fourteen origins, seven rivalries, each pair side by side', J(list.map((o) => o.origin.id)) === J(ALL) && list.every((o) => {
+    const other = list.find((q) => q.origin.id === PAIRS[o.origin.id][0]);
+    return o.rival.id === other.origin.id && o.rivalCaptain.n === other.captain.n && o.origin.kind === o.rival.kind;
   }));
+  // Nobody starts ahead: the same budget, and ratings and power within a whisker.
+  const worth = (id) => {
+    const l = C.ready(C.PAIRS[id][0]);
+    return { stats: L.statPts(l.stats), power: L.powerPts(l.power), ovr: L.star(l).ovr, left: L.left(l) };
+  };
+  const uneven = RIVALS.filter(([x, y]) => {
+    const p = worth(x);
+    const q = worth(y);
+    return Math.abs(p.stats - q.stats) > 6 || Math.abs(p.power - q.power) > 6 || Math.abs(p.ovr - q.ovr) > 1;
+  });
+  ok('no pair is stronger than the other', !uneven.length && ALL.every((id) => worth(id).left === 0 && worth(id).ovr >= 85 && worth(id).ovr <= 87), [uneven, ALL.map(worth)]);
+  ok('fourteen captains, fourteen crews, two kits to a rivalry', new Set(list.map((o) => o.captain.n)).size === 14 && new Set(list.map((o) => o.origin.crew)).size === 14 && list.every((o) => o.origin.kit.c1 !== o.rival.kit.c1));
   ok('the pairings reverse', ORIGINS.every((id) => C.ORIGINS[C.ORIGINS[id].rivalOrigin].rivalOrigin === id));
   ok('every captain id names an outfield Legend', Object.keys(C.CAPTAINS).every((id) => C.ready(id) && C.ready(id).pos !== 'gk'));
-  for (const id of ORIGINS) {
+  for (const id of ALL) {
     const st = box();
     const c = make(st);
     c.start(id);
     const v = view(reload(st));
     const p = c.begin();
-    ok(id + ': starts, survives a reload, first match is legal', v.origin.id === id && v.rival.origin.id === PAIRS[id][0] && v.team.captain.id === PAIRS[id][1] && v.rival.captain.id === PAIRS[id][2] && J(v) === J(c.view()) && legal(p) && p.v === 2 && p.fixture === 'first' && p.n === 1 && p.chapter === 'rio');
+    ok(id + ': starts, survives a reload, first match is legal', v.origin.id === id && v.rival.origin.id === PAIRS[id][0] && v.team.captain.id === C.PAIRS[id][0] && v.rival.captain.id === C.PAIRS[id][1] && J(v) === J(c.view()) && legal(p) && p.v === 2 && p.fixture === 'first' && p.n === 1 && p.chapter === 'rio');
   }
   const st = box();
   const c = make(st);
-  ok('an unknown origin is refused and nothing is written', !c.start('milan') && !c.start('toString') && !c.start(undefined) && !c.exists() && st.writes === 0 && c.view() === null && c.begin() === null);
+  ok('an unknown origin is refused and nothing is written', !c.start('atlantis') && !c.start('toString') && !c.start(undefined) && !c.exists() && st.writes === 0 && c.view() === null && c.begin() === null);
   ok('a new device has no career, and saved is true', c.load() === 'none' && c.saved === true);
 });
 
