@@ -405,6 +405,9 @@ module.exports = function (FS) {
   function profile(name) {
     name = name || 'full';
     const empty = name === 'empty';
+    // 'story' and 'gone' are 'full' with what the Passport remembers.
+    if (name === 'story') return Object.assign(profile('full'), { legacy: legacy('full') });
+    if (name === 'gone') return Object.assign(profile('full'), { card: card('kyky', { level: 6 }), active: false, legacy: legacy('gone') });
     const c = empty ? card('chipi') : name === 'keeper' ? card('loco', { level: 3 }) : vm('long').team.out[0];
     const many = (n, f) => Array.from({ length: n }, (_, i) => f(i));
     return {
@@ -417,6 +420,47 @@ module.exports = function (FS) {
     };
   }
 
+  // ---- the Passport: what profile.legacy, rivalry.past and the milestones look like.
+  const who = (key, name) => ({ key, name });
+  const match = (i, won) => ({
+    id: 'm' + i, day: '12 MAR 2026', old: false, chapter: 'rio', place: 'Rio', title: 'THE REMATCH', kind: 'rival', foe: 'Madrid', rival: true, replay: false,
+    won, score: won ? [3, 2] : [1, 1], pens: won ? null : [10, 11], cast: [who('captain', 'DJ Mareo'), who('loco', 'El Loco'), who('tarzan', 'Tarzán'), who('chipi', 'Migueldinho')],
+    keeper: Object.assign({ saves: 5 }, who('loco', 'El Loco')), goals: [Object.assign({ assist: 'DJ Mareo' }, who('tarzan', 'Tarzán'))], winner: won ? who('tarzan', 'Tarzán') : null,
+    theirs: won ? '' : 'Tía Chancla', best: who('tarzan', 'Tarzán'), tags: [TAGS[1]].map((t) => ({ icon: t.icon, text: t.text })), lines: ['Tarzán scored the winner.', 'El Loco made 5 saves.'],
+  });
+  // Every third one has no match to hold up.
+  const moment = (i, o) => Object.assign({
+    id: 'mo' + i, icon: TAGS[i % 8].icon, title: i % 2 ? 'MIGUELDINHO CHANGES SHIRTS' : 'ROBBED AT THE DEATH', text: i % 2 ? 'From Buenos Aires to you.' : 'Lost to Madrid 1-1 (10-11 on penalties).',
+    tone: ['gold', 'rival', 'crew', 'city', 'plain'][i % 5], day: i % 7 === 6 ? '' : '12 MAR 2026', place: 'Buenos Aires', keys: ['tarzan'], match: i % 3 === 2 ? null : match(i, i % 2 === 0), also: [], old: i % 7 === 6, q: 60,
+  }, o);
+  const times = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+  // name: 'full' (every title, chemistry, lots of moments), 'gone' (left and missed), 'new' (nothing to tell yet)
+  function legacy(name) {
+    const full = !name || name === 'full';
+    const none = name === 'new';
+    const titles = [['💛', 'FAVORITE TEAMMATE', '175 matches with your captain'], ['🕰️', 'LONGEST-SERVING', 'Here since the first day'], ['⚽', 'TOP SCORER', '999 goals'], ['⏰', 'MATCH WINNER', '22 winning goals'], ['🔥', 'DERBY HERO', '28 goals against Manchester']];
+    return {
+      here: name !== 'gone', joined: { text: none ? 'Signed from a pack in Buenos Aires' : 'Signed from a pack in Rio', day: none ? '' : '19 DEC 2025', place: 'Rio', back: name === 'gone' ? '28 APR 2026' : '' },
+      left: name === 'gone' ? { text: 'Left after 130 matches', day: '8 MAY 2026' } : null,
+      titles: full ? titles.map(([icon, label, text]) => ({ icon, label, text })) : [], derby: none ? null : { games: 46, wins: 24, goals: 28 }, winners: none ? 0 : 22, bosses: none ? 0 : 2,
+      moments: none ? [] : times(full ? 14 : 4, (i) => moment(i, { role: i % 3 === 2 ? '' : 'Scored 3, the winner among them' })),
+      bonds: full ? [['oscar', 'Migueldinho', 3, '🤝', 'PARTNERS IN CRIME', 'THE TWIN STORMS'], ['loco', 'El Loco', 2, '🧃', 'JUICE BUDDIES', ''], ['becks', 'Becks', 1, '👋', 'ON NODDING TERMS', '']].map(([key, n, tier, icon, title, duo]) => ({ pair: 'tarzan+' + key, key, name: n, tier, icon, title, duo, text: '40 matches together', games: 40 })) : [],
+      partly: full,
+    };
+  }
+  // name: 'full' (a long feud), 'none' (nothing remembered yet)
+  function past(name) {
+    const none = name === 'none';
+    const passed = [['zizou', 'theirs', 26, 5], ['kyky', 'yours', 4, 2], ['diez', 'gone', 2, 0], ['magic', 'gone', 0, 0], ['oscar', 'theirs', 0, 0]].map(([id, now, goals, winners], i) => ({
+      key: id, card: card(id), instead: i === 3 ? '' : 'Migueldinho', day: '18 DEC 2025', now, games: i === 3 ? 0 : 45, goals, winners, text: goals ? goals + ' goals against you' + (winners ? ', ' + winners + ' winners' : '') : 'Has not hurt you yet',
+    }));
+    return {
+      timeline: none ? [] : times(23, (i) => moment(i)), passed: none ? [] : passed, ruined: none ? 0 : 3, partly: !none,
+      tormentor: none ? null : { name: 'Migueldinho', goals: 126, winners: 15, games: 145 },
+    };
+  }
+  const milestones = () => [{ id: 'derby', icon: '🔥', title: 'FIRST DERBY WIN', text: 'Madrid want a recount.', key: null }, { id: 'p-goals', icon: '⚽', title: '100 GOALS FOR MIGUELDINHO', text: 'The net has filed a complaint.', key: 'chipi' }];
+
   // What the save should hold. The exact layout is js/career.js's own business.
   const save = () => ({
     v: 1, origin: 'barcelona', seq: 1, fixture: 2, attempt: null,
@@ -427,5 +471,5 @@ module.exports = function (FS) {
     offer: null, signing: { you: 'chipi', rival: 'oscar', replaced: 'rainha' }, captainDone: false,
   });
 
-  return { progress, offers, KITS, rivalry, ORIGINS, card, captain, legend, origins, vm, signing, shelf, plan, result, outcome, choice, profile, save, pack, packList, album, look, missions, friends };
+  return { legacy, past, milestones, progress, offers, KITS, rivalry, ORIGINS, card, captain, legend, origins, vm, signing, shelf, plan, result, outcome, choice, profile, save, pack, packList, album, look, missions, friends };
 };

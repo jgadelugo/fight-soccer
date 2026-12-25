@@ -20,7 +20,98 @@
     if (tab === 'marks') return p.marks.map((q) => ({ icon: q.icon, name: q.text, text: q.when }));
     return p.cups.map((c) => ({ icon: c.icon, name: c.name, text: 'Championship' })).concat(p.badges);
   }
-  const pages = () => Math.max(1, Math.ceil(entries(S.extra.profile, S.tab).length / PER[S.tab]));
+  // MEMORIES tells a player's story when the career remembers it. docs/legends/career-passport.md
+  const legacy = () => S.extra.profile.legacy || null;
+  const telling = () => S.tab === 'marks' && !!legacy();
+  const pages = () => (telling() ? layout(S.extra.profile).length : Math.max(1, Math.ceil(entries(S.extra.profile, S.tab).length / PER[S.tab])));
+
+  // ---- the story: blocks of different heights, poured into as many pages as it takes
+  const PX = 406;
+  const PW = 844;
+  const TOP = 174;
+  const ROOM = 432;
+  const two = (list) => Array.from({ length: Math.ceil(list.length / 2) }, (_, i) => list.slice(i * 2, i * 2 + 2));
+  // Old marks go two to a row, and a wordy one has a row to itself.
+  const wordy = (q) => q.text.length > 30;
+  const markRows = (list) => two(list.filter((q) => !wordy(q))).concat(list.filter(wordy).map((q) => [q]));
+  const gameOf = (m, mark) => !!m.match && m.match.title === mark.when;
+  // A number that one of their titles gives already is not given twice.
+  const titled = (l, label) => l.titles.some((q) => q.label === label);
+  const winners = (l) => (titled(l, 'MATCH WINNER') ? 0 : l.winners);
+  // An old mark that one of the moments has said already is not said again.
+  function said(mark, l, key) {
+    return l.moments.some((m) => {
+      if (mark.text.startsWith('First goal') && [m.title].concat(m.also.map((a) => a.text.toUpperCase())).includes('FIRST GOAL OF THE CAREER')) return gameOf(m, mark);
+      if (!gameOf(m, mark)) return false;
+      const q = m.match;
+      if (mark.text.startsWith('Hat-trick')) return q.goals.filter((g) => g.key === key).length >= 3;
+      if (mark.text.startsWith('Saved everything')) return !!q.keeper && q.keeper.key === key && /save/.test(m.role || '');
+      if (mark.text === 'Won it at the death') return !!q.winner && q.winner.key === key && /DEATH|LAST-GASP/i.test(m.title + m.also.map((a) => a.text).join());
+      return mark.text === 'Player of the match' && m.role === 'Best on the pitch';
+    });
+  }
+  function blocks(p) {
+    const l = p.legacy;
+    const out = [{ kind: 'journey', h: 92 }];
+    two(l.titles).forEach((q) => out.push({ kind: 'titles', h: 66, list: q }));
+    if (l.derby || winners(l) || l.bosses) out.push({ kind: 'feats', h: 76 });
+    if (l.bonds.length) out.push({ kind: 'bonds', h: 128 });
+    if (l.partly) out.push({ kind: 'partly', h: 30 });
+    const marks = p.marks.filter((q) => !said(q, l, p.card.key));
+    if (l.moments.length) out.push({ kind: 'head', h: 36, text: 'BIG MOMENTS', keep: true });
+    l.moments.forEach((m, i) => out.push({ kind: 'moment', h: 84, m, i }));
+    if (marks.length) out.push({ kind: 'head', h: 36, text: 'FIRSTS AND FEATS', keep: true });
+    markRows(marks).forEach((q) => out.push({ kind: 'marks', h: 78, list: q }));
+    if (!l.moments.length && !marks.length) out.push({ kind: 'none', h: 90 });
+    return out;
+  }
+  function layout(p) {
+    const out = [[]];
+    let y = TOP;
+    blocks(p).forEach((b, i, all) => {
+      const need = b.h + (b.keep && all[i + 1] ? all[i + 1].h : 0);
+      if (y + need > TOP + ROOM && out[out.length - 1].length) {
+        out.push([]);
+        y = TOP;
+      }
+      out[out.length - 1].push(Object.assign({ y }, b));
+      y += b.h;
+    });
+    return out;
+  }
+  const onPage = () => {
+    const all = layout(S.extra.profile);
+    return all[S.page % all.length];
+  };
+  // A shootout is told shorter, so that a narrow row can hold it. The ticket has it all.
+  function short(m) {
+    let text = m.text.replace(' on penalties)', ' pens)');
+    if (((m.role || '') + text).length > 56) text = text.replace(/ \([^)]* pens\)/, '');
+    return Object.assign({}, m, { text });
+  }
+  // The match a chapter trophy was won in, when the memories know it.
+  function wonIn(name) {
+    const l = legacy();
+    const Ch = FS.CareerChapters;
+    return (l && l.moments.find((m) => m.match && m.title.endsWith(' IS YOURS') && Ch.get(m.match.chapter) && Ch.info(Ch.get(m.match.chapter)).name === name)) || null;
+  }
+
+  // The row whose ticket was held up, so the keys come back to it.
+  let held = '';
+  let whose = '';
+  // Somebody else starts from their first page.
+  function arrive() {
+    const key = S.extra.profile.card.key;
+    if (key !== whose) {
+      if (whose) S.page = 0;
+      held = '';
+    }
+    whose = key;
+  }
+  const hold = (id, m) => () => {
+    held = id;
+    V.kit.keep.open(m);
+  };
 
   function flip() {
     S.flip = !S.flip;
@@ -32,12 +123,15 @@
     if (!S.flip) return C.front(ctx, c, b.x, b.y, b.w, b.h, { kit: mine(), hot, t: S.t });
     const info = [['HOW THEY JOINED', p.how]];
     if (p.since) info.push(['SINCE', p.since]);
-    info.push(['NOW', p.active ? 'In your crew.' : 'Not in your crew any more.']);
+    // The bench is your crew too, so the memories know better than today's four.
+    const still = p.legacy ? p.legacy.here : p.active;
+    info.push(['NOW', still ? 'In your crew.' : p.legacy ? 'Used to play for you.' : 'Not in your crew any more.']);
     C.back(ctx, c, b.x, b.y, b.w, b.h, { kit: mine(), hot, lines: info, t: S.t });
     if (hot) box(ctx, b.x, b.y, b.w, b.h, null, YELLOW, 5);
   }
   function profileItems() {
     const p = S.extra.profile;
+    if (V.kit.keep.on()) return V.kit.keep.items(p.card.key);
     const all = squad();
     const at = all.findIndex((c) => c.key === p.card.key);
     const out = [backItem()];
@@ -45,13 +139,15 @@
     const y = 628;
     const turn = (d) => () => send({ a: 'profile', key: all[(at + d + all.length) % all.length].key });
     if (at >= 0 && all.length > 1) out.push(item('prev', 16, y, 180, 80, '◀ PREV', turn(-1), { size: 32 }), item('nextp', 440, y, 180, 80, 'NEXT ▶', turn(1), { size: 32 }));
-    out.push(item('flip', 210, y, 216, 80, '⟲ FLIP', flip, { size: 34, first: true, fill: '#3d3670' }));
+    const back = S.flip && held && ((S.tab === 'marks' && held.startsWith('moment:')) || (S.tab === 'cups' && held.startsWith('cup:')));
+    out.push(item('flip', 210, y, 216, 80, '⟲ FLIP', flip, { size: 34, first: !back, fill: '#3d3670' }));
     if (S.flip) {
       TABS.forEach(([id, label], i) => {
         const on = S.tab === id;
         const pick = () => {
           S.tab = id;
           S.page = 0;
+          held = '';
           moved('tab:' + id, 'menu');
         };
         out.push(item('tab:' + id, 392 + i * 220, 86, 212, 66, label, pick, { size: 28, fill: on ? YELLOW : '#2c2a46', fg: on ? '#111111' : '#ffffff' }));
@@ -63,6 +159,27 @@
           moved('more', 'menu');
         };
         out.push(item('more', 720, y, 250, 80, 'MORE ' + ((S.page % n) + 1) + '/' + n + ' ▶', more, { size: 30 }));
+      }
+      if (telling()) {
+        for (const b of onPage()) {
+          if (b.kind === 'bonds' && linked()) {
+            p.legacy.bonds.slice(0, 3).forEach((q, i) => {
+              out.push(item('bond:' + i, ...bondBox(i, b.y), q.name, () => send({ a: 'bonds', key: q.pair }), { draw: (ctx, it, hot) => bond(ctx, q, it.x, it.y, it.w, it.h, hot) }));
+            });
+          }
+          if (b.kind !== 'moment' || !V.kit.keep.can(b.m)) continue;
+          const id = 'moment:' + b.i;
+          out.push(item(id, PX, b.y, PW, 76, b.m.title, hold(id, b.m), { first: back && held === id, draw: (ctx, it, hot) => V.kit.keep.row(ctx, short(b.m), it.x, it.y, it.w, it.h, hot) }));
+        }
+      } else if (S.tab === 'cups') {
+        const every = entries(p, 'cups');
+        const start = (S.page % n) * PER.cups;
+        every.slice(start, start + PER.cups).forEach((q, i) => {
+          const m = start + i < p.cups.length && wonIn(q.name);
+          if (!m) return;
+          const id = 'cup:' + (start + i);
+          out.push(item(id, PX, 174 + i * 84, PW, 76, q.name, hold(id, m), { first: back && held === id, draw: (ctx, it, hot) => entry(ctx, q, it.y, hot, true) }));
+        });
       }
     }
     if (p.card.pending > 0) out.push(main('train', 1004, y, 260, 80, '▲ TRAIN', () => send({ a: 'go', to: 'train', key: p.card.key }), { first: false, fill: GREEN }));
@@ -118,9 +235,107 @@
     if (!c.traits.length) head('First trait at level 3', y + 6, SOFT, 22);
     else if (c.traits.length < 2 && c.level < 7) head('Second trait at level 7', y + 6, SOFT, 22);
   }
+  // One row of the upgrades, the old marks or the trophies. open: there is a match to hold up.
+  function entry(ctx, q, top, hot, open) {
+    const y = top + 34;
+    box(ctx, PX, top, PW, 76, hot ? '#34305a' : 'rgba(255,255,255,0.06)', hot ? YELLOW : null, hot ? 4 : 0, 10);
+    FS.Render.emoji(ctx, q.icon, 444, y + 4, 40);
+    say(ctx, q.name, 480, y - 10, 28, '#ffffff', open ? 720 : 754, { align: 'left' });
+    say(ctx, q.text, 480, y + 22, 22, SOFT, open ? 720 : 754, { align: 'left', font: SANS });
+    if (open) say(ctx, '▸', 1228, y + 4, 30, hot ? YELLOW : '#ffffff', 30);
+  }
+
+  // ---- the story's blocks
+  const tile = (ctx, x, y, w, h, edge) => box(ctx, x, y, w, h, 'rgba(255,255,255,0.07)', edge || null, edge ? 2 : 0, 10);
+  // Where they came from, whether they came back, and when they left.
+  function journey(ctx, l, y) {
+    const j = l.joined;
+    const steps = [['✍️', 'JOINED', j.text, j.day, GREEN]];
+    if (j.back) steps.push(['🔁', 'CAME BACK', 'Nobody asked any questions.', j.back === 'YES' ? '' : j.back, '#5cc8ff']);
+    if (l.left) steps.push(['👋', 'GOODBYE', l.left.text, l.left.day, '#ffd23a']);
+    else if (!j.back) steps.push(['💛', 'TODAY', 'Still in your crew.', '', '#ffd23a']);
+    const w = (PW - (steps.length - 1) * 8) / steps.length;
+    steps.forEach(([icon, head, text, day, color], i) => {
+      const x = PX + i * (w + 8);
+      tile(ctx, x, y, w, 84, color);
+      FS.Render.emoji(ctx, icon, x + 28, y + 50, 32);
+      say(ctx, head, x + 14, y + 17, 22, color, w - (day ? 160 : 28), { align: 'left' });
+      if (day) say(ctx, day, x + w - 10, y + 17, MIN, SOFT, 134, { align: 'right', font: SANS });
+      const rows = lines(ctx, text, 22, w - 62, 2);
+      rows.out.forEach((row, n) => say(ctx, row, x + 52, y + (rows.out.length > 1 ? 43 + n * 25 : 54), rows.size, '#ffffff', w - 62, { align: 'left', font: SANS }));
+    });
+  }
+  function titleRow(ctx, list, y) {
+    list.forEach((q, i) => {
+      const x = PX + i * 426;
+      tile(ctx, x, y, 418, 60, '#ffd23a');
+      FS.Render.emoji(ctx, q.icon, x + 30, y + 31, 34);
+      say(ctx, q.label, x + 58, y + 19, 24, YELLOW, 348, { align: 'left', italic: true });
+      say(ctx, q.text, x + 58, y + 45, MIN, '#ffffff', 348, { align: 'left', font: SANS });
+    });
+  }
+  function feats(ctx, l, y) {
+    const out = [];
+    const d = l.derby;
+    const s = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
+    const scored = d && d.goals && !titled(l, 'DERBY HERO') ? '  ·  ' + s(d.goals, 'goal') : '';
+    if (d) out.push(['DERBIES: ' + d.games, s(d.wins, 'win') + scored]);
+    if (winners(l)) out.push(['WINNING GOALS', String(l.winners)]);
+    if (l.bosses) out.push(['BOSSES BEATEN', String(l.bosses)]);
+    const w = (PW - (out.length - 1) * 8) / out.length;
+    out.forEach(([head, value], i) => {
+      const x = PX + i * (w + 8);
+      tile(ctx, x, y, w, 70);
+      say(ctx, head, x + w / 2, y + 18, MIN, SOFT, w - 16);
+      say(ctx, value, x + w / 2, y + 48, 30, '#ffffff', w - 16);
+    });
+  }
+  // Who they play well beside, when the career keeps chemistry. A chip is a button
+  // where there is a chemistry screen to open.
+  const bondBox = (i, y) => [PX + i * 284, y + 28, 276, 92];
+  const linked = () => !!(S.vm && S.vm.chem);
+  function bond(ctx, q, x, y, w, h, hot) {
+    tile(ctx, x, y, w, h, '#5cc8ff');
+    if (hot) box(ctx, x, y, w, h, null, YELLOW, 4, 10);
+    FS.Render.emoji(ctx, q.icon, x + 26, y + h / 2, 32);
+    const wide = w - 58;
+    say(ctx, q.name, x + 50, y + 20, 26, '#ffffff', wide, { align: 'left', italic: true });
+    say(ctx, q.title, x + 50, y + 49, MIN, SOFT, wide, { align: 'left', font: SANS });
+    say(ctx, q.duo || q.text, x + 50, y + 75, MIN, q.duo ? '#5cc8ff' : SOFT, wide, { align: 'left', font: SANS });
+  }
+  function bonds(ctx, list, y) {
+    say(ctx, 'GETS ON WITH', PX, y + 13, 22, '#5cc8ff', 300, { align: 'left' });
+    if (!linked()) list.slice(0, 3).forEach((q, i) => bond(ctx, q, ...bondBox(i, y)));
+  }
+  function markRow(ctx, list, y) {
+    list.forEach((q, i) => {
+      const x = PX + i * 426;
+      const w = wordy(q) ? PW : 418;
+      tile(ctx, x, y, w, 70);
+      FS.Render.emoji(ctx, q.icon, x + 30, y + 35, 34);
+      say(ctx, q.text, x + 58, y + 22, 24, '#ffffff', w - 70, { align: 'left' });
+      say(ctx, q.when, x + 58, y + 51, MIN, SOFT, w - 70, { align: 'left', font: SANS });
+    });
+  }
+  function memories(ctx, p) {
+    const l = p.legacy;
+    for (const b of onPage()) {
+      if (b.kind === 'journey') journey(ctx, l, b.y);
+      else if (b.kind === 'titles') titleRow(ctx, b.list, b.y);
+      else if (b.kind === 'feats') feats(ctx, l, b.y);
+      else if (b.kind === 'bonds') bonds(ctx, l.bonds, b.y);
+      else if (b.kind === 'partly') say(ctx, 'Some of their oldest days were before the Passport, so they are not here.', 828, b.y + 12, MIN, SOFT, PW, { font: SANS });
+      else if (b.kind === 'head') say(ctx, b.text, PX, b.y + 18, 26, YELLOW, PW, { align: 'left', italic: true });
+      else if (b.kind === 'marks') markRow(ctx, b.list, b.y);
+      else if (b.kind === 'none') say(ctx, l.here ? 'No big moments yet. Go make one.' : 'A short stay. You still waved.', 828, b.y + 45, 34, SOFT, PW);
+      // A memory with no match to hold up is only read, not pressed.
+      else if (!V.kit.keep.can(b.m)) V.kit.keep.row(ctx, short(b.m), PX, b.y, PW, 76, false);
+    }
+  }
   // The other side: what they have done.
   function story(ctx, p) {
-    panel(ctx, 392, 164, 872, 446);
+    panel(ctx, 392, 164, 872, 446, p.legacy && !p.legacy.here ? '#ffd23a' : null);
+    if (telling()) return memories(ctx, p);
     const all = entries(p, S.tab);
     const n = pages();
     const page = all.slice((S.page % n) * PER[S.tab], ((S.page % n) + 1) * PER[S.tab]);
@@ -138,12 +353,10 @@
       });
       return;
     }
+    // A trophy with a match to hold up is a button, and draws itself.
+    const at = (S.page % n) * PER[S.tab];
     page.forEach((q, i) => {
-      const y = 208 + i * 84;
-      box(ctx, 406, y - 34, 844, 76, 'rgba(255,255,255,0.06)', null, 0, 10);
-      FS.Render.emoji(ctx, q.icon, 444, y + 4, 40);
-      say(ctx, q.name, 480, y - 10, 28, '#ffffff', 754, { align: 'left' });
-      say(ctx, q.text, 480, y + 22, 22, SOFT, 754, { align: 'left', font: SANS });
+      if (S.tab !== 'cups' || at + i >= p.cups.length || !wonIn(q.name)) entry(ctx, q, 174 + i * 84);
     });
   }
   function profileBg(ctx) {
@@ -153,6 +366,7 @@
     const all = squad();
     const at = all.findIndex((c) => c.key === p.card.key);
     if (at >= 0) say(ctx, at + 1 + ' / ' + all.length, 1264, 44, 28, SOFT, 200, { align: 'right' });
+    else if (p.legacy && !p.legacy.here) say(ctx, '💛 USED TO PLAY FOR YOU', 1264, 44, 32, '#ffd23a', 380, { align: 'right', italic: true });
     if (S.flip) return story(ctx, p);
     ratings(ctx, p.card);
     abilities(ctx, p.card);
@@ -238,7 +452,7 @@
     if (master) confetti(ctx, S.t);
   }
 
-  SCREENS.profile = { items: profileItems, bg: profileBg };
+  SCREENS.profile = { items: profileItems, bg: profileBg, over: (ctx) => V.kit.keep.over(ctx), fresh: arrive };
   // Back first drops what was picked, then leaves it waiting.
   SCREENS.train = { items: trainItems, bg: trainBg, back: () => (S.sel ? cancel() : send({ a: 'later' })) };
 })();
