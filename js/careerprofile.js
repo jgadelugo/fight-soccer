@@ -1,5 +1,5 @@
 'use strict';
-// Fight Soccer — Road to Legend: the two screens about one player, his card up
+// Fight Soccer — Road to Legend: the two screens about one player, the card up
 // close (profile) and the choice of a new level (train). Loads after careerview.js.
 (function () {
   const FS = window.FS;
@@ -93,7 +93,7 @@
     bar(ctx, 408, 548, 348, 20, along(c), c.next ? YELLOW : GREEN);
     if (c.pending > 0) say(ctx, '▲ ' + c.pending + (c.pending > 1 ? ' CHOICES' : ' CHOICE') + ' WAITING', 582, 588, 24, GREEN, 340);
   }
-  // What he can do, in words.
+  // What they can do, in words.
   function abilities(ctx, c) {
     panel(ctx, 786, 86, 478, 524);
     const x = 802;
@@ -118,7 +118,7 @@
     if (!c.traits.length) head('First trait at level 3', y + 6, SOFT, 22);
     else if (c.traits.length < 2 && c.level < 7) head('Second trait at level 7', y + 6, SOFT, 22);
   }
-  // The other side: what he has done.
+  // The other side: what they have done.
   function story(ctx, p) {
     panel(ctx, 392, 164, 872, 446);
     const all = entries(p, S.tab);

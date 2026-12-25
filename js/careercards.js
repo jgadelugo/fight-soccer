@@ -113,7 +113,7 @@
     const k = kit || FS.TEAMS[0];
     return card.pos === 'gk' ? { c1: k.gk, c2: '#18181f', shorts: '#18181f', socks: k.gk } : k;
   };
-  // A player standing with his feet at x, y. About 90 * sc high.
+  // A player standing with their feet at x, y. About 90 * sc high.
   function person(ctx, card, x, y, sc, kit, pose, t) {
     ctx.save();
     ctx.translate(x, y);
@@ -147,6 +147,7 @@
     legend: { name: 'LEGEND', color: '#ffd23a', lw: 7, rings: 2, corner: 8 },
   };
   C.RARITY = RARITY;
+  C.rank = (card) => Object.keys(RARITY).indexOf(card.rarity) + 1 || 1;
   const rarity = (card) => (card && Object.prototype.hasOwnProperty.call(RARITY, card.rarity) ? RARITY[card.rarity] : null);
   // A shape with that many points: 3 a triangle, 4 a diamond, 5 and 8 stars.
   function shape(ctx, x, y, r, points, color) {
@@ -165,6 +166,9 @@
     ctx.lineWidth = 2;
     ctx.stroke();
   }
+  C.shape = shape;
+  C.ribbon = ribbon;
+  C.frame = frame;
   function frame(ctx, r, x, y, w, h) {
     box(ctx, x, y, w, h, null, r.color, r.lw);
     for (let i = 1; i <= r.rings; i++) {
@@ -288,6 +292,99 @@
     if (r && r.corner) shape(ctx, x + w - 16, y + 30, 11, r.corner, r.color);
     edgeOf(ctx, c, x, y, w, h, o);
     ctx.restore();
+  };
+
+  // ---------------------------------------------------------------- a pack's wrapping
+  // Each kind has its own colours, mark and pattern, so they are told apart sealed.
+  const WRAPS = {
+    scout: ['#12b5a6', '#1d2a5e', '🔭', 'rays'],
+    victory: ['#ffb300', '#7a3d00', '🏆', 'sun'],
+    training: ['#3ccf6a', '#0d4a22', '💪', 'stripes'],
+    rivalry: ['#e5303a', '#14060a', '🔥', 'split'],
+    poach: ['#8b52ff', '#14081f', '🕶', 'bands'],
+    boss: ['#55556a', '#050507', '👑', 'spikes'],
+    champion: ['#fff0a0', '#a87408', '🌟', 'stars'],
+  };
+  C.WRAPS = WRAPS;
+  function pattern(ctx, kind, color) {
+    ctx.fillStyle = color;
+    const tri = (ax, ay, bx, by, cx, cy) => {
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.lineTo(cx, cy);
+      ctx.fill();
+    };
+    if (kind === 'rays' || kind === 'sun') {
+      const n = kind === 'sun' ? 18 : 9;
+      for (let i = 0; i < n; i++) {
+        const a = (i * FS.TAU) / n;
+        tri(0, 0, Math.cos(a) * 320, Math.sin(a) * 320, Math.cos(a + 2 / n) * 320, Math.sin(a + 2 / n) * 320);
+      }
+    } else if (kind === 'stripes') for (let y = -200; y < 220; y += 46) ctx.fillRect(-150, y, 300, 20);
+    else if (kind === 'split') tri(-150, 220, 150, -220, 150, 220);
+    else if (kind === 'bands') for (let x = -360; x < 160; x += 70) tri(x, 220, x + 200, -220, x + 232, -220);
+    else if (kind === 'spikes') for (let x = -140; x < 140; x += 56) tri(x, -88, x + 28, -185, x + 56, -88);
+    else for (const [x, y, r] of [[-95, -150, 26], [88, -128, 18], [-72, 138, 18], [84, 152, 30], [6, -118, 14]]) shape(ctx, x, y, r, 5, color);
+  }
+  // Centred on x, y, 280 by 420 at sc 1.
+  C.wrapper = function (ctx, kind, name, x, y, sc, tilt) {
+    const [a, b, icon, mark] = WRAPS[kind] || WRAPS.scout;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(tilt || 0);
+    ctx.scale(sc, sc);
+    const teeth = (edge, d) => {
+      for (let i = 0; i <= 12; i++) ctx.lineTo(d * (-140 + i * (280 / 12)), edge + (i % 2 ? 0 : d * 16));
+    };
+    const outline = () => {
+      ctx.beginPath();
+      teeth(-205, 1);
+      teeth(205, -1);
+      ctx.closePath();
+    };
+    outline();
+    const g = ctx.createLinearGradient(-140, -200, 140, 200);
+    g.addColorStop(0, a);
+    g.addColorStop(1, b);
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.globalAlpha *= 0.28;
+    pattern(ctx, mark, '#ffffff');
+    ctx.restore();
+    outline(); // the pattern has drawn paths of its own since
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    R().emoji(ctx, icon, 0, -128, 68);
+    box(ctx, -122, -66, 244, 150, 'rgba(10,8,24,0.9)', a, 4);
+    const words = String(name || 'PACK').toUpperCase().split(' ');
+    const last = words.pop();
+    say(ctx, words.join(' ') || last, 0, words.length ? -24 : 10, 46, YELLOW, 220, { italic: true });
+    if (words.length) say(ctx, last, 0, 40, 46, '#ffffff', 220, { italic: true });
+    ctx.restore();
+  };
+
+  // ---------------------------------------------------------------- someone not met yet
+  const shadows = {};
+  // Their shape and nothing else, feet at x, y, about 90 * sc high.
+  C.silhouette = function (ctx, card, x, y, sc) {
+    let img = shadows[card.id];
+    if (!img) {
+      img = shadows[card.id] = document.createElement('canvas');
+      img.width = 180;
+      img.height = 230;
+      const g = img.getContext('2d');
+      g.translate(90, 222);
+      g.scale(2, 2);
+      R().figure(g, { look: card.star, kit: FS.TEAMS[0], pose: 'idle', t: 0, seed: card.num, gk: card.pos === 'gk' });
+      g.globalCompositeOperation = 'source-in';
+      g.fillStyle = '#6d6894';
+      g.fillRect(-90, -222, 180, 230);
+    }
+    ctx.drawImage(img, x - 45 * sc, y - 111 * sc, 90 * sc, 115 * sc);
   };
 
   // ---------------------------------------------------------------- the other side
