@@ -115,6 +115,31 @@ ok('and a captain of your own', own);
 ok('the design on the shelf is as it was', JSON.stringify(device(mem).FS.Legends.store.list) === shelfWas);
 console.log('ok    Rio, with a new page after every step');
 
+// ---------------------------------------------------------------- training again
+{
+  const w = day('rookie', 'the player card');
+  ready(w);
+  const over = (what) => {
+    const list = K.items(w);
+    for (const a of list) for (const b of list) if (a !== b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) ok(what + ': ' + a.id + ' and ' + b.id + ' are not on top of each other', false);
+  };
+  const c = w.FS.Career.live;
+  const key = c.view().team.gk.key;
+  K.say(w, { a: 'profile', key });
+  over('the player card');
+  const was = c.profile(key).card;
+  ok('there is a button to train again', was.level > 1 && has(w, 'retrain'), ids(w));
+  hit(w, 'retrain');
+  ok('it asks first', c.profile(key).card.pending === 0);
+  hit(w, 'retrain');
+  const card = c.profile(key).card;
+  ok('every choice comes back, and no XP goes', card.pending === was.level - 1 && card.xp === was.xp, [card.pending, card.xp]);
+  over('after it');
+  ready(day('rookie', 'after retraining'));
+  ok('and is made again', people()[key].picks.length === was.level - 1);
+}
+console.log('ok    training again, from the player card');
+
 // ---------------------------------------------------------------- back to Classic
 const rookieWas = mem[ROOKIE];
 {

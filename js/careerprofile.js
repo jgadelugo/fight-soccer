@@ -191,15 +191,16 @@
         });
       }
     }
-    // Rookie careers: every choice again, whenever you like. Asked twice.
-    if (!S.flip && at >= 0 && p.card.retrain) {
+    // Rookie careers: every choice again, whenever you like. Asked twice. In the
+    // place of TRAIN, so only when nothing waits to be chosen.
+    if (!S.flip && at >= 0 && p.card.retrain && !p.card.pending) {
       const sure = S.sel === 'retrain';
       const again = () => {
         if (sure) return send({ a: 'retrain', key: p.card.key });
         S.sel = 'retrain';
         moved('retrain');
       };
-      out.push(item('retrain', 640, y, 350, 80, sure ? 'SURE? CHOOSE AGAIN ▶' : '⟲ RETRAIN, FREE', again, { size: 30, fill: sure ? YELLOW : '#2c2a46', fg: sure ? '#111111' : '#ffffff' }));
+      out.push(item('retrain', 1004, y, 260, 80, sure ? 'SURE? IT IS FREE' : '⟲ RETRAIN', again, { size: 30, fill: sure ? YELLOW : '#2c2a46', fg: sure ? '#111111' : '#ffffff' }));
     }
     if (p.card.pending > 0) out.push(main('train', 1004, y, 260, 80, '▲ TRAIN', () => send({ a: 'go', to: 'train', key: p.card.key }), { first: false, fill: GREEN }));
     return out;
