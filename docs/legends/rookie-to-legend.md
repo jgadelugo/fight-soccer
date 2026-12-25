@@ -1,24 +1,26 @@
 # Fight Soccer · Rookie to Legend
 
-Implementation plan and handoff · 25 December 2026 · Design only
+Implementation plan and handoff · Wave 1 integrated · Wave 2 ready to build
 
-[Start a build session](#start-a-build-session) · [Save protection](#keep-existing-careers-playable) · [Progression](#progression) · [Parallel work](#parallel-work) · [Verification](#verification)
+[Wave 2 design and catalogue](wave-2-powers.md) · [Save protection](#keep-existing-careers-playable) · [Progression](#progression) · [Parallel work](#parallel-work) · [Verification](#verification)
 
 ## Start a build session
 
-Open the Fight Soccer project in a new Codex chat. Paste this prompt. The lead coordinates the other three agents. One chat is enough.
+Open Fight Soccer in a fresh coding session. Paste the prompt below once. The lead coordinates the three workers.
 
 ```text
-Implement Wave 1 of docs/legends/rookie-to-legend.md in Fight Soccer. Read the entire handoff and applicable project instructions first. I authorize three parallel implementation subagents in separate Git worktrees. You own integration, save protection, review and verification. Check current main, branches, worktrees and open PRs and tell me what already exists. Build only the remaining Wave 1 work. Protect existing careers and saved Legends. Use synthetic saves and an isolated local preview. Follow the repository's Git rules. Do not push, deploy or publish. Finish with a playable local build, how to try it, test results, changes from the plan, commit and merge status. Stop for my playtest before Wave 2.
-```
+Implement Wave 2 of Fight Soccer using docs/legends/wave-2-powers.md, docs/legends/rookie-to-legend.md and docs/legends/rookie-interface.md. Follow applicable project instructions. Check committed main, worktrees, branches and open PRs first. Report what already exists and build only the remaining Wave 2 work.
 
-For each later wave, use the same prompt with the requested wave number and the next review boundary. After Wave 4 report the release checks and any unresolved issues. Start each session from the latest integrated work and carry forward the owner's playtest feedback.
+I authorize three parallel implementation subagents in isolated Git worktrees for collection rules, match mechanics and the Powers screens. Lead integration, saves, verification and review yourself. Pilot Becks, El Loco, a custom Legend and Oscar Alba, then complete all 22 stars and the custom path in this session. Preserve Classic, existing Rookie progress, the shared team meter and automatic keepers. Use synthetic saves and an isolated local preview.
+
+Follow the repository's local Git workflow. Do not push, publish or deploy. Give me a playable preview, how to test it, test results, remaining risks, commits and merge status. Stop for my playtest before Wave 3.
+```
 
 **Goal.** Make a rookie fun in the first match. Earn a recognizable specialty, interchangeable powers and a memorable level 10 without forcing anyone to abandon a career. Keep the arcade controls, short matches, offline play and rewards earned through play.
 
-**Baseline.** At local main `eff3e59`, Rio, Buenos Aires and Paris are playable. The game already has ten levels, training, scouting, rival growth, captain succession, chemistry, the Passport, a creator, Forge, fusion, a boss ladder and backups. The default custom Rookie starts at 86 overall with 97 shooting. The creator accepts multiple 99s. Five training selections currently grant up to 15 total attribute points. Reuse the existing features. Recheck current main because other sessions are active.
+**Baseline.** Wave 1 landed on local main at `cc96563`. See [the implemented Rookie interface](rookie-interface.md) for separate Classic and Rookie careers, 75-overall custom rookies, creator compatibility, training, retraining, match projections and the measured keeper curve. Treat the Wave 1 sections below as design history and regression targets. Preserve the implemented behavior where it differs from early estimates. Leave potential grades for a later review.
 
-**Decisions and defaults.** The chosen direction is a 75-overall custom rookie, personal powers for named stars, a wider custom collection, one equipped active, two trainable passive slots, and mastery challenges and cosmetics after level 10. Numbers, save layout, catch-up, retraining and challenge examples below are proposed implementation defaults. Record material changes and playtest results. Potential grades are an optional experiment, not a promised ceiling.
+**Wave 2 decisions.** The [detailed brief](wave-2-powers.md) governs powers, the album and mastery. Keep one equipped move and two trained passive slots. Make the level-10 variant playable. Carry album history across careers while each Rookie run earns its own usable moves.
 
 ## Keep existing careers playable
 
@@ -82,12 +84,9 @@ Target the first upgrade in 1–2 matches, the first alternate in 3–5 and mast
 
 ## Power collection and modes
 
-Give every player a **Powers** page showing equipped, available and locked moves, unlock conditions, charge speed, drawbacks and a practice preview. Save the equipped move by stable ID per career player. Equip one at a time for free between games. Snapshot the choice at kickoff. Keep the same controls. For keepers, equip one automatic variant. A missing or incompatible selection falls back to the base signature without deleting ownership. Switching moves never changes trained stats. Track an evolution against the move it belongs to and restore it when switched back.
+Use the [Wave 2 catalogue and acceptance checks](wave-2-powers.md) for the 22 stars and custom Legends. Each named star gets three core moves, a move-specific evolution and a playable legendary variant. Award the core moves at levels 1, 3 and 7. Open the personal mastery challenge at 9 and make the variant usable from 10 after success. Preserve earned progress through retraining and save upgrades.
 
-- Named stars earn personal alternatives that preserve their identity. For Tarzán, prototype Jungle Roar, Gorilla Charge, a wider but shorter roar, a defensive variant and a powerful mastery roar with a long recovery. Try precision versus power for Becks, protection versus a rush for Oscar Alba, and save versus counterattack for El Loco. These are designs to test, not existing move names to assume in code.
-- Custom Legends choose a beginner action, then unlock wider options through levels, boss wins, achievements, Forge and fusion. Keep the existing Forge unlock conditions, safety checks and owned rewards. No stat refunds or deductions for swapping. Validate eligibility on import as well as in the menu.
-- Keep the basic power useful through fast recharge. Balance advanced, epic, boss, legendary and fused alternatives through charge rate, reach, timing, duration, counterplay or recovery. Check combinations with perks, evolutions, mastery and signature duos. Avoid stacking free charge and removal of a drawback into an unbeatable option.
-- Optional challenges include 10 goals, 25 completed passes, 10 won fights, 15 saves, a clean sheet or a boss victory. Give each position an attainable path. Level rewards remain guaranteed. At level 10 offer mastery challenges, card borders, entrances, celebrations, effects, accessories and Passport memories. No mandatory reset or additional stat grind.
+Show a **Powers** page with the equipped move, previews, trade-offs, lock clues and counters. Switch freely between games without changing trained stats. Keep a single shared outfield meter at the current team charge rate. Keepers use their automatic cooldown. Balance abilities through preparation, duration, recovery, accuracy, counterplay and conditions.
 
 | Mode | Policy |
 | --- | --- |
@@ -132,16 +131,11 @@ The lead owns shared state, navigation, loader order, service worker cache, inte
 
 **Review build.** Continue an old fixture unchanged, start a separate 75-rated rookie, earn a training choice, sign a player, reach the rematch, bring in a custom captain and play Capt. Salsa. Reload after each step and return to Classic. Demonstrate an old backup restore without losing Rookie. Show a level-10 simulation and measured progression. Stop for playtest feedback before expanding powers.
 
-### Wave 2 · Switchable powers
+### Wave 2 · Switchable powers and Power Album
 
-| Owner | Deliverable |
-| --- | --- |
-| A · Collection | Power catalogue, unlocks, personal pools, achievement conditions, eligibility, ownership and tests |
-| B · Match | `js/powers.js`, `js/stars.js` and match effects. Activation, AI, timing, charge, recovery, keeper alternatives and tests |
-| C · Profile | `js/careerprofile.js` and Powers screen. Locks, comparisons, practice preview, equip, touch and keyboard checks |
-| Lead | Persist selections, connect creator, Forge, fusion and bosses, validate evolution and mastery compatibility, integrate match and UI |
+Follow [the full Wave 2 handoff](wave-2-powers.md). The lead pins the data contract, owns integration, save safety, preview isolation and tests the complete flow. Workers A, B and C own collection rules, match behavior and screens respectively.
 
-**Review build.** Test a named player, a keeper and a custom Legend first. Then cover the full roster. Earn, preview, equip, reload and use two alternatives. Switch back and verify the original move and stats. Show that previewing a lock grants nothing. Review before Wave 3.
+**Review build.** Pilot Becks, El Loco, a custom Legend and Oscar Alba. Then finish all 22 stars. Verify 66 core moves, 22 evolution milestones, 22 playable legendary variants and 110 album entries. Show discovery, equipping, mastery, restart, backup and Classic parity. Stop for playtesting before Wave 3.
 
 ### Wave 3 · Campaign and presentation
 
@@ -149,7 +143,7 @@ The lead owns shared state, navigation, loader order, service worker cache, inte
 | --- | --- |
 | A · Difficulty | `js/chapters/` and chapter checks. Tune each city's opponents, boss advantages and challenge feasibility |
 | B · Feedback | `js/careercards.js`, `js/careerview.js` and training screens. Ranks, actual gains, celebrations, accessible navigation and controls |
-| C · Mastery | Career history, Passport, mastery challenges and cosmetic awards. Verify old memories and no duplicate milestones |
+| C · Mastery | Extend Wave 2's completed challenges and album memories into the Passport, celebrations and additional cosmetics. Verify old memories and no duplicate awards |
 | Lead | Chemistry, rival growth, cross-chapter rewards, catch-up tuning, story continuity and integration |
 
 **Review build.** Complete all three cities with a favorite starter. Confirm a later signing can participate, a keeper can develop and mastery remains reachable after Paris. Test an aggressive and a passing playstyle. Review before Wave 4.
