@@ -431,7 +431,8 @@
       say(ctx, c.pos.toUpperCase() + ' ' + c.ovr, x, 570, MIN, POS[c.pos][1], 126);
     });
     if (f.goals.length) goalList(ctx, f.goals, 900, 362, 350);
-    else wrap(ctx, '"' + o.line + '"', 1074, 420, 24, '#ffd7a8', 330, 5);
+    // The rival has already said theirs, on the left.
+    else wrap(ctx, o.line === vm.rival.line ? 'No bonus goals here. Just win.' : '"' + o.line + '"', 1074, 420, 24, '#ffd7a8', 330, 5);
   }
   function hubBg(ctx) {
     const vm = S.vm;
