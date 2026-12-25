@@ -10,7 +10,7 @@
   const FS = window.FS;
   const M = FS.MoveList;
   const C = FS.CareerMoves;
-  const A = (FS.PowerAlbum = { KEY: 'fightsoccer.powers.v1', VERSION: 1, MOST: 16 });
+  const A = (FS.PowerAlbum = { KEY: 'fightsoccer.powers.v1', VERSION: 1, MOST: 12 });
 
   const obj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
   const own = (o, k) => (obj(o) && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
@@ -64,12 +64,16 @@
   const num = (v) => (Number.isFinite(v) && v > 0 ? Math.min(1e9, Math.floor(v)) : 0);
 
   function entry(x, y) {
-    const out = {};
-    if (own(x, 'seen') || own(y, 'seen')) out.seen = 1;
+    // seen comes first whether it was said or follows from the rest.
+    const out = { seen: 1 };
+    let any = !!(own(x, 'seen') || own(y, 'seen'));
     for (const k of RECS) {
       const a = obj(own(x, k)) ? rec(x[k]) : null;
       const b = obj(own(y, k)) ? rec(y[k]) : null;
-      if (a || b) out[k] = a && b ? earlier(a, b) : a || b;
+      if (a || b) {
+        out[k] = a && b ? earlier(a, b) : a || b;
+        any = true;
+      }
     }
     const by = {};
     for (const src of [own(x, 'by'), own(y, 'by')]) {
@@ -81,10 +85,12 @@
       }
     }
     const kept = trim(by);
-    if (Object.keys(kept).length) out.by = kept;
+    if (Object.keys(kept).length) {
+      out.by = kept;
+      any = true;
+    }
     // A card with anything on it has been seen.
-    if (Object.keys(out).length) out.seen = 1;
-    return out;
+    return any ? out : {};
   }
 
   // ---------------------------------------------------------------- the data

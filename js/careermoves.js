@@ -111,7 +111,7 @@
     let h = 2166136261;
     for (const c of String(key) + ':' + String(seed)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
     h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
-    return open[(h ^ (h >>> 13)) % open.length >>> 0].id;
+    return open[((h ^ (h >>> 13)) >>> 0) % open.length].id;
   };
 
   // ---------------------------------------------------------------- the upgrade
