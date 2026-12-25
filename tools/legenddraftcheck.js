@@ -6,7 +6,7 @@
 //    the two together: host and guest must end up with the same squads and the
 //    same Legends, in a first match and in rematches.
 // 4. CPU matches with Legends in the squads.
-//   node tools/draftcheck.js [matches]
+//   node tools/legenddraftcheck.js [matches]
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');

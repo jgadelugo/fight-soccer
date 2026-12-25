@@ -250,7 +250,7 @@ tools/specialcheck.js  Oscar Alba's and Migueldinho's special moves, with no bro
 tools/endcheck.js  half time, and how a tied match ends, with no browser
 tools/legendcheck.js  whatever comes in from outside, only an allowed Legend comes out
 tools/powercheck.js  every power in a match, and how often each kind wins
-tools/draftcheck.js  the Legends draft, offline and online
+tools/legenddraftcheck.js  the Legends draft, offline and online
 tools/forgecheck.js  typed words into powers (phrases in tools/forgephrases.js), and the AI server's rules
 tools/workshopcheck.js  the creator's sums, links and the run of wins
 tools/laddercheck.js  the boss ladder and fusion, and how often each boss is beaten

@@ -74,4 +74,4 @@ Each device sends its Legend once as `{ t: 'legend', c: <share code> }`. The hos
 
 ## Checks
 
-`node tools/legendcheck.js` for the core, `node tools/powercheck.js` for the powers and their fairness, `node tools/forgecheck.js` for typed words, `node tools/draftcheck.js` for the draft and online, `node tools/workshopcheck.js` for the creator, `node tools/laddercheck.js` for the bosses and fusion.
+`node tools/legendcheck.js` for the core, `node tools/powercheck.js` for the powers and their fairness, `node tools/forgecheck.js` for typed words, `node tools/legenddraftcheck.js` for the draft and online, `node tools/workshopcheck.js` for the creator, `node tools/laddercheck.js` for the bosses and fusion.
