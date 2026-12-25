@@ -73,8 +73,9 @@
   // ---------------------------------------------------------------- ratings into numbers
   // Outfield 80 is neutral, so the shared formula fits a rookie as it is. A keeper's
   // neutral is 88: an 80 there would let everything in. So a Rookie keeper's reflexes
-  // and diving count for more than they say. First guess, to be measured (worker A).
-  R.KEEPER = { from: 80, to: 88, step: 0.55 };
+  // and diving count as `to + (shown - from) * step`. Measured with
+  // tools/rookiekeepercheck.js: saves stay within a few points of today's at every level.
+  R.KEEPER = { from: 80, to: 89, step: 0.45 };
   R.rate = function (star) {
     if (star.pos !== 'gk') return FS.rateStar(star);
     const shown = star.stats;
