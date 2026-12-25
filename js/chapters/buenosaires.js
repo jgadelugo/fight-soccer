@@ -263,17 +263,22 @@
     const copy = Object.assign({}, s, { stats: Object.assign({}, s.stats), perk: Object.assign({}, s.perk), sig: Object.assign({}, s.sig) });
     return { id, n: s.n, num: s.num, pos: s.pos, legend, star: copy, ovr: s.ovr, stats: Object.assign({}, s.stats), special: { name: s.sig.name, tip: s.sig.tip, icon }, perk: s.perkT, nick };
   }
-  const starFace = (id) => face(id, found(id), false, '★', '');
-  const legendFace = (id, legend, nick) => {
+  // cast: who plays how well in this career (ctx.cast), or null when the stars are as
+  // js/stars.js has them. at: whose they are, 'you', 'rival' or the event they play in.
+  const castOf = (ctx) => (ctx && ctx.cast) || null;
+  const starFace = (ctx, at) => (id) => face(id, castOf(ctx) ? ctx.cast.star(id, at) : found(id), false, '★', '');
+  const legendFace = (ctx, at, id, legend, nick) => {
     const l = L.clean(legend);
-    return face(id, L.star(l), true, l.power.icon, nick);
+    return face(id, castOf(ctx) ? ctx.cast.legend(l, at) : L.star(l), true, l.power.icon, nick);
   };
 
   function foeCard(s, ctx, i, leg) {
     const o = opponent(s, ctx, i, leg);
     const p = o.who === 'rival' ? { nick: 'YOUR RIVAL', bio: 'Followed you from Rio and calls it a coincidence.', style: 'Knows how you play. Wrote it down.' } : FS.BueCast.PEOPLE[o.who];
-    const captain = legendFace(o.who, o.captain, p.nick);
-    return { id: o.who, name: o.name, nick: p.nick, kit: o.kit, captain, team: [starFace(o.gk), captain].concat(o.out.map(starFace)), bio: p.bio, style: p.style };
+    const at = o.who === 'rival' ? 'rival' : { kind: EVENTS[i].kind, n: i + 1 };
+    const star = starFace(ctx, at);
+    const captain = legendFace(ctx, at, o.who, o.captain, p.nick);
+    return { id: o.who, name: o.name, nick: p.nick, kit: o.kit, captain, team: [star(o.gk), captain].concat(o.out.map(star)), bio: p.bio, style: p.style };
   }
 
   // ---------------------------------------------------------------- what is said
@@ -348,7 +353,7 @@
     const stage = s.offer ? 'offer' : cleared ? 'cleared' : 'match';
     const all = meetingsOf(ctx);
     const last = all[all.length - 1];
-    const captain = () => legendFace('captain', ctx.you.captain, '');
+    const captain = () => legendFace(ctx, 'you', 'captain', ctx.you.captain, '');
     const you = captain();
     const events = EVENTS.map((q, i) => {
       const done = i < s.at;
@@ -373,19 +378,19 @@
       champion = {
         news: headline('moo', about), lines: scene('moo', 'champion', about), played: s.played,
         won: winsOf(s), record: recordOf(ctx), stars: starsOf(s),
-        mvp: s.signed ? starFace(s.signed) : captain(),
+        mvp: s.signed ? starFace(ctx, 'you')(s.signed) : captain(),
       };
     }
     const offered = s.offer && scene('scout', 'offer', info(s, ctx, SCOUT, { won: s.events.scout.won > 0 }));
     return {
       id: 'bue', name: 'NO RULES', saved: ctx.saved !== false, stage, at: s.at,
-      you: { origin: Object.assign({}, ctx.origin, { kit: kit(ctx.origin.kit) }), captain: you, team: [starFace(ctx.you.gk), you].concat(ctx.you.out.map(starFace)) },
+      you: { origin: Object.assign({}, ctx.origin, { kit: kit(ctx.origin.kit) }), captain: you, team: [starFace(ctx, 'you')(ctx.you.gk), you].concat(ctx.you.out.map(starFace(ctx, 'you'))) },
       rival: {
-        origin: Object.assign({}, ctx.rivalOrigin, { kit: kit(ctx.rivalOrigin.kit) }), captain: legendFace('rival', ctx.rival.captain, 'YOUR RIVAL'),
+        origin: Object.assign({}, ctx.rivalOrigin, { kit: kit(ctx.rivalOrigin.kit) }), captain: legendFace(ctx, 'rival', 'rival', ctx.rival.captain, 'YOUR RIVAL'),
         record: recordOf(ctx), last: last ? record(last) : null, line: said ? said.text : '',
       },
       events, stars: starsOf(s), cup: cupView(s, ctx),
-      offer: s.offer ? { cards: dealt(s, ctx).map(starFace), target: s.offer.target, sharp: s.offer.sharp, line: offered.length ? offered[0].text : '' } : null,
+      offer: s.offer ? { cards: dealt(s, ctx).map(starFace(ctx)), target: s.offer.target, sharp: s.offer.sharp, line: offered.length ? offered[0].text : '' } : null,
       trophies: TROPHIES.filter((t) => s.claimed.includes(t.key)).map((t) => ({ id: t.id, name: t.name, icon: t.icon, text: t.text })),
       news: lastNews(s, ctx), champion,
     };

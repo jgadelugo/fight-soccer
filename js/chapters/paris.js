@@ -303,24 +303,29 @@
     const copy = Object.assign({}, s, { stats: Object.assign({}, s.stats), perk: Object.assign({}, s.perk), sig: Object.assign({}, s.sig) });
     return { id, n: s.n, num: s.num, pos: s.pos, legend, star: copy, ovr: s.ovr, stats: Object.assign({}, s.stats), special: { name: s.sig.name, tip: s.sig.tip, icon }, perk: s.perkT, nick };
   }
-  const starFace = (id) => face(id, found(id), false, '★', '');
-  const legendFace = (id, legend, nick) => {
+  // cast: who plays how well in this career (ctx.cast), or null when the stars are as
+  // js/stars.js has them. at: whose they are, 'you', 'rival' or the event they play in.
+  const castOf = (ctx) => (ctx && ctx.cast) || null;
+  const starFace = (ctx, at) => (id) => face(id, castOf(ctx) ? ctx.cast.star(id, at) : found(id), false, '★', '');
+  const legendFace = (ctx, at, id, legend, nick) => {
     const l = L.clean(legend);
-    return face(id, L.star(l), true, l.power.icon, nick);
+    return face(id, castOf(ctx) ? ctx.cast.legend(l, at) : L.star(l), true, l.power.icon, nick);
   };
 
-  function foeCard(ctx, who) {
+  function foeCard(ctx, who, i) {
     const o = opponent(ctx, who);
     const p = who === 'rival' ? { nick: 'YOUR RIVAL', bio: 'Followed you from Buenos Aires and packed a better jacket.', style: 'Knows how you play. Wrote it down' } : FS.ParisCast.PEOPLE[who];
-    const captain = legendFace(who, o.captain, p.nick);
-    return { id: who, name: o.name, nick: p.nick, kit: o.kit, captain, team: [starFace(o.gk), captain].concat(o.out.map(starFace)), bio: p.bio, style: p.style };
+    const at = who === 'rival' ? 'rival' : { kind: EVENTS[i].kind, n: i + 1 };
+    const star = starFace(ctx, at);
+    const captain = legendFace(ctx, at, who, o.captain, p.nick);
+    return { id: who, name: o.name, nick: p.nick, kit: o.kit, captain, team: [star(o.gk), captain].concat(o.out.map(star)), bio: p.bio, style: p.style };
   }
 
   // Your pair as cards, and as names.
   function duoOf(s, ctx) {
     const d = FS.ParisChem.best(ctx, s.pairs);
     if (!d) return null;
-    const card = (id) => (id === 'captain' ? legendFace('captain', ctx.you.captain, '') : starFace(id));
+    const card = (id) => (id === 'captain' ? legendFace(ctx, 'you', 'captain', ctx.you.captain, '') : starFace(ctx, 'you')(id));
     return { a: card(d.a), b: card(d.b), name: d.name, bond: d.bond, n: d.n };
   }
   // The duo your rival brings, by name. star: the one you passed up is in it.
@@ -377,7 +382,7 @@
     const wins = showsWon(s.night);
     return {
       leg: nextShow(s.night), won: wins >= 2, over: showsPlayed(s.night) === LEGS.length, wins,
-      shows: LEGS.map((id) => ({ id, title: SHOWS[id].title, icon: SHOWS[id].icon, foe: foeCard(ctx, id), rule: SHOWS[id].rule, r: s.night[id] && record(s.night[id]) })),
+      shows: LEGS.map((id) => ({ id, title: SHOWS[id].title, icon: SHOWS[id].icon, foe: foeCard(ctx, id, NIGHT), rule: SHOWS[id].rule, r: s.night[id] && record(s.night[id]) })),
     };
   }
 
@@ -441,7 +446,7 @@
     const stage = cleared ? 'cleared' : 'match';
     const all = meetingsOf(s, ctx);
     const last = all[all.length - 1];
-    const captain = () => legendFace('captain', ctx.you.captain, '');
+    const captain = () => legendFace(ctx, 'you', 'captain', ctx.you.captain, '');
     const you = captain();
     const night = nightView(s, ctx);
     // The show in front of you. Once it is over, the last one lost.
@@ -457,7 +462,7 @@
         e: q.e, n: i + 1, station: q.station, title: q.title, icon: q.icon, state: done ? 'done' : next ? 'next' : 'locked',
         won: done && (i === NIGHT ? night.won : got.won > 0), best: got ? result(got.best) : null,
         stars: q.stars.map((t, k) => ({ text: starText(t, ctx), got: !!got && got.stars[k] })),
-        foe: foeCard(ctx, who), blurb: FS.ParisCast.blurb(q.e, about), twist: q.twist, reward: q.reward, friend: friend ? FS.ParisCast.PEOPLE[friend].n : '',
+        foe: foeCard(ctx, who, i), blurb: FS.ParisCast.blurb(q.e, about), twist: q.twist, reward: q.reward, friend: friend ? FS.ParisCast.PEOPLE[friend].n : '',
         retry: next && i === PIGEON && s.lost > 0, help: !next ? '' : bribed(s) ? (spoiled(s) ? HELP_MOST : HELP_PIGEON) : helping(s) ? HELP_COLD : '',
         scene: scene(i === NIGHT ? who : q.e, 'before', about), legs: i === NIGHT ? LEGS.slice() : null,
       };
@@ -478,9 +483,9 @@
     }
     return {
       id: 'par', name: 'UNDER THE LIGHTS', saved: ctx.saved !== false, stage, at: s.at,
-      you: { origin: Object.assign({}, ctx.origin, { kit: kit(ctx.origin.kit) }), captain: you, team: [starFace(ctx.you.gk), you].concat(ctx.you.out.map(starFace)) },
+      you: { origin: Object.assign({}, ctx.origin, { kit: kit(ctx.origin.kit) }), captain: you, team: [starFace(ctx, 'you')(ctx.you.gk), you].concat(ctx.you.out.map(starFace(ctx, 'you'))) },
       rival: {
-        origin: Object.assign({}, ctx.rivalOrigin, { kit: kit(ctx.rivalOrigin.kit) }), captain: legendFace('rival', ctx.rival.captain, 'YOUR RIVAL'),
+        origin: Object.assign({}, ctx.rivalOrigin, { kit: kit(ctx.rivalOrigin.kit) }), captain: legendFace(ctx, 'rival', 'rival', ctx.rival.captain, 'YOUR RIVAL'),
         record: recordOf(all, ctx), last: last ? record(last) : null, line: said ? said.text : '', duo: theirDuo(ctx),
       },
       events, stars, lights: stars.got, cold: helping(s),
@@ -663,7 +668,7 @@
     const style = [styleOf(facts, 0), styleOf(facts, 1)];
     const duos = FS.ParisChem.told(r);
     const about = info(s, ctx, i, { fired: duos.you, foeFired: duos.them, leg, won, score: match.score.slice(), pens: match.pens && match.pens.slice(), replay, rank, marks: show.marks.slice(), best: show.best });
-    const foe = foeCard(ctx, leg || EVENTS[i].who);
+    const foe = foeCard(ctx, leg || EVENTS[i].who, i);
     const at = s.at;
     const played = showsPlayed(s.night);
 

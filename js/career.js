@@ -327,12 +327,20 @@ window.FS.CareerEngine = function (rules) {
   }
   // What somebody new to a crew begins with, by the XP of those who start.
   const startXp = (xps) => G.XP[K.recruitLevel(xps.map((xp) => G.levelOf(xp).level)) - 1];
+  // Somebody as they are when they sign. In a Rookie career nobody new is left behind,
+  // and nobody who comes back has lost a thing.
+  function comer(s, id, how) {
+    const p = (has(s.people, id) && G.read(s.people[id]) && s.people[id]) || G.fresh(how || { k: 'start' });
+    return rookie ? Object.assign({}, p, { xp: Math.max(p.xp, startXp(playing(s).map((k) => s.people[k].xp))) }) : p;
+  }
+  // The card of somebody you could sign, as he would come.
+  const comerCard = (s, id) => (rookie && !squadOf(s).includes(id) ? Object.assign(starCard(id, comer(s, id)), { pending: 0 }) : starCard(id, s.people[id]));
+  // The card of somebody who went to the rival.
+  const goneCard = (s, id) => (rookie ? theirCard(s, id) : starCard(id));
   // Signs a star: onto the bench, with the Person he keeps for good.
   function recruit(s, id, how) {
     s.team.bench.push(id);
-    s.people[id] = (has(s.people, id) && G.read(s.people[id]) && s.people[id]) || G.fresh(how);
-    // Nobody new is left behind, and nobody who comes back has lost a thing.
-    if (rookie) s.people[id] = Object.assign({}, s.people[id], { xp: Math.max(s.people[id].xp, startXp(playing(s).map((k) => s.people[k].xp))) });
+    s.people[id] = comer(s, id, how);
     offTheTable(s, id);
     if (s.target === id) s.target = null;
   }
@@ -483,7 +491,7 @@ window.FS.CareerEngine = function (rules) {
     const tries = s.tries[id] || 0;
     const mineNow = squadOf(s).includes(id);
     const state = mineNow ? 'mine' : rivalsOf(s).includes(id) ? 'rival' : wonAlready(s, id) ? 'done' : s.target === id ? 'on' : 'open';
-    return { star: starCard(id, s.people[id]), title: m.title, text: m.text, tries, easy: tries >= Sc.EASY, state };
+    return { star: comerCard(s, id), title: m.title, text: m.text, tries, easy: tries >= Sc.EASY, state };
   }
 
   // ---------------------------------------------------------------- where you are
@@ -549,7 +557,7 @@ window.FS.CareerEngine = function (rules) {
       id: p.id, kind: p.kind, name: packName(p.kind), must: p.must,
       text: theme ? theme.name : p.how ? 'Waiting for a place' : has(Sc.PACKS, p.kind) ? Sc.PACKS[p.kind].text : '',
       themes: p.offer ? null : p.themes.map((id) => Object.assign({}, has(Sc.THEMES, id) ? Sc.THEMES[id] : { id, name: id, icon: '❓', text: id })),
-      offer: p.offer ? p.offer.map((id) => starCard(id, s.people[id])) : null,
+      offer: p.offer ? p.offer.map((id) => comerCard(s, id)) : null,
     };
   }
 
@@ -572,7 +580,7 @@ window.FS.CareerEngine = function (rules) {
     const last = s.meetings[s.meetings.length - 1];
     const rival = {
       origin: them(s), captain: theirs[1], line, record: record(s),
-      last: last ? result(last) : null, team: theirs, signed: passed ? starCard(s.passed) : null,
+      last: last ? result(last) : null, team: theirs, signed: passed ? goneCard(s, s.passed) : null,
     };
 
     const fixtures = own
@@ -620,7 +628,7 @@ window.FS.CareerEngine = function (rules) {
       packs: s.packs.length,
       packList: s.packs.map((q) => ({ id: q.id, kind: q.kind, name: packName(q.kind), icon: has(Sc.PACKS, q.kind) ? Sc.PACKS[q.kind].icon : '🎁' })),
       album, scouting: s.target ? mission(s, s.target) : null,
-      signing: g ? { you: card(g.you), rival: g.rival ? starCard(g.rival) : null, replaced: g.replaced ? starCard(g.replaced) : null } : null,
+      signing: g ? { you: card(g.you), rival: g.rival ? goneCard(s, g.rival) : null, replaced: g.replaced ? goneCard(s, g.replaced) : null } : null,
       captain: {
         unlocked: s.captainOpen, custom: s.captain.kind === 'custom',
         // Legends won along the way, on top of your own shelf.
@@ -766,7 +774,7 @@ window.FS.CareerEngine = function (rules) {
       headline: (t.heads || ['YOU WIN', 'THEY WIN'])[won ? 0 : 1], line: Ch.say(t[won ? 'won' : 'lost'], words(s, ch, fx)) || (won ? 'Well played.' : 'Come again.'),
       opponent: { name: fx.opponent.name || legend.n, kit: Object.assign({}, fx.opponent.kit), captain: speaker }, record: record(s),
       gains: gainsFrom(s, open.keys, got), goals: [], rewards, potm: potmOf(r, names), cleared: false,
-      next: stageOf(s), training: training(s), scouting: { star: starCard(id, s.people[id]), met, signed, text }, rivalry: feud,
+      next: stageOf(s), training: training(s), scouting: { star: comerCard(s, id), met, signed, text }, rivalry: feud,
     };
   }
 
@@ -922,7 +930,7 @@ window.FS.CareerEngine = function (rules) {
     const who = (q, key, base) => {
       if (q === 'you') return grown(base, s.people[key]);
       if (q === 'rival') return grown(base, { xp: theirXp(s.rival, key), picks: theirPicks(s.rival, key) });
-      if (!q) return grown(base, freshPerson());
+      if (!q) return grown(base, comer(s, key));
       return G.grow(base, K.picks(base, level(q)), level(q));
     };
     return {
@@ -1230,7 +1238,7 @@ window.FS.CareerEngine = function (rules) {
         recruit(n, starId, p.how || { k: 'pack', pack: p.kind, ch: p.ch, fx: p.fx });
         const took = has(Sc.PACKS, p.kind) && Sc.PACKS[p.kind].rival ? rivalSigns(n, rest) : { id: null, replaced: null };
         n.signing = { you: starId, rival: took.id, replaced: took.replaced };
-        return { you: mine(n, starId), rival: took.id ? starCard(took.id) : null, replaced: took.replaced ? starCard(took.replaced) : null };
+        return { you: mine(n, starId), rival: took.id ? goneCard(n, took.id) : null, replaced: took.replaced ? goneCard(n, took.replaced) : null };
       });
 
     c.drop = (starId) =>
@@ -1499,7 +1507,7 @@ window.FS.CareerEngine = function (rules) {
           const took = done.passed && done.passed.length ? rivalSigns(n, done.passed) : { id: null };
           if (took.id) {
             const you = (done.grants || []).find((g) => obj(g) && g.kind === 'recruit' && has(n.people, g.star));
-            ownSigning = { you: you ? mine(n, you.star) : null, rival: starCard(took.id), replaced: took.replaced ? starCard(took.replaced) : null };
+            ownSigning = { you: you ? mine(n, you.star) : null, rival: goneCard(n, took.id), replaced: took.replaced ? goneCard(n, took.replaced) : null };
           }
           keep(n, ch, done.state, random, ownRewards);
           return true;
