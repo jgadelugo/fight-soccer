@@ -18,6 +18,7 @@ Files with one job each. They share the shapes below. `tools/careershape.js` che
 | `js/careercards.js` | `FS.CareerCards` | Draws a player card, front and back, at any size | Input |
 | `js/careerview.js` | `FS.CareerView` | Draws the view model, turns taps and keys into actions | Storage, rules, matches |
 | `js/careerprofile.js` | part of `FS.CareerView` | The profile and the training screen | Storage, rules |
+| `js/careerreport.js` | part of `FS.CareerView` | The report after a match of a chapter that runs itself | Storage, rules |
 | `js/roadchapter.js` | `FS.RoadChapter` | Goes between the career and a chapter that runs itself | Decide rules |
 | `js/road.js` | `FS.Road` | The only one that passes things between the others, `js/main.js` and the creator | Decide rules, draw screens |
 
@@ -99,7 +100,7 @@ C.create({ storage, random })
 C.live                   // the career the game itself is using, or null
 C.newest()               // the text of the newest progress there is, for a backup: from memory when the last write failed
 
-c.load()                 // 'none' | 'ok' | 'broken'
+c.load(peek)             // 'none' | 'ok' | 'broken'. peek: write nothing, not even the album
 c.exists()  c.saved      // saved: false when the last write failed
 c.notice()               // text to show once, or '' (another tab went further, a result could not be kept)
 c.sync()                 // looks for newer progress from another tab and takes it. true when it did. Safe any time
@@ -118,8 +119,9 @@ c.travel(chapterId)      // makes an open or finished chapter the current one. t
 // For a chapter that runs itself (chapter-interface.md). js/roadchapter.js is the only caller.
 c.own.view(id)              // ch.view(state, ctx), or null
 c.own.begin(id, o)          // the chapter's Plan with a new attempt id and sides[0].up put in, or null
-c.own.finish(result, facts) // { outcome, gains: [Gain x4], rewards: [{ icon, name, text }], training: [key] }, or null
+c.own.finish(result, facts) // { outcome, gains, rewards, training, rivalry, replay, record, challenge, cleared }, or null: "Update 2.1" below
 c.own.act(id, action)       // the chapter's act, saved with its grants. true or false
+c.own.signing()             // who your rival signed because of the last act: { you: Card | null, rival: Card, replaced } or null
 ```
 
 Rules:
@@ -160,8 +162,8 @@ Card = { key, id, n, num, pos, legend, star,          // star: the grown copy, f
          level: 1..10, xp, from, next, pending: 0 }   // pending: training choices waiting
 
 VM = { saved, origin: Origin, stage: 'match' | 'pack' | 'captain' | 'cleared',
-       chapter: { id, n, name, place, venue, intro, cleared, line },
-       chapters: [{ id, n, name, place, venue, own, state: 'now' | 'done' | 'open' | 'locked' }],
+       chapter: { id, n, name, place, venue, intro, cleared, line, own, done, of, next, stars },
+       chapters: [{ id, n, name, place, venue, own, state: 'now' | 'done' | 'open' | 'locked', done, of, stars }],
        rival: { origin, captain: Card, line, record: { w, l }, last: null | { won, score, pens }, team: [Card x4], signed: null | Card },
        fixtures: [{ id, n, kind, title, state: 'done' | 'next' | 'locked', result: null | { won, score, pens }, goals: { got, of } }],
        fixture: { id, n, kind, title, blurb, twist, retry, must, scene: null | { who: Card, lines: [text] }, goals: [Goal],
@@ -170,13 +172,14 @@ VM = { saved, origin: Origin, stage: 'match' | 'pack' | 'captain' | 'cleared',
        pack: null | { id, kind, name, must, offer: [Card] },   // the next one to open
        packs: 0,                                                // how many are waiting
        signing: null | { you, rival, replaced }, captain: { unlocked, custom }, training: [key], badges: [{ id, name, icon }],
-       summary: null | { record, played, won, favorite: Card, team: [Card] } }
+       summary: null | { record, played, won, stars, replay, favorite: Card, team: [Card] } }
 Goal = { id, text, got: bool, reward: '+10 XP' }
 
 Outcome = { attempt, chapter, fixture, n, kind, title, replay, won, score, pens, headline, line,
             opponent: { name, kit, captain: Card }, record: { w, l }, gains: [Gain x4], goals: [Goal + fresh: bool],
             rewards: [{ icon, name, text }], potm: null | { name, you: bool }, cleared: bool, next: stage, training: [key] }
-Gain    = { card: Card, gained, parts: [{ text, n }], before: { level, xp }, after: { level, xp }, up: bool, marks: [{ icon, text }] }
+Gain    = { card: Card, gained, parts: [{ text, n }], before: { level, xp }, after: { level, xp }, up: bool, marks: [{ icon, text }],
+            badges: [{ icon, name, text }] }              // achievements this very match earned
 Profile = { card: Card, how: 'Signed from the first pack in Rio', since: text, active: bool, picks, st, marks, badges, cups: [{ icon, name }] }
 ```
 
@@ -200,7 +203,7 @@ V.items()                  // [{ id, x, y, w, h, label, off, on }] on show now, 
 | `train` | vm, `extra: { key, card, choice }` | one training choice: what it was, what it becomes | `{ a: 'train', key, id }`, `{ a: 'later' }` |
 | `profile` | vm, `extra: { profile, from }` | the card, big; its other side; next and previous player | `{ a: 'profile', key }`, `{ a: 'go', to: 'train', key }`, `back` |
 | `captain` | vm, `extra.shelf` | bring a Legend, or stay | `{ a: 'captain', how: 'create' \| 'shelf' \| 'stay', i }`, `back` |
-| `summary` | vm.summary | the chapter is yours | `{ a: 'replay', fx }`, `back` |
+| `summary` | vm.summary | the chapter is yours | `{ a: 'replay', fx }` or `{ a: 'replay', e, leg }`, `back` |
 
 After full time there is no second screen of the same news: `drawResult` shows the XP, then CONTINUE goes to the first training choice, a new pack, the captain, or the hub.
 
@@ -208,7 +211,7 @@ Presses in the first 0.25 s of a screen are ignored. Every action is sent once p
 
 ## FS.Road
 
-`open()`, `news()`, `step(M, dt)`, `tap(x, y)`, `draw(ctx)`, `finished(m)`, `quit(m)`, `after(m)`. The screens are App state `'career'`.
+`open()`, `preview()`, `news()`, `step(M, dt)`, `tap(x, y)`, `draw(ctx)`, `finished(m)`, `quit(m)`, `after(m)`. The screens are App state `'career'`.
 
 ## Update 1.3: collection and recruitment
 
@@ -375,3 +378,53 @@ Rivalry = { origin, rival: Origin, captains: [Card, Card], heat, level, record: 
 | --- | --- | --- | --- |
 | `rivalry` | `extra.rivalry` | heat, the record, matches, moments, their crew, the challenge | `{ a: 'challenge' }`, `{ a: 'stake', id }`, `back` |
 | `origin` | `extra.origins` | seven rivalries, then which side; or a home of your own | `{ a: 'start', origin: id \| { custom }, friend }` |
+
+## Update 2.1: one career, whatever the chapter
+
+Nothing outside a chapter's own files may ask which chapter it is. What the shared screens need to know comes in one shape for both kinds.
+
+### Where a chapter stands
+
+```js
+Stars  = null | { got, max }
+Replay = null | { label: 'REPLAY THE FINAL', fx } | { label: 'REPLAY BIG MOO', e, leg }
+
+vm.chapter      // + own: bool, done, of, next: 'THE TITLE' | '', stars: Stars. done and of count stops on the map
+vm.chapters[i]  // + done, of, stars. of is 0 when the chapter does not say
+vm.summary      // + stars, replay. played and won are null when the chapter does not say
+```
+
+A told chapter's stars are its objectives. One that runs itself has `stars(state)` and, for the rest, the optional `summary(state)` ([chapter-interface.md](chapter-interface.md)). Without it, or if it throws, the career hides those numbers and YOUR CUP has a way in instead of a replay. `vm.fixtures` is empty for such a chapter: never index into it. `{ a: 'replay' }` sends back what `replay` holds.
+
+### One record
+
+`vm.rival.record` is **the** record against the rival: every story match and side challenge that counted, wherever it was played. Replays never count. It is kept as a count, because the list of meetings is capped. Chapters get the same two things as `ctx.record` and `ctx.meetings` and must not keep a count of their own beside it.
+
+### What was earned
+
+`rewards` in what `c.own.finish` returns is the list of what the save really got, from the chapter's grants and from the career (packs) together, once each. The chapter's `outcome.rewards` only lends words: an entry with the `key` of a grant gives it a name, an icon and a text. Nobody adds the two lists up.
+
+### After a match of a chapter that runs itself
+
+full time → the chapter's `paper` (its story, its stars, **all the prizes**) → the shared `report` → training choices → where the chapter's outcome says.
+
+```js
+V.open('report', vm, { report: Progress, seen: bool })     // seen: they have been here before (back from a pack): no animation
+Progress = the chapter's own outcome +
+  { won, replay, gains: [Gain x4], rewards: [{ icon, name, text }],
+    rivalry: null | { before, after, level, tags: [{ icon, text }], signed: null | Card, theirs: null | Card },
+    record: { w, l }, challenge: null | Challenge,         // challenge: only when this match brought it
+    cleared: bool }                                        // this match finished the chapter, for the first time
+```
+
+It shows XP, levels, achievements, the rivalry, a new challenge and what waits (`vm.packs`, `vm.training`). It does not list the prizes again. Actions: `{ a: 'next' }` (also Escape), `{ a: 'go', to: 'packs' | 'pack' | 'rivalry' }`, `{ a: 'profile', key }`. Whatever is opened from it comes back to it. A replay in which nothing happened skips it.
+
+When a chapter's `act` lets the rival sign somebody, the shared `news` screen tells it, then the map.
+
+### Where BACK goes
+
+`FS.Road` remembers one **camp**: the screen the shared ones lead back to. The hub, unless they were opened from a chapter's own screen or from the report. A side match started from a chapter ends on that chapter's map. A cleared chapter keeps the line-up, its captain, its packs and training.
+
+### The way in
+
+`FS.Road.preview()` gives the Legends screen `{ state: 'none' | 'broken' | 'ok', news: 'STOP 3 OF 8  ·  TALENT SCOUT', vm }`. `vm` is the whole view model, or null. It reads the save and writes nothing.

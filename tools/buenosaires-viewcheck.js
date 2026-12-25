@@ -190,6 +190,22 @@ for (const s of SAMPLES) {
   add('LONG offer ' + s, 'offer', v);
   add('LONG champion ' + s, 'champion', v);
 }
+// With a career behind the map: what waits in it, and the way on.
+const LONG_PLACE = { id: 'paris', place: 'WWWWWWWWWWWW' };
+for (const home of fx.HOMES) {
+  add('map waiting ' + home, 'map', fx.vm('waiting', home));
+  add('map onward ' + home, 'map', fx.vm('onward', home));
+}
+const allStars = fx.vm('onward');
+allStars.events.forEach((e) => e.stars.forEach((s) => (s.got = true)));
+allStars.stars = { got: 24, max: 24 };
+add('map every star barcelona', 'map', allStars);
+for (const s of ['waiting', 'onward']) {
+  const v = long(fx.vm(s));
+  v.career = Object.assign(v.career, { packs: 128, training: 117, next: v.career.next && LONG_PLACE });
+  add('LONG map ' + s, 'map', v);
+}
+for (const n of [1, 3, 4, 6, 7]) add('paper ' + n + ' prizes barcelona', 'paper', fx.vm('mid'), { outcome: fx.outcome('cup', true, n) });
 const lo = longOutcome(fx.outcome('cup', true));
 add('LONG paper', 'paper', long(fx.vm('final')), { outcome: lo });
 
@@ -261,7 +277,7 @@ for (const c of cases) {
   if (JSON.stringify([clone(c.v), clone(c.extra)]) !== before) found.changed.push(c.name);
 }
 // The pages of the celebration.
-for (const [who, v] of [['champion', fx.vm('cleared')], ['LONG champion', long(fx.vm('cleared'))]]) {
+for (const [who, v] of [['champion', fx.vm('cleared')], ['LONG champion', long(fx.vm('cleared'))], ['champion onward', fx.vm('onward')], ['LONG champion onward', long(fx.vm('onward'))]]) {
   const c = { name: who, screen: 'champion', v };
   V.open('champion', v);
   for (let page = 0; page < 3; page++) {
@@ -274,6 +290,7 @@ for (const [who, v] of [['champion', fx.vm('cleared')], ['LONG champion', long(f
     if (page < 2) tap('more');
   }
   ok(at('back') && !at('more'), who + ': the last page leads back');
+  ok(!!at('next') === !!(v.career && v.career.next), who + ': and on, when there is somewhere to go');
 }
 // The second yes.
 for (const [who, v] of [['confirm', fx.vm('offer')], ['LONG confirm', long(fx.vm('offer'))]]) {
@@ -395,6 +412,13 @@ ok(at('play'), 'PLAY is there while they talk');
 sends('bracket play semi', screen('bracket', fx.vm('semi')), ['play'], { a: 'play', e: 'cup', leg: 'semi' });
 sends('bracket play final', screen('bracket', fx.vm('final')), ['play'], { a: 'play', e: 'cup', leg: 'final' });
 sends('bracket map', screen('bracket', fx.vm('semi')), ['back'], { a: 'map' });
+// The cup is over: ENTER goes on, and does not start the final again.
+{
+  const over = fx.vm('cleared');
+  sends('bracket over', screen('bracket', over), ['on'], { a: 'map' });
+  screen('bracket', over)();
+  ok(at('play:semi') && at('play:final'), 'bracket: a cup that is over can be played again');
+}
 screen('bracket', fx.vm('new'))();
 ok(!at('play'), 'bracket: no playing a cup not reached');
 sends('paper next', screen('paper', fx.vm('mid'), { outcome: fx.outcome('dirt', true) }), ['next'], { a: 'next' });
@@ -419,6 +443,56 @@ for (const first of ['card:rei', 'walk']) {
 }
 sends('champion back', screen('champion', fx.vm('cleared')), ['more', 'more', 'back'], { a: 'map' });
 section('the contract’s actions');
+
+// ------------------------------------------------- what the career adds to them
+const waiting = map('waiting');
+sends('map packs', waiting, ['packs'], { a: 'packs' });
+sends('map training', waiting, ['train'], { a: 'train' });
+sends('map grudge board', waiting, ['rivalry'], { a: 'rivalry' });
+sends('map next chapter', map('onward'), ['next'], { a: 'travel', id: 'paris' });
+sends('champion next chapter', screen('champion', fx.vm('onward')), ['more', 'more', 'next'], { a: 'travel', id: 'paris' });
+sends('champion still goes back', screen('champion', fx.vm('onward')), ['more', 'more', 'back'], { a: 'map' });
+const none = fx.vm('mid');
+none.career = fx.career();
+screen('map', none)();
+ok(!at('packs') && !at('train') && !at('next') && at('rivalry'), 'map with nothing waiting: the board only');
+screen('map', fx.vm('mid'))();
+ok(!at('packs') && !at('train') && !at('next') && !at('rivalry'), 'map with no career: nothing added');
+map('onward')();
+ok(focus().id === 'champion', 'map onward: focus stays on the party');
+waiting();
+ok(focus().id === 'stop:uninvited', 'map waiting: focus stays on the next stop');
+const words = () => {
+  const p = paper();
+  V.draw(p);
+  return p.words.map((q) => q.s);
+};
+waiting();
+ok(words().includes('⚔ CHALLENGE!'), 'the grudge board flags a challenge');
+map('cleared')();
+let missing = fx.vm('cleared');
+const open = missing.events.filter((e) => e.stars.some((s) => !s.got)).map((e) => e.n);
+const left = missing.stars.max - missing.stars.got;
+ok(words().includes('★ ' + left + ' STARS STILL TO GET') && words().includes('Play stops ' + open.join(', ') + ' again'), 'cleared: how many stars are left, and at which stops: ' + words().join(' | '));
+screen('map', allStars)();
+ok(words().includes('★ ALL 24 STARS!'), 'cleared with every star says so');
+map('mid')();
+ok(!words().some((s) => /STILL TO GET/.test(s)), 'no star count before it is cleared');
+section('packs, training, the rivalry, stars and the next chapter');
+
+// Every prize, once, on the front page and at full time.
+for (let n = 0; n <= 7; n++) {
+  const o = fx.outcome('cup', true, n);
+  const names = o.rewards.map((r) => r.name.toUpperCase());
+  screen('paper', fx.vm('mid'), { outcome: o })();
+  const p = paper();
+  V.drawResult(p, 5, o);
+  for (const [where, said_] of [['paper', words()], ['full time', p.words.map((q) => q.s)]]) {
+    for (const name of names) ok(said_.filter((s) => s === name).length === 1, where + ', ' + n + ' prizes: ' + name + ' once');
+    ok(said_.some((s) => /No prizes|Nothing new/.test(s)) === !n, where + ', ' + n + ' prizes: "no prizes" only when there are none');
+  }
+}
+section('every prize, once');
 
 // --------------------------------------------------------------- early and Escape
 for (const c of cases.filter((q) => / barcelona$/.test(q.name) || q.screen === 'paper')) {
@@ -446,6 +520,7 @@ section('early presses and Escape');
 const box = [];
 const results = [];
 for (const e of EVENTS) results.push(fx.outcome(e, true), fx.outcome(e, false));
+for (const n of [1, 2, 3, 4, 5, 6, 7]) results.push(fx.outcome('cup', true, n));
 results.push(longOutcome(fx.outcome('cup', true)), { won: true }, { won: false, stars: [], news: null, lines: [] });
 for (const o of results) {
   for (const t of [0, 0.5, 0.9, 5]) {

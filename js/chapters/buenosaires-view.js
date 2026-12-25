@@ -119,7 +119,43 @@
     sfx('menu');
   }
 
+  // What waits in the career. Missing on a preview host.
+  const career = () => (S.vm && S.vm.career) || null;
+  const nextPlace = () => (career() && career().next) || null;
+  const travel = (id, x, y, w, h, o) => item(id, x, y, w, h, 'GO TO ' + upper(nextPlace().place) + ' ▶', () => send({ a: 'travel', id: nextPlace().id }), o);
+
   // ---------------------------------------------------------------- map
+  const BOARD = [340, 108, 200, 100];
+  // Head to head, chalked. With a career behind it, it is the way into the rivalry.
+  function grudge(ctx, r, dare) {
+    const a = A();
+    a.box(ctx, BOARD[0], BOARD[1], BOARD[2], BOARD[3], '#20352f', '#8a5a34', 7, 6);
+    a.say(ctx, 'YOU  v  ' + upper(r.captain && r.captain.n), 440, 130, 18, '#e8f4ee', 178);
+    const rec = r.record || { w: 0, l: 0 };
+    a.say(ctx, rec.w + ' - ' + rec.l, 440, 165, 40, '#ffffff', 170, { italic: true });
+    if (!dare) return a.say(ctx, career() ? 'THE GRUDGE BOARD ▸' : 'THE GRUDGE BOARD', 440, 193, 15, '#a9cfc0', 178);
+    a.box(ctx, 350, 183, 180, 22, Math.floor(S.t * 2) % 2 ? C().blood : '#7a3ff2', '#ffffff', 2, 6);
+    a.say(ctx, '⚔ CHALLENGE!', 440, 195, 16, '#ffffff', 170);
+  }
+  // A square-ish button with a sign, a count and what it is.
+  function counter(ctx, b, fill, sign, n, what) {
+    const a = A();
+    a.box(ctx, b.x + 3, b.y + 5, b.w, b.h, 'rgba(20,4,34,0.55)');
+    a.box(ctx, b.x, b.y, b.w, b.h, fill, C().ink, 4);
+    R().emoji(ctx, sign, b.x + 36, b.y + b.h * 0.38, 28);
+    a.say(ctx, n, b.x + 82, b.y + b.h * 0.39, 32, '#ffffff', 50, { italic: true });
+    a.say(ctx, what, b.x + b.w / 2, b.y + b.h - 16, 17, '#ffffff', b.w - 12);
+  }
+  // Which stops still have a star in them.
+  const starStops = () => events().filter((ev) => (ev.stars || []).some((s) => !s.got)).map((ev) => ev.n);
+  function starPlate(ctx, stars) {
+    const a = A();
+    const left = Math.max(0, stars.max - stars.got);
+    const stops = starStops();
+    a.box(ctx, 340, 222, 360, 66, C().plate, C().gold, 3, 14);
+    a.say(ctx, left ? '★ ' + left + (left === 1 ? ' STAR' : ' STARS') + ' STILL TO GET' : '★ ALL ' + stars.max + ' STARS!', 520, 243, 24, C().yellow, 340, { italic: true });
+    a.say(ctx, left && stops.length ? (stops.length === 1 ? 'Play stop ' : 'Play stops ') + stops.join(', ') + ' again' : left ? 'Play any stop again' : 'Not one left on the street.', 520, 271, 17, '#ffffff', 340, { font: a.SANS });
+  }
   function mapItems() {
     const vm = S.vm;
     const out = [item('back', 20, 14, 150, 58, '◀ BACK', () => send({ a: 'back' }), { size: 24 })];
@@ -128,6 +164,15 @@
     if (offer) out.push(main('offer', 914, 14, 170, 58, 'THE SIGNING', () => send({ a: 'offer' }), { size: 27 }));
     if (cleared) out.push(main('champion', 914, 14, 170, 58, '🏆 THE PARTY', () => send({ a: 'champion' }), { size: 27 }));
     out.push(item('crew', 1094, 14, 166, 58, 'MY CREW', () => send({ a: 'crew' }), { size: 26 }));
+    const c = career();
+    if (c) {
+      const r = rival();
+      if (r) out.push(item('rivalry', BOARD[0], BOARD[1], BOARD[2], BOARD[3], 'RIVALRY', () => send({ a: 'rivalry' }), { draw: (ctx) => grudge(ctx, r, c.challenge) }));
+      // Down the left side, where no stall or speech bubble goes.
+      if (c.packs > 0) out.push(item('packs', 16, 344, 118, 70, 'PACKS', () => send({ a: 'packs' }), { draw: (ctx, b) => counter(ctx, b, '#7a3ff2', '🎁', c.packs, 'OPEN') }));
+      if (c.training > 0) out.push(item('train', 16, 426, 118, 78, 'TRAIN', () => send({ a: 'train' }), { draw: (ctx, b) => counter(ctx, b, '#14784a', '💪', c.training, 'TRAIN') }));
+      if (cleared && nextPlace()) out.push(travel('next', 712, 224, 228, 62, { size: 26, fill: '#1f7a4c' }));
+    }
     events().forEach((ev, i) => {
       const r = i < 7 ? [STOPS[i][0], STOPS[i][1], 172, 150] : MOO_BOX;
       out.push(item('stop:' + ev.e, r[0], r[1], r[2], r[3], ev.title, () => send({ a: 'open', e: ev.e }), {
@@ -152,15 +197,10 @@
     a.mural(ctx, 28, 104, 282, 160, stars.got, stars.max, kit);
     a.box(ctx, 62, 270, 214, 24, C().plate, C().ink, 2, 8);
     a.say(ctx, 'THE WALL  ·  ★ ' + stars.got + ' OF ' + stars.max, 169, 283, 16, '#ffe9b0', 200);
-    // head to head, chalked
+    // the board is a button when there is a career to open
     const r = rival();
-    if (r) {
-      a.box(ctx, 340, 108, 200, 100, '#20352f', '#8a5a34', 7, 6);
-      a.say(ctx, 'YOU  v  ' + upper(r.captain && r.captain.n), 440, 130, 18, '#e8f4ee', 178);
-      const rec = r.record || { w: 0, l: 0 };
-      a.say(ctx, rec.w + ' - ' + rec.l, 440, 165, 40, '#ffffff', 170, { italic: true });
-      a.say(ctx, 'THE GRUDGE BOARD', 440, 193, 15, '#a9cfc0', 178);
-    }
+    if (r && !career()) grudge(ctx, r, null);
+    if (vm.stage === 'cleared') starPlate(ctx, stars);
     // the paper's board
     const news = vm.news;
     if (news) {
@@ -477,7 +517,11 @@
   function bracketItems() {
     const out = [toMap()];
     const ev = eventOf('cup');
-    return ev ? out.concat(playButtons(ev, 852, 628, 404, 74)) : out;
+    if (!ev) return out;
+    if (ev.state !== 'done') return out.concat(playButtons(ev, 852, 628, 404, 74));
+    // The cup is over: the way on comes first, playing it again is there for whoever wants to.
+    const again = playButtons(ev, 436, 628, 396, 74).map((b) => Object.assign(b, { first: false, fill: '#3d3670', fg: '#ffffff' }));
+    return out.concat(again, [main('on', 852, 628, 404, 74, 'BACK TO THE STREET ▶', () => send({ a: 'map' }), { size: 30 })]);
   }
   function chalk(ctx, x0, y0, x1, y1, color) {
     ctx.strokeStyle = color;
@@ -551,12 +595,18 @@
     a.trophy(ctx, 1096, 350 + (cup.won ? Math.sin(S.t * 3) * 6 : 0), 1.7);
     a.say(ctx, 'THE DENTED CUP', 1096, 452, 30, C().gold, 280, { italic: true, stroke: C().ink });
     a.say(ctx, cup.won ? 'YOURS. DENT AND ALL.' : 'Dropped twice. Once on purpose.', 1096, 486, 18, '#ffffff', 280, { font: a.SANS, stroke: C().ink });
-    const note = cup.bye
+    const over = (eventOf('cup') || {}).state === 'done';
+    const final = cup.leg === 'final';
+    const note = over
+      ? cup.won ? 'It leaks. It is still yours.' : 'So close. Play it again?'
+      : cup.bye
       ? 'The cousins fielded a fifth cousin. Thrown out: you go through.'
       : cup.lost ? (cup.lost === 1 ? 'Lost the semifinal once. Lose again and somebody counts the cousins.' : 'Semifinals lost: ' + cup.lost + '.')
+        : playable && final ? 'One more win and the cup is yours. Draws go to penalties.'
         : playable ? 'Win the semifinal to reach the final. Draws go to penalties.' : 'Reach this stop to play the cup.';
-    a.box(ctx, 24, 628, 808, 74, C().plate, C().ink, 3, 14);
-    a.wrap(ctx, note, 428, 665, 20, '#fff2d0', 780, 2, { mid: true });
+    const wide = over ? 396 : 808;
+    a.box(ctx, 24, 628, wide, 74, C().plate, C().ink, 3, 14);
+    a.wrap(ctx, note, 24 + wide / 2, 665, 20, '#fff2d0', wide - 28, 2, { mid: true });
   }
 
   // ---------------------------------------------------------------- the front page
@@ -575,6 +625,36 @@
       A().star(ctx, x, y, r * (1 + (1 - k) * 2), C().gold, C().ink);
       ctx.restore();
     }
+  }
+  function prize(ctx, w, x, y, cw, h) {
+    const a = A();
+    a.box(ctx, x, y, cw, h, '#2b1442', C().gold, 2, 8);
+    R().emoji(ctx, w.icon || '★', x + 21, y + h / 2 + 1, Math.min(22, h - 8));
+  }
+  // The front page's prizes, between the stars and the talk: 576..1172 wide,
+  // 410..512 high. One or two get a whole line each, more share it two by two.
+  function prizes(ctx, list) {
+    const a = A();
+    const cols = list.length > 2 ? 2 : 1;
+    // An odd one out gets a whole line, so the longest words go there.
+    const long = (w) => String(w.text || '').length;
+    const all = list.slice();
+    const odd = cols > 1 && all.length % 2 === 1;
+    if (odd) all.push(all.splice(all.indexOf(all.reduce((x, y) => (long(y) > long(x) ? y : x))), 1)[0]);
+    const rows = Math.ceil(all.length / cols);
+    const h = Math.min(44, Math.floor((104 - (rows - 1) * 3) / rows));
+    all.forEach((w, i) => {
+      const wide = cols === 1 || (odd && i === all.length - 1);
+      const cw = wide ? 596 : 294;
+      const x = 576 + (i % cols) * 302;
+      const y = 411 + Math.floor(i / cols) * (h + 3);
+      prize(ctx, w, x, y, cw, h);
+      const name = upper(w.name);
+      if (h >= 32) {
+        a.say(ctx, name, x + 42, y + h * 0.28, 17, C().yellow, cw - 52, { align: 'left' });
+        a.say(ctx, w.text || '', x + 42, y + h * 0.75, 15, '#ffffff', cw - 52, { align: 'left', font: a.SANS });
+      } else a.say(ctx, name, x + 42, y + h / 2 + 1, 16, C().yellow, cw - 52, { align: 'left' });
+    });
   }
   function paperBg(ctx) {
     const a = A();
@@ -627,7 +707,7 @@
     a.say(ctx, (o.won ? 'WON  ' : 'LOST  ') + scoreOf(o), 874, 256, 38, '#ffffff', 570, { italic: true });
     // stars, stamped one at a time
     (o.stars || []).slice(0, 3).forEach((s, i) => {
-      const y = 316 + i * 40;
+      const y = 312 + i * 36;
       const at = 1.0 + i * 0.4;
       const isNew = s.got && !s.had;
       if (isNew) stamp(ctx, 600, y, 18, true, at, S.t);
@@ -635,27 +715,13 @@
       a.say(ctx, s.text, 630, y + 1, 19, s.got ? C().ink : '#7a6a52', isNew ? 462 : 540, { align: 'left', font: a.SANS });
       if (isNew && S.t > at + 0.2) a.say(ctx, 'NEW!', 1146, y + 1, 21, C().blood, 54, { italic: true });
     });
-    // what was won
+    // what was won: all of it
     const rewards = o.rewards || [];
     ctx.fillStyle = C().ink;
-    ctx.fillRect(576, 424, 596, 2);
+    ctx.fillRect(576, 405, 596, 2);
     if (S.t > 2.1) {
       if (!rewards.length) a.say(ctx, o.replay ? 'Nothing new this time. The paper still noticed.' : 'No prizes today. Only gossip.', 874, 458, 19, '#7a6a52', 570, { font: a.SANS, italic: true });
-      const rows = Math.min(rewards.length, 4);
-      const two = rows > 2;
-      rewards.slice(0, 4).forEach((w, i) => {
-        const cw = two ? 294 : 596;
-        const x = 576 + (two ? (i % 2) * 302 : 0);
-        const y = 432 + (two ? Math.floor(i / 2) : i) * 40;
-        a.box(ctx, x, y, cw, 36, '#2b1442', C().gold, 2, 8);
-        a.say(ctx, w.icon || '★', x + 20, y + 19, 20, C().yellow, 26);
-        const name = upper(w.name);
-        if (two) a.say(ctx, name, x + 40, y + 19, 19, C().yellow, cw - 50, { align: 'left' });
-        else {
-          a.say(ctx, name, x + 40, y + 19, 21, C().yellow, 250, { align: 'left' });
-          a.say(ctx, w.text || '', x + cw - 10, y + 19, 16, '#ffffff', cw - 310, { align: 'right', font: a.SANS });
-        }
-      });
+      prizes(ctx, rewards);
     }
     // what was said
     ctx.fillStyle = C().ink;
@@ -787,7 +853,8 @@
     const home = () => send({ a: 'map' });
     if (!S.vm.champion) return [toMap()];
     if (S.page < 2) return [main('more', 940, 636, 316, 68, 'NEXT ▶', turnPage, { size: 34 })];
-    return [main('back', 450, 640, 380, 66, 'BACK TO THE STREET', home, { size: 30 })];
+    if (!nextPlace()) return [main('back', 450, 640, 380, 66, 'BACK TO THE STREET', home, { size: 30 })];
+    return [item('back', 250, 640, 380, 66, 'BACK TO THE STREET', home, { size: 30 }), travel('next', 650, 640, 380, 66, { first: true, fill: '#ffe600', fg: '#1b1024', size: 30 })];
   }
   function confetti(ctx, t) {
     const colors = ['#ffe600', '#19e6ff', '#6dfc9a', '#ff7ad9', '#ff6b5a'];
@@ -1059,14 +1126,27 @@
     a.box(ctx, 250, 344, 780, 262, '#1c0c2e', o.won ? C().green : C().red, 5, 16); // solid: the match's figures are under it
     a.filete(ctx, 250, 344, 780, 262, 'rgba(255,197,49,0.8)');
     const news = o.news || {};
-    a.shout(ctx, news.title || (o.won ? 'YOU WON' : 'YOU LOST'), 640, 392, 44, 700);
+    a.shout(ctx, news.title || (o.won ? 'YOU WON' : 'YOU LOST'), 640, 376, 36, 700);
     const line = news.sub || (o.lines && o.lines[0] && o.lines[0].text) || '';
-    a.say(ctx, line, 640, 434, 20, '#fff2d0', 720, { font: a.SANS });
+    a.say(ctx, line, 640, 411, 18, '#fff2d0', 720, { font: a.SANS });
     (o.stars || []).slice(0, 3).forEach((s, i) => {
       const x = 390 + i * 250;
-      if (s.got && !s.had) stamp(ctx, x, 494, 30, true, 0.4 + i * 0.35, t, '#fff2b0');
-      else a.star(ctx, x, 494, 30, s.got ? C().gold : '#453a58', s.got ? '#fff2b0' : '#a89cc0');
-      a.wrap(ctx, s.text, x, 560, 17, s.got ? '#ffffff' : '#a99cc0', 224, 2, { mid: true });
+      if (s.got && !s.had) stamp(ctx, x, 448, 24, true, 0.4 + i * 0.35, t, '#fff2b0');
+      else a.star(ctx, x, 448, 24, s.got ? C().gold : '#453a58', s.got ? '#fff2b0' : '#a89cc0');
+      a.wrap(ctx, s.text, x, 496, 16, s.got ? '#ffffff' : '#a99cc0', 232, 2, { mid: true });
+    });
+    // every prize, three across
+    const won = o.rewards || [];
+    if (!won.length) a.say(ctx, o.replay ? 'Nothing new this time.' : 'No prizes today.', 640, 560, 18, C().soft, 700, { font: a.SANS, italic: true });
+    const rows = Math.ceil(won.length / 3);
+    const h = Math.min(34, Math.floor((76 - (rows - 1) * 4) / Math.max(1, rows)));
+    won.forEach((w, i) => {
+      // a last row that is not full sits in the middle
+      const wide = Math.min(3, won.length - Math.floor(i / 3) * 3);
+      const x = 640 - (wide * 252 - 6) / 2 + (i % 3) * 252;
+      const y = 522 + Math.floor(i / 3) * (h + 4);
+      prize(ctx, w, x, y, 246, h);
+      a.say(ctx, upper(w.name), x + 40, y + h / 2 + 1, 17, C().yellow, 198, { align: 'left' });
     });
     ctx.restore();
   };

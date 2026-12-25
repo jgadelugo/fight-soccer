@@ -105,6 +105,11 @@ function career(home, o) {
     same([J([c.s, c.ctx.you, c.ctx.rival]), J([p, res, facts])], [before, given], p.e + ' changes nothing it is given');
     c.apply(out.grants);
     c.s = reload(out.state, home + ' after ' + p.e);
+    if (out.outcome.meeting) {
+      // The career writes it down: the chapter only says that it counted.
+      c.ctx.meetings.push({ chapter: 'bue', n: 0, won, score, pens: null });
+      c.ctx.record[won ? 'w' : 'l']++;
+    }
     ok(C.finish(c.s, c.ctx, p, res, facts) === null, p.e + ' cannot finish twice');
     return { p, out: out.outcome, grants: out.grants };
   };
@@ -174,13 +179,16 @@ for (const home of fx.HOMES) {
   c.ctx.rival.up = up;
   c.ctx.you.up = { captain: { pas: 4 } };
   c.ctx.unknown = { anything: 1 };
-  c.ctx.meetings.push({ chapter: 'bue', n: 4, won: false, score: [0, 9], pens: null });
+  // A side challenge the chapter never heard of. The career's list and count are the record.
+  c.ctx.meetings.push({ chapter: 'bue', n: 0, won: false, score: [0, 9], pens: null, challenge: 'stake' });
+  c.ctx.record.l++;
   let p = C.plan(c.s, c.ctx, 'u');
   same([p.sides[1].up, p.sides[0].up], [up, undefined], 'training in the plan');
   ok(!p.sides.some((q) => 'boost' in q), 'boost went with version 1');
   ok(p.sides[1].up !== up, 'a copy of it');
   starts(p, 'with training');
-  ok(C.view(c.s, c.ctx).rival.record.l === 1, 'the chapter keeps its own meetings');
+  const board = C.view(c.s, c.ctx).rival;
+  same([board.record, board.last.score], [c.ctx.record, [0, 9]], 'the Grudge Board shows the record of the career');
   delete c.ctx.you.boost;
   delete c.ctx.rival.boost;
   delete c.ctx.rival.up;

@@ -9,19 +9,27 @@
   const SCREENS = ['map', 'bracket', 'offer', 'champion'];
   let c = null; // the career
   let ch = null; // the chapter
-  let road = null; // what js/road.js does for us: { play(plan, dress), crew(), home(), told(), grew(then), powers(rewards) }
+  let road = null; // what js/road.js does for us: HELP in there
   let last = null; // what the last match did: the chapter's own outcome
+  let at = ['map']; // the screen the shared ones come back to
 
   R.on = false; // its screens are the ones on show
 
-  function show(screen, extra) {
+  // The chapter's view model, with what waits in the career beside it as vm.career.
+  function model() {
     const vm = c.own.view(ch.id);
-    if (!vm) return road.home();
+    return vm && Object.assign({}, vm, { career: road.career() });
+  }
+  function show(screen, extra) {
+    const vm = model();
+    if (!vm) return road.unreadable();
     const App = FS.App;
     App.state = 'career';
     App.t = 0;
     App.paused = false;
     R.on = true;
+    at = screen === 'paper' ? ['map'] : [screen, extra];
+    road.here();
     const ui = ch.ui();
     ui.on = act;
     ui.open(screen, vm, extra);
@@ -34,34 +42,42 @@
     last = null;
     show('map');
   };
-  R.back = () => show('map');
+  R.resume = () => show(at[0], at[1]);
   R.leave = () => (R.on = false);
 
-  function play(q) {
+  R.play = function (q) {
     const plan = c.own.begin(ch.id, { e: q.e, leg: q.leg });
     if (!plan) return road.told() || show('map');
     last = null;
     road.play(plan, (m) => ch.dress && ch.dress(m, plan));
-  }
+  };
   const DO = {
-    play,
+    play: R.play,
     open: (q) => show('event', { e: q.e }),
     crew: () => road.crew(),
+    packs: () => road.packs(),
+    train: () => road.train(),
+    rivalry: () => road.rivalry(),
+    travel: (q) => road.travel(q.id),
     back: () => road.home(),
     next: () => {
-      // Training first, then wherever the story goes.
-      const to = last && SCREENS.includes(last.next) ? last.next : 'map';
+      // What it did for the career and the training first, then wherever the story goes.
+      const o = last;
+      const go = () => show(o && SCREENS.includes(o.next) ? o.next : 'map');
       last = null;
-      road.grew(() => show(to));
+      if (o) road.report(o, go);
+      else go();
     },
     sign: decide,
     walk: decide,
     seen: decide,
   };
   function decide(q) {
-    if (c.own.act(ch.id, q)) road.powers(c.own.rewards());
-    if (q.a !== 'seen') show('map');
-    else ch.ui().refresh(c.own.view(ch.id));
+    const done = c.own.act(ch.id, q);
+    if (done) road.powers(c.own.rewards());
+    if (q.a === 'seen') return ch.ui().refresh(model());
+    if (done && c.own.signing()) road.news(c.own.signing(), () => show('map'));
+    else show('map');
   }
   function act(q) {
     if (SCREENS.includes(q.a)) return show(q.a);
@@ -69,20 +85,20 @@
   }
 
   // Full time. What the chapter says happened, or null when it did not count.
+  // rewards: everything the match earned, once each. The career's list, because only it
+  // knows what was really given; the chapter's own words for them are already in it.
   R.finished = function (m, result) {
     const r = c.own.finish(result, ch.report(m));
     if (!r) return null; // told twice, or another tab got there first
-    last = Object.assign({}, r.outcome, { gains: r.gains, rewards: r.outcome.rewards || r.rewards, rivalry: r.rivalry || null, chem: r.chem || null });
+    last = Object.assign({}, r.outcome, { replay: r.replay, gains: r.gains, rewards: r.rewards, rivalry: r.rivalry, record: r.record, challenge: r.challenge, cleared: r.cleared, chem: r.chem || null });
     road.powers(r.rewards);
     return last;
   };
   // Left halfway, or the full-time screen was closed.
   R.paper = () => (last ? show('paper', { outcome: last }) : show('map'));
   R.drawResult = (ctx, t) => last && ch.ui().drawResult(ctx, t, last);
-  R.again = () => last && !last.won && play(last);
 
   R.step = (M, dt) => ch.ui().step(M, dt);
   R.tap = (x, y) => ch.ui().tap(x, y);
   R.draw = (ctx) => ch.ui().draw(ctx);
-  R.refresh = () => ch.ui().refresh(c.own.view(ch.id));
 })();

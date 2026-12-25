@@ -120,7 +120,7 @@
     need(has(FS.VENUES, ch.venue), 'venue: one of ' + Object.keys(FS.VENUES));
     need(ch.after === null || (ID.test(ch.after) && ch.after !== ch.id), "after: null or the id of the chapter before, like 'rio'");
     for (const k of JOBS) need(typeof ch[k] === 'function', k + ': a function');
-    need(ch.dress === undefined || typeof ch.dress === 'function', 'dress: a function');
+    for (const k of ['dress', 'summary']) need(ch[k] === undefined || typeof ch[k] === 'function', k + ': a function');
     need(typeof ch.ui === 'function', 'ui: () => the object that draws its screens');
     if (!late || lacks(ch)) return;
     const ui = ch.ui();
@@ -130,6 +130,9 @@
     need(obj(ch.read(JSON.parse(JSON.stringify(s)))), 'read(): turned down its own fresh()');
     need(ch.read({ v: 'no' }) === null, 'read(): null for nonsense');
     need(ch.cleared(s) === false, 'cleared(fresh()): false');
+    if (!ch.summary) return;
+    const q = ch.summary(s);
+    need(obj(q) && ['played', 'won', 'done', 'of'].every((k) => Number.isInteger(q[k]) && q[k] >= 0) && typeof q.next === 'string' && q.finale === null, "summary(fresh()): { played, won, done, of, next: 'title', finale: null }");
   }
   const lacks = (ch) => typeof ch.ui !== 'function' || JOBS.some((k) => typeof ch[k] !== 'function');
   function sameAs(a, b) {
