@@ -667,7 +667,7 @@
     const where = hunt || o.kind === 'side' ? 'SCOUTING' : o.kind === 'challenge' ? 'CHALLENGE' : 'RIVAL ' + o.record.w + ' - ' + o.record.l;
     say(ctx, where, 1014, 369, 24, hunt ? '#19e6ff' : SOFT, feud ? 110 : 170, { align: 'right' });
     // What they said takes a second row only when it needs one.
-    const quote = lines(ctx, o.opponent.captain.n + ': "' + o.line + '"', 22, 748, 2);
+    const quote = lines(ctx, (o.scouting ? o.scouting.star : o.opponent.captain).n + ': "' + o.line + '"', 22, 748, 2);
     quote.out.forEach((row, i) => say(ctx, row, 266, 397 + i * 23, quote.size, o.won ? '#ffffff' : '#ffd7a8', 748, { align: 'left', font: SANS }));
     const top = quote.out.length > 1 ? 434 : 418;
     const k = fillAt(t);

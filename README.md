@@ -227,8 +227,17 @@ Legends are saved on that device, in that browser. A link is also a way to keep 
 
 A career for one player against the CPU, inside **LEGENDS**. This is the first chapter, in Rio.
 
-1. **Pick a home:** Barcelona, Madrid, Brazil or Argentina. That picks your rival too: Barcelona against Madrid, Brazil against Argentina, either way round. You get a captain, a keeper and two stars.
-2. **Meet the rival.** Win or lose, you then open a Scout Pack with three players. You sign one. Your rival signs one of the others.
+1. **Pick a home.** There are seven old rivalries, and you can take either side:
+   - Barcelona and Madrid
+   - Brazil and Argentina
+   - Portugal and Spain
+   - Mexico and USA
+   - Colombia and Venezuela
+   - Milan and Turin
+   - London and Manchester
+
+   Or make **a home of your own**: name both places and both crews, and pick the kits. You get a captain, a keeper and two stars. No home is stronger than another.
+2. **Meet the rival.** Win or lose, you then choose one of three Scout Packs, and sign one of the three players in it. Your rival signs one of the others.
 3. **Play on:** a pickup game, a match where only TURBO drops, then the rematch, with the player you passed up on the other side.
 4. **Your own captain.** After the rematch you can bring a Legend of your own, make a new one, or stay with the captain you have.
 5. **Beat Capt. Salsa** to win Rio. Lose and you can try again at once.
@@ -245,6 +254,16 @@ The matches are 90 seconds, with penalties if they are tied.
 Two players with the same star can end up with quite different ones. All of it counts only in the career. A player on the bench keeps their XP.
 
 **MY CREW** is where you swap players before a match, or ask for a suggested crew. Tap a card for the full profile: ratings, special move, career numbers, and how that player joined. After a signing you choose who makes room.
+
+**Packs** are only ever won by playing. Scout and boss packs come with the story, a Victory Pack with every third win, and a Champion's Pack with every chapter. Training packs give XP instead of a player.
+
+**Scouting.** Tap **SCOUTING** in the album and choose the star you want. They play against you in a match with a small mission: survive Oscarzilla and win, hit three perfect green shots, win a shootout. After three tries a win is enough. Your rival never signs the one you are scouting.
+
+**The bench** holds six. When it is full, you choose who leaves.
+
+**THE ALBUM** shows every star you ever signed, over all your careers. The others are shadows with a clue. Filling it brings rewards. A new career starts a new crew, but the album, your cups and your Legends stay, and nothing takes a star out of it.
+
+**The rivalry page** opens from your rival on the career's front page. It has the record, the goals, the fights, every match and the moments worth remembering.
 
 Leaving a match gives you nothing and costs you nothing: you play it again. The career saves itself on this device after every step. If the game is open in two tabs, the older one notices and picks up the newer career instead of saving over it. If the browser can't save, the game says so, and a backup still holds your latest progress. There is one career at a time, and starting a new one replaces it.
 
@@ -307,9 +326,14 @@ js/workshop.js    Legends: the creator and its screens
 js/forge.js, js/words.js  Legends: typed words into powers, fusing, and words we do not show
 js/rivals.js      Legends: the CPU's six rivals in the Legends draft
 js/ladder.js      Legends: the boss ladder and the fusion screen
-js/career.js      Road to Legend: the career's rules and its save
+js/career.js      Road to Legend: the career's rules
+js/careerorigins.js, js/careersave.js, js/careerfeud.js
+                  Road to Legend: who is who, the save, and you against your rival
 js/careermatch.js Road to Legend: sets up a career match, with the levels in, and reads the result
 js/careergrowth.js Road to Legend: XP, the ten levels and what each one offers
+js/careerscout.js  Road to Legend: what is in each pack, and a scouting mission for every star
+js/collection.js   Road to Legend: the album, which only ever grows
+js/careerrival.js  Road to Legend: what the rival remembers, says and wants
 js/tally.js       Road to Legend: who did what in a career match
 js/careerview.js  Road to Legend: the career's screens
 js/road.js        Road to Legend: joins those three to the rest of the game
@@ -351,6 +375,9 @@ tools/careercheck.js  Road to Legend: the rules, the pack's odds, saves and dama
 tools/careerviewcheck.js  Road to Legend: every screen by tap and by keys, with no browser
 tools/careermatchcheck.js  Road to Legend: all five matches, what a level does, and that nothing leaks out
 tools/growthcheck.js  Road to Legend: levels, training, full skills, habits and upgrades
+tools/scoutcheck.js   Road to Legend: packs, and all 22 missions played by the CPU
+tools/collectioncheck.js  Road to Legend: the album, packs, a full bench, over many careers
+tools/rivalcheck.js   Road to Legend: the rival over reloads, chapters, two tabs and damaged saves
 tools/tallycheck.js   Road to Legend: who did what, and that repeating it does not pay
 tools/careersavecheck.js  Road to Legend: old careers, two tabs and a browser that cannot save
 tools/roadcheck.js  Road to Legend from end to end: eight whole careers with a reload after every step

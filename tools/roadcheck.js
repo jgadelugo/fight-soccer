@@ -676,7 +676,13 @@ for (const key of [KEY, OLD]) {
       w.press('rematch'); // TRY AGAIN
       at(w, 'match', 'TRY AGAIN after scouting');
     }
-    finish(w, 3, 0, true);
+    // A plain 3-0 is not every mission. After three tries a win is enough, whoever it is.
+    for (let k = 0; ; k++) {
+      finish(w, 3, 0, true);
+      if (view().scouting === null || k === 4) break; // won over: nobody is being scouted now
+      w.press('rematch'); // TRY AGAIN
+      at(w, 'match', 'another try at ' + id);
+    }
     wins++;
     same(view().fixture && view().fixture.id, story, 'scouting moved the story on');
     onward(w, true);
@@ -690,6 +696,37 @@ for (const key of [KEY, OLD]) {
   const left = album().stars.filter((q) => !q.got).map((q) => q.id);
   ok(left.every((id) => theirs().includes(id)), 'no way to win ' + left + ' while the rival has ' + theirs());
   ok(got.length === wins, 'every won scouting match brings its star: ' + got.length + ' of ' + wins);
+
+  // Nobody plays against himself, whoever is scouted from whichever home.
+  for (const { origin } of w.FS.Career.origins()) {
+    const c = w.FS.Career.create({ storage: { getItem: () => null, setItem() {} } });
+    c.start(origin.id);
+    for (const q of w.FS.STARS) {
+      if (!c.target(q.id)) continue;
+      const plan = c.begin({ scout: true });
+      const [a, b] = plan.sides.map((s) => s.captain.n);
+      ok(a !== b && b !== c.view().rival.captain.n, origin.name + ' scouting ' + q.id + ': ' + a + ' against ' + b);
+      ok(w.FS.CareerChapters.apart(plan.sides[0].kit.c1, plan.sides[1].kit.c1) >= 150, origin.name + ' and ' + b + ' wear the same colours');
+      c.quit(plan.attempt);
+    }
+  }
+
+  // The rival signs somebody you passed up, but never the one you are scouting.
+  for (let i = 0, n = 0; n < 12 && i < 200; i++) {
+    const c = w.FS.Career.create({ storage: { getItem: () => null, setItem() {} } });
+    c.start('brazil');
+    const plan = c.begin();
+    c.finish({ attempt: plan.attempt, score: [1, 0], pens: null, winner: 0, report: null });
+    c.theme(null, c.view().pack.themes[i % 3].id);
+    const offer = ids(c.view().pack.offer.filter((q) => q.pos !== 'gk'));
+    if (offer.length < 3) continue; // the rival never signs a keeper from a pack
+    n++;
+    const best = offer.slice().sort((a, b) => w.FS.STARS.find((q) => q.id === b).ovr - w.FS.STARS.find((q) => q.id === a).ovr);
+    c.target(best[0]);
+    const s = c.choose(best[2]);
+    ok(s.rival && s.rival.id === best[1], 'the rival signed ' + (s.rival && s.rival.id) + ' while you scout ' + best[0]);
+    ok(c.missions()[0].state === 'on' && c.missions()[0].star.id === best[0], 'the scouting target was lost');
+  }
 
   // A new career: the crew starts again, the album does not.
   const had = album();

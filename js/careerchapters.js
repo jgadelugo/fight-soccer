@@ -18,7 +18,7 @@
   const ID = /^[a-z][a-z0-9]{0,15}$/;
   const HEX = /^#[0-9a-f]{6}$/i;
   const KIT = ['c1', 'c2', 'shorts', 'socks', 'gk'];
-  Ch.KINDS = ['rival', 'local', 'twist', 'derby', 'boss'];
+  Ch.KINDS = ['rival', 'local', 'twist', 'derby', 'boss', 'side', 'challenge'];
   Ch.PACKS = ['scout', 'victory', 'training', 'rivalry', 'poach', 'boss', 'champion'];
   Ch.ENDINGS = ['pens', 'extra', 'golden'];
 
@@ -211,6 +211,22 @@
     all.push(ch);
     all.sort((a, b) => Ch.info(a).order - Ch.info(b).order);
     return true;
+  };
+  // How different two shirts look, and the kit they wear against you: when the two are
+  // too alike, theirs inside out, or the custom kit furthest from yours.
+  const APART = 150;
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(String(h).slice(i, i + 2), 16) || 0);
+  Ch.apart = function (a, b) {
+    const [x, y] = [rgb(a), rgb(b)];
+    const r = (x[0] + y[0]) / 2 / 256;
+    return Math.sqrt((2 + r) * (x[0] - y[0]) ** 2 + 4 * (x[1] - y[1]) ** 2 + (3 - r) * (x[2] - y[2]) ** 2);
+  };
+  Ch.kit = function (theirs, yours) {
+    const far = (k) => Ch.apart(k.c1, yours.c1);
+    if (far(theirs) >= APART) return theirs;
+    const away = Object.assign({}, theirs, { c1: theirs.c2, c2: theirs.c1, shorts: theirs.c1, socks: theirs.c2 });
+    if (far(away) >= APART) return away;
+    return Object.assign({}, ((FS.Career && FS.Career.KITS) || [theirs]).reduce((a, b) => (far(b) > far(a) ? b : a)));
   };
   Ch.list = () => all.slice();
   Ch.get = (id) => all.find((c) => c.id === id) || null;

@@ -141,7 +141,8 @@
           full: side.full,
           stripes: false,
         }));
-        for (const k of KIT) def[k] = side.kit[k];
+        const kit = t ? FS.CareerChapters.kit(side.kit, plan.sides[0].kit) : side.kit; // an away kit when they are too alike
+        for (const k of KIT) def[k] = kit[k];
         train(m, side, t, r.squads[t]);
       });
       begin(m, plan.start);

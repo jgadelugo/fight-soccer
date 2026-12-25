@@ -100,5 +100,21 @@ ok(Ch.add(own()) && Ch.info(Ch.own).own === true && Ch.info(Ch.own).order === 8 
 Ch.drop('own');
 section('a chapter that runs itself');
 
+// Whatever you wear, they can be told from you, in every pairing there is.
+{
+  const homes = Array.from(FS.Career.origins(), (o) => o.origin.kit).concat(Array.from(FS.Career.KITS));
+  const theirs = homes.concat(Array.from(Ch.rio.fixtures, (f) => f.opponent.kit).filter(Boolean));
+  for (const you of homes) {
+    for (const k of theirs) {
+      const worn = Ch.kit(k, you);
+      ok(Ch.apart(worn.c1, you.c1) >= 150, 'too alike: ' + you.c1 + ' and ' + worn.c1);
+      ok(Ch.apart(k.c1, you.c1) < 150 || worn === k, 'changed for nothing: ' + k.c1);
+    }
+  }
+  const K = Array.from(FS.Career.KITS);
+  ok(K.every((a, i) => K.every((b, j) => i === j || Ch.apart(a.c1, b.c1) >= 150)), 'two kits of your own to pick from look the same');
+  section('nobody wears your colours');
+}
+
 console.log(bad ? bad + ' PROBLEMS' : 'chapters: all good');
 process.exit(bad ? 1 : 0);
