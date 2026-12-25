@@ -31,6 +31,7 @@ const Ch = FS.CareerChapters;
 const G = FS.CareerGrowth;
 const KEY = C.KEY;
 const shared = () => J([FS.STARS, Array.from(FS.Rivals), FS.Ladder.BOSSES, L.store, FS.TEAMS, C.ORIGINS, C.CAPTAINS, C.START, FS.legendStars, Ch.list()]);
+for (const q of Array.from(Ch.list())) if (q.id !== 'rio') Ch.drop(q.id); // only Rio and those made up here
 const before = shared();
 
 // ------------------------------------------------------------------- helpers
