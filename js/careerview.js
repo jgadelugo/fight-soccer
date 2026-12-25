@@ -65,7 +65,7 @@
   }
   V.open = function (screen, vm, extra) {
     // The next player, or the album with a card held up: the same place, still.
-    const again = screen === S.screen && (screen === 'profile' || screen === 'album' || screen === 'rivalry');
+    const again = screen === S.screen && (screen === 'profile' || screen === 'album' || screen === 'rivalry' || screen === 'passport');
     S.screen = V.screen = screen;
     S.vm = vm || null;
     S.extra = extra || {};
@@ -325,6 +325,7 @@
       out.push(item('album', 198, y, 172, 80, 'ALBUM', go('album'), { draw: (ctx, b, hot) => two(ctx, b, hot, 'ALBUM', vm.album.got + ' / ' + vm.album.of + (fresh ? '  ·  ' + fresh + ' NEW' : ''), fresh ? GREEN : YELLOW) }));
     }
     if (vm.scouting) out.push(item('scouting', 380, y, 172, 80, 'SCOUTING', go('scouting'), { draw: (ctx, b, hot) => two(ctx, b, hot, 'SCOUTING', vm.scouting.star.n, '#19e6ff') }));
+    out.push(item('passport', vm.scouting ? 562 : 380, y, vm.scouting ? 146 : 172, 80, 'PASSPORT', go('passport'), { draw: (ctx, b, hot) => two(ctx, b, hot, 'PASSPORT', 'YOUR STORY', YELLOW) }));
     if (vm.training.length) out.push(item('train', 718, y, 150, 80, '▲ TRAIN ' + vm.training.length, go('train', vm.training[0]), { size: 30, fill: GREEN, fg: '#111111' }));
     if (vm.packs > 0 && vm.stage !== 'pack') out.push(item('packs', 878, y, 136, 80, '🎁 ' + vm.packs, toPacks, { size: 32, fill: '#7a3ff2' }));
     const next = openOnes()[0];

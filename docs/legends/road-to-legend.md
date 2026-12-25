@@ -18,6 +18,7 @@ The owner wants to explore player levels and ranks, mystery packs, recruiting st
 | 2.0 | [Buenos Aires](buenos-aires.md): eight events, stars to earn, a talent scout, a cup and Big Moo |
 | 2.1 | One career across both chapters. Every match says what it did for your crew, your rivalry and your prizes. Packs and training from the chapter's own map. Finished chapters show the stars still to get and can be played again. The Legends screen opens on your career |
 | 2.2 | [Team chemistry](chemistry.md): a bond for every pair that plays together, four tiers, four signature duos and one for show, for your rival as well |
+| 2.3 | [The Career Passport](career-passport.md): your whole journey with city stamps, a story, a trophy room and everybody who ever played for you. Players keep their memories after they leave, the rivalry has a timeline, and full time celebrates a milestone now and then |
 
 Where the build differs from the ideas below:
 

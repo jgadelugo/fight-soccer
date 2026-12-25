@@ -15,7 +15,7 @@
   delete window.module;
   // The game's own scripts, in index.html's order, without the ones that run it.
   const SKIP = ['road', 'roadchapter', 'touch', 'main'];
-  const FILES = 'core data audio game stars words legends powers rivals forge careerchapters chapters/rio careergrowth collection careerscout careerrival careerorigins careersave careerfeud career net venues render ending replay starfx magicview ui draft workshop ladder save offline tally careermatch careercards careeralbum careerview careerpack careerprofile careerrivalry careerreport'.split(' ');
+  const FILES = 'core data audio game stars words legends powers rivals forge careerchapters chapters/rio careergrowth collection careerscout careerrival careerorigins careerhistory chemistry careersave careerfeud careerchem careerstory career net venues render ending replay starfx magicview ui draft workshop ladder save offline tally careermatch careercards careeralbum careerview careerpack careerkeepsake careerpassport careerprofile careerrivalry careerreport chemview'.split(' ');
   for (const f of FILES) if (!SKIP.includes(f)) document.write('<script src="../js/' + f + '.js"><\/script>');
 </script>
 <script>
@@ -94,6 +94,10 @@
     'profile:marks': (fx) => ['profile', fx.vm('long'), { profile: fx.profile('full') }, ['flip', 'tab:marks']],
     'profile:cups': (fx) => ['profile', fx.vm('long'), { profile: fx.profile('full') }, ['flip', 'tab:cups']],
     'profile:none': (fx) => ['profile', fx.vm('signed'), { profile: fx.profile('empty') }, ['flip', 'tab:marks']],
+    'profile:story': (fx) => ['profile', fx.vm('long'), { profile: fx.profile('story') }, ['flip', 'tab:marks']],
+    'profile:gone': (fx) => ['profile', fx.vm('long'), { profile: fx.profile('gone') }, ['flip', 'tab:marks']],
+    'rivalry:timeline': (fx) => ['rivalry', fx.vm('long'), { rivalry: Object.assign(fx.rivalry(), { past: fx.past() }) }, ['tab:moments']],
+    'rivalry:passed': (fx) => ['rivalry', fx.vm('long'), { rivalry: Object.assign(fx.rivalry(), { past: fx.past() }) }, ['tab:crew']],
     'train:stat': (fx) => trainCase(fx, 'stat', []),
     'train:keeper': (fx) => trainCase(fx, 'keeper', []),
     'train:trait': (fx) => trainCase(fx, 'trait', ['opt:poacher']),

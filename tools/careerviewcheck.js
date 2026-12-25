@@ -261,7 +261,10 @@ const prove = (what, found) => found.length && wrongShape.push(what + ': ' + fou
 samples.forEach((s) => prove('vm ' + s, shape.vm(fx.vm(s))));
 OUTCOMES.forEach((s) => prove('outcome ' + s, shape.outcome(fx.outcome(s))));
 CHOICES.forEach((s) => prove('choice ' + s, shape.choice(fx.choice(s))));
-['full', 'empty', 'keeper'].forEach((s) => prove('profile ' + s, shape.profile(fx.profile(s))));
+['full', 'empty', 'keeper', 'story', 'gone'].forEach((s) => prove('profile ' + s, shape.profile(fx.profile(s))));
+prove('legacy, new', shape.legacy(fx.legacy('new')));
+['full', 'none'].forEach((s) => prove('rivalry past ' + s, shape.rivalpast(fx.past(s))));
+fx.milestones().forEach((m) => prove('milestone ' + m.id, shape.milestone(m)));
 fx.shelf().forEach((c) => prove('shelf ' + c.id, shape.card(c)));
 prove('signing', shape.signing(fx.signing()));
 ['full', 'stake', 'revenge', 'dare', 'quiet', 'empty'].forEach((s) => prove('rivalry ' + s, shape.rivalry(fx.rivalry(s))));
@@ -314,6 +317,9 @@ for (const p of ['full', 'empty', 'keeper']) {
   add('profile ' + p, 'profile', v, { profile: data });
   for (const tab of ['stats', 'picks', 'marks', 'cups']) add('profile ' + p + ', ' + tab, 'profile', v, { profile: data }, tab === 'stats' ? ['flip'] : ['flip', 'tab:' + tab]);
 }
+// The Passport's memories in them. Everything above is a career without.
+for (const p of ['story', 'gone']) for (const tab of ['marks', 'cups']) add('profile ' + p + ', ' + tab, 'profile', fx.vm('long'), { profile: fx.profile(p) }, ['flip', 'tab:' + tab]);
+for (const tab of ['moments', 'crew']) add('rivalry with a past, ' + tab, 'rivalry', fx.vm('long'), { rivalry: Object.assign(fx.rivalry(), { past: fx.past() }) }, ['tab:' + tab]);
 const trainee = fx.vm('twist').team.out[0];
 const training = (k, taps) => screen('train', fx.vm('twist'), { key: trainee.key, card: trainee, choice: fx.choice(k) }, taps);
 for (const k of CHOICES) cases.push(['train ' + k, training(k)]);

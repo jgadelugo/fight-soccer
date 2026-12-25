@@ -363,7 +363,39 @@
     const n = Math.max(1, Math.ceil(list.length / per));
     return { n, on: list.slice((S.page % n) * per, ((S.page % n) + 1) * per) };
   };
-  const rows = () => (tab() === 'matches' ? paged(data().matches, 5) : tab() === 'moments' ? paged(data().moments, 8) : tab() === 'crew' ? paged(data().signings, 4) : { n: 1, on: [] });
+  // What the career remembers of the feud. docs/legends/career-passport.md
+  const past = () => data().past || null;
+  const timeline = () => (past() && past().timeline.length ? past().timeline : null);
+  const hurts = () => !!past() && !!(past().tormentor || past().ruined);
+  // The timeline: the first page gives up a row to who has hurt you most.
+  function meetings() {
+    const all = timeline();
+    const first = hurts() ? 5 : 6;
+    const n = 1 + Math.ceil(Math.max(0, all.length - first) / 6);
+    const at = S.page % n;
+    const from = at ? first + (at - 1) * 6 : 0;
+    return { n, from, on: all.slice(from, from + (at ? 6 : first)), top: !at && hurts() ? 164 : 88 };
+  }
+  // Those you passed over come first, with what they did about it; then anybody else they found.
+  function signed() {
+    const p = past();
+    if (!p || !p.passed.length) return data().signings;
+    const told = (key) => data().signings.find((q) => q.card.key === key);
+    return p.passed
+      .map((q) => ({ card: q.card, passed: q, text: (told(q.key) || {}).text || '' }))
+      .concat(data().signings.filter((q) => !p.passed.some((x) => x.key === q.card.key)));
+  }
+  const rows = () => (tab() === 'matches' ? paged(data().matches, 5) : tab() === 'moments' ? (timeline() ? meetings() : paged(data().moments, 8)) : tab() === 'crew' ? paged(signed(), 4) : { n: 1, on: [] });
+  const passedBox = (i) => [28 + (i % 2) * 616, 366 + Math.floor(i / 2) * 124, 608, 116];
+  // The tab and page, for when a profile leads back here; the row whose ticket was held up.
+  let place = null;
+  let held = '';
+  function arrive() {
+    if (S.extra.back && place) {
+      S.rtab = place.tab;
+      S.page = place.page;
+    } else if (!S.rtab) held = '';
+  }
   const WHAT = { revenge: 'REVENGE', dare: 'A DARE', stake: 'HIGH STAKES' };
   const stakeBox = (i) => [776 + (i % 2) * 240, 344 + Math.floor(i / 2) * 76, 232, 68];
   function stakeTile(ctx, c, b, hot, on) {
@@ -374,15 +406,18 @@
   function rivalryItems() {
     const d = data();
     if (!d) return [backItem()];
+    place = { tab: S.rtab, page: S.page };
+    if (K.keep.on()) return K.keep.items();
     const out = [backItem()];
     TABS.forEach(([id, label], i) => {
       const pick = () => {
         S.rtab = id;
         S.page = 0;
+        held = '';
         moved('tab:' + id, 'menu');
       };
       const flag = id === 'face' && d.challenge && tab() !== 'face';
-      out.push(item('tab:' + id, 424 + i * 211, 10, 207, 64, (flag ? '⚔ ' : '') + label, pick, { fill: tab() === id ? '#4a3d10' : '#2c2a46', fg: tab() === id ? YELLOW : '#ffffff', size: 28 }));
+      out.push(item('tab:' + id, 424 + i * 211, 10, 203, 64, (flag ? '⚔ ' : '') + label, pick, { fill: tab() === id ? '#4a3d10' : '#2c2a46', fg: tab() === id ? YELLOW : '#ffffff', size: 28 }));
     });
     const ch = d.challenge;
     if (tab() === 'face' && ch) {
@@ -398,6 +433,25 @@
       out.push(main('challenge', 776, 618, 472, 80, wait ? 'PICK ONE FIRST' : '⚔ ACCEPT', () => send({ a: 'challenge' }), { off: wait, size: 40 }));
     }
     const pages = rows();
+    if (tab() === 'moments' && timeline()) {
+      pages.on.forEach((m, i) => {
+        if (!K.keep.can(m)) return;
+        const id = 'moment:' + (pages.from + i);
+        const pick = () => {
+          held = id;
+          K.keep.open(m);
+        };
+        out.push(item(id, 16, pages.top + i * 88, 1248, 80, m.title, pick, { first: held === id, draw: (ctx, it, hot) => K.keep.row(ctx, m, it.x, it.y, it.w, it.h, hot) }));
+      });
+    }
+    // One who is yours now can be looked at.
+    if (tab() === 'crew') {
+      pages.on.forEach((q, i) => {
+        if (!q.passed || q.passed.now !== 'yours') return;
+        const b = passedBox(i);
+        out.push(item('passed:' + q.card.key, b[0], b[1], b[2], b[3], q.card.n, () => send({ a: 'profile', key: q.card.key }), { draw: (ctx, it, hot) => passedCard(ctx, q, it, hot, i) }));
+      });
+    }
     if (pages.n > 1) out.push(item('more', 1034, 628, 230, 76, 'MORE ' + ((S.page % pages.n) + 1) + '/' + pages.n + ' ▶', () => ((S.page = (S.page + 1) % pages.n), moved('more', 'menu'))));
     return out;
   }
@@ -499,6 +553,54 @@
       say(ctx, m.when, x + 104, y + 102, MIN, SOFT, 500, { align: 'left', font: SANS });
     });
   }
+  // Who has hurt you most, and the cups they spoiled.
+  function sorest(ctx, p) {
+    const t = p.tormentor;
+    const times = (n, one, more) => n + ' ' + (n === 1 ? one : more || one + 's');
+    const wide = t && p.ruined ? 812 : 1248;
+    if (t) {
+      box(ctx, 16, 84, wide, 70, '#3a1620', PINK, 3, 12);
+      R().emoji(ctx, '😤', 58, 120, 40);
+      say(ctx, 'HURTS YOU MOST', 92, 102, 22, PINK, 240, { align: 'left' });
+      say(ctx, t.name.toUpperCase(), 92, 133, 32, '#ffffff', 270, { align: 'left', italic: true });
+      const did = times(t.goals, 'goal') + ' against you' + (t.winners ? ', ' + times(t.winners, 'winner') : '') + (t.games ? ', in ' + times(t.games, 'match', 'matches') : '') + '.';
+      say(ctx, did, 376, 120, 24, '#ffd7a8', wide - 374, { align: 'left', font: SANS });
+    }
+    if (!p.ruined) return;
+    const x = t ? 836 : 16;
+    const w = t ? 428 : 1248;
+    box(ctx, x, 84, w, 70, '#3a1620', PINK, 3, 12);
+    R().emoji(ctx, '💔', x + 40, 120, 38);
+    say(ctx, p.ruined === 1 ? 'CUP THEY RUINED' : 'CUPS THEY RUINED', x + 74, 120, 28, PINK, w - 180, { align: 'left' });
+    say(ctx, p.ruined, x + w - 22, 121, 46, '#ffffff', 90, { align: 'right', italic: true });
+  }
+  function meetingRows(ctx, p) {
+    const m = meetings();
+    if (m.top > 88) sorest(ctx, p);
+    // One with no match to hold up is only read, not pressed.
+    m.on.forEach((q, i) => {
+      if (!K.keep.can(q)) K.keep.row(ctx, q, 16, m.top + i * 88, 1248, 80, false);
+    });
+    if (p.partly && !m.from) say(ctx, 'Some old meetings were before the Passport, so a few are missing.', 16, 668, MIN, SOFT, 990, { align: 'left', font: SANS });
+  }
+
+  // Somebody you left in the pack: where they are now and what they did about it.
+  const NOW = { theirs: ['WITH THEM', RED], yours: ['✓ YOURS NOW', GREEN], gone: ['MOVED ON', SOFT] };
+  function passedCard(ctx, s, b, hot, i) {
+    const q = s.passed;
+    const { x, y, w, h } = b;
+    const [word, color] = NOW[q.now];
+    box(ctx, x, y, w, h, hot ? '#34305a' : 'rgba(255,255,255,0.07)', hot ? YELLOW : color, hot ? 4 : 2, 12);
+    person(ctx, q.card, x + 48, y + h - 10, 1, q.now === 'yours' ? mine() : data().rival.kit, q.now === 'theirs' && q.goals ? 'cheer' : 'idle', S.t + i);
+    say(ctx, q.card.n.toUpperCase(), x + 96, y + 24, 30, YELLOW, w - 290, { align: 'left', italic: true });
+    say(ctx, word, x + w - 14, y + 24, 24, color, 180, { align: 'right' });
+    const why = q.instead ? 'You picked ' + q.instead + ' instead.' : s.text || 'You said no. They said yes.';
+    say(ctx, why, x + 96, y + 60, 22, '#ffffff', w - 110, { align: 'left', font: SANS });
+    const see = q.now === 'yours';
+    const sting = q.goals >= 5 ? '. Ouch.' : '';
+    say(ctx, q.text + sting, x + 96, y + 92, 22, q.goals ? PINK : SOFT, w - (see ? 250 : 110), { align: 'left', font: SANS });
+    if (see) say(ctx, 'PROFILE ▸', x + w - 14, y + 92, 24, hot ? YELLOW : '#ffffff', 130, { align: 'right' });
+  }
   function theirCrew(ctx, d, list) {
     const k = d.rival.kit;
     say(ctx, 'ON THE PITCH', 16, 100, 22, RED, 300, { align: 'left' });
@@ -513,9 +615,23 @@
       }
     }
     panel(ctx, 16, 316, 1248, 300, RED);
-    say(ctx, 'WHO THEY SIGNED, AND HOW', 640, 342, 28, '#ffffff', 900, { italic: true });
+    const passed = !!past() && past().passed.length > 0;
+    say(ctx, passed ? 'WHO THEY SIGNED  ·  AND WHO YOU LET GO' : 'WHO THEY SIGNED, AND HOW', 640, 342, 28, '#ffffff', 900, { italic: true });
     if (!list.length) return say(ctx, 'Nobody yet. They are still the crew you met.', 640, 460, 30, SOFT, 900, { font: SANS });
     list.forEach((s, i) => {
+      if (passed) {
+        const b = passedBox(i);
+        if (s.passed) {
+          // One who is yours now is a button, and draws itself.
+          if (s.passed.now !== 'yours') passedCard(ctx, s, { x: b[0], y: b[1], w: b[2], h: b[3] }, false, i);
+          return;
+        }
+        box(ctx, b[0], b[1], b[2], b[3], 'rgba(255,255,255,0.07)', 'rgba(255,255,255,0.2)', 2, 12);
+        person(ctx, s.card, b[0] + 48, b[1] + b[3] - 10, 1, k, 'idle', S.t + i);
+        say(ctx, s.card.n.toUpperCase(), b[0] + 96, b[1] + 24, 30, YELLOW, b[2] - 110, { align: 'left', italic: true });
+        wrap(ctx, s.text, b[0] + 96, b[1] + 60, 22, '#ffffff', b[2] - 110, 2, { align: 'left' });
+        return;
+      }
       const y = 366 + i * 62;
       box(ctx, 28, y, 1224, 56, 'rgba(255,255,255,0.06)');
       person(ctx, s.card, 66, y + 54, 0.55, k, 'idle', S.t + i);
@@ -535,12 +651,13 @@
     }
     const list = rows().on;
     if (tab() === 'crew') return theirCrew(ctx, d, list);
+    if (tab() === 'moments' && timeline()) return meetingRows(ctx, past());
     if (!list.length) return shout(ctx, EMPTY, 640, 360, 52, 1000);
     if (tab() === 'matches') matchRows(ctx, list);
     else momentTiles(ctx, list);
   }
 
   SCREENS.origin = { items: originItems, bg: originBg, over: originConfirm, back: originBack };
-  SCREENS.rivalry = { items: rivalryItems, bg: rivalryBg };
+  SCREENS.rivalry = { items: rivalryItems, bg: rivalryBg, over: (ctx) => K.keep.over(ctx), fresh: arrive };
   K.fit = fields;
 })();
