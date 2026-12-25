@@ -49,9 +49,19 @@ The game has touch controls: a thumb stick appears wherever your left thumb land
 
 To aim a shot, hold SHOOT and slide that same thumb up or down, then lift it. The thumb can slide off the button, and the stick keeps moving your player, so you can run one way and shoot the other. Menus are tappable, and in a fight you tap anywhere to hit, or use the big DODGE, BLOCK and PUNCH buttons. Hold the phone sideways.
 
-Open the online link above in Safari or Chrome, then use **Share → Add to Home Screen**: it then opens full screen with its own icon, like an app. It needs an internet connection each time it starts. On one phone it is you against the CPU; to play a friend, see the next section.
+Open the online link above in Safari or Chrome, then use **Share → Add to Home Screen**: it then opens full screen with its own icon, like an app. After it has been open once for about ten seconds it also starts with no internet, against the CPU. With internet it always loads the newest version. On one phone it is you against the CPU; to play a friend, see the next section.
 
 The online copy is this repository's `main` branch served by GitHub Pages, so pushing to `main` updates it a minute or two later.
+
+## Saves
+
+Legends, powers, the career and your practice streak are kept by the browser, on that device only. A browser can clear them: Safari may after seven days of use without opening the game, unless the game is on the home screen. So keep a copy.
+
+**SAVES** on the title screen (or `B`) makes one, as a small text file or as a code to paste in a note or a message. The same screen takes a copy back, on the same device or another one. It shows what is in the copy first, replaces only what the copy has, and can undo it.
+
+On an iPhone, the home screen app does not see what you saved in Safari. Make a code in Safari, then paste it in the app.
+
+`js/save.js` is the copy and the screen, `sw.js` the game's own copy for playing with no internet (not on a family server, which must match its players). `node tools/savecheck.js` checks the first.
 
 ## Play a friend online
 

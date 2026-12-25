@@ -44,6 +44,7 @@
     draft: [140, 620, 310, 58],
     practice: [470, 620, 270, 58],
     online: [760, 620, 380, 58],
+    saves: [1076, 22, 144, 56],
     pBall: [664, 300, 270, 64],
     pFight: [950, 300, 270, 64],
     pPlay: [170, 566, 220, 64],
@@ -222,6 +223,7 @@
     // A page from the family server plays in its room instead of over the internet.
     const online = document.body.dataset.room === '1' ? 'PLAY TOGETHER' : 'PLAY A FRIEND ONLINE';
     button(ctx, 'online', touch() ? online : online + '  ·  O', '#5cc8ff', '#111111', 26);
+    button(ctx, 'saves', touch() ? 'SAVES' : 'SAVES  ·  B', '#2a2a3a', '#ffffff', 24);
     txt(ctx, 'live CPU match playing behind this screen  ·  M to mute', 640, 696, 14, 'rgba(255,255,255,0.55)', { stroke: false, font: SANS });
   };
 
