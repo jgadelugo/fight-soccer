@@ -202,7 +202,8 @@ FS.BueCast.free(ctx)     // outfield star ids in neither collection nor the riva
 FS.BueCast.scene(e, when, info)   // [{ who, text }]. when: 'before' | 'after' | 'offer' | 'champion'
 FS.BueCast.news(e, info)          // { title, sub }
 FS.BueCast.blurb(e, info)         // one line for the map
-Info = { leg, retry, lost, help, won, score, pens, replay, you: origin name, rival: origin name, captain, rivalCaptain: names,
+Info = { leg, retry, lost, help,  // lost: this match, this one included once it is over
+  won, score, pens, replay, you: origin name, rival: origin name, captain, rivalCaptain: names,
   home: '' | 'you' | 'rival',     // who is from Argentina
   first, last: null | meeting, record: { w, l }, count,   // every rival match before this one
   signedYou, signedRival, target: names or '', stars }

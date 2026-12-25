@@ -234,7 +234,7 @@
             say('chispa', 'Nice lights you have, Nina. It would be a shame if they blinked.'),
             say('nina', 'You fixed them last week. You charged me twice.'),
             say('chispa', 'If I am winning, they stay on. Simple wiring.'),
-            v.retry ? say('nina', 'Bring a torch this time.') : say('nina', 'Win the cup and I knock a whole bus fare off. One. Whole.')
+            say('nina', 'Win the cup and I knock a whole bus fare off. One. Whole.')
           );
         }
         if (v.lost >= 2) return lines(say('primo', 'We brought so many cousins. Some are not cousins. Nobody checked.'), say('nina', 'I check. I count everybody. Everybody owes me.'));
@@ -312,7 +312,7 @@
 
   function champion(v) {
     return lines(
-      say('moo', 'Big Moo needs a moment. Big Moo needs the sock back.'),
+      say('moo', v.lost >= 2 ? 'Big Moo needs a moment. Big Moo is keeping the sock.' : 'Big Moo needs a moment. And a tissue. A big one.'),
       v.record.w > v.record.l ? say('rival', 'Champions, fine. I am only following you to Paris to watch you trip.') : say('rival', 'Keep your city. I still have your number. I will use it in Paris.'),
       say('nina', 'You owe me eleven bus fares. Paris is far. Pay me there.'),
       say('perdon', 'I packed a cake for the plane. Sorry. It is a whole cake.')
@@ -341,6 +341,7 @@
   Cast.news = function (e, info) {
     const v = read(info);
     const i = v.won ? 0 : 1;
+    if (e === 'cup' && v.leg !== 'final' && !v.won && v.lost >= 2) return news('FIFTH COUSIN FOUND ON PITCH', 'Semifinal turned round. He was a lamp post in a shirt.');
     if (e === 'cup') return Object.assign({}, NEWS[v.leg === 'final' ? 'final' : 'semi'][i]);
     if (e === 'moo') {
       return v.won ? news('BIG MOO GOES ROUND', 'For the first time in his life.')

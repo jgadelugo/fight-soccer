@@ -270,8 +270,8 @@
   const recordOf = (all) => ({ w: all.filter((r) => r.won).length, l: all.filter((r) => !r.won).length });
   const nameOf = (id) => (found(id) ? found(id).n : '');
   const starsOf = (s) => ({ got: Object.keys(s.events).reduce((a, e) => a + s.events[e].stars.filter(Boolean).length, 0), max: MAX });
-  // How often you have lost the match in front of you.
-  const lossesAt = (s, i) => (i === CUP ? (s.cup.leg === 'semi' ? s.cup.lost : 0) : i === MOO ? s.mooLost : 0);
+  // How often you have lost the match in front of you. A replay starts from nothing.
+  const lossesAt = (s, i) => (i !== s.at ? 0 : i === CUP ? (s.cup.leg === 'semi' ? s.cup.lost : 0) : i === MOO ? s.mooLost : 0);
   const helpAt = (s, i) => {
     if (i === CUP && s.cup.bye && s.cup.leg === 'final') return 'The cousins fielded a fifth cousin. You go through.';
     return i === MOO && s.mooLost >= HELP_AFTER && s.at === MOO ? 'Nina put a sock in his bell: Big Moo is easier now' : '';
@@ -353,7 +353,7 @@
     const said = scene(IDS[meet], 'before', info(s, ctx, meet)).find((q) => q.who === 'rival');
     let champion = null;
     if (cleared) {
-      const about = info(s, ctx, MOO, { won: true, score: s.events.moo.best.score.slice(), pens: s.events.moo.best.pens && s.events.moo.best.pens.slice() });
+      const about = info(s, ctx, MOO, { won: true, lost: s.mooLost, score: s.events.moo.best.score.slice(), pens: s.events.moo.best.pens && s.events.moo.best.pens.slice() });
       champion = {
         news: headline('moo', about), lines: scene('moo', 'champion', about), played: s.played,
         won: IDS.reduce((a, e) => a + s.events[e].won, 0), record: recordOf(all), stars: starsOf(s),
@@ -514,6 +514,7 @@
     const won = r.winner === 0;
     const match = { won, score: r.score.slice(), pens: pens && pens.slice() };
     const about = info(s, ctx, i, { leg, won, score: match.score.slice(), pens: match.pens && match.pens.slice(), replay });
+    if (!won) about.lost++; // what is said afterwards counts this one
     const foe = foeCard(s, ctx, i, leg);
     const q = s.events[p.e] || { played: 0, won: 0, best: null, stars: [false, false, false] };
     const had = q.stars.slice();

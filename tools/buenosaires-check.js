@@ -80,11 +80,13 @@ section('the whole chapter on ENTER alone, from every home, reloading on the way
 // --------------------------------------------------- 2. losing, then replaying
 {
   let w = game('?new&home=madrid&custom', {});
+  let said = '';
   const go = (e, leg, a, b, pens) => {
     H(w).kick(e, leg);
     w.frames(3);
     ok(w.FS.App.state === 'match', 'no match for ' + e);
     finish(w, a, b, pens);
+    said = JSON.stringify(H(w).out);
     w = reload(w);
     return H(w).view();
   };
@@ -104,8 +106,10 @@ section('the whole chapter on ENTER alone, from every home, reloading on the way
   go('short', '', 0, 3);
   v = go('cup', 'semi', 0, 1);
   ok(v.at === 5 && v.cup.leg === 'semi' && v.cup.lost === 1, 'a lost semifinal should wait');
+  ok(!/thrown out/.test(said), 'thrown out a match too early');
   v = go('cup', 'semi', 0, 1);
   ok(v.cup.leg === 'final' && v.cup.bye, 'two lost semifinals should let you through');
+  ok(/thrown out/.test(said) && /FIFTH COUSIN/.test(said), 'nobody says why you are through: ' + said);
   v = go('cup', 'final', 1, 2);
   ok(v.at === 6 && v.cup.leg === 'over' && !v.cup.won, 'runners-up should move on');
   ok(!H(w).state.keys.includes('bue:cup:trophy'), 'runners-up got the cup');
@@ -120,21 +124,20 @@ section('the whole chapter on ENTER alone, from every home, reloading on the way
   w = reload(w);
   v = H(w).view();
   ok(v.stage === 'cleared' && H(w).state.keys.includes('bue:moo:power'), 'Big Moo was beaten');
+  ok(!/sock/i.test(JSON.stringify(v.events[7].scene)), 'the sock is still in for a replay');
   const l = v.champion.record;
   // Everything again, for what was missed. Prizes once, the record left alone.
+  let keysWere = null;
   for (let round = 0; round < 2; round++) {
     for (const q of ['dirt', 'enforcers', 'uninvited', 'short', 'revenge', 'moo', 'scout']) v = go(q, '', 2, 0);
     go('cup', 'semi', 2, 0);
     v = go('cup', 'final', 2, 0);
     if (!round) ok(['bue:cup:trophy', 'bue:revenge:page'].every((k) => H(w).state.keys.includes(k)), 'a replayed win should pay what was missed');
-    else same(H(w).state.keys, w.keysWere, 'prizes farmed');
-    w.keysWere = null;
-    const keys = plain(H(w).state.keys);
-    w.keysWere = keys;
+    else same(H(w).state.keys, keysWere, 'prizes farmed');
+    keysWere = plain(H(w).state.keys);
     const xp = plain(H(w).state.xp);
     go('dirt', '', 2, 0);
     same(H(w).state.xp, xp, 'XP farmed');
-    w.keysWere = keys;
   }
   same(H(w).view().champion.record, l, 'replays changed the rivalry');
   ok(H(w).view().events.every((e) => e.stars[0].got), 'the wins on replay did not count for the stars');
