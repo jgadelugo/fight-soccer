@@ -60,6 +60,7 @@
   const NIGHT = 6;
   const PIGEON = 7;
   const HELP_AFTER = 2; // losses before Lulu or Gérard steps in
+  const HELP_MORE = 4; // and before Gérard gives the flock the night off
   const GAIN = 1.4;
   const SLOW_WARN = 2.5; // the flock's warning once Gérard has talked
   const STALE = [1, 0.5, 0.25, 0];
@@ -100,6 +101,7 @@
     'goal:chip': 'CHIP GOAL', 'goal:volley': 'VOLLEY GOAL', 'goal:bicycle': 'BICYCLE GOAL', 'goal:special': 'SPECIAL GOAL',
   };
     const HELP_PIGEON = 'Gérard told Lulu where they will land. Worth the croissant';
+  const HELP_MOST = 'Gérard threw a party last night. The whole flock is tired, and so is she';
   const HELP_COLD = 'Lulu turned the lights up. Flair comes easier until you win';
 
   // ---------------------------------------------------------------- small things
@@ -377,6 +379,7 @@
   // Lulu helps after two losses in a row, Gérard after two to Lady Pigeon.
   const helping = (s) => s.cold >= HELP_AFTER;
   const bribed = (s) => s.at === PIGEON && s.lost >= HELP_AFTER;
+  const spoiled = (s) => bribed(s) && s.lost >= HELP_MORE; // and in the end nobody is kept from the finish
 
   // Info for FS.ParisCast. s: the state before the match being talked about.
   function info(s, ctx, i, o) {
@@ -438,7 +441,7 @@
         won: done && (i === NIGHT ? night.won : got.won > 0), best: got ? result(got.best) : null,
         stars: q.stars.map((t, k) => ({ text: t.text, got: !!got && got.stars[k] })),
         foe: foeCard(ctx, who), blurb: FS.ParisCast.blurb(q.e, about), twist: q.twist, reward: q.reward, friend: friend ? FS.ParisCast.PEOPLE[friend].n : '',
-        retry: next && i === PIGEON && s.lost > 0, help: !next ? '' : bribed(s) ? HELP_PIGEON : helping(s) ? HELP_COLD : '',
+        retry: next && i === PIGEON && s.lost > 0, help: !next ? '' : bribed(s) ? (spoiled(s) ? HELP_MOST : HELP_PIGEON) : helping(s) ? HELP_COLD : '',
         scene: scene(i === NIGHT ? who : q.e, 'before', about), legs: i === NIGHT ? LEGS.slice() : null,
       };
     });
@@ -518,7 +521,7 @@
     if (i === PIGEON && s.wear && s.sewn) captain = wearing(ctx, s.sewn.power);
     const out = {
       v: 2, attempt, chapter: 'par', fixture: q.e + (leg && '-' + leg), n: i + 1, title: q.title, kind: q.kind, replay, venue: 'par',
-      difficulty: slow ? 'easy' : f.difficulty, duration: q.duration, items: f.items && f.items.slice(), ending: 'pens', fight: null, start: null,
+      difficulty: slow ? (spoiled(s) ? 'beginner' : 'easy') : f.difficulty, duration: q.duration, items: f.items && f.items.slice(), ending: 'pens', fight: null, start: null,
       e: q.e, leg, foe: other.who, rules,
       sides: [
         { name: me.name, short: me.short, full: me.crew, kit: kit(me.kit), captain, gk: ctx.you.gk, out: ctx.you.out.slice() },

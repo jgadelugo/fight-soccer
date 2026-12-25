@@ -115,7 +115,7 @@ It never drops below the rank you have reached, so a beginner never loses ground
 **No walls.** Only Lady Pigeon must be won.
 
 - **Two matches lost in a row**, any two (`cold >= 2`): Lulu turns the lights up. `gain` 1.4 and easy wishes until you win.
-- **Two lost to Lady Pigeon**: Gérard is bribed with a croissant and tells Lulu where the flock will land. Her level is easy, her flocks take longer to arrive, and the screen says so.
+- **Two lost to Lady Pigeon**: Gérard is bribed with a croissant and tells Lulu where the flock will land. Her level is easy, her flocks take longer to arrive, and the screen says so. **After four**: beginner level. A weak CPU then wins 85% of the time, so nobody is kept from the ending.
 
 **Stars.** Three an event, 24 in all. Star 1 is the win. Kept once earned, first match or replay.
 

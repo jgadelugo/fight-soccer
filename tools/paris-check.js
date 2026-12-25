@@ -132,6 +132,11 @@ const PARTS = {
     ok(/Gérard/.test(v.events[7].help), 'help after two');
     H(w).kick('pigeon');
     ok(H(w).open.difficulty === 'easy' && H(w).open.rules.boss.warn > 1.8, 'and it is real');
+    finish(w, 0, 1);
+    w = reload(w);
+    play('pigeon', '', 0, 1);
+    H(w).kick('pigeon');
+    ok(H(w).open.difficulty === 'beginner' && !!w.FS.App.match, 'and more of it after four');
     finish(w, 1, 0);
     w = reload(w);
     v = H(w).view();

@@ -303,8 +303,13 @@ section('the night, all eight ways and through replays');
   const q = C.plan(c.s, c.ctx, 'a');
   same([q.difficulty, q.rules.boss.warn, q.rules.flair.gain, q.replay], ['easy', 2.5, 1.4, false], 'Gérard and the croissant');
   ok(/croissant/.test(C.view(c.s, c.ctx).events[7].help), 'the screen says so');
+  c.match(false);
+  same(C.plan(c.s, c.ctx, 'a').difficulty, 'easy', 'three times');
+  c.match(false);
+  same(C.plan(c.s, c.ctx, 'a').difficulty, 'beginner', 'four times');
+  ok(/party/.test(C.view(c.s, c.ctx).events[7].help), 'and why');
   const end = c.match(true);
-  same([c.s.at, c.s.lost, c.s.cold, end.out.next, C.cleared(c.s)], [8, 2, 0, 'champion', true], 'through');
+  same([c.s.at, c.s.lost, c.s.cold, end.out.next, C.cleared(c.s)], [8, 4, 0, 'champion', true], 'through');
   same([C.plan(c.s, c.ctx, 'a'), C.plan(c.s, c.ctx, 'a', { e: 'pigeon' }).difficulty], [null, 'normal'], 'nothing next, and she is herself again');
 }
 section('help after losses');
