@@ -1,6 +1,6 @@
 'use strict';
 // Fight Soccer — Road to Legend: a career plan into a match, and back. docs/legends/career-interface.md
-// Nothing shared is written to: names, kits and boosts live on copies that
+// Nothing shared is written to: names, kits and training live on copies that
 // belong to the one match. Saving and awarding are js/career.js's business.
 (function () {
   const FS = window.FS;
@@ -44,11 +44,27 @@
     return [gk].concat(out);
   }
 
+  const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+  const list = (v, ok) => v === undefined || (Array.isArray(v) && v.every(ok));
+  // How a fixture begins when it does not begin level. Sides are [you, them].
+  function startOk(q) {
+    if (q === null || q === undefined) return true;
+    if (!obj(q)) return false;
+    const two = (v, ok) => v === undefined || (Array.isArray(v) && v.length === 2 && v.every(ok));
+    // Places 1 to 3: a keeper is never off the pitch, and the bench holds two.
+    const place = (e) => Array.isArray(e) && (e[0] === 0 || e[0] === 1) && int(e[1], 1, 3);
+    if (!two(q.score, (n) => int(n, 0, 99)) || !two(q.meter, (n) => Number.isFinite(n) && n >= 0 && n <= 1)) return false;
+    if (!list(q.bin, (e) => place(e) && Number.isFinite(e[2]) && e[2] > 0) || !list(q.yellow, place)) return false;
+    return [0, 1].every((t) => new Set((q.bin || []).filter((e) => e[0] === t).map((e) => e[1])).size <= 2);
+  }
+
   // Everything the plan says, checked and turned into what a match takes; or null.
   function read(plan) {
-    if (!obj(plan) || !word(plan.attempt)) return null;
+    if (!obj(plan) || plan.v !== 2 || !word(plan.attempt)) return null;
     if (!has(FS.VENUES, plan.venue) || !has(FS.DIFF, plan.difficulty) || !ENDINGS.includes(plan.ending)) return null;
     if (!(Number.isFinite(plan.duration) && plan.duration > 0)) return null;
+    if (plan.fight !== undefined && plan.fight !== null && plan.fight !== 'timing' && plan.fight !== 'moves') return null;
+    if (!startOk(plan.start)) return null;
     const items = plan.items === null ? FS.ITEM_KEYS.filter((k, i) => FS.ITEMS_ON & (1 << i)) : plan.items;
     if (!Array.isArray(items) || !items.every((k) => has(FS.ITEMS, k))) return null;
     if (!Array.isArray(plan.sides) || plan.sides.length !== 2) return null;
@@ -56,27 +72,43 @@
     return squads.includes(null) ? null : { squads, items: items.slice() };
   }
 
-  // What +plus on passing (throwing, for a keeper) does to this player. rate() in
-  // js/stars.js has already multiplied his ratings into perk, so both ratings are
-  // run through it on blank copies and only the difference is applied.
-  function boost(p, plus) {
-    const s = p.look;
-    const key = s.pos === 'gk' ? 'thr' : 'pas';
-    const rated = (v) => {
-      const c = { pos: s.pos, stats: Object.assign({}, s.stats, { [key]: v }), perk: {} };
-      FS.rateStar(c);
-      return c;
-    };
-    const was = rated(s.stats[key]);
-    const now = rated(Math.min(99, s.stats[key] + plus));
-    const look = Object.assign({}, s, {
-      stats: now.stats,
-      ovr: now.ovr,
-      perk: Object.assign({}, s.perk, { pass: (s.perk.pass / was.perk.pass) * now.perk.pass }),
-    });
-    p.look = look;
-    p.perk = look.perk;
-    return look;
+  // The fixture's own fight style, with zones as wide as the player likes them.
+  function fightStyle(plan, o) {
+    const mine = FS.UI.FIGHTS[o.fight] || FS.UI.FIGHTS[0];
+    return FS.UI.FIGHTS.find((f) => f.style === plan.fight && f.wide === mine.wide) || mine;
+  }
+
+  // Training, on copies that belong to this match. up: { key: picks }.
+  function train(m, side, t, squadOf) {
+    const up = obj(side.up) ? side.up : {};
+    const def = m.teams[t].def;
+    m.players
+      .filter((p) => p.team === t)
+      .forEach((p, s) => {
+        const n = squadOf[s];
+        const key = n >= FS.LEGEND ? 'captain' : FS.STARS[n].id;
+        if (!has(up, key) || !Array.isArray(up[key]) || !up[key].length) return;
+        const grown = FS.CareerGrowth.grow(p.look, up[key]);
+        def.players[s] = p.look = grown;
+        p.perk = grown.perk;
+        p.sig = grown.sig;
+      });
+  }
+
+  // The score, meters, sin bin and cards a fixture begins with.
+  function begin(m, q) {
+    if (!q) return;
+    const at = (t, place) => m.players[t * 4 + place];
+    if (q.score) m.score = q.score.slice();
+    if (q.meter) m.meter = q.meter.slice();
+    for (const [t, place] of q.yellow || []) at(t, place).yellow = 1;
+    if (q.bin && q.bin.length) {
+      for (const [t, place, secs] of q.bin) m.bin(at(t, place), secs);
+      // Kick off again, so that somebody who is on the pitch takes it.
+      m.ball.owner = null;
+      m.kicks = 0;
+      m.kickoff(m.kick0, true);
+    }
   }
 
   // prefs: { fight: index of UI.FIGHTS, replay: bool }
@@ -87,7 +119,7 @@
       FS.Legends.enter(plan.sides[0].captain, plan.sides[1].captain);
       if (!FS.Draft.squadsFit(r.squads, true)) return fail(); // also: nobody twice
       const o = prefs || {};
-      const style = FS.UI.FIGHTS[o.fight] || FS.UI.FIGHTS[0];
+      const style = fightStyle(plan, o);
       const m = new FS.Match({
         venue: plan.venue,
         teams: BASE,
@@ -110,17 +142,12 @@
           stripes: false,
         }));
         for (const k of KIT) def[k] = side.kit[k];
-        const up = obj(side.boost) ? side.boost : {};
-        m.players
-          .filter((p) => p.team === t)
-          .forEach((p, s) => {
-            const n = r.squads[t][s];
-            const key = n >= FS.LEGEND ? 'captain' : FS.STARS[n].id;
-            if (has(up, key) && Number.isFinite(up[key]) && up[key] > 0) def.players[s] = boost(p, up[key]);
-          });
+        train(m, side, t, r.squads[t]);
       });
+      begin(m, plan.start);
       m.career = plan.attempt; // the rest of the game leaves such a match alone
       m.boss = '';
+      FS.Tally.watch(m);
       FS.Input.solo = true;
       return m;
     } catch (e) {
@@ -139,7 +166,7 @@
   // ask after that and the match still counts. Left any earlier, it never does.
   C.result = function (m) {
     if (!m || !m.career || !m.done || (m.winner !== 0 && m.winner !== 1)) return null;
-    return { attempt: m.career, score: m.score.slice(), pens: m.pens ? m.pens.n.slice() : null, winner: m.winner };
+    return { attempt: m.career, score: m.score.slice(), pens: m.pens ? m.pens.n.slice() : null, winner: m.winner, report: FS.Tally.report(m) };
   };
 
   C.end = function () {

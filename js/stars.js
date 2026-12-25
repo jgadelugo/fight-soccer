@@ -20,6 +20,10 @@
   // 'near' an opponent is in reach, 'any' whenever they like, 'auto' a keeper
   // does it by himself.
   // sig.time: how long the effect lasts. sig.boost: running speed while it does.
+  // Trained players (js/careergrowth.js) may also have, and nobody else does:
+  // sig.keep: star meter left after using it. speed: how much faster the shot.
+  // wide: how much further it reaches. long: how much longer they are out of it.
+  // safe: no drawback.
   FS.STARS = [
     {
       id: 'arana', n: 'Black Spider', num: 1, pos: 'gk', skin: 0, hair: 'cap', hc: '#15151c',
@@ -265,10 +269,10 @@
       const b = this.ball;
       if (p.sig.when === 'def') {
         const o = b.owner;
-        return o && o.team !== p.team && o.role !== 'gk' && o.state !== 'down' && hyp(o.x - p.x, o.y - p.y) < 320 ? o : null;
+        return o && o.team !== p.team && o.role !== 'gk' && o.state !== 'down' && hyp(o.x - p.x, o.y - p.y) < 320 * (p.sig.wide || 1) ? o : null;
       }
       let best = null;
-      let bd = 130;
+      let bd = 130 * (p.sig.wide || 1);
       for (const o of this.players) {
         if (o.team === p.team || o.role === 'gk' || o.state === 'bin' || o.state === 'down' || o.frozen > 0 || o.eff.giant > 0) continue;
         const d = hyp(o.x - p.x, o.y - p.y);
@@ -294,7 +298,7 @@
     signature(p, mx, my) {
       if (!this.canSignature(p)) return false;
       const s = p.sig;
-      this.meter[p.team] = 0;
+      this.meter[p.team] = s.keep || 0;
       this.credit(p, 'special');
       this.banner = { txt: '★ ' + p.name.toUpperCase() + ': ' + s.name + ' ★', color: '#ffe94a', t: 0, dur: 2.2, team: p.team };
       this.puff('star', p.x, p.y, 70, 10, '#ffe94a');
@@ -327,7 +331,7 @@
         for (const o of this.players) if (o.team !== p.team && o.state !== 'bin') o.fooled = s.time;
       } else if (s.k === 'samba') {
         for (const o of this.players) {
-          if (o.team === p.team || o.state === 'bin' || hyp(o.x - p.x, o.y - p.y) > 230) continue;
+          if (o.team === p.team || o.state === 'bin' || hyp(o.x - p.x, o.y - p.y) > 230 * (s.wide || 1)) continue;
           o.dizzy = s.time;
           this.puff('star', o.x, o.y, 84, 4, '#ff7ad9');
         }
@@ -342,8 +346,8 @@
         for (const o of this.players) {
           if (o.team === p.team || o.role === 'gk' || o.state === 'bin' || o.eff.giant > 0) continue;
           const d = hyp(o.x - p.x, o.y - p.y) || 1;
-          if (d > 330) continue;
-          this.knock(o, 1.3, ((o.x - p.x) / d) * 160, ((o.y - p.y) / d) * 160);
+          if (d > 330 * (s.wide || 1)) continue;
+          this.knock(o, Math.min(2.5, 1.3 * (s.long || 1)), ((o.x - p.x) / d) * 160, ((o.y - p.y) / d) * 160);
         }
         this.shake = 16;
         FS.Audio.sfx('boom');
@@ -388,7 +392,7 @@
         }
       }
       if (p.sig.k === 'zilla' && p.eff.star > 0) this.stepZilla(p, dt);
-      if (p.sig.k === 'legend' && p.eff.star > 0) FS.Powers.run(this, p);
+      if (p.sig.k === 'legend' && p.powRun && p.eff.star > 0) FS.Powers.run(this, p); // only a DASH or a GROW
       if (p.shoveT > 0) FS.Powers.shove(p, dt);
       if (p.fooled > 0) p.fooled -= dt;
       const o = p.homing;
@@ -424,7 +428,7 @@
     shrink(p) {
       const b = this.ball;
       p.eff.giant = 0;
-      if (this.phase !== 'play') return;
+      if (this.phase !== 'play' || p.sig.safe) return;
       p.dizzy = HANGOVER;
       p.charging = false;
       if (b.owner === p) {
@@ -485,7 +489,8 @@
         return;
       }
       b.mega += dt;
-      const reach = 22 + 12 * FS.megaSize(b.mega);
+      const by = b.lastKicker && b.lastKicker.sig;
+      const reach = (22 + 12 * FS.megaSize(b.mega)) * ((by && by.wide) || 1);
       this.puff('spark', b.x, b.y, b.z + 10, 2, Math.random() < 0.5 ? '#7fe9ff' : '#ffffff');
       if (this.phase !== 'play') return;
       for (const o of this.players) {
@@ -582,6 +587,7 @@
         sp = 1200;
         hT = 26; // low, so it goes through people
       }
+      sp *= s.speed || 1;
       const dx = g.x - b.x;
       const d = hyp(dx, ty - b.y) || 1;
       const t = clamp(d / sp, 0.12, 1);
@@ -589,13 +595,13 @@
       b.vy = (ty - b.y) / t;
       b.vz = clamp((hT - b.z + 0.5 * BG * t * t) / t, -600, 640);
       b.owner = null; b.shot = true; b.passTo = null;
-      b.fire = s.k === 'rei' && Math.abs(dx) < 430; // too far out, it is only a hard shot
+      b.fire = s.k === 'rei' && Math.abs(dx) < 430 * (s.wide || 1); // too far out, it is only a hard shot
       b.lastTeam = p.team; b.lastKicker = p; b.kickId++;
       b.curve = null;
       b.mega = s.k === 'trueno' ? 0.001 : 0;
       if (s.k === 'banana') {
         // Sets off wide of the post, then bends back to land on the same spot.
-        const bow = side * 620;
+        const bow = side * 620 * (s.wide || 1);
         b.vy += bow;
         b.curve = { id: b.kickId, a: (-2 * bow) / t, steer: false };
       } else if (s.k === 'bend') {
@@ -616,13 +622,14 @@
         this.say('⚡ 21 ⚡', p.x, p.y, 130, '#7fe9ff', 40);
         this.slow = Math.max(this.slow, 0.3); // a moment to watch it grow
       }
-      if (s.k === 'hand' && Math.random() < 0.25) this.sawHand(p);
+      if (s.k === 'hand' && Math.random() < 0.25 && !s.safe) this.sawHand(p);
     },
 
     // The ref saw that hand: a yellow, and the bin for a second one.
     sawHand(p) {
       p.yellow++;
       this.stats[p.team].yellow++;
+      this.credit(p, 'card', { red: p.yellow >= 2 && this.benchCount(p.team) < 2 });
       this.say('HANDBALL? YELLOW!', p.x, p.y, 120, '#ffe100', 30);
       FS.Audio.sfx('card');
       if (p.yellow < 2) return;
@@ -663,7 +670,7 @@
       if (this.isSpecial() || this.time < p.cdSig || this.phase !== 'play') return;
       p.cdSig = this.time + p.sig.wait;
       p.eff.star = p.sig.time;
-      if (p.sig.k === 'mind') for (const o of this.players) if (o.team !== p.team && o.role !== 'gk') o.fooled = 0.9;
+      if (p.sig.k === 'mind') for (const o of this.players) if (o.team !== p.team && o.role !== 'gk') o.fooled = 0.9 * (p.sig.long || 1);
       this.say(p.sig.name, p.x, p.y, 130, '#7fe9ff', 32);
       this.puff('star', p.x, p.y, 70, 6, '#7fe9ff');
       FS.Audio.sfx('star');
@@ -700,7 +707,7 @@
       const k = this.players.find((o) => o.team !== p.team && o.role === 'gk');
       if (!k || k.state === 'bin') return;
       if (this.ball.owner === k) this.knock(k, 0.1, 0, 0, true); // drops it
-      k.scared = SPOOK * (k.perk.calm ? 0.5 : 1);
+      k.scared = SPOOK * (p.sig.long || 1) * (k.perk.calm ? 0.5 : 1);
       k.state = 'free';
       k.trick = 0;
       k.eff.star = 0;
@@ -776,7 +783,7 @@
       else this.launch(p, g.cy + side * rand(0, 60), g.h + rand(25, 60), 1250); // into the crowd
       this.say('BOOOM!', p.x, p.y, 120, '#ffe94a', 44);
       this.slow = Math.max(this.slow, 0.3);
-      if (this.pens || Math.random() >= ONE.tear) return;
+      if (this.pens || Math.random() >= ONE.tear || p.sig.safe) return;
       this.knock(p, 2, 0, 0, true);
       p.hurt = ONE.fall;
       this.say('AY, MY KNEE!', p.x, p.y, 90, '#ff5a3c', 36);
@@ -890,7 +897,7 @@
     startMagic(p) {
       const g = this.goal(1 - p.team);
       const d = clamp((hyp(g.x - p.x, g.cy - p.y) - 150) / 750, 0, 1);
-      const easy = this.wideZones ? MAGIC.wide : 1;
+      const easy = (this.wideZones ? MAGIC.wide : 1) * (p.sig.wide || 1);
       const w = (FS.lerp(MAGIC.green[0], MAGIC.green[1], d) * easy) / 2;
       const s = this.seatOf(p);
       p.vx = p.vy = 0;
@@ -918,7 +925,7 @@
     magicPlan() {
       const q = this.magic;
       const cpu = this.teams[q.p.team].human === null && !this.attract;
-      const right = Math.random() < MAGIC.cpu[cpu ? this.diffKey : 'normal'];
+      const right = Math.random() < MAGIC.cpu[cpu ? this.diffKey : 'normal'] + ((q.p.sig.wide || 1) - 1) * 0.5;
       const from = rand(0.4, 1.4);
       for (let t = from; t < MAGIC.limit[q.phase]; t += 0.01) {
         const off = q.phase === 'aim' ? Math.abs(FS.magicAim(q, t) - q.tu) / q.tol : Math.abs(FS.magicBar(q, t) - MAGIC.mid) / (q.hi - MAGIC.mid);
