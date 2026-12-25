@@ -233,9 +233,20 @@ A career for one player against the CPU, inside **LEGENDS**. This is the first c
 4. **Your own captain.** After the rematch you can bring a Legend of your own, make a new one, or stay with the captain you have.
 5. **Beat Capt. Salsa** to win Rio. Lose and you can try again at once.
 
-The matches are 90 seconds, with penalties if they are tied. Everyone who plays gets 20 XP, and 10 more for a win. At 40 and 80 XP a player goes up a level, up to level 3, and each level is 2 points of passing (throwing for a keeper). That only counts in the career. A player on the bench keeps his XP. Swap players under **MY CREW** before any match.
+The matches are 90 seconds, with penalties if they are tied.
 
-Leaving a match gives you nothing and costs you nothing: you play it again. The career saves itself on this device after every step. There is one career at a time, and starting a new one replaces it.
+**Levels.** Everyone who plays gets XP, win or lose: more for a win, and some for what each player did, whether that was goals, passes, saves, steals or fights won. Doing the same thing over and over soon stops counting. There are ten levels, and each one is a choice:
+
+- **Most levels:** train one skill. The card shows the number before and after, and a skill that is full says so.
+- **Levels 3 and 7:** a new habit, such as a bigger green zone or a harder shot.
+- **Level 5:** an upgrade for the player's special move.
+- **Level 10:** mastery.
+
+Two players with the same star can end up with quite different ones. All of it counts only in the career. A player on the bench keeps their XP.
+
+**MY CREW** is where you swap players before a match, or ask for a suggested crew. Tap a card for the full profile: ratings, special move, career numbers, and how that player joined. After a signing you choose who makes room.
+
+Leaving a match gives you nothing and costs you nothing: you play it again. The career saves itself on this device after every step. If the game is open in two tabs, the older one notices and picks up the newer career instead of saving over it. If the browser can't save, the game says so, and a backup still holds your latest progress. There is one career at a time, and starting a new one replaces it.
 
 ## Street rules
 
@@ -298,6 +309,8 @@ js/rivals.js      Legends: the CPU's six rivals in the Legends draft
 js/ladder.js      Legends: the boss ladder and the fusion screen
 js/career.js      Road to Legend: the career's rules and its save
 js/careermatch.js Road to Legend: sets up a career match, with the levels in, and reads the result
+js/careergrowth.js Road to Legend: XP, the ten levels and what each one offers
+js/tally.js       Road to Legend: who did what in a career match
 js/careerview.js  Road to Legend: the career's screens
 js/road.js        Road to Legend: joins those three to the rest of the game
 forge-server/     Legends: the optional AI server for typed powers
@@ -337,6 +350,9 @@ tools/laddercheck.js  the boss ladder and fusion, and how often each boss is bea
 tools/careercheck.js  Road to Legend: the rules, the pack's odds, saves and damaged saves
 tools/careerviewcheck.js  Road to Legend: every screen by tap and by keys, with no browser
 tools/careermatchcheck.js  Road to Legend: all five matches, what a level does, and that nothing leaks out
+tools/growthcheck.js  Road to Legend: levels, training, full skills, habits and upgrades
+tools/tallycheck.js   Road to Legend: who did what, and that repeating it does not pay
+tools/careersavecheck.js  Road to Legend: old careers, two tabs and a browser that cannot save
 tools/roadcheck.js  Road to Legend from end to end: eight whole careers with a reload after every step
 LEGENDS.md        how the parts of Legends fit together
 docs/legends/career-interface.md  how the parts of Road to Legend fit together
