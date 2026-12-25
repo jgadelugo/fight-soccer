@@ -158,7 +158,8 @@
     // What changes from the line-up as it is to another four.
     function change(s, four, now) {
       const then = activeFor(s, four);
-      const differs = (list) => (q) => !list.some((o) => o.key === q.key && o.id === q.id);
+      // The picture of old friends is for show: which two are in it changes nothing.
+      const differs = (list) => (q) => !list.some((o) => o.id === q.id && (o.key === q.key || q.id === 'friends'));
       const book = chemOf(s).you;
       return {
         duos: then,

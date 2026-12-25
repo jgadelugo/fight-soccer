@@ -104,7 +104,8 @@
   };
   const picked = () => {
     const list = B.tab === 'crew' ? others() : six();
-    return list.find((p) => p.key === B.key) || list[0] || null;
+    const best = () => list.reduce((a, p) => (!a || p.x > a.x ? p : a), null); // nobody asked: the strongest
+    return list.find((p) => p.key === B.key) || best();
   };
   // A new visit: on the pair asked for, or the strongest of the player asked about.
   function visit() {
