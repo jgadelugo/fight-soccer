@@ -150,6 +150,12 @@
     if (at >= 0 && all.length > 1) out.push(item('prev', 16, y, 180, 80, '◀ PREV', turn(-1), { size: 32 }), item('nextp', 440, y, 180, 80, 'NEXT ▶', turn(1), { size: 32 }));
     const back = S.flip && held && ((S.tab === 'marks' && held.startsWith('moment:')) || (S.tab === 'cups' && held.startsWith('cup:')));
     out.push(item('flip', 210, y, 216, 80, '⟲ FLIP', flip, { size: 34, first: !back, fill: '#3d3670' }));
+    // A Rookie's special moves. A Classic career has none, so there is no button.
+    if (at >= 0 && p.card.move) {
+      const mate = all[at].move || p.card.move;
+      const go = () => FS.Road && FS.Road.openPowers && FS.Road.openPowers(p.card.key);
+      out.push(item('powers', 830, 10, 260, 64, 'POWERS', go, { draw: (ctx, b, hot) => powers(ctx, b, hot, p.card.move, mate.ready) }));
+    }
     if (S.flip) {
       TABS.forEach(([id, label], i) => {
         const on = S.tab === id;
@@ -204,6 +210,14 @@
     }
     if (p.card.pending > 0) out.push(main('train', 1004, y, 260, 80, '▲ TRAIN', () => send({ a: 'go', to: 'train', key: p.card.key }), { first: false, fill: GREEN }));
     return out;
+  }
+
+  // The way to the player's special moves, with the one in use written on it.
+  function powers(ctx, b, hot, move, ready) {
+    box(ctx, b.x + 4, b.y + 5, b.w, b.h, 'rgba(0,0,0,0.5)');
+    box(ctx, b.x, b.y, b.w, b.h, ready ? '#1f7a4c' : '#3d3670', hot ? YELLOW : '#111111', 4);
+    say(ctx, ready ? '⚡ POWERS · NEW' : '⚡ POWERS', b.x + b.w / 2, b.y + 22, 30, '#ffffff', b.w - 18, { italic: true });
+    say(ctx, move.icon + ' ' + move.name, b.x + b.w / 2, b.y + 49, MIN, YELLOW, b.w - 18);
   }
 
   // Every rating: what it is now, and how much of it was trained.

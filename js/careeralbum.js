@@ -65,6 +65,16 @@
     }
     const starBox = (i) => [20 + (i % 4) * 314, 164 + Math.floor(i / 4) * 228, 298, 216];
 
+    // Rookie careers have a second album, of special moves.
+    const powers = () => (S.vm && S.vm.powers) || null;
+    function powerButton(ctx, b, hot) {
+      const q = powers();
+      const fresh = Array.isArray(q.fresh) ? q.fresh.length : q.fresh || 0;
+      box(ctx, b.x + 4, b.y + 5, b.w, b.h, 'rgba(0,0,0,0.5)');
+      box(ctx, b.x, b.y, b.w, b.h, '#3d3670', hot ? YELLOW : '#111111', 4);
+      say(ctx, '⚡ POWER ALBUM', b.x + b.w / 2, b.y + 28, 28, '#ffffff', b.w - 18, { italic: true });
+      say(ctx, q.got + ' / ' + q.of + (fresh ? '  ·  ' + fresh + ' NEW' : ''), b.x + b.w / 2, b.y + 58, 22, fresh ? GREEN : YELLOW, b.w - 18);
+    }
     function albumItems() {
       if (S.pick === 'look') return [main('no', 870, 578, 300, 80, 'CLOSE', cancel, { size: 34 })];
       const at = group();
@@ -98,6 +108,7 @@
       }
       out.push(item('scouting', 16, 628, 240, 80, '🎯 SCOUTING', () => send({ a: 'go', to: 'scouting' }), { size: 30 }));
       if (pages.n > 1) out.push(more(1034, pages.n));
+      if (powers()) out.push(item('powers', 268, 628, 250, 80, 'POWER ALBUM', () => FS.Road && FS.Road.openPowerAlbum && FS.Road.openPowerAlbum(), { draw: powerButton }));
       return out;
     }
     function albumBg(ctx) {
@@ -108,8 +119,10 @@
       say(ctx, 'Everyone you ever signed. It is yours for good,', 1264, 30, 24, '#ffffff', 540, { align: 'right', font: SANS });
       say(ctx, 'in every career. Your crew is only this one.', 1264, 60, 24, SOFT, 540, { align: 'right', font: SANS });
       const next = a.next;
-      say(ctx, next ? 'NEXT PRIZE AT ' + next.at + ':  ' + next.icon + ' ' + next.name : 'EVERY PRIZE IS YOURS', 645, 646, 28, next ? '#ffffff' : GREEN, 740);
-      bar(ctx, 280, 672, 730, 20, next ? a.got / next.at : 1, next ? YELLOW : GREEN);
+      // The prize bar makes room for the POWER ALBUM button.
+      const from = powers() ? 536 : 280;
+      say(ctx, next ? 'NEXT PRIZE AT ' + next.at + ':  ' + next.icon + ' ' + next.name : 'EVERY PRIZE IS YOURS', (from + 1010) / 2, 646, 28, next ? '#ffffff' : GREEN, 1010 - from + 10);
+      bar(ctx, from, 672, 1010 - from, 20, next ? a.got / next.at : 1, next ? YELLOW : GREEN);
       if (group() !== 'prizes') return;
       panel(ctx, 16, 164, 1248, 448);
       const page = slice(prizes(), 10).on;
