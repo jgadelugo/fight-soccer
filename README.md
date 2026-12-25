@@ -307,7 +307,9 @@ js/workshop.js    Legends: the creator and its screens
 js/forge.js, js/words.js  Legends: typed words into powers, fusing, and words we do not show
 js/rivals.js      Legends: the CPU's six rivals in the Legends draft
 js/ladder.js      Legends: the boss ladder and the fusion screen
-js/career.js      Road to Legend: the career's rules and its save
+js/career.js      Road to Legend: the career's rules
+js/careerorigins.js, js/careersave.js, js/careerfeud.js
+                  Road to Legend: who is who, the save, and you against your rival
 js/careermatch.js Road to Legend: sets up a career match, with the levels in, and reads the result
 js/careergrowth.js Road to Legend: XP, the ten levels and what each one offers
 js/tally.js       Road to Legend: who did what in a career match
