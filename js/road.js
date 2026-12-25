@@ -4,9 +4,15 @@
 (function () {
   const FS = window.FS;
   const Road = (FS.Road = {});
+  const own = () => FS.RoadChapter;
+  const V = () => FS.CareerView;
   let c = null; // the career
   let how = 'none'; // what loading it said
   let out = null; // what the match on the full-time screen did for the career
+  let mine = false; // that match belongs to a chapter that runs itself
+  let later = []; // whose training was put off, until the next match
+  let then = null; // where to go once nobody has training left to choose
+  let away = null; // where BACK goes from a screen that was opened on the way somewhere else
 
   // Read again each time the road is opened, unless this device cannot save:
   // then the career in memory is the only one there is.
@@ -17,19 +23,41 @@
   }
   function show(screen, extra) {
     const App = FS.App;
+    own().leave();
     App.state = 'career';
     App.t = 0;
     App.paused = false;
-    FS.CareerView.open(screen, c.view(), extra);
+    V().open(screen, c.view(), extra);
   }
-  const hub = () => (c.exists() ? show('hub') : origins());
+  // Something the player should know, said once.
+  const notice = () => ({ notice: c.notice() });
+  const isOwn = () => FS.CareerChapters.runsItself(FS.CareerChapters.get(c.view().chapter.id));
+  function hub() {
+    away = then = null;
+    if (!c.exists()) return origins();
+    show('hub', notice());
+  }
+  // The chapter's front page: the shared hub, or its own map.
+  function front() {
+    if (c.exists() && isOwn()) own().open(c, c.view().chapter.id, HELP);
+    else hub();
+  }
   const origins = () => show('origin', { origins: FS.Career.origins(), replace: c.exists(), broken: how === 'broken' });
+  function home() {
+    FS.Audio.sfx('ok');
+    calm();
+    front();
+  }
+  function calm() {
+    const v = c.view();
+    FS.Audio.music(v ? v.chapter.venue : 'rio');
+    FS.Audio.crowd(0.6);
+  }
 
   Road.open = function () {
     wake();
     FS.App.noLegends(); // nobody left over from a draft or the ladder
-    FS.Audio.music('rio');
-    FS.Audio.crowd(0.6);
+    calm();
     hub();
   };
   // For the button on the Legends screen: is there a career, and what is next in it.
@@ -37,33 +65,62 @@
     wake();
     const v = c.view();
     if (!v) return '';
-    if (v.stage === 'cleared') return 'RIO IS YOURS';
-    if (v.stage === 'signing') return 'A PACK IS WAITING';
+    if (v.stage === 'pack') return 'A PACK IS WAITING';
     if (v.stage === 'captain') return 'PICK YOUR CAPTAIN';
-    return 'MATCH ' + v.fixture.n + ' OF 5  ·  ' + v.fixture.title;
+    const next = v.chapters.find((q) => q.state === 'open');
+    if (v.stage === 'cleared') return next ? 'NEXT STOP: ' + next.place.toUpperCase() : v.chapter.place.toUpperCase() + ' IS YOURS';
+    if (isOwn()) return v.chapter.place.toUpperCase();
+    return 'MATCH ' + v.fixture.n + ' OF ' + v.fixtures.length + '  ·  ' + v.fixture.title;
   };
+  // Another tab saved. Take it, unless a match is on: full time sorts that out.
+  window.addEventListener('storage', (e) => {
+    if (!c || (e && e.key && e.key !== FS.Career.KEY)) return;
+    if (FS.App.match && FS.App.match.career && FS.App.state !== 'career') return;
+    if (c.sync() && FS.App.state === 'career') hub();
+  });
 
   // ---------------------------------------------------------------- a match
-  function kick() {
-    const App = FS.App;
-    const plan = c.begin();
+  function kick(what) {
+    const plan = c.begin(what);
     if (!plan) return hub();
+    if (start(plan)) mine = false;
+  }
+  // dress: the last word on the match, for a chapter with rules of its own.
+  function start(plan, dress) {
+    const App = FS.App;
     App.noLegends();
     const m = FS.CareerMatch.start(plan, { fight: App.cfg.fight, replay: !!App.cfg.replay });
     if (!m) {
       c.quit(plan.attempt);
-      return hub();
+      hub();
+      return false;
     }
+    if (dress) dress(m);
     out = null;
+    later = [];
+    own().leave();
     App.enter(m);
+    return true;
   }
   // Full time. The save is written before the player sees a thing.
   Road.finished = function (m) {
     const r = FS.CareerMatch.result(m);
-    const o = r && c.finish(r);
-    if (o) out = o;
+    if (r && mine) own().finished(m, r) && (out = { attempt: r.attempt });
+    else if (r) {
+      const o = c.finish(r);
+      if (o) {
+        out = o;
+        powers(o.rewards);
+      }
+    }
     FS.CareerMatch.end();
   };
+  // A power somebody won goes in the forge box, like a ladder boss's.
+  function powers(list) {
+    const won = (list || []).filter((r) => r.power);
+    for (const r of won) FS.Legends.keepPower(r.power);
+    if (won.length) FS.Legends.save();
+  }
   // Leaving by choice: no result, no XP. true when it was over already, so it counts.
   Road.quit = function (m) {
     if (m.phase === 'fulltime') {
@@ -73,45 +130,55 @@
     }
     c.quit(m.career);
     FS.CareerMatch.end();
-    FS.Audio.music('rio');
-    FS.Audio.crowd(0.6);
-    hub();
+    calm();
+    if (mine) front();
+    else hub();
     return false;
   };
   // The full-time screen of a career match, in the shape of FS.Ladder.after.
   Road.after = function (m) {
     if (!m || !m.career) return null;
     if (!out || out.attempt !== m.career) return { buttons: [{ label: 'CONTINUE', go: home }, { label: 'MENU', go: () => FS.App.toTitle() }], draw() {} };
-    const o = out;
-    const on = { label: 'CONTINUE', go: o.replay ? home : growth };
-    const retry = o.kind === 'boss' && !o.won;
-    return {
-      buttons: retry ? [{ label: 'TRY AGAIN', go: again }, on] : [on, { label: 'CAREER', go: home }],
-      draw: (ctx, t) => FS.CareerView.drawResult(ctx, t, o),
+    const quiet = (go) => () => {
+      FS.Audio.sfx('ok');
+      calm();
+      go();
     };
+    if (mine) return { buttons: [{ label: 'CONTINUE', go: quiet(own().paper) }, { label: 'MAP', go: home }], draw: (ctx, t) => own().drawResult(ctx, t) };
+    const o = out;
+    const on = { label: 'CONTINUE', go: quiet(() => grew(next)) };
+    const retry = !o.won && o.next === 'match' && c.view().fixture.id === o.fixture;
+    const again = { label: 'TRY AGAIN', go: () => { FS.Audio.sfx('ok'); kick(o.replay ? { fx: o.fixture } : undefined); } };
+    return { buttons: retry ? [again, on] : [on, { label: 'CAREER', go: home }], draw: (ctx, t) => V().drawResult(ctx, t, o) };
   };
-  function home() {
-    FS.Audio.sfx('ok');
-    FS.Audio.music('rio');
-    FS.Audio.crowd(0.6);
-    hub();
-  }
-  function again() {
-    FS.Audio.sfx('ok');
-    kick();
-  }
-  function growth() {
-    FS.Audio.sfx('ok');
-    FS.Audio.music('rio');
-    FS.Audio.crowd(0.6);
-    show('growth', { outcome: out });
-  }
   // Where the story goes once the match has been talked about.
-  function after() {
-    const stage = c.view().stage;
-    if (stage === 'signing') show('pack');
-    else if (stage === 'captain') captain();
-    else if (stage === 'cleared') show('summary');
+  function next() {
+    const v = c.view();
+    if (v.stage === 'pack') show('pack');
+    else if (v.stage === 'captain') captain();
+    else if (v.stage === 'cleared' && out && out.cleared) show('summary');
+    else hub();
+  }
+
+  // ---------------------------------------------------------------- training
+  // One choice after another, then on to `go`. Whoever said LATER is not asked again
+  // until the next match.
+  function grew(go) {
+    then = go;
+    const key = c.view().training.find((k) => !later.includes(k));
+    if (key) return train(key);
+    then = null;
+    go();
+  }
+  function train(key) {
+    const choice = c.choice(key);
+    const p = choice && c.profile(key);
+    if (!p) return then ? grew(then) : hub();
+    show('train', { key, card: p.card, choice });
+  }
+  function profile(key, from) {
+    const p = c.profile(key);
+    if (p) show('profile', { profile: p, from });
     else hub();
   }
 
@@ -119,45 +186,90 @@
   const captain = () => show('captain', { shelf: FS.Career.cards(FS.Legends.store.list) });
   function lead(legend) {
     c.captain(legend);
-    hub();
+    front();
   }
+
+  // What js/roadchapter.js needs of us.
+  const HELP = {
+    play(plan, dress) {
+      mine = start(plan, dress);
+    },
+    crew() {
+      show('lineup');
+      away = () => own().open(c, c.view().chapter.id, HELP);
+    },
+    home: hub,
+    grew,
+    powers,
+  };
 
   // ---------------------------------------------------------------- what the screens ask for
   const DO = {
     start: (q) => {
-      how = 'ok';
-      c.start(q.origin);
+      if (c.start(q.origin)) how = 'ok';
       hub();
     },
-    play: kick,
-    replay: kick,
+    play: () => (isOwn() ? front() : kick()),
+    replay: (q) => kick({ fx: q.fx }),
+    travel: (q) => {
+      c.travel(q.id);
+      calm();
+      front();
+    },
     go: (q) => {
       if (q.to === 'origin') origins();
       else if (q.to === 'captain') captain();
+      else if (q.to === 'train') train(q.key || c.view().training[0]);
       else show(q.to);
     },
+    profile: (q) => {
+      const from = V().screen;
+      if (from !== 'profile') {
+        const was = away;
+        away = () => {
+          show(from);
+          away = was;
+        };
+      }
+      profile(q.key, from);
+    },
     lineup: (q) => {
-      c.lineup(q.out);
-      FS.CareerView.refresh(c.view());
+      c.lineup({ gk: q.gk, out: q.out });
+      V().refresh(c.view());
     },
     choose: (q) => {
-      const signing = c.choose(q.id);
+      const signing = c.choose(q.id, q.pack);
       if (signing) show('news', { signing });
       else hub();
     },
-    next: () => (FS.CareerView.screen === 'growth' ? after() : hub()),
+    train: (q) => {
+      c.train(q.key, q.id);
+      if (then) grew(then);
+      else if (c.choice(q.key)) train(q.key);
+      else hub();
+    },
+    later: () => {
+      later = later.concat(c.view().training);
+      if (then) grew(then);
+      else hub();
+    },
+    next: () => (V().screen === 'news' ? show('lineup', { fresh: (c.view().signing || { you: {} }).you.key }) : hub()),
     captain: (q) => {
       if (q.how === 'create') FS.Workshop.makeFor((l) => (l ? lead(l) : captain()));
       else lead(q.how === 'shelf' ? FS.Legends.store.list[q.i] : null);
     },
     back: () => {
-      if (c.exists() && FS.CareerView.screen !== 'hub') hub();
+      if (away) {
+        const go = away;
+        away = null;
+        go();
+      } else if (c.exists() && V().screen !== 'hub') hub();
       else FS.Workshop.open();
     },
   };
   FS.CareerView.on = (q) => DO[q.a] && DO[q.a](q);
 
-  Road.step = (M, dt) => FS.CareerView.step(M, dt);
-  Road.tap = (x, y) => FS.CareerView.tap(x, y);
-  Road.draw = (ctx) => FS.CareerView.draw(ctx);
+  Road.step = (M, dt) => (own().on ? own() : V()).step(M, dt);
+  Road.tap = (x, y) => (own().on ? own() : V()).tap(x, y);
+  Road.draw = (ctx) => (own().on ? own() : V()).draw(ctx);
 })();
