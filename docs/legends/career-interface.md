@@ -267,6 +267,17 @@ Every star has a mission: a small match with one condition. One target at a time
 Mission = { star: Card, title, text: 'Survive Oscarzilla and win', tries, easy: bool, state: 'open' | 'on' | 'done' | 'rival' | 'mine' }
 ```
 
+```js
+Sc.PACKS[kind]                 // { id, name, icon, text, n, rival }   n: how many cards. rival: they sign the best of those passed over
+Sc.THEMES[id]                  // { id, name, icon, text }
+Sc.themes(ctx, random)         // three theme ids for a scout pack, each with somebody in it
+Sc.offer(kind, ctx, random)    // [starId], none twice, never empty while somebody fits
+                               // ctx: { free: [starId], crew: [starId], beaten: [starId], theme: id | null, from: [starId] | null, target: id | null }
+Sc.mission(starId)             // { id, title, text }
+Sc.fixture(starId, tries)      // a Fixture as in chapter-interface.md, kind 'side', with him in the other team
+Sc.met(starId, report, tries)  // did they do it. Always a win at least; after Sc.EASY tries only that
+```
+
 ### New in FS.Career
 
 ```js

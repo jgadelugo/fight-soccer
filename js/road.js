@@ -199,6 +199,12 @@
       away = () => own().open(c, c.view().chapter.id, HELP);
     },
     home: hub,
+    // Something happened that the chapter's own screens cannot tell. true when it was told.
+    told() {
+      const x = notice();
+      if (x.notice) show('hub', x);
+      return !!x.notice;
+    },
     grew,
     powers,
   };
@@ -238,6 +244,7 @@
       V().refresh(c.view());
     },
     choose: (q) => {
+      if (V().screen !== 'pack') return; // a second press: that pack is open already
       const signing = c.choose(q.id, q.pack);
       if (signing) show('news', { signing });
       else hub();
