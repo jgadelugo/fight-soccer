@@ -89,10 +89,11 @@ rookie self is always a second design, shown before it is made.
   `level`, with picks of their own. `boss`: the captain keeps his whole power. Your captain's
   power is left as the plan has it: a chapter may have sewn him a better one.
 
-A Rookie plan has `rules: 'rookie'` and on each side `lv: { captain: 3, tarzan: 2, … }` for all
+A Rookie plan has `ruleset: 'rookie'` (and `rules: 'rookie'` where the chapter keeps nothing there) and on each side `lv: { captain: 3, tarzan: 2, … }` for all
 four, and `up` with the picks. `FS.CareerMatch.start` builds all eight players from
 `FS.CareerRookie.star` and the captain designs, grown with `G.under('rookie')`. What a card
-says is what plays. A plan without `rules` is a Classic one. Any other value is refused.
+says is what plays. A plan with neither is a Classic one. Any other word
+is refused, and so is a Rookie plan with a captain who is no rookie or a level missing.
 
 `FS.CareerRival.up(rival, key, base, rules)` and `grow(rival, ev, random, rules)` take the rules last. Without
 them they do what they always did.

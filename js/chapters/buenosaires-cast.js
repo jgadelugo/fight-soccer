@@ -69,8 +69,10 @@
 
   Cast.free = function (ctx) {
     const gone = owned((ctx && ctx.you) || {}).concat(theirs((ctx && ctx.rival) || {}));
+    const cast = ctx && ctx.cast; // a Rookie career: how good they are there
+    const ovr = (s) => (cast ? cast.star(s.id).ovr : s.ovr);
     return FS.STARS.filter((s) => s.pos !== 'gk' && !gone.includes(s.id))
-      .sort((a, b) => b.ovr - a.ovr || b.price - a.price || (a.id < b.id ? -1 : 1))
+      .sort((a, b) => ovr(b) - ovr(a) || b.price - a.price || (a.id < b.id ? -1 : 1))
       .map((s) => s.id);
   };
 
