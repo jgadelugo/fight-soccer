@@ -123,6 +123,7 @@
     const at = has ? X + 40 : mid;
     const side = { align: has ? 'left' : 'center' };
     let y = 304;
+    if (!has && !q.lines.length) y = wrap(ctx, 'Nobody wrote down who scored. It was before the Passport.', at, y + 40, 28, INK, wide, 2, side) + 10;
     for (const l of q.lines.slice(0, 3)) y = wrap(ctx, l, at, y, 25, INK, wide, 2, side) + 5;
     const extra = m.also.concat(q.tags).filter((a, i, all) => all.findIndex((b) => b.text.toUpperCase() === a.text.toUpperCase()) === i && a.text.toUpperCase() !== m.title);
     for (const a of extra.slice(0, Math.max(0, Math.floor((470 - y) / 30)))) {

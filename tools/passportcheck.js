@@ -150,7 +150,7 @@ section('the same result, a reload, a replay, two tabs, a full device');
 {
   const p = kit.player(kit.store('done'));
   const v = shown(p, 'done');
-  ok('both chapters are stamped as won, with a day', v.stamps.filter((s) => s.state === 'won').every((s) => s.won && s.first) && v.stamps.filter((s) => s.state === 'won').length === 2, v.stamps.map((s) => [s.id, s.state, s.won]));
+  ok('every chapter is stamped as won, with a day', v.stamps.filter((s) => s.state === 'won').every((s) => s.won && s.first) && v.stamps.length >= 2 && v.stamps.every((s) => s.state === 'won'), v.stamps.map((s) => [s.id, s.state, s.won]));
   const badges = p.raw().badges.map((b) => b.id);
   ok('every trophy of the career is in the room', badges.every((id) => v.trophies.some((t) => t.id === id)), badges);
   ok('with how, where and when', v.trophies.every((t) => t.how && (t.day || t.old)), v.trophies.filter((t) => !t.how || !(t.day || t.old)));
