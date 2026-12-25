@@ -242,8 +242,17 @@ const facts = {
   par: (p, res) => parFx.facts(Object.assign({ goals: [parFx.goal({ assist: p.sides[0].out[1] }), parFx.goal({ trick: true, mark: 7 }), parFx.goal({ team: 1, mark: 0 })], style: [92, 40], rank: 2, ovations: 1, wants: 1 }, res)),
 };
 const paid = [];
+let tricks = 0;
 for (const id of ['bue', 'par']) {
   ok('on to ' + id, r.c.travel(id));
+  // Everybody who can plays with a move he has switched to.
+  settle(r);
+  const switched = {};
+  for (const q of crew(r.c.view())) {
+    const other = r.c.powers(q.key).moves.filter((o) => o.slot > 1 && o.state !== 'locked').pop();
+    if (other && r.c.equip(q.key, other.id)) switched[q.key] = other;
+  }
+  tricks += Object.keys(switched).length;
   for (let i = 0; i < 40; i++) {
     settle(r);
     const v = r.c.own.view(id);
@@ -261,6 +270,17 @@ for (const id of ['bue', 'par']) {
     const next = show.events.find((e) => e.state === 'next');
     const p = r.c.own.begin(id);
     const lose = i === 2;
+    // The switched moves go along, and the chapter's own cards say their names. In the
+    // finale of Paris the captain wears the sewn power, and nothing is laid over it.
+    const sewn = id === 'par' && p.fixture === 'pigeon';
+    const mine = p.sides[0];
+    for (const [key, o] of Object.entries(switched)) {
+      if (key !== 'captain' && key !== mine.gk && !mine.out.includes(key)) continue;
+      const moved = (mine.mv || {})[key];
+      ok(id + ', ' + p.fixture + ': ' + key + (key === 'captain' && sewn ? ' wears what was sewn' : ' plays ' + o.name), moved === (key === 'captain' && sewn ? undefined : o.id), moved);
+      const card = show.you && (key === 'captain' ? show.you.captain : show.you.team.find((q) => q.id === key));
+      if (card && !(key === 'captain' && sewn)) ok(id + ', ' + p.fixture + ': the card of ' + key + ' says so too', card.special.name === r.c.profile(key).card.special.name && card.special.name === r.c.powers(key).moves.find((q) => q.id === o.id).name, card.special.name);
+    }
     // His own power, or the sewn one: the rest of the captain is the card.
     plays(id + ', ' + p.fixture, p, r.c.view(), next.foe);
     const got = r.c.own.finish(result(p, !lose), facts[id](p, result(p, !lose)));
@@ -280,6 +300,7 @@ for (const id of ['bue', 'par']) {
   settle(r);
   part(id + ': levels ' + levels(r.c.view()).join(' ') + ', the rival\'s ' + r.c.view().rival.captain.level);
 }
+ok('there were moves to switch to', tricks >= 4, tricks);
 ok('no later boss pays as the first', paid.length === 0, paid);
 
 // ---------------------------------------------------------------- 6. and the old one

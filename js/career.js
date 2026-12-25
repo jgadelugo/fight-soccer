@@ -952,15 +952,15 @@ window.FS.CareerEngine = function (rules) {
     const at = (ch || current(s));
     const level = (q) => foeLevel(at, q.kind, q.n);
     const grown = (base, p) => G.grow(base, p.picks, G.levelOf(p.xp).level);
-    const who = (q, key, base) => {
-      if (q === 'you') return grown(base, s.people[key]);
+    const who = (q, key, base, legend) => {
+      if (q === 'you') return moves.worn(s, key, grown(base, s.people[key]), legend, ctxOf());
       if (q === 'rival') return grown(base, { xp: theirXp(s.rival, key), picks: theirPicks(s.rival, key) });
       if (!q) return grown(base, comer(s, key));
       return G.grow(base, K.picks(base, level(q)), level(q));
     };
     return {
       star: (id, q) => who(q === 'you' && !has(s.people, id) ? undefined : q, id, star(id)),
-      legend: (legend, q) => who(q, 'captain', legendStar(legend, !!q && q.kind === 'boss')),
+      legend: (legend, q) => who(q, 'captain', legendStar(legend, !!q && q.kind === 'boss'), legend),
       foe: (plan) => (plan.foe === 'rival' ? rivalSide(s.rival) : { rival: false, boss: plan.kind === 'boss', level: level(plan) }),
     };
   }

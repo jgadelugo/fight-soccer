@@ -39,6 +39,18 @@ window.FS.CareerPowers = function (H) {
     const whole = captainLegend(s).power;
     return { small: L.basic(whole), whole };
   };
+  // A chapter has sewn the captain another power for tonight.
+  function sewn(s, legend) {
+    const own = powerOf(s);
+    const now = L.cleanPower(legend.power);
+    return !same(now, L.cleanPower(own.small)) && !same(now, L.cleanPower(own.whole));
+  }
+  // The card a chapter draws of one of yours says the special he has switched to.
+  Q.worn = function (s, key, who, legend, ctx) {
+    const m = Q.card(s, key, ctx);
+    if (!m || m.slot === 1 || m.id === 'c.full' || (legend && sewn(s, legend))) return who;
+    return Object.assign({}, who, { sig: Object.assign({}, who.sig, { name: m.name, tip: m.tip || who.sig.tip }) });
+  };
   // Your four, for K.dress. Only who has switched is named, and your captain always is:
   // his plain special is the small one his card shows.
   Q.yours = function (s, side, ctx) {
@@ -47,11 +59,8 @@ window.FS.CareerPowers = function (H) {
       if (!has(s.people, k)) continue;
       const id = Q.moveOf(s, k, ctx);
       if (k === 'captain') {
-        const own = powerOf(s);
-        const now = L.cleanPower(side.captain.power);
-        // A chapter has sewn him another power for tonight: that is the one he wears.
-        if (!same(now, L.cleanPower(own.small)) && !same(now, L.cleanPower(own.whole))) continue;
-        side.captain.power = copy(own.whole);
+        if (sewn(s, side.captain)) continue; // that is the one he wears
+        side.captain.power = copy(powerOf(s).whole);
         out[k] = id;
       } else if (id !== M.first(k)) out[k] = id;
     }
