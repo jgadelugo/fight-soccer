@@ -602,8 +602,8 @@
         b.curve = { id: b.kickId, a: 0, steer: true, side, o: side * 0.7, seat: by ? by.i : null };
       }
       this.markSpecial(p);
-      if (s.k === 'legend') FS.Powers.shot(this, p);
       p.noBallT = 0.5; p.state = 'kick'; p.st = 0.3; p.faceX = p.dir; p.faceY = 0;
+      if (s.k === 'legend') FS.Powers.shot(this, p); // may send him off, so after his state is set
       this.stats[p.team].shots++;
       this.shake = 10;
       this.puff('spark', b.x, b.y, b.z, 14, s.k === 'trueno' ? '#7fe9ff' : '#ffe94a');

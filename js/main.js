@@ -149,6 +149,7 @@
     const lg = c.stars === 3;
     if (!lg) L.enter(null, null);
     if (lg ? !D.squadsFit(squads, true) : squads && !D.squadsFit(squads, false)) return;
+    FS.Workshop.note = null; // the last match's news
     FS.Input.solo = c.mode !== 1;
     const m = (App.match = new FS.Match({
       venue: FS.VENUE_ORDER[c.venue],

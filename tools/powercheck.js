@@ -322,6 +322,20 @@ function units() {
     ok('so is one scored with a blast', s.m.goalInfo.star === 'TEST', s.m.goalInfo.star);
   }
   // Drawbacks.
+  for (const cost of ['tired', 'slow', 'dizzy', 'card']) {
+    const s = stage({ act: 'shot', fx: 'push', size: 1, cost });
+    const dice = Math.random;
+    if (cost === 'card') s.p.yellow = 1;
+    s.m.signature(s.p, 0, 0);
+    if (cost === 'card') Math.random = () => 0.1; // the ref saw it
+    let paid = false;
+    for (let i = 0; i < 90; i++) {
+      s.m.update(STEP);
+      if (cost === 'tired' ? s.p.windedT > 0 : cost === 'slow' ? s.p.slowT > 0 : cost === 'dizzy' ? s.p.dizzy > 0 : s.p.state === 'bin') paid = true;
+    }
+    Math.random = dice;
+    ok('a super shot costs him: ' + cost, paid && (cost !== 'card' || s.p.state === 'bin'), s.p.state);
+  }
   const cost = (c, o) => {
     const s = stage(Object.assign({ act: 'blast', fx: 'push', size: 1, cost: c }, o));
     s.m.signature(s.p, 0, 0);

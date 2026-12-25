@@ -210,6 +210,7 @@
     m.shotBy = p;
     p.shotId = m.ball.kickId;
     m.puff('star', m.ball.x, m.ball.y, m.ball.z, 8, p.sig.w.color);
+    if (p.sig.w.cost !== 'miss') pay(m, p); // that one waits to see: stepShot
   };
 
   // Every step while his DASH or GROW is running.
