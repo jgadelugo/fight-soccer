@@ -360,7 +360,7 @@
         mvp: s.signed ? starFace(s.signed) : captain(),
       };
     }
-    const offered = s.offer && scene('scout', 'offer', info(s, ctx, SCOUT));
+    const offered = s.offer && scene('scout', 'offer', info(s, ctx, SCOUT, { won: s.events.scout.won > 0 }));
     return {
       id: 'bue', name: 'NO RULES', saved: ctx.saved !== false, stage, at: s.at,
       you: { origin: Object.assign({}, ctx.origin, { kit: kit(ctx.origin.kit) }), captain: you, team: [starFace(ctx.you.gk), you].concat(ctx.you.out.map(starFace)) },

@@ -191,7 +191,7 @@
     const x = late ? 908 : 608;
     const y = late ? 516 : 486;
     a.person(ctx, r.captain, x, y, 1.2, rivalKit(), 'guard', S.t, { flip: true });
-    if (late) a.bubble(ctx, r.line || '...', 772, 232, 184, 150, x - 4, y - 104, 17, 6);
+    if (late) a.bubble(ctx, r.line || '...', 816, 226, 140, 164, x - 4, y - 104, 17, 6);
     else a.bubble(ctx, r.line || '...', 344, 226, 326, 80, x - 6, y - 104, 18, 3);
   }
 
@@ -311,7 +311,7 @@
     a.person(ctx, cap, 260, 476, 2.6, foe.kit, 'guard', S.t, { shade: locked });
     a.say(ctx, locked ? 'WHO IS IT?' : upper(cap && cap.n), 260, 500, 23, C().ink, 190, { italic: true });
     if (locked) {
-      a.wrap(ctx, ev.blurb || '', 298, 556, 19, '#3a2a20', 490, 3, { mid: true });
+      a.say(ctx, 'Ask around. Nobody is telling.', 298, 556, 19, '#3a2a20', 490);
       lockedStamp(ctx, 298, 320);
     } else {
       ctx.fillStyle = 'rgba(58,20,85,0.4)';
@@ -323,7 +323,7 @@
     const x = 590;
     const w = 666;
     a.box(ctx, x, 90, w, 60, 'rgba(30,10,45,0.8)', null, 0, 12);
-    a.wrap(ctx, ev.blurb || '', x + w / 2, 120, 19, '#fff2d0', w - 30, 2, { mid: true });
+    a.wrap(ctx, locked ? 'The street knows who is waiting here. The street says: wait.' : ev.blurb || '', x + w / 2, 120, 19, '#fff2d0', w - 30, 2, { mid: true });
     a.box(ctx, x, 160, w, 118, C().plate, C().red, 4, 14);
     a.say(ctx, 'THE TWIST', x + 18, 182, 22, C().red, 200, { align: 'left', italic: true });
     const help = ev.help || '';
@@ -565,9 +565,10 @@
   function paperItems() {
     return paperDone() ? [main('next', 440, 642, 400, 66, 'CONTINUE ▶', () => send({ a: 'next' }), { size: 34 })] : [];
   }
-  function stamp(ctx, x, y, r, got, at, t) {
+  // line: the outline once it is on, ink on paper and light on the dark box
+  function stamp(ctx, x, y, r, got, at, t, line) {
     const k = FS.clamp((t - at) / 0.22, 0, 1);
-    A().star(ctx, x, y, r, got && k >= 1 ? C().gold : '#d8ccb0', got && k >= 1 ? C().ink : '#8a7c60');
+    A().star(ctx, x, y, r, got && k >= 1 ? C().gold : '#d8ccb0', got && k >= 1 ? line || C().ink : '#8a7c60');
     if (got && k > 0 && k < 1) {
       ctx.save();
       ctx.globalAlpha = k;
@@ -715,8 +716,8 @@
     a.box(ctx, x, y, w, h, null, hot ? C().yellow : 'rgba(255,255,255,0.25)', hot ? 5 : 2, 16);
     const badge = f.id === offer.target ? 'THEIR STAR' : offer.sharp && cards().length > 1 ? 'FREE AGENT' : '';
     if (badge) {
-      a.box(ctx, x + w / 2 - 80, y - 14, 160, 30, f.id === offer.target ? C().blood : C().teal, C().ink, 3, 8);
-      a.say(ctx, badge, x + w / 2, y + 2, 19, '#ffffff', 146);
+      a.box(ctx, x + w / 2 - 72, y - 22, 144, 30, f.id === offer.target ? C().blood : C().teal, C().ink, 3, 8);
+      a.say(ctx, badge, x + w / 2, y - 6, 19, '#ffffff', 130);
     }
     ctx.restore();
   }
@@ -871,8 +872,8 @@
     (ch.lines || []).slice(0, 4).forEach((l, i) => {
       const sp = speaker(l.who);
       const y = 300 + i * 80;
-      a.say(ctx, upper(sp.name), 866, y + 8, 18, sp.color, 372, { align: 'left' });
-      a.wrap(ctx, '“' + l.text + '”', 866, y + 36, 16, '#ffffff', 372, 3, { align: 'left', mid: true });
+      a.say(ctx, upper(sp.name), 866, y + 6, 18, sp.color, 372, { align: 'left' });
+      a.wrap(ctx, '“' + l.text + '”', 866, y + 30, 16, '#ffffff', 372, 2, { align: 'left' });
     });
   }
   function night(ctx) {
@@ -1043,8 +1044,9 @@
     if (sc.top) sc.top(ctx);
     if (ring) {
       const lift = f.id.startsWith('card:') ? 8 : 0;
-      A().box(ctx, f.x - 7, f.y - 7 - lift, f.w + 14, f.h + 14, null, C().ink, 9, 19);
-      A().box(ctx, f.x - 7, f.y - 7 - lift, f.w + 14, f.h + 14, null, Math.floor(S.t * 5) % 2 ? '#ffffff' : '#19e6ff', 5, 19);
+      const tall = f.id.startsWith('stop:') && f.first && f.h < 200 ? f.h + 34 : f.h + 14; // round the UP NEXT plate too
+      A().box(ctx, f.x - 7, f.y - 7 - lift, f.w + 14, tall, null, C().ink, 9, 19);
+      A().box(ctx, f.x - 7, f.y - 7 - lift, f.w + 14, tall, null, Math.floor(S.t * 5) % 2 ? '#ffffff' : '#19e6ff', 5, 19);
     }
     ctx.restore();
   };
@@ -1062,8 +1064,8 @@
     a.say(ctx, line, 640, 434, 20, '#fff2d0', 720, { font: a.SANS });
     (o.stars || []).slice(0, 3).forEach((s, i) => {
       const x = 390 + i * 250;
-      if (s.got && !s.had) stamp(ctx, x, 494, 30, true, 0.4 + i * 0.35, t);
-      else a.star(ctx, x, 494, 30, s.got ? C().gold : '#453a58', s.got ? C().ink : '#a89cc0');
+      if (s.got && !s.had) stamp(ctx, x, 494, 30, true, 0.4 + i * 0.35, t, '#fff2b0');
+      else a.star(ctx, x, 494, 30, s.got ? C().gold : '#453a58', s.got ? '#fff2b0' : '#a89cc0');
       a.wrap(ctx, s.text, x, 560, 17, s.got ? '#ffffff' : '#a99cc0', 224, 2, { mid: true });
     });
     ctx.restore();

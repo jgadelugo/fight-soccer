@@ -234,4 +234,64 @@ The same shape as `FS.CareerView`: `open(screen, vm, extra)`, `refresh(vm, extra
 
 ## Connecting it
 
-Written once the shared engine's interface is known. See the end of this file.
+For whoever connects this to the shared career. The chapter is finished and registers itself. It needs `js/roadchapter.js`, which was not on main when this was written.
+
+1. **`index.html`**: these six lines, in this order, straight before `js/touch.js`:
+
+```html
+<script src="js/chapters/buenosaires-cast.js"></script>
+<script src="js/chapters/buenosaires-track.js"></script>
+<script src="js/chapters/buenosaires-rules.js"></script>
+<script src="js/chapters/buenosaires-art.js"></script>
+<script src="js/chapters/buenosaires-view.js"></script>
+<script src="js/chapters/buenosaires.js"></script>
+```
+
+   Do not add them before the engine can open the chapter. `sw.js` reads its list from `index.html`, so playing offline needs nothing more.
+
+2. **Plan version 2.** The chapter builds version 1, which `FS.CareerMatch` on main reads. When version 2 lands, change only `plan` in `js/chapters/buenosaires.js` (and `opponent`, for `boost`), then the sample in `tools/buenosaires-fixture.js` and the plan lines in `tools/buenosaires-rulescheck.js`: `v: 2`, `fixture` a string (`e`, and `-semi` or `-final` for the cup), `n`, `title`, `fight: null` for the player's own setting, no `boost`. `finish` goes by `e` and `leg`, never by `fixture`.
+
+3. **`start` stays null.** The opening sin bin and the half-full meters are put on by `dress`. The watcher knows who started short because `dress` sends them off after it began watching; done earlier, the `hold` star would be judged wrong.
+
+4. **Order at full time**: `C.report(m)` once `m.done`, `C.finish(...)`, then the new state and the grants in one write. `finish` gives null for an attempt it has had.
+
+5. **Grants**: all kinds in [chapter-interface.md](chapter-interface.md) but `xp` for `'four'`. `bue:revenge:page:xp` is a grant of its own.
+
+6. **While the signing waits**, `view().stage` is `'offer'` and `plan` gives null. The map leads the player there.
+
+7. **Boost and `up`** are passed on as they come in `ctx.rival`; the player's `up` is left to the engine.
+
+### Trying it without the engine
+
+```
+node tools/buenosaires-preview.js
+```
+
+Then http://localhost:8791. It serves the real game with the chapter and `tools/buenosaires-host.js` in the page. The game itself never loads those tools, and the preview saves under `fightsoccer.dev.bue`. In the address: `?new`, `?home=brazil`, `?custom`, `?big`, `?at=5` (events already done), `?auto` (the CPU plays your side), `?fast=8`, `?show=map:mid` (one screen with sample data). In a match `]` wins it and `[` loses it.
+
+### Checks
+
+| Command | What |
+| --- | --- |
+| `node tools/buenosaires-rulescheck.js` | Events, stars, cup, offers, rewards, damaged states, legal squads |
+| `node tools/buenosaires-matchcheck.js` | Cast, everything said, the match rules, every fixture to a result |
+| `node tools/buenosaires-viewcheck.js` | Every screen, button, key and tap |
+| `node tools/buenosaires-check.js` | The whole chapter from four homes, with reloads, losses and replays |
+| `node tools/buenosaires-balance.js 240` | How often a CPU wins each match. Numbers, no pass or fail |
+
+How often the player's side wins with the CPU playing it, 200 matches or more a line. Level is the CPU's, not a person's:
+
+| Match | Normal | Easy |
+| --- | --- | --- |
+| `dirt` | 74% | 48% |
+| `enforcers` | 71% | 43% |
+| `scout` | 76% | 42% |
+| `uninvited` | 47% | 17% |
+| `short` | 79% | 42% |
+| `cup`, semifinal | 72% | 46% |
+| `cup`, final | 44% | 17% |
+| `revenge` | 50% | 15% |
+| `moo` | 53% | 16% |
+| `moo`, with the sock in | 79% | 51% |
+
+Not tried: a real phone, a real gamepad, a person playing it from start to end, and the real career engine.

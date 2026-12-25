@@ -58,6 +58,8 @@ for (const home of ['barcelona', 'madrid', 'brazil', 'argentina']) {
       if (steps % 2) enter(w);
       else w = reload(w); // closing the page on the full-time screen loses nothing
     } else {
+      const o = H(w).view().offer;
+      ok(!o || /^You won/.test(o.line), home + ' a won signing starts: ' + (o && o.line));
       enter(w);
       if (H(w).screen !== 'match' && H(w).screen !== 'result' && steps % 3 === 0) {
         const st = plain(H(w).state);
@@ -95,6 +97,7 @@ section('the whole chapter on ENTER alone, from every home, reloading on the way
   go('enforcers', '', 1, 4);
   v = go('scout', '', 0, 1);
   ok(v.stage === 'offer' && v.offer.cards.length === 1 && v.offer.cards[0].id !== v.offer.target, 'a lost scout match offers somebody else');
+  ok(/^You lost/.test(v.offer.line), 'a lost signing starts: ' + v.offer.line);
   const card = v.offer.cards[0].id;
   w = reload(w);
   same(H(w).view().offer.cards[0].id, card, 'the offer was rerolled');
