@@ -137,6 +137,8 @@
     const k = kit || FS.TEAMS[0];
     return card.pos === 'gk' ? { c1: k.gk, c2: '#18181f', shorts: '#18181f', socks: k.gk } : k;
   };
+  // The kit's colour that can be read on a dark screen, picked as the sin bin does it.
+  const bright = (k) => (R().ink(k.c1) === '#ffffff' ? k.c2 : k.c1);
   const mine = () => (S.vm && S.vm.origin && S.vm.origin.kit) || FS.TEAMS[0];
   const theirs = () => (S.vm && S.vm.rival && S.vm.rival.origin.kit) || FS.TEAMS[1];
   const rivalName = () => (S.vm && S.vm.rival ? S.vm.rival.origin.name : 'YOUR RIVAL');
@@ -423,7 +425,7 @@
     bubble(ctx, r.line, 40, 132, 368, 84, 118, 20);
     person(ctx, r.captain, 118, 398, 1.95, k, 'guard', S.t);
     say(ctx, r.captain.n.toUpperCase(), 310, 272, 36, '#ffffff', 204, { italic: true });
-    say(ctx, r.origin.name.toUpperCase(), 310, 312, 26, k.c2, 204);
+    say(ctx, r.origin.name.toUpperCase(), 310, 312, 26, bright(k), 204);
     say(ctx, r.origin.crew, 310, 342, 18, SOFT, 204, { font: SANS });
     special(ctx, r.captain, 310, 376, 18, YELLOW, 204);
     // head to head
@@ -501,7 +503,8 @@
     const o = f.opponent;
     box(ctx, 454, 334, 788, 264, 'rgba(0,0,0,0.3)');
     say(ctx, 'VS ' + o.name.toUpperCase(), 470, 362, 28, '#ffffff', 300, { align: 'left', italic: true });
-    say(ctx, '"' + o.line + '"', 1228, 362, 19, '#ffd7a8', 440, { align: 'right', font: SANS });
+    // The rival has already said it, on the left.
+    if (o.line !== vm.rival.line) say(ctx, '"' + o.line + '"', 1228, 362, 19, '#ffd7a8', 440, { align: 'right', font: SANS });
     o.team.forEach((c, i) => {
       const x = 552 + i * 197;
       const taken = vm.rival.signed && c.id === vm.rival.signed.id;
@@ -516,7 +519,7 @@
     const vm = S.vm;
     backdrop(ctx);
     shout(ctx, 'ROAD TO LEGEND', 196, 46, 48, 440, { align: 'left' });
-    say(ctx, vm.origin.name.toUpperCase() + '  ·  ' + vm.origin.crew.toUpperCase(), 1256, 46, 24, vm.origin.kit.c2, 560, { align: 'right' });
+    say(ctx, vm.origin.name.toUpperCase() + '  ·  ' + vm.origin.crew.toUpperCase(), 1256, 46, 24, bright(vm.origin.kit), 560, { align: 'right' });
     rivalPanel(ctx, vm);
     road(ctx, vm);
     nextPanel(ctx, vm);
@@ -821,7 +824,7 @@
 
   // The middle of the full-time screen: [250, 344, 780, 262].
   V.drawResult = function (ctx, t, o) {
-    panel(ctx, 250, 344, 780, 262, o.won ? GREEN : RED);
+    box(ctx, 250, 344, 780, 262, '#0e0c1c', o.won ? GREEN : RED, 4, 16); // solid: the match's figures are under it
     say(ctx, o.headline, 270, 372, 30, YELLOW, 500, { align: 'left', italic: true });
     say(ctx, 'RIVAL RECORD ' + o.record.w + ' - ' + o.record.l, 1010, 372, 18, SOFT, 220, { align: 'right' });
     const k = fillAt(t);
@@ -925,12 +928,16 @@
   };
   const list = () => (SCREENS[S.screen] ? SCREENS[S.screen].items() : []);
 
-  V.items = () => list().map((b) => ({ id: b.id, x: b.x, y: b.y, w: b.w, h: b.h, label: b.label, off: !!b.off }));
-
   function focused(items) {
     const live = items.filter((b) => !b.off);
     return live.find((b) => b.id === S.focus) || live.find((b) => b.first) || live.find((b) => b.id !== 'back') || live[0];
   }
+  // For the checks. on: Enter presses this one.
+  V.items = () => {
+    const items = list();
+    const f = focused(items);
+    return items.map((b) => ({ id: b.id, x: b.x, y: b.y, w: b.w, h: b.h, label: b.label, off: !!b.off, on: b === f }));
+  };
 
   V.draw = function (ctx) {
     const sc = SCREENS[S.screen];

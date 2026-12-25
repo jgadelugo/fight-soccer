@@ -98,7 +98,7 @@ FS.CareerView.step(M, dt)              // FS.Input.menu, 120 times a second
 FS.CareerView.tap(x, y)                // in the game's 1280x720 space
 FS.CareerView.draw(ctx)
 FS.CareerView.drawResult(ctx, t, outcome)  // the middle of the full-time screen: the box [250, 344, 780, 262]
-FS.CareerView.items()                  // [{ id, x, y, w, h, label, off }] on show now, for the checks
+FS.CareerView.items()                  // [{ id, x, y, w, h, label, off, on }] on show now, for the checks. on: Enter presses it
 ```
 
 | Screen | Needs | Shows | Actions |

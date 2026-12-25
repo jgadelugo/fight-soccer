@@ -47,7 +47,7 @@
   const LOCALS = {
     2: { captain: 'siesta', short: 'SIE', gk: 'arana', prefer: ['capitano', 'diez', 'zizou'], kit: { c1: '#3d6fd6', c2: '#e9f1ff', shorts: '#1c2f5e', socks: '#e9f1ff', gk: '#ffb703' } },
     3: { captain: 'nonna', short: 'NON', gk: 'arana', prefer: ['caroloca', 'zizou', 'kyky'], kit: { c1: '#c8102e', c2: '#fff8e7', shorts: '#fff8e7', socks: '#c8102e', gk: '#3ddc97' } },
-    5: { captain: 'salsa', short: 'SAL', gk: 'arana', prefer: ['juancho', 'kyky', 'rei'], kit: { c1: '#d43b2a', c2: '#18181f', shorts: '#18181f', socks: '#d43b2a', gk: '#ffb703' } },
+    5: { captain: 'salsa', short: 'SAL', gk: 'arana', prefer: ['juancho', 'kyky', 'rei'], kit: { c1: '#d43b2a', c2: '#ffd60a', shorts: '#18181f', socks: '#d43b2a', gk: '#ffb703' } },
   };
   function blurb(n, rivalName, signed) {
     return [

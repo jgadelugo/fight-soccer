@@ -130,6 +130,27 @@ function finish(w, a, b, twice) {
 }
 const names = (m, t) => m.players.filter((p) => p.team === t).map((p) => p.name);
 
+// ---------------------------------------------------------------- 0. kits
+// The game writes a team's name in its trim colour when the shirt is dark: that has to show on black.
+{
+  const w = device({});
+  const light = (h) => (0.299 * parseInt(h.slice(1, 3), 16) + 0.587 * parseInt(h.slice(3, 5), 16) + 0.114 * parseInt(h.slice(5, 7), 16)) / 255;
+  for (const { origin } of w.FS.Career.origins()) {
+    const c = w.FS.Career.create({ storage: { getItem: () => null, setItem() {} } });
+    c.start(origin.id);
+    for (let n = 1; n <= 5; n++) {
+      const plan = c.begin();
+      for (const s of plan.sides) {
+        const seen = w.FS.Render.ink(s.kit.c1) === '#ffffff' ? s.kit.c2 : s.kit.c1;
+        ok(light(seen) > 0.45, s.name + ' cannot be read on a dark screen: ' + seen);
+      }
+      c.finish({ attempt: plan.attempt, score: [1, 0], pens: null, winner: 0 });
+      if (n === 1) c.choose(c.view().offer[0].id);
+      if (n === 4) c.captain(null);
+    }
+  }
+}
+
 // ---------------------------------------------------------------- 1. the way in
 {
   const w = device({});
