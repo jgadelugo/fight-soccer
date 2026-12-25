@@ -4,6 +4,93 @@
 
 **The point.** A player you signed in Rio should still have a reason to start in Paris: not because of a rating, but because of what the two of you have done together. Bonds come only from shared history. No nationality, purchase, draw or fixed pair ever matters, and any two people can become anything their jobs allow.
 
+**On this page:** [what the player sees](#what-the-player-sees) · [balance](#balance) · [for chapters and the Career Passport](#for-chapters-and-the-career-passport) · [the contract](#the-contract) · [checking it](#checking-it)
+
+## What the player sees
+
+**Every pair in the crew has a bond**, and it only ever goes up. It grows for the two who played a match together, and stays where it is while somebody sits on the bench or is let go.
+
+| Bond | At | What it brings |
+| --- | --- | --- |
+| 👋 NEW FACES | 0 | |
+| 🤝 CAGE MATES | 20 | their signature duo can open |
+| 🔥 PARTNERS IN GRIME | 65 | the duo hits harder |
+| 💛 RIDE OR DIE | 150, the most there is | the duo comes round sooner |
+
+Playing together is worth 4, winning 3 more, beating your rival 3 more, winning after being behind 2 more. What the two did adds up to 6: goals for each other, stops, skill moves, a fight won, a clean sheet. A keeper and a defender reach those 6 as a pair of forwards does, by doing their own jobs.
+
+**A signature duo** opens once two CAGE MATES have done what it is about, and never depends on who they are:
+
+| Duo | Who | Opens after |
+| --- | --- | --- |
+| ⚡ TWIN ENGINES | any two outfield players | 2 goals made for each other |
+| 🎩 THE MAGICIANS | any two outfield players | 5 skill moves each |
+| 🧱 BRICK WALL | a keeper and anybody in front | 6 stops at both ends |
+| 🥊 THE ENFORCERS | any two outfield players | 3 fights won between them |
+| 📸 CHILDHOOD FRIENDS | the captain and somebody from the first chapter | becoming CAGE MATES. Only for show |
+
+Two duos play in one crew and nobody is in two of them. With three outfield players that means one duo among them, and BRICK WALL with whoever is left. So a line-up has a choice in it: which pair leads, and which duo a pair with several open ones plays. What each does on the pitch, and how to stop it, is in [In a match](#in-a-match).
+
+**Where it shows.** MY CREW has a TEAM CHEMISTRY button with the duos that are on, and says under each starter what a swap would gain or lose. TEAM CHEMISTRY shows your four with a line for each bond, how far each one is and exactly how to go on, the rest of the crew, and the rival's four with how to stop theirs. A player's card has their best bond. Full time has one line for it, and a new tier or duo is celebrated before anybody trains: three things at most after one match, the biggest first. In a match both sides' duos are named at the first kick-off and have a small dial beside the score.
+
+**Your rival does the same.** They have a book of their own by the same rules, and it is on show before you meet. Whoever you passed up has something to prove: his bond with their captain grows half as fast again. When you play somebody else so do they, but that never takes them past your own strongest bond.
+
+## Balance
+
+A duo should be worth noticing and never worth more than playing well. `tools/chembalance.js` plays a CPU against a CPU with two crews of the same strength, taking turns with the duos and the ends. 3000 matches a row: one standard error is 0.9 points, so differences under about 2.5 say nothing.
+
+| The crew with the duos | Wins | Fired a match |
+| --- | --- | --- |
+| no duos on either side | 49.6% | |
+| BRICK WALL, tiers 1, 2, 3 | 52.0, 52.2, 52.1% | about 3 |
+| TWIN ENGINES, tier 3 | 50.4% | 0.6 |
+| THE ENFORCERS, tier 3 | 50.9% | 0.6 |
+| BRICK WALL and TWIN ENGINES, tier 3 | 51.9% | |
+| BRICK WALL and THE ENFORCERS, tier 3 | 51.6% | |
+
+**A CPU does not play for its duos**, so that is what they are worth to somebody who takes no notice of them: next to nothing, or two points with BRICK WALL. It rarely plays a one-two and almost never strings two skill moves together. For the other end of the scale the trigger is done for the crew whenever it has the ball and the duo is ready. Nobody plays like that, so this is a ceiling:
+
+| Set off every single time | Tier 1 | Tier 3 | Fired a match, tier 3 |
+| --- | --- | --- | --- |
+| TWIN ENGINES | 52.7% | 56.8% | 9.3 |
+| THE MAGICIANS | 53.5% | 55.0% | 5.8 |
+| THE ENFORCERS | 51.8% | 53.7% | 5.5 |
+
+- **The choice is fair.** Only one of these three fits in a crew, and none is far ahead. BRICK WALL is the steady one, but it takes nothing from them: it is the only duo a keeper can have.
+- **Selection still matters more.** The weakest crew there is against the strongest wins 37.6% without duos, and 39.3 to 39.6% with two at the top.
+- **Skill matters most.** An easy CPU against a normal one wins 18.4%, and 19.0 to 19.9% with two at the top.
+- **Nothing runs away.** Every duo has a wait, no two speed-ups add up, the last drop of a star meter is always earned, and the rival's duos follow the same numbers.
+
+**What this does not say:** how much a person gets out of them. That is somewhere between the two tables, and only playing will tell.
+
+**How fast.** In 180 CPU matches a pair that both start gets about 10.6 points a match, whatever their jobs. At that pace it is CAGE MATES after 2 matches, PARTNERS IN GRIME after 6 or 7, RIDE OR DIE after 14 or 15. Rio takes at least five matches and Buenos Aires more, so a pair from the first day is at the top around the end of chapter 2, and somebody signed on the way has Paris to get there. BRICK WALL and THE ENFORCERS open after about 3 matches together, TWIN ENGINES after 5, THE MAGICIANS after 8; for a person it depends on how they play.
+
+To change any of it: `C.TIERS`, `C.POINTS` and `need` in `js/chemistry.js` for how fast, `FS.ChemMatch.TUNE` in `js/chemmatch.js` for how strong.
+
+## For chapters and the Career Passport
+
+**Paris, and any chapter after it, has nothing to do.** Its matches count, its captains and stars can bond, and your duos play in it. Nothing needs a pair: a chapter must be winnable with no bond at all.
+
+- **A told chapter** gets all of it from `js/career.js`.
+- **A chapter that runs itself** gets it as well: the career puts `duos` on the plan before `own.begin` returns it (yours, and the rival's when side 1 is the rival's captain and crew), `own.finish` counts the result, and its answer carries `chem`. Two things to keep: pass the career's Result on as it came, with `chem` and `report` in it, and start matches with `FS.CareerMatch.start`.
+- **Rules of its own on a match** are wrapped after chemistry's, as Buenos Aires does. Call the function that was there before (`credit`, `speedOf`, `update`, `aiKeeper`, `knock`, `bin`, `startFight`, `kickoff`, `startBreak`) and both work.
+- **A boss with a duo.** Put `duos: [{ id, a, b, tier }]` on that side yourself: a side that has it is left alone. Ids are `'captain'` and the star ids of that side. `duos: []` means none.
+- **A story that knows.** `ctx.chem` is `Facts`, below: `ctx.chem.you.pairs.find((p) => p.tier === 3)`. Use it for a line or a scene, not to lock anything, and expect it to be missing in a fixture.
+- **A match's own numbers.** `result.chem` is `{ v, duos: [{ team, id, key, tier, fired }], log: [{ team, id, key, clock }] }` or null.
+
+**The Career Passport** reads `c.chem.facts()`: plain JSON, no cards, everything ever counted, people who left included.
+
+```js
+const { you } = c.chem.facts();
+you.pairs                      // [{ key: 'captain|loco', a, b, x, tier, games, wins, fired, duo, open: ['wall'] }]
+you.duos                       // the ones that play now: [{ id, a, b, tier }]
+FS.Chemistry.TIERS[tier].name  // names, icons and colours are in FS.Chemistry.TIERS and FS.Chemistry.DUOS
+c.chem.pair('captain', 'loco') // one pair with cards, progress and tips, to draw
+FS.CareerView.on({ a: 'bonds', key }) // opens the screen on that pair. BACK comes back
+```
+
+`'captain'` is a place, not a person, so take the name from the career. Goals, saves and games of one player are in their own career stats and are not repeated here.
+
 ## The contract
 
 ### Files
@@ -50,7 +137,8 @@ C.tierOf(x)              // 0..3
 C.kinds(a, b)            // the ids of the duos these two could be: with a keeper ['wall'], else ['engines', 'magic', 'force']
 C.opened(rec, a, b)      // those of them that are open: tier 1 at least and the story told
 C.earn(book, four, ev)   // book: { key: Rec }. A new book and what changed: { book, gains: [{ key, gained, parts: [{ text, n }], before: { x, tier }, after: { x, tier } }], news: [{ k: 'tier' | 'duo', key, tier, duo }] }
-                         // ev: { report: Report | null, side: 0 | 1, won, rival: bool }
+                         // ev: { report: Report | null, side: 0 | 1, won, rival: bool, keen: key | null, cap }. keen: this pair gains half as much again
+C.away(book, four, o)    // a match nobody watched, for the rival. o: { story: { key: 'g' | 't' | 'd' | 'f' }, keen, cap: as far as this takes a bond }
 C.active(book, four, o)  // the duos that play: [{ id, a, b, tier, key }]. o: { lead: key | null, friends: [ids], down: bool }
 C.pick(rec, a, b, id)    // a new Rec that plays id, or null when that is not open
 ```
@@ -63,7 +151,7 @@ C.pick(rec, a, b, id)    // a new Rec that plays id, or null when that is not op
 
 **Which duos play.** Of the six pairs, those with an open duo: the lead first, then the strongest bond, then the key. Nobody is in two, so never more than `C.SLOTS`. CHILDHOOD FRIENDS comes on top, one at most and only for show: the strongest pair at CAGE MATES or better of the captain and somebody in `o.friends`. `down`: every tier one lower, and what falls below 1 does not play.
 
-**News**: a tier reached for the first time, a duo opened, and CHILDHOOD FRIENDS when the captain and an early signing become CAGE MATES (the career adds that one).
+**News**: a tier reached for the first time, a duo opened, and CHILDHOOD FRIENDS when the captain and an early signing become CAGE MATES (the career adds that one). Four who always start together cross each tier together, so the career tells three things at most after one match: duos first, then the higher tiers, and of the new CAGE MATES only one. `gains` still has every step.
 
 ### FS.CareerChem
 
@@ -105,7 +193,7 @@ c.chem.facts()             // Facts
 ```js
 Bond = { key, who: [Card, Card], x, tier: Tier, next: null | { name, at, left }, along: 0..1, games, wins, fired,
          story: [{ id, name, icon, color, text, counter, how, have, need, open }],   // the duos these two could be
-         duo: null | id, on: bool, tips: [text] }                                     // tips: how to go on, best first
+         duo: null | id, on: bool, tips: [text] }                                     // on: both start. Whether their duo plays is in vm.chem.duos. tips: how to go on, best first
 Duo  = { key, who: [Card, Card], id, name, icon, color, text, counter, tier: 1..3 }
 vm.chem = { tiers, pairs: [Bond], duos: [Duo], lead: null | key,
             swaps: { benchId: { starterId: { gain: [Lite], lose: [Lite], bond } } },   // what that one change does. bond: the four's bonds added up, after minus before
@@ -152,3 +240,13 @@ Each has a wait after it fires. A higher tier makes it a little stronger, the to
 | `rivalry` | vm.chem.rival | the duos they bring | |
 
 `FS.ChemView.drawResult(ctx, t, done)` draws over the full-time screen, after the career's own part of it. It decorates the shared screens from outside, through `FS.CareerView.kit.SCREENS`: those files are not edited.
+
+## Checking it
+
+| | |
+| --- | --- |
+| `node tools/chemistrycheck.js` | the rules, damaged and older saves, whole careers, swaps, captains, signings, duplicates, replays, two tabs |
+| `node tools/chemmatchcheck.js` | each duo from built situations and near misses, waits, no trace in other modes, a match without duos unchanged |
+| `node tools/chemviewcheck.js` | every screen and state, sizes, overlaps, keys and taps |
+| `node tools/chembalance.js [matches a row] [row]` | the numbers under [Balance](#balance) |
+| `node tools/chemview-preview.js` | serves the game and `tools/chempreview.html` (every screen with sample data) on port 8796 |

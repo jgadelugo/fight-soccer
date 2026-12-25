@@ -114,7 +114,7 @@
       const part = FS.Match.ET ? m.period * ((m.duration * FS.Match.ET.part) / 2) : 0;
       chem.log.push({ team: d.team, id: d.id, key: d.key, clock: m.period === 1 || m.period === 2 ? m.duration + part - m.clock : m.duration - m.clock });
       if (chem.log.length > LOG) chem.log.shift();
-      m.say(word, (d.a.x + d.b.x) / 2, (d.a.y + d.b.y) / 2, 150, c, 36);
+      if (word) m.say(word, (d.a.x + d.b.x) / 2, (d.a.y + d.b.y) / 2, 150, c, 36);
       for (const p of lit) {
         m.ring('blast', p.x, p.y, 0, 0, 62, c);
         m.puff('spark', p.x, p.y, 40, 8, c);
@@ -167,7 +167,7 @@
     function friends(d) {
       const g = m.tally && m.tally.goals[m.tally.goals.length - 1];
       if (!g || g.own || g.team !== d.team || !g.assist || [g.key, g.assist].sort().join('|') !== d.key) return;
-      fire(d, 'CHILDHOOD FRIENDS!', 'item', [d.a, d.b]);
+      fire(d, '', 'item', [d.a, d.b]); // the picture and the banner say it
       chem.photo = { a: d.a, b: d.b, team: d.team };
       const x = m.ball.x;
       const y = m.ball.y;

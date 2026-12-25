@@ -137,10 +137,11 @@
   }
 
   // Both sides' duos, so that nothing is hidden. The one to play first is nearest the score.
+  // The one that is only for show has nothing to wait for, so it has no chip.
   function chips(ctx, m) {
     const tl = FS.Render.leftTeam();
     for (const t of [0, 1]) {
-      const list = m.chem.duos.filter((d) => d.team === t);
+      const list = m.chem.duos.filter((d) => d.team === t && duoOf(d).play);
       list.forEach((d, i) => chip(ctx, m, d, t === tl ? CHIP.left - i * CHIP.step : CHIP.right + i * CHIP.step));
     }
   }

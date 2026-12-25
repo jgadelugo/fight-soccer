@@ -329,7 +329,8 @@ for (const t of [0, 1]) {
   m.kickoff(0, false);
   ok(!m.chem.photo, 'the picture outlived the kick-off');
   for (const [name, f] of Object.entries({
-    'a goal alone': (m) => goal(m, [who(m, mate, t)], t),
+    // The other side had it first: a pass from the kick-off would be a real one.
+    'a goal alone': (m) => goal(m, [who(m, 'captain', 1 - t), who(m, mate, t)], t),
     'somebody else’s assist': (m) => goal(m, [who(m, t ? 'bala' : 'tarzan', t), who(m, mate, t)], t),
     'an own goal': (m) => goal(m, [who(m, 'captain', t), who(m, mate, t)], 1 - t),
   })) {

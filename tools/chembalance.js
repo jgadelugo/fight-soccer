@@ -27,13 +27,14 @@ const PAIRS = {
 };
 
 // duos: [id, tier]. weak: the crew with the duos is always the weaker one.
-// tricks: a CPU hardly ever strings two skill moves together, so they are done for it
-// whenever it has the ball and the duo is ready. That is a person who is good at it.
+// done: a CPU plays few one-twos and hardly ever strings two skill moves together, so
+// what sets the duo off is done for it whenever it has the ball and the duo is ready.
+// Nobody is that good at it: this is the most the duo could ever be worth.
 const ROWS = [{ name: 'no duos', duos: [] }];
 for (const id of Object.keys(PAIRS)) for (const t of [1, 2, 3]) ROWS.push({ name: id + ' ' + t, duos: [[id, t]] });
 for (const id of ['engines', 'magic', 'force']) for (const t of [1, 2, 3]) ROWS.push({ name: 'wall+' + id + ' ' + t, duos: [['wall', t], [id, t]] });
 for (const id of ['engines', 'force']) ROWS.push({ name: 'stronger foe, wall+' + id + ' 3', duos: [['wall', 3], [id, 3]], weak: true });
-for (const t of [1, 3]) ROWS.push({ name: 'magic ' + t + ', tricks done for them', duos: [['magic', t]], tricks: true });
+for (const id of ['engines', 'magic', 'force']) for (const t of [1, 3]) ROWS.push({ name: id + ' ' + t + ', done for them', duos: [[id, t]], done: true });
 ROWS.push({ name: 'stronger foe, no duos', duos: [], weak: true });
 for (const id of ['engines', 'force']) ROWS.push({ name: 'easy CPU, wall+' + id + ' 3', duos: [['wall', 3], [id, 3]], level: 'easy' });
 ROWS.push({ name: 'easy CPU, no duos', duos: [], level: 'easy' });
@@ -73,6 +74,20 @@ function crews(FS) {
   };
 }
 
+// The duo's own trigger, with nobody having moved.
+function setOff(m, d) {
+  if (d.id === 'force') return void (d.pending = d.b);
+  if (d.id === 'magic') return m.credit(d.a, 'skill'), m.credit(d.b, 'skill');
+  const b = m.ball;
+  const was = [b.passTo, b.passAt];
+  b.passAt = m.time;
+  for (const [p, from] of [[d.a, d.b], [d.b, d.a]]) {
+    b.passTo = p;
+    m.credit(p, 'touch', from);
+  }
+  [b.passTo, b.passAt] = was;
+}
+
 function worker(row, from, n) {
   const w = game({ console: quiet });
   const vm = require('vm');
@@ -103,14 +118,11 @@ function worker(row, from, n) {
     levels[at] = R.level || 'normal';
     const m = C.start(Object.assign({}, base, { difficulty: 'normal', items: null, start: null, fight: null, sides }), { fight: 0, replay: false });
     cpu(FS, m, levels);
-    const magic = R.tricks && m.chem.duos.find((d) => d.id === 'magic');
+    const duo = R.done && m.chem.duos[0];
     for (let s = 0; !m.done && s < 120 * 900; s++) {
       m.update(1 / 120);
       const o = m.ball.owner;
-      if (magic && !magic.wait && m.phase === 'play' && !m.fight && !m.pens && o && o.team === at) {
-        m.credit(magic.a, 'skill');
-        m.credit(magic.b, 'skill');
-      }
+      if (duo && !duo.wait && m.phase === 'play' && !m.fight && !m.pens && o && o.team === at) setOff(m, duo);
     }
     const r = C.result(m);
     if (!r) t.stuck++;
