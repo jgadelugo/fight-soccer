@@ -37,7 +37,6 @@ const KEY = C.KEY;
 
 // ------------------------------------------------------------------ stand-ins
 const R = FS.CareerRival;
-const real = Object.assign({}, R);
 function standIn() {
   Object.assign(R, {
     TAGS: { rout: { icon: '💥', text: 'A thrashing', you: true }, pens: { icon: '🎯', text: 'Penalties', you: false } },
@@ -67,10 +66,6 @@ function standIn() {
     profile: (ctx) => ({ moments: ctx.meetings.length ? [{ icon: '⚽', text: 'The first one', when: 'Rio' }] : [] }),
   });
 }
-const noStandIn = () => {
-  for (const k of Object.keys(R)) delete R[k];
-  Object.assign(R, real);
-};
 
 // ------------------------------------------------------------------- helpers
 function device() {
@@ -164,7 +159,7 @@ part('a home of your own', () => {
 
 // ------------------------------------------------------ without the rival's mind
 part('without FS.CareerRival', () => {
-  noStandIn();
+  for (const k of Object.keys(R)) delete R[k];
   const d = device();
   const c = tab(d);
   c.start('portugal');

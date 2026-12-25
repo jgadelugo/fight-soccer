@@ -18,7 +18,7 @@
     step(15, 'NEEDLE', '🌡', 'Somebody said something about your socks.'),
     step(35, 'HEATED', '🔥', 'The whole street is picking sides.'),
     step(60, 'BOILING', '🌋', 'Mothers have been told to stay indoors.'),
-    step(85, 'WAR', '💥', 'Nobody remembers how it started.'),
+    step(85, 'EPIC', '💥', 'Nobody remembers how it started.'),
   ];
   R.level = function (heat) {
     let n = 0;
@@ -88,7 +88,7 @@
   R.heatAfter = function (heat, meeting) {
     heat = Math.max(0, Math.min(100, num(heat, 0)));
     if (!obj(meeting)) return Math.max(0, heat - 2);
-    // Enough for a war after half a dozen matches worth talking about.
+    // Enough for an epic after half a dozen matches worth talking about.
     let add = 12;
     for (const id of tagsOf(meeting).slice(0, 2)) add += R.TAGS[id].hot;
     add = Math.round(add / 2);
@@ -160,7 +160,7 @@
   const GAIN = 45; // XP each of theirs gets for one of your story matches
   const SIGNS = 0.14; // how often they find somebody by themselves
   const BENCH = 2;
-  
+
   // A new rival after one of your matches. ev: { story, meeting, yourLevel, free, chapter }
   R.grow = function (rival, ev, random) {
     const G = FS.CareerGrowth;
@@ -247,7 +247,7 @@
     thrash: ['Nobody saw that. Promise me nobody saw that.', 'I want a new defence. And a new afternoon.', 'You could have stopped at three. Rude.'],
     spotkick: ['Twelve steps. That is all it was. Twelve.', 'I looked at your taker and knew. I always know.', 'Penalties count. I checked. Twice.'],
     shootout: ['Penalties are a coin with shoes on.', 'My keeper guessed. My keeper guesses badly.', 'That is not winning. That is surviving.'],
-    theirhat: ['Three from one of mine. He wants a statue now.', 'Hat-trick! We are keeping the ball. And the hat.', 'One player, three goals. You had four defenders-ish.'],
+    theirhat: ['Three from one of mine. We are ordering a statue.', 'Hat-trick! We are keeping the ball. And the hat.', 'One player, three goals. You had four defenders-ish.'],
     hattrick: ['Three from one player. Is that even allowed?', 'Your scorer is banned from this street. I decided.', 'A hat-trick. I hope the hat does not fit.'],
     sentoff: ['Red card! I would wave, but you already left.', 'Playing three against four was brave. And silly.', 'Your friend enjoyed the bench. Very comfy bench.'],
     redthem: ['One of mine walked. The ref walks funny too.', 'Red card for us. We call it early retirement.', 'You needed them sent off. Admit it.'],

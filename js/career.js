@@ -1176,9 +1176,11 @@
       n.seq++;
       const told = obj(c.fixture) ? c.fixture : {};
       // Whatever it says, the other side is your rival and their crew.
-      const fx = Object.assign({ id: 'challenge-' + c.kind, title: c.title, rules: {}, talk: {} }, told, {
-        kind: 'challenge', opponent: 'rival', down: c.kind === 'stake' && (n.stakeTries[c.star] || 0) >= Sc.EASY,
-      });
+      const down = c.kind === 'stake' && (n.stakeTries[c.star] || 0) >= Sc.EASY;
+      // Kinder to somebody who keeps losing to them: a star of theirs can always be had.
+      const sore = s.meetings.length > 1 && s.meetings.slice(-2).every((m) => !m.won);
+      const rules = Object.assign({}, told.rules, down || sore ? { difficulty: 'easy' } : null);
+      const fx = Object.assign({ id: 'challenge-' + c.kind, title: c.title, talk: {} }, told, { kind: 'challenge', opponent: 'rival', down, rules });
       const got = plan(n, ch, fx, 'c' + n.seq, false);
       if (!commit(n)) return null;
       open = { id: got.attempt, career: s.id, challenge: c.id, star: c.star, fixture: fx, keys: playing(s), them: [got.sides[1].gk].concat(got.sides[1].out) };

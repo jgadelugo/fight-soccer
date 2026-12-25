@@ -47,7 +47,7 @@
       }
     }
     const text = (v) => typeof v === 'string' && v.trim() !== '';
-    const HEAT = [['QUIET', '😐', 'Nothing personal. Yet.'], ['NEEDLE', '😏', 'Somebody said something.'], ['HEATED', '😤', 'Nobody shakes hands now.'], ['FEUD', '🔥', 'The whole street knows.'], ['WAR', '🌋', 'Hide the furniture.']];
+    const HEAT = [['QUIET', '😐', 'Nothing personal. Yet.'], ['NEEDLE', '😏', 'Somebody said something.'], ['HEATED', '😤', 'Nobody shakes hands now.'], ['FEUD', '🔥', 'The whole street knows.'], ['EPIC', '🌋', 'Hide the furniture.']];
     function heatLevel(heat) {
       const n = Math.min(4, Math.floor(heat / 20));
       const got = ask('level', null, heat);
@@ -109,6 +109,8 @@
       for (const k of Object.keys(next.people)) if (!obj(next.people[k]) || !Number.isInteger(next.people[k].xp)) next.people[k] = { xp: (s.rival.people[k] || {}).xp || 0 };
       for (const id of [next.captain].concat(all)) next.people[id] = next.people[id] || { xp: 0 };
       s.rival = next;
+      // Whoever you passed up may be gone from their crew by now.
+      if (s.signing && s.signing.rival && !all.includes(s.signing.rival)) s.signing = Object.assign({}, s.signing, { rival: null });
       const fresh = all.filter((id) => !was.includes(id));
       for (const id of fresh) {
         offTheTable(s, id);

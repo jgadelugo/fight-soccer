@@ -805,7 +805,7 @@ const textNow = () => {
   return p.words.map((w) => w.s).join(' | ');
 };
 feudFor('full')();
-ok('the five steps of heat each have their word', ['COLD', 'WAR'].every((s) => textNow().includes(s)) && C_HEAT().every((h) => textNow().includes(h.name)), textNow());
+ok('the five steps of heat each have their word', ['COLD', 'EPIC'].every((s) => textNow().includes(s)) && C_HEAT().every((h) => textNow().includes(h.name)), textNow());
 screen('rivalry', fx.vm('new'), { rivalry: fx.rivalry('empty') })();
 ok('before the first meeting: give it time', /Give it time/.test(textNow()));
 for (const [tab, of] of [['matches', 13], ['moments', 11], ['crew', 5]]) {
