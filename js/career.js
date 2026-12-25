@@ -981,7 +981,8 @@
       return got !== null && commit(next) ? got : null;
     }
 
-    c.load = function () {
+    // peek: only looking. The album is brought up to date the next time.
+    c.load = function (peek) {
       // After a failed write, memory is newer than what is stored.
       if (s && !c.saved) {
         look();
@@ -992,7 +993,7 @@
       loaded = true;
       s = upToDate(r.s);
       album.load();
-      collect();
+      if (!peek) collect();
       return r.how;
     };
     // After a restore: forget what is held and read the storage again.

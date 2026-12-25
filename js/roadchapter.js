@@ -22,7 +22,7 @@
   }
   function show(screen, extra) {
     const vm = model();
-    if (!vm) return road.home();
+    if (!vm) return road.unreadable();
     const App = FS.App;
     App.state = 'career';
     App.t = 0;

@@ -99,7 +99,7 @@ C.create({ storage, random })
 C.live                   // the career the game itself is using, or null
 C.newest()               // the text of the newest progress there is, for a backup: from memory when the last write failed
 
-c.load()                 // 'none' | 'ok' | 'broken'
+c.load(peek)             // 'none' | 'ok' | 'broken'. peek: write nothing, not even the album
 c.exists()  c.saved      // saved: false when the last write failed
 c.notice()               // text to show once, or '' (another tab went further, a result could not be kept)
 c.sync()                 // looks for newer progress from another tab and takes it. true when it did. Safe any time

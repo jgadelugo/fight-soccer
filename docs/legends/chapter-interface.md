@@ -149,7 +149,7 @@ Every view model handed to `ui()` also has
 ```js
 vm.career = { packs: 0, training: 0,                   // how many wait
               challenge: null | { kind, title },       // the rival is asking for something
-              next: null | { id, place } }             // an open chapter not started yet
+              next: null | { id, place } }             // an open chapter, not won yet
 ```
 
 The map must offer the packs and the training when there are any, and the way to the next chapter once this one is cleared. A cleared chapter keeps its map: say how many stars are missing and where. **Draw without `vm.career` too:** a preview host may leave it out.

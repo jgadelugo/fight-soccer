@@ -18,10 +18,11 @@
 
   // Read again each time the road is opened, unless this device cannot save:
   // then the career in memory is the only one there is.
-  function wake() {
+  // peek: only looking, so nothing is written.
+  function wake(peek) {
     if (c && !c.saved) return;
     c = c || FS.Career.create();
-    how = c.load();
+    how = c.load(peek);
   }
   function show(screen, extra) {
     const App = FS.App;
@@ -72,7 +73,7 @@
   // For the Legends screen: { state: 'none' | 'broken' | 'ok', news, vm }. vm: the career's
   // view model, or null. Nothing is written.
   Road.preview = function () {
-    wake();
+    wake(true);
     const vm = c.view();
     return { state: vm ? 'ok' : how === 'broken' ? 'broken' : 'none', news: news(vm), vm };
   };
@@ -111,6 +112,7 @@
       return false;
     }
     if (dress) dress(m);
+    if (camp) camp = own().resume; // the report that was up is over: afterwards the chapter's own screen
     out = null;
     later = [];
     own().leave();
@@ -268,6 +270,11 @@
     },
     report,
     home: hub,
+    // Its saved state is damaged. The rest of the career goes on without it.
+    unreadable() {
+      hub();
+      show('hub', { notice: 'The progress of this chapter could not be read. The rest of your career is fine.' });
+    },
     // Something happened that the chapter's own screens cannot tell. true when it was told.
     told() {
       const x = notice();
