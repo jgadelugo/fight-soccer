@@ -1,13 +1,13 @@
 'use strict';
-// Chapter 2's preview: serves the real game with the chapter's scripts and the dev
-// host put into the page. index.html itself is not changed, nothing leaves this
+// Chapter 2's preview: serves the real game with the preview's helper put into
+// the page. index.html itself is not changed, nothing leaves this
 // computer, and the preview keeps its own save. Development only.
 //   node tools/buenosaires-preview.js [port]     then open http://localhost:8791
 //   ?show=map:mid            a screen filled with sample data, see tools/buenosaires-host.js
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
-const { root, GAME, scripts } = require('./buenosaires-load.js');
+const root = path.join(__dirname, '..');
 
 const PORT = Number(process.argv[2]) || 8791;
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json', '.css': 'text/css' };
@@ -16,10 +16,8 @@ const tag = (f) => '<script src="' + f + '"></script>';
 function page() {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   // No js/offline.js: a kept copy of the game would hide what was just edited.
-  const list = scripts().filter((f) => f !== 'js/offline.js').concat('tools/buenosaires-fixture.js', 'tools/buenosaires-host.js');
-  const first = html.indexOf(tag(GAME[0]));
-  const last = html.indexOf(tag(GAME[GAME.length - 1])) + tag(GAME[GAME.length - 1]).length;
-  return html.slice(0, first) + list.map(tag).join('\n') + html.slice(last);
+  const last = tag('js/main.js');
+  return html.replace(tag('js/offline.js'), '').replace(last, [last].concat(['tools/buenosaires-fixture.js', 'tools/buenosaires-host.js'].map(tag)).join('\n'));
 }
 
 http
