@@ -169,8 +169,8 @@
       a.say(ctx, 'the gossip, daily', 920, 121, 15, '#5a4a3a', 180, { align: 'right', font: a.SANS });
       ctx.fillStyle = C().ink;
       ctx.fillRect(584, 132, 342, 2);
-      a.say(ctx, news.title, 755, 153, 27, C().ink, 342);
-      a.wrap(ctx, news.sub, 755, 182, 15, '#3a2a20', 342, 2, { mid: true });
+      a.say(ctx, news.title, 755, 149, 24, C().ink, 342);
+      a.wrap(ctx, news.sub, 755, 184, 15, '#3a2a20', 342, 2, { mid: true });
     }
     // the hint along the bottom: whatever the ring or the next stop is
     const f = items.find((b) => b.id === S.focus && b.id.startsWith('stop:'));

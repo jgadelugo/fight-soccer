@@ -569,6 +569,21 @@
         ctx.lineTo(d * 84, 4);
       });
     }
+    // the band his horns are bolted to
+    shape(mono || '#8a3f2b', () => {
+      ctx.moveTo(-80, -56);
+      ctx.quadraticCurveTo(0, -104, 80, -56);
+      ctx.lineTo(82, -36);
+      ctx.quadraticCurveTo(0, -78, -82, -36);
+    });
+    if (!mono) {
+      ctx.fillStyle = C.gold;
+      for (const [x, y] of [[-62, -56], [-32, -67], [0, -70], [32, -67], [62, -56]]) {
+        ctx.beginPath();
+        ctx.arc(x, y, 4.5, 0, TAU);
+        ctx.fill();
+      }
+    }
     // beard
     shape(hair, () => {
       ctx.moveTo(-72, 26);
@@ -596,14 +611,14 @@
         ctx.arc(d * 29, o.sad ? -9 : -12, 5, 0, TAU);
         ctx.fill();
       }
-      // nose with its ring of steam
-      shape(skin, () => ctx.ellipse(0, 18, 30, 20, 0, 0, TAU));
-      ctx.fillStyle = C.ink;
-      for (const d of [-1, 1]) {
-        ctx.beginPath();
-        ctx.ellipse(d * 13, 21, 7, 5, d * 0.4, 0, TAU);
-        ctx.fill();
-      }
+      // a nose that has been in some fights
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(-5, -6);
+      ctx.quadraticCurveTo(-1, 6, -14, 20);
+      ctx.quadraticCurveTo(-12, 30, 0, 28);
+      ctx.quadraticCurveTo(12, 30, 14, 20);
+      ctx.stroke();
       ctx.lineWidth = 5;
       ctx.beginPath();
       if (o.sad) ctx.arc(0, 78, 18, Math.PI * 1.15, Math.PI * 1.85);
