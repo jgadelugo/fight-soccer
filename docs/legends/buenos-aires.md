@@ -60,7 +60,7 @@ Plain scripts, `'use strict'`, one IIFE each, no build step, no libraries. Every
 | `revenge` | `beat`: Win a fight against their captain | `flair`: Score a bicycle kick, a volley or a special |
 | `moo` | `wall`: Make Big Moo charge into the wall | `beat`: Win a fight against Big Moo |
 
-`nored`, `tight`, `nopunch`, `first` and `hold` need the match finished; `nored`, `tight` and `hold` do not need it won.
+`nored`, `tight`, `nopunch`, `first` and `hold` need the match finished; `nored`, `tight` and `hold` do not need it won. A special is whatever the game itself celebrates as one. Winning the final in a replay still earns the cup.
 
 **Rewards.** Each has a key and is given once in the career's life, however it is reached: on the first run or a later replay.
 
@@ -68,14 +68,15 @@ Plain scripts, `'use strict'`, one IIFE each, no build step, no libraries. Every
 | --- | --- | --- |
 | `bue:scout:sign` | choosing in event 3 | `recruit` a star |
 | `bue:cup:trophy` | winning the final | `trophy` THE DENTED CUP |
-| `bue:revenge:page` | beating the rival in event 7 | `trophy` THE FRONT PAGE, and `xp` 30 for the captain |
+| `bue:revenge:page` | beating the rival in event 7 | `trophy` THE FRONT PAGE |
+| `bue:revenge:page:xp` | the same win. Its own key, so an engine that skips repeated keys keeps both. Not in `claimed` | `xp` 30 for the captain |
 | `bue:moo:power` | beating Big Moo | `power` COWBELL (not Stampede, and not the horns: those stay the ladder's) |
 | `bue:moo:title` | beating Big Moo | `trophy` CHAMPIONS OF BUENOS AIRES |
 | `bue:friend:<who>` | all three stars in that person's event | `captain`: that Legend may captain your crew (`nina`, `perdon`, `tito`, `tarjeta`, `chispa` for the cup) |
 
 Ordinary match XP is the engine's: the chapter never gives it.
 
-**The signing.** The scout's crew fields the *target*: the best outfield star nobody has. Win and the target is in the offer. Lose and the offer is one other free star instead. Star 2 in that same first match (a special goal) adds one more card to choose from. Choose one, or walk away. Whoever is left in the offer is reported as `passed`, for the engine's rival to pick up. The offer is part of the state, so a reload never rerolls it.
+**The signing.** The scout's crew fields the *target*: the best outfield star nobody has. Win and the target is in the offer. Lose and the offer is one other free star instead. Star 2 in that same first match (a special goal) adds one more card to choose from. Choose one, or walk away. Whoever is left in the offer is reported as `passed`, for the engine's rival to pick up. The offer is part of the state, so a reload never rerolls it. While it waits, `plan` gives null for every match, replays too. Nobody comes back after you walk away: a replay makes no new offer.
 
 ### The rules in a match
 
@@ -144,7 +145,7 @@ Ctx = {
   saved: true, random: () => 0..1,
 }
 
-State = { v: 1, at: 0..8, last: '', played: 0,       // at: events behind you
+State = { v: 1, at: 0..8, last: '', played: 0,       // at: events behind you. played and won below are counts
   events: { dirt: { played, won, best: null | { score, pens }, stars: [bool, bool, bool] }, ... },  // only events played
   cup: { leg: 'semi' | 'final' | 'over', lost: 0, bye: false, won: false, semi: null | R, final: null | R },  // R = { won, score, pens }
   meetings: [{ e, won, score, pens }],               // first runs only: 'uninvited', 'revenge'
@@ -154,12 +155,13 @@ State = { v: 1, at: 0..8, last: '', played: 0,       // at: events behind you
 Plan = career-interface.md's Plan (FS.CareerMatch.start takes it as it is), with
   venue: 'bue', fixture: 1..8, kind: 'local' | 'rival' | 'cup' | 'boss', and
   chapter: 'bue', e, leg: '' | 'semi' | 'final', foe: 'nina', fight: '' | 'moves',   // '' : the player's own setting
+  target: starId | null,   // the scout's match only: the star on offer
   rules: { coach, temper, short: { you, them }, heat, boss: { charge: 14, warn: 1.4, daze: 2.5, sulk: 15 } }   // only those that apply
 
 Facts = { v: 1, attempt, score: [2, 1], pens, winner,
   goals: [{ team, own, by, special, strike, green, short, start, clock }],  // in play only, no shootout.
       // strike: '' | 'volley' | 'bicycle'. short: your side had somebody in the bin. start: while `short.you` was still running
-  fights: [{ won, you, foe, byYou }],    // yours only. you, foe: 'captain' or a starId. byYou: you threw the punch
+  fights: [{ won, you, foe, byYou }],    // yours only. you, foe: 'captain' or a starId. byYou: your side threw the punch
   punches, slides, reds, yellows,        // yours. punches: by a person. slides: won the ball
   trailed: 0, conceded, wall: 0 }        // most goals behind at any time, goals let in, times Moo hit the wall
 
