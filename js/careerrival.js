@@ -281,7 +281,7 @@
     const run = streak(meetings);
     const hot = R.level(ctx.heat).n >= 3;
     const name = last && tagsOf(last)[0];
-    if (when === 'signed') return ctx.signing && Math.floor(meetings.length / 4) % 2 ? 'passed' : 'signed';
+    if (when === 'signed') return ctx.signing && meetings.length % 2 ? 'passed' : 'signed';
     if (when === 'challenge') return last && !last.won ? 'revenge' : ctx.stakes && ctx.stakes.length && meetings.length % 2 ? 'stake' : 'dare';
     if (when === 'won' || when === 'lost') {
       const won = when === 'won';
@@ -291,7 +291,7 @@
     if (when === 'hello') return !last ? 'hello' : run.n >= 3 && meetings.length % 2 ? (run.you ? 'youStreak' : 'themStreak') : hot && meetings.length % 2 ? 'needle' : 'hello';
     if (!last) return 'hub';
     // Every so often they bring up whoever you passed on and they signed.
-    if (ctx.signing && meetings.length % 4 === 2) return 'passed';
+    if (ctx.signing && meetings.length % 4 === 1) return 'passed';
     const turn = meetings.length % 3;
     if (run.n >= 2 && turn === 0) return run.you ? 'youStreak' : 'themStreak';
     if (turn === 1 && name) return name;
