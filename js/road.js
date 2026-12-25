@@ -105,7 +105,10 @@
   // Full time. The save is written before the player sees a thing.
   Road.finished = function (m) {
     const r = FS.CareerMatch.result(m);
-    if (r && mine) own().finished(m, r) && (out = { attempt: r.attempt });
+    if (r && mine) {
+      const o = own().finished(m, r);
+      if (o) out = { attempt: r.attempt, chem: o.chem };
+    }
     else if (r) {
       const o = c.finish(r);
       if (o) {
@@ -144,13 +147,13 @@
       calm();
       go();
     };
-    if (mine) return { buttons: [{ label: 'CONTINUE', go: quiet(own().paper) }, { label: 'MAP', go: home }], draw: (ctx, t) => own().drawResult(ctx, t) };
+    if (mine) return { buttons: [{ label: 'CONTINUE', go: quiet(own().paper) }, { label: 'MAP', go: home }], draw: (ctx, t) => (own().drawResult(ctx, t), FS.ChemView.drawResult(ctx, t, out.chem)) };
     const o = out;
     const on = { label: 'CONTINUE', go: quiet(() => grew(next)) };
     const side = !!o.scouting;
     const retry = side ? !o.scouting.met : !o.won && o.next === 'match' && c.view().fixture.id === o.fixture;
     const again = { label: 'TRY AGAIN', go: () => { FS.Audio.sfx('ok'); kick(side ? { scout: true } : o.replay ? { fx: o.fixture } : undefined); } };
-    return { buttons: retry ? [again, on] : [on, { label: 'CAREER', go: home }], draw: (ctx, t) => V().drawResult(ctx, t, o) };
+    return { buttons: retry ? [again, on] : [on, { label: 'CAREER', go: home }], draw: (ctx, t) => (V().drawResult(ctx, t, o), FS.ChemView.drawResult(ctx, t, o.chem)) };
   };
   // Where the story goes once the match has been talked about.
   function next() {
@@ -166,6 +169,8 @@
   // until the next match.
   function grew(go) {
     then = go;
+    const bonds = c.chem.news(); // told once, before anybody trains
+    if (bonds.length) return show('chemnews', { news: bonds });
     const key = c.view().training.find((k) => !later.includes(k));
     if (key) return train(key);
     then = null;
@@ -223,6 +228,16 @@
     powers,
   };
 
+  // BACK from the next screen comes to `from` again. at: whose profile that was.
+  function aside(from, at) {
+    const was = away;
+    away = () => {
+      if (at) profile(at, from);
+      else show(from);
+      away = was;
+    };
+  }
+
   // ---------------------------------------------------------------- what the screens ask for
   const DO = {
     start: (q) => {
@@ -240,15 +255,21 @@
     card: (q) => album(q.id),
     profile: (q) => {
       const from = V().screen;
-      if (from !== 'profile') {
-        const was = away;
-        away = () => {
-          show(from);
-          away = was;
-        };
-      }
+      if (from !== 'profile') aside(from);
       profile(q.key, from);
     },
+    // The bonds of the crew, opened on one pair (q.key) or one player (q.who).
+    bonds: (q) => {
+      const from = V().screen;
+      const at = from === 'profile' && q.who;
+      if (from !== 'bonds') aside(from, at);
+      show('bonds', { key: q.key || null, who: q.who || null });
+    },
+    duo: (q) => {
+      c.chem.lead(q.key, q.id);
+      V().refresh(c.view());
+    },
+    bonded: () => (then ? grew(then) : hub()),
     lineup: (q) => {
       c.lineup({ gk: q.gk, out: q.out });
       V().refresh(c.view());

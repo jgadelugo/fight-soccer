@@ -122,10 +122,11 @@
     const mixed = (a, b) => [cap, a, b].some((q) => q.pos === 'def') && [cap, a, b].some((q) => q.pos === 'fwd');
     const timings = (a, b) => new Set([cap, a, b].map((q) => q.star.sig.when)).size;
     let best = null;
+    const bond = (a, b) => chem.worth(s, gk.id, [a.id, b.id]); // duos they would play with
     for (let i = 0; i < outs.length; i++) {
       for (let j = i + 1; j < outs.length; j++) {
         const [a, b] = [outs[i], outs[j]];
-        const score = worth(a) + worth(b) + (mixed(a, b) ? MIX : 0) + TIMING * timings(a, b);
+        const score = worth(a) + worth(b) + (mixed(a, b) ? MIX : 0) + TIMING * timings(a, b) + bond(a, b);
         if (!best || score > best.score) best = { a, b, score };
       }
     }
@@ -134,7 +135,7 @@
     const stay = s.team.out.map((id) => (pick.includes(id) ? id : null));
     const rest = pick.filter((id) => !stay.includes(id));
     const out = stay.map((id) => id || rest.shift());
-    return { gk: gk.id, out, why: why(s, outs, [best.a, best.b], mixed, timings) };
+    return { gk: gk.id, out, why: chem.why(s, gk.id, pick) || why(s, outs, [best.a, best.b], mixed, timings) };
   }
   // In a few words, the thing that decided it.
   function why(s, outs, pick, mixed, timings) {
@@ -573,7 +574,7 @@
     const my = me(s);
     const mySide = {
       name: my.name, short: my.short, full: my.crew, kit: my.kit,
-      captain: captainLegend(s), gk: s.team.gk, out: s.team.out.slice(), up: upFor(s, playing(s)),
+      captain: captainLegend(s), gk: s.team.gk, out: s.team.out.slice(), up: upFor(s, playing(s)), duos: chem.yours(s),
     };
     const legend = C.ready(o.captain, ch);
     const up = {};
@@ -585,7 +586,7 @@
       v: 2, attempt, chapter: ch.id, fixture: fx.id, n: Math.max(1, (ch.fixtures || []).indexOf(fx) + 1), kind: fx.kind, title: fx.title, replay,
       venue: r.venue || ch.venue, difficulty: r.difficulty || 'easy', duration: r.duration || 90, items: r.items ? r.items.slice() : null,
       ending: r.ending || 'pens', fight: r.fight || null, start: fx.start ? copy(fx.start) : null,
-      sides: [mySide, { name: o.name, short: o.short, full: o.full, kit: Object.assign({}, o.kit), captain: legend, gk: o.gk, out: o.out.slice(), up }],
+      sides: [mySide, { name: o.name, short: o.short, full: o.full, kit: Object.assign({}, o.kit), captain: legend, gk: o.gk, out: o.out.slice(), up, duos: o.rival ? chem.theirs(s, !!fx.down) : [] }],
     };
   }
 
@@ -782,6 +783,10 @@
     victory,
   });
 
+  // ---------------------------------------------------------------- chemistry
+  // Who gets on with whom is js/careerchem.js, on both sides of the rivalry.
+  const chem = FS.CareerChem({ copy, star, mine, theirCard, foeCards, rivalSide, current, squadOf, rivalsOf, playing });
+
   // ---------------------------------------------------------------- chapters that run themselves
   // What such a chapter may know about the career: docs/legends/buenos-aires.md.
   function ctxFor(s, random, saved) {
@@ -805,7 +810,7 @@
       },
       meetings: s.meetings.map((m) => ({ chapter: m.ch, n: m.n, won: m.won, score: m.score.slice(), pens: m.pens && m.pens.slice() })),
       signing: s.signing ? { you: s.signing.you, rival: s.signing.rival } : null,
-      saved, random,
+      chem: chem.facts(s), saved, random,
     };
   }
   const runner = (s, id) => {
@@ -997,7 +1002,7 @@
         rival: { captain: theirs, gk: C.START.them.gk, out: C.START.them.out.slice(), bench: [], people: rivals },
         chapter: first.id, chapters: {}, meetings: [], packs: [], claimed: [], signing: null, badges: [], captains: [],
         packN: 0, wins: 0, scouted: 0, target: null, tries: {}, passed: null,
-        totals: Save.totals([]), heat: 0, challenge: null, stakeTries: {}, rivalSigned: [],
+        totals: Save.totals([]), heat: 0, challenge: null, stakeTries: {}, rivalSigned: [], chem: FS.Chemistry.fresh(),
       };
       if (album.won('house')) givePack(next, 'champion', {}, random);
       return commit(next);
@@ -1206,8 +1211,10 @@
       if (!stillOpen() || moved()) return drop();
       const n = copy(s);
       const got = open.challenge ? settleChallenge(n, open, r, random) : open.scout ? settleScout(n, open, r, random) : settle(n, open, r, random);
+      got.chem = chem.finish(n, s, open, r, !!open.replay);
       if (!commit(n)) return drop();
       open = null;
+      c.chem.tell(got.chem);
       return got;
     };
 
@@ -1216,7 +1223,8 @@
       open = null;
       return true;
     };
-    c.view = () => (s ? Object.assign({ saved: c.saved }, view(s, album.summary(), looked)) : null);
+    c.view = () => (s ? Object.assign({ saved: c.saved }, view(s, album.summary(), looked), { chem: chem.view(s) }) : null);
+    c.chem = chem.api(() => s, change); // docs/legends/chemistry.md
 
     c.profile = function (key) {
       if (!s || !has(s.people, key) || (key !== 'captain' && !star(key))) return null;
@@ -1262,6 +1270,7 @@
         const side = got.sides[0];
         const keys = [side.gk, 'captain'].concat(side.out).filter((k) => members(n).includes(k));
         side.up = upFor(n, keys);
+        chem.dress(n, got);
         if (!commit(n)) return null;
         open = { id: attempt, career: s.id, own: ch.id, plan: copy(got), keys, mark: JSON.stringify(progress(s, ch.id).state) };
         return got;
@@ -1293,9 +1302,11 @@
         const rivalry = replay ? between(n) : afterMatch(n, { r, chapter: ch.id, keys, story: true, meeting }, random);
         if (progress(n, ch.id).cleared && !progress(s, ch.id).cleared) cup(n, keys, ch.id);
         const gains = gainsFrom(n, keys, got.before, got.parts, got.marks);
+        const bonds = chem.finish(n, s, open, r, replay);
         if (!commit(n)) return drop();
         open = null;
-        return { outcome, gains, rewards, training: training(s), rivalry };
+        c.chem.tell(bonds);
+        return { outcome, gains, rewards, training: training(s), rivalry, chem: bonds };
       },
       act(id, action) {
         ownRewards = [];
