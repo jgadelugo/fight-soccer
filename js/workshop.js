@@ -288,7 +288,8 @@
   }
   // The creator for a new career captain. done gets the Legend, or null when the
   // player backs out. A full shelf is no trouble: then only the career has him.
-  W.makeFor = function (done) {
+  // rules: 'rookie' or 'classic', the career's own (worker B).
+  W.makeFor = function (done, rules) {
     App.state = 'legends';
     App.t = 0;
     edit(-1, null, 0);
@@ -560,7 +561,7 @@
       sfx('back');
       App.toTitle();
     })];
-    out.push(road(24, 94, 1232, 296));
+    out.push(...roads());
     if (!list.length) {
       out.push(item('new', 240, 648, 488, 62, 'MAKE YOUR FIRST LEGEND', () => fresh(), { fill: '#ffe600', fg: '#111111', size: 31 }));
       out.push(item('lucky', 744, 648, 296, 62, '🎲 SURPRISE ME', () => lucky(true), {}));
@@ -600,15 +601,16 @@
     return out;
   }
   // The career lives in js/road.js; this is its only door. The panel is drawn by js/workshophome.js.
-  const road = (x, y, w, h) => item('road', x, y, w, h, '', () => {
-    if (!FS.Road) return toast('The road is closed');
-    blur();
-    sfx('ok');
-    FS.Road.open();
-  }, {
-    first: true,
-    draw: (ctx, b) => W.roadPanel(ctx, b, W.roadInfo(S.road), S.t),
-  });
+  // One door, or one each for a Classic and a Rookie career. The lead owns this part.
+  const roads = () =>
+    W.roadDoors(S.road).map((d, i) =>
+      item(d.id, d.x, d.y, d.w, d.h, '', () => {
+        if (!FS.Road) return toast('The road is closed');
+        blur();
+        sfx('ok');
+        FS.Road.open(d.slot);
+      }, { first: i === 0, draw: (ctx, b) => d.draw(ctx, b, S.t) })
+    );
   // The boss ladder lives in js/ladder.js; this is its only door.
   W.ladder = function () {
     sfx('ok');

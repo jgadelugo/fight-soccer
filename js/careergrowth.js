@@ -481,4 +481,12 @@
     const marks = p.marks.map((m) => ({ icon: MARK[m.k][0], text: markText(m), when: m.t || m.ch || 'Once' }));
     return { picks, st, marks, badges: G.badges(p).map((b) => ({ icon: b.icon, name: b.name, text: b.text })) };
   };
+
+  // ---------------------------------------------------------------- whose rules
+  // The same functions for a career's rules. docs/legends/rookie-interface.md
+  // PINNED STUB: worker A makes 'rookie' real. The names and what they take stay.
+  G.reconcile = (p) => p;
+  G.retrain = (p) => Object.assign(copy(p), { picks: [] });
+  const rookie = Object.assign({}, G, { preview: (stats) => ({ stats: Object.assign({}, stats), ovr: 75 }) });
+  G.under = (rules) => (rules === 'rookie' ? rookie : G);
 })();

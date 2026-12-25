@@ -206,4 +206,7 @@
     box(ctx, x, y, 680, 76, YELLOW, '#111111', 4, 16);
     fit(ctx, info.button, x + 340, y + 40, 46, '#111111', 640, { italic: true });
   };
+
+  // The doors to the road on the Legends screen, the first one the usual way in.
+  W.roadDoors = (preview) => [{ id: 'road', slot: undefined, x: 24, y: 94, w: 1232, h: 296, draw: (ctx, b, t) => W.roadPanel(ctx, b, W.roadInfo(preview), t) }];
 })();

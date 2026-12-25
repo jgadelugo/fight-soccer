@@ -174,6 +174,7 @@
       for (const s of L.STATS) if (l.stats[s] > l.stats[top]) top = s;
       l.stats[top]--;
     }
+    if (o.rk === 1) l.rk = 1; // stub: worker B checks it
     return l;
   };
 
@@ -257,6 +258,17 @@
       return null;
     }
   };
+
+  // ---------------------------------------------------------------- rookies
+  // A design made under the Rookie rules says so with rk: 1. docs/legends/rookie-interface.md
+  // PINNED STUB: worker B makes these real. The names and what they give stay.
+  L.isRookie = (l) => !!l && l.rk === 1;
+  L.basic = (w) => L.cleanPower(Object.assign({}, w, { act: { grow: 'dash', wave: 'blast' }[w.act] || w.act, size: 1, cost: 'none' }));
+  L.toRookie = (o) => {
+    const l = L.clean(o);
+    return l && Object.assign(l, { stats: FS.CareerRules.fit(l.stats), rk: 1 });
+  };
+  L.full = (o) => L.clean(o);
 
   // ---------------------------------------------------------------- saved things
   // Everything is on this device only.
