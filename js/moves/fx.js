@@ -211,6 +211,9 @@
     },
   };
 
+  // The other files of js/moves add their own here. POSES: name -> (ctx, p, t).
+  Object.assign(FX, { UNDER, OVER, POSES: {}, kit: { pr, path, bend, word, ring } });
+
   const each = (ctx, m, set) => {
     if (!m.mvs) return;
     for (const e of m.mvs) {
@@ -226,6 +229,7 @@
 
   // How a move's pose bends the figure. Called with the origin at his feet, facing right.
   FX.pose = function (ctx, p, t) {
+    if (FX.POSES[p.mvPose]) return FX.POSES[p.mvPose](ctx, p, t);
     switch (p.mvPose) {
       case 'spread':
         ctx.scale(1.7, 1.08);

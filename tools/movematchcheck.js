@@ -649,6 +649,7 @@ CASES['c.spring'] = () => {
 };
 
 // ------------------------------------------------------------ run them
+require('./movecases-tricksters.js')({ CASES, FS, Mv, STEP, stage, place, send, run, give, effect, clean, refused, whistles, fire, check, planFor, whoHas, curled, shotAt, armed, keeperCommon, banked, charges });
 for (const id of BUILT) {
   const was = bad;
   const star = JSON.stringify(FS.STARS);
