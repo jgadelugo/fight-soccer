@@ -122,7 +122,7 @@ part('points', () => {
 });
 
 part('tiers', () => {
-  ok('each threshold', J([0, 19, 20, 59, 60, 119, 120, 500].map(C.tierOf)) === J([0, 0, 1, 1, 2, 2, 3, 3]));
+  ok('each threshold', J([0, 19, 20, 64, 65, 149, 150, 500].map(C.tierOf)) === J([0, 0, 1, 1, 2, 2, 3, 3]));
   let book = {};
   const at = {};
   let news = [];
@@ -515,7 +515,7 @@ part('the suggested crew', () => {
     for (const a of outs) {
       for (const b of outs) {
         if (a >= b || flipped) continue;
-        s.chem.you = { [C.key(a, b)]: rec({ x: 120, g: 5, k: 'engines' }) };
+        s.chem.you = { [C.key(a, b)]: rec({ x: C.MAX, g: 5, k: 'engines' }) };
         const now = view(reload(box(J(s)))).team.suggested;
         const same = J(now.out.slice().sort()) === J(had.out.slice().sort());
         if (same && /^Keeps /.test(now.why)) wrong = [had, now];

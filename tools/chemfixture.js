@@ -49,13 +49,13 @@ module.exports = function (FS, fx) {
     { x: 66, games: 11, wins: 7, fired: 1, have: { wall: 6 } },
     { x: 8, games: 2, wins: 1 },
   ];
-  const MAXED = { x: 120, games: 999, wins: 876, fired: 214, have: { engines: 9, magic: 9, force: 9, wall: 9 } };
+  const MAXED = { x: C().MAX, games: 999, wins: 876, fired: 214, have: { engines: 9, magic: 9, force: 9, wall: 9 } };
 
   function chem(v, how) {
     how = how || 'some';
     const t = v.team;
     const team = [t.captain, t.out[0], t.out[1], t.gk];
-    let pairs = SIX.map(([i, j], n) => bond(team[i], team[j], how === 'new' ? {} : how === 'max' ? Object.assign({}, MAXED, { on: n === 1 || n === 4, friends: n === 0, duo: n === 1 ? 'magic' : undefined }) : SOME[n]));
+    let pairs = SIX.map(([i, j], n) => bond(team[i], team[j], how === 'new' ? {} : how === 'max' ? Object.assign({}, MAXED, { on: true, friends: n === 0, duo: n === 1 ? 'magic' : undefined }) : Object.assign({}, SOME[n], { on: true })));
     if (how !== 'new') {
       // History with people on the bench.
       t.bench.forEach((c, i) => {
@@ -102,7 +102,7 @@ module.exports = function (FS, fx) {
     const v = vm('long', 'some');
     const t = v.team;
     const first = bond(t.out[0], t.out[1], { x: 20, games: 5, wins: 3 });
-    const high = bond(t.captain, t.out[0], { x: 120, games: 30, wins: 22, have: { engines: 4 }, on: true });
+    const high = bond(t.captain, t.out[0], { x: C().MAX, games: 30, wins: 22, have: { engines: 4 }, on: true });
     const got = bond(t.gk, t.out[1], { x: 64, games: 11, wins: 6, have: { wall: 6 }, on: true });
     const old = bond(t.captain, t.out[1], { x: 22, games: 6, wins: 4, friends: true });
     return [

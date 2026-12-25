@@ -96,11 +96,16 @@ function finish(w, a, b, twice) {
   if (twice) for (let i = 0; i < 3; i++) w.FS.Road.finished(m);
   w.frames(30);
 }
-// CONTINUE, and every training choice on the way: the first option that can be picked.
+// CONTINUE, what is new between the crew, and every training choice on the way: the first
+// option that can be picked.
+let bonded = 0; // how often there was something new
 function onward(w, late) {
   w.press('rematch');
-  for (let i = 0; i < 30 && where(w) === 'career/train'; i++) {
-    if (late) act(w, { a: 'later' });
+  for (let i = 0; i < 30 && ['career/train', 'career/chemnews'].includes(where(w)); i++) {
+    if (where(w) === 'career/chemnews') {
+      bonded++;
+      act(w, { a: 'bonded' });
+    } else if (late) act(w, { a: 'later' });
     else {
       const v = read(w);
       const key = v.training[0];
@@ -307,6 +312,7 @@ for (const [origin, foe] of [['barcelona', 'madrid'], ['madrid', 'barcelona'], [
     ok(w.FS.legendStars.every((s) => !s), tag + ' captains left behind');
   }
 }
+ok(bonded >= 8, 'a crew that plays together has something to celebrate: ' + bonded);
 section('8 careers played. Signed/lost: ' + signings.join(', '));
 
 // ------------------------------------------------------------ 3. your own captain

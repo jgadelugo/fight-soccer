@@ -11,8 +11,8 @@
   C.TIERS = [
     { n: 0, id: 'new', name: 'NEW FACES', icon: '👋', color: '#a9a6c4', at: 0, text: 'Still learning each other’s names.' },
     { n: 1, id: 'mates', name: 'CAGE MATES', icon: '🤝', color: '#19e6ff', at: 20, text: 'Ready for a signature duo.' },
-    { n: 2, id: 'grime', name: 'PARTNERS IN GRIME', icon: '🔥', color: '#ffa23a', at: 60, text: 'Their duo hits harder.' },
-    { n: 3, id: 'ride', name: 'RIDE OR DIE', icon: '💛', color: '#ffe600', at: 120, text: 'Their duo comes round sooner.' },
+    { n: 2, id: 'grime', name: 'PARTNERS IN GRIME', icon: '🔥', color: '#ffa23a', at: 65, text: 'Their duo hits harder.' },
+    { n: 3, id: 'ride', name: 'RIDE OR DIE', icon: '💛', color: '#ffe600', at: 150, text: 'Their duo comes round sooner.' },
   ];
   C.MAX = C.TIERS[3].at;
 

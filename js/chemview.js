@@ -134,9 +134,11 @@
     choose(list[(at + 1) % list.length].key, 'who:' + c.key);
   }
 
+  // bond.on: both start. Whether their duo is the one that plays is another matter.
+  const plays = (p, id) => !!chem() && chem().duos.some((d) => d.key === p.key && d.id === id);
   // Why an open duo is not playing just now.
   function why(p) {
-    if (!p.duo || p.on) return '';
+    if (!p.duo || plays(p, p.duo)) return '';
     const team = four();
     const out = p.who.filter((c) => !team.some((q) => q.key === c.key));
     if (out.length) return 'Not playing: ' + out.map((c) => c.n).join(' and ') + (out.length > 1 ? ' are' : ' is') + ' not in the line-up.';
@@ -146,7 +148,7 @@
     }
     return '';
   }
-  const canLead = (p) => !!p.duo && !p.on && chem().lead !== p.key && p.who.every((c) => four().some((q) => q.key === c.key));
+  const canLead = (p) => !!p.duo && !plays(p, p.duo) && chem().lead !== p.key && p.who.every((c) => four().some((q) => q.key === c.key));
   const openCount = (p) => p.story.filter((s) => s.open && s.id !== 'friends').length;
 
   // Where each of the pair's duos goes in the close-up.
@@ -169,7 +171,7 @@
     say(ctx, s.name, b.x + 48, y, small ? 22 : 26, s.open ? s.color : SOFT, 270, { align: 'left' });
     let word = s.have >= s.need && !s.open ? 'NEEDS ' + chem().tiers[1].icon : s.have + ' / ' + s.need;
     if (small && !s.open) word = 'NOT YET';
-    if (s.open) word = p.duo === s.id ? (p.on ? '✓ PLAYING' : '✓ PICKED') : small && p.on ? '✓ ON' : 'OPEN';
+    if (s.open) word = p.duo === s.id ? (plays(p, s.id) ? '✓ PLAYING' : '✓ PICKED') : small && plays(p, s.id) ? '✓ ON' : 'OPEN';
     if (button) word = 'PLAY THIS DUO ▶';
     say(ctx, word, b.x + b.w - 12, y, 22, s.open || button ? GREEN : '#ffffff', 170, { align: 'right' });
     if (small) return;
@@ -360,7 +362,7 @@
   }
   // What it means from now on, in one sentence.
   function meaning(n) {
-    if (n.k === 'duo') return n.duo.text + (n.duo.id === 'friends' ? '' : n.pair.on ? ' It is on now.' : ' Find it in TEAM CHEMISTRY.');
+    if (n.k === 'duo') return n.duo.text + (n.duo.id === 'friends' ? '' : plays(n.pair, n.duo.id) ? ' It is on now.' : ' Find it in TEAM CHEMISTRY.');
     const duo = n.pair.story.find((s) => s.id === n.pair.duo);
     if (duo && n.tier.n === 2) return duo.name + ' hits harder from now on.';
     if (duo && n.tier.n === 3) return duo.name + ' comes round sooner from now on.';

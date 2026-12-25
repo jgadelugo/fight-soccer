@@ -340,7 +340,7 @@ const mineOf = (v, id) => v.chem.pairs.find((p) => p.story.filter((s) => s.open 
 const two = mineOf(max);
 const other = two.story.find((s) => s.open && s.id !== 'friends' && s.id !== two.duo);
 sends('PLAY THIS DUO sends duo', screen('bonds', max, { key: two.key }), 'duo:' + other.id, { a: 'duo', key: two.key, id: other.id });
-const waiting = max.chem.pairs.find((p) => p.duo && !p.on && p.who.every((c) => [max.team.gk, max.team.captain].concat(max.team.out).some((q) => q.key === c.key)));
+const waiting = max.chem.pairs.find((p) => p.duo && !max.chem.duos.some((d) => d.key === p.key && d.id === p.duo) && p.who.every((c) => [max.team.gk, max.team.captain].concat(max.team.out).some((q) => q.key === c.key)));
 sends('LEAD WITH THIS ONE sends duo', screen('bonds', max, { key: waiting.key }), 'lead', { a: 'duo', key: waiting.key, id: waiting.duo });
 sends('BACK sends back', screen('bonds', long), 'back', { a: 'back' });
 sends('the crew screen opens the bonds', screen('lineup', long), 'bonds', { a: 'bonds' });

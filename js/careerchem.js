@@ -5,6 +5,7 @@
 (function () {
   const FS = window.FS;
 
+  const TOLD = 3; // the most news there is after one match: the rest is in the bonds
   const SIDE_MATCHES = 2; // scouting and challenge matches between two story matches that count
   const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
   const obj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
@@ -139,7 +140,10 @@
       const [a, b] = C.ids(key);
       const on = four.includes(a) && four.includes(b);
       const playsNow = duos.some((q) => q.key === key && C.DUOS[q.id].play);
-      return bondOf(chemOf(s).you, key, card, on, (rec) => tips(rec, a, b, on, on && !playsNow && C.opened(rec, a, b).length > 0));
+      const bond = bondOf(chemOf(s).you, key, card, on, (rec) => tips(rec, a, b, on, on && !playsNow && C.opened(rec, a, b).length > 0));
+      const mate = a === 'captain' ? b : b === 'captain' ? a : null;
+      if (mate && friends(s).includes(mate)) bond.story.push(Object.assign(lite('friends'), { how: C.DUOS.friends.how, have: 0, need: 0, open: bond.tier.n >= 1 }));
+      return bond;
     }
     const duoView = (card) => (q) => Object.assign({ key: q.key, who: C.ids(q.key).map(card), tier: q.tier }, lite(q.id));
     const byStrength = (p, q) => q.x - p.x || q.on - p.on || (p.key < q.key ? -1 : 1);
@@ -274,10 +278,18 @@
         const old = (a === 'captain' && early.includes(b)) || (b === 'captain' && early.includes(a));
         if (old && g.before.tier < 1 && g.after.tier >= 1) news.push(told('duo', g.key, g.after.tier, lite('friends')));
       }
+      // Four who always play together get there together, and nobody wants six parties in
+      // a row: what matters most comes first, and of the first small step only one is told.
+      const rank = (q) => (q.k === 'tier' ? [0, 1, 7, 9][q.tier.n] : q.duo.id === 'friends' ? 8 : 10);
+      const small = news.filter((q) => rank(q) === 1 && !news.some((o) => o.k === 'duo' && o.pair.key === q.pair.key))[0];
+      const parties = news
+        .filter((q) => rank(q) > 1 || q === small)
+        .sort((p, q) => rank(q) - rank(p))
+        .slice(0, TOLD);
       const gains = got.gains
         .map((g) => Object.assign({ key: g.key, who: C.ids(g.key).map(card) }, g))
         .sort((p, q) => q.gained - p.gained || (p.key < q.key ? -1 : 1));
-      return { gains, news, fired: goes };
+      return { gains, news: parties, fired: goes };
     }
 
     // ---------------------------------------------------------------- for chapters and others

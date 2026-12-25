@@ -34,7 +34,7 @@
     'bonds:new': () => bonds(cf.vm('new', 'new')),
     'bonds:max': () => bonds(cf.vm('long', 'max')),
     'bonds:keeper': () => { const v = cf.vm('long', 'some'); return bonds(v, { who: 'loco' }); },
-    'bonds:lead': () => { const v = cf.vm('long', 'some'); const p = v.chem.pairs.find((q) => q.duo && !q.on && q.who.every((c) => c.pos !== 'gk') && q.who.some((c) => c.key === 'captain')); return bonds(v, { key: p && p.key }); },
+    'bonds:lead': () => { const v = cf.vm('long', 'some'); const p = v.chem.pairs.find((q) => q.duo && !v.chem.duos.some((d) => d.key === q.key && d.id === q.duo) && q.who.every((c) => c.pos !== 'gk') && q.who.some((c) => c.key === 'captain')); return bonds(v, { key: p && p.key }); },
     'bonds:crew': () => bonds(cf.vm('long', 'some'), {}, ['tab:crew']),
     'bonds:crew:new': () => bonds(cf.vm('new', 'new'), {}, ['tab:crew']),
     'bonds:rival': () => bonds(cf.vm('long', 'some'), {}, ['tab:rival']),
