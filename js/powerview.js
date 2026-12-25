@@ -134,8 +134,8 @@
     const x = SX + 14;
     wrap(ctx, (done ? '✓ ' : '') + r.text, x, y, MIN, done ? GREEN : '#ffffff', SW - 28, 2, { align: 'left' });
     const k = r.need ? Math.min(1, r.n / r.need) : 0;
-    bar(ctx, x, y + 38, SW - 88, 12, done ? 1 : k, done ? GREEN : YELLOW);
-    say(ctx, (done ? r.need : Math.min(r.n, r.need)) + ' / ' + r.need, SX + SW - 12, y + 44, MIN, SOFT, 58, { align: 'right' });
+    bar(ctx, x, y + 36, SW - 88, 12, done ? 1 : k, done ? GREEN : YELLOW);
+    say(ctx, (done ? r.need : Math.min(r.n, r.need)) + ' / ' + r.need, SX + SW - 12, y + 42, MIN, SOFT, 58, { align: 'right' });
   }
   function challenge(ctx, v) {
     const c = v.challenge;
@@ -143,12 +143,12 @@
     panel(ctx, SX, 412, SW, 206, c.state === 'open' ? CYAN : null);
     const x = SX + 14;
     const w = SW - 28;
-    say(ctx, '★ ' + (legend ? legend.name : 'CHALLENGE'), x, 430, 22, GOLD, w, { align: 'left' });
+    say(ctx, '★ ' + (legend ? legend.name : 'CHALLENGE'), x, 429, 22, GOLD, w, { align: 'left' });
     const word = { locked: 'Opens at level 9. Either one.', open: 'Do EITHER ONE:', banked: '✓ WON! Yours at level 10.', done: '✓ WON! It is yours.' }[c.state] || '';
-    say(ctx, word, x, 455, MIN, c.state === 'banked' || c.state === 'done' ? GREEN : '#ffffff', w, { align: 'left', font: SANS });
-    route(ctx, c.feat, 480, c.by === 'feat');
-    say(ctx, '· OR ·', SX + SW / 2, 543, 22, CYAN, 90);
-    route(ctx, c.easy, 564, c.by === 'easy');
+    say(ctx, word, x, 452, MIN, c.state === 'banked' || c.state === 'done' ? GREEN : '#ffffff', w, { align: 'left', font: SANS });
+    route(ctx, c.feat, 474, c.by === 'feat');
+    say(ctx, '· OR ·', SX + SW / 2, 536, 22, CYAN, 90);
+    route(ctx, c.easy, 556, c.by === 'easy');
   }
 
   // ---------------------------------------------------------------- the screen
