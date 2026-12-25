@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Power screens</title>
+<!-- One Wave 2 screen with made-up data, to look at. Open it in a browser:
+     powerpreview.html?case=powers:becks   (cases are listed at the bottom; &keys=1  &t=1.4)
+     tools/powerpreview.js takes screenshots of all of them. -->
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block;margin:auto}</style>
+<canvas id="game" width="1280" height="720"></canvas>
+<script>window.module = {};</script>
+<script src="careerfixture.js"></script>
+<script>window.careerFixture = module.exports; window.module = {};</script>
+<script src="powerfixture.js"></script>
+<script>window.powerFixture = module.exports; delete window.module;</script>
+<script>
+  // The game's own scripts, in index.html's order, without the ones that run it.
+  const FILES = 'core data audio game stars careerrules words legends powers movelist movetext moves rivals forge careerchapters chapters/rio careergrowth careerrookie collection careermoves poweralbum careerscout careerrival careerorigins careerhistory chemistry careersave careerfeud careerchem careerstory career net venues render ending replay starfx magicview ui draft workshop ladder save offline tally movetrack chemmatch careermatch chemfx careercards careeralbum careerview careerpack careerkeepsake careerpassport careerprofile powerart powerview poweralbumview careerrivalry careerreport chemview'.split(' ');
+  for (const f of FILES) document.write('<script src="../js/' + f + '.js"><\/script>');
+</script>
+<script>
+  // Words as long as they are likely to get.
+  const LONG = {
+    tip: 'Curls a long pass around the nearest defender, right into the run of a teammate.',
+    act: 'With the ball, when a teammate is running ahead of you',
+    warn: 'A bright curved line shows on the ground before the kick',
+    weak: 'The teammate who gets it must stop for a moment to trap it',
+    beat: 'Stand next to the teammate who is going to get the pass',
+    clue: 'Straight lines are for buses. This one goes round the corner.',
+    note: 'Collected · Reach level 7 this career',
+  };
+  const stretch = (q) => { for (const k of ['tip', 'act', 'warn', 'weak', 'beat', 'clue']) if (q[k]) q[k] = LONG[k]; return q; };
+  const FS = window.FS;
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const IDLE = { up: false, down: false, left: false, right: false, ok: false, back: false };
+  const wait = (sec) => { for (let i = 0; i < sec * 60; i++) FS.CareerView.step(IDLE, 1 / 60); };
+  const px = () => window.powerFixture(FS);
+  const cx = () => window.careerFixture(FS);
+  const vmOf = () => { const v = cx().vm('long'); v.powers = { got: 23, of: 110, mastered: 1, masters: 22, fresh: ['becks.corner'] }; return v; };
+  const cardOf = (key) => {
+    if (key === 'captain') return { key, star: FS.Legends.star(px().legend('Abuela')), num: 9, pos: 'fwd' };
+    const s = FS.STARS.find((q) => q.id === key);
+    return { key, star: s, num: s.num, pos: s.pos };
+  };
+  function powers(key, state, taps, tune) {
+    const v = px().playerView(key, state);
+    if (tune) tune(v);
+    return ['powers', vmOf(), { powers: v, card: cardOf(key) }, taps];
+  }
+  function profile(side, ready) {
+    const vm = vmOf();
+    const data = cx().profile('full');
+    data.card.move = { id: 'tarzan.leap', name: 'GORILLA LEAP', icon: '🌴', slot: 3, tip: '' };
+    for (const c of [vm.team.gk, vm.team.captain].concat(vm.team.out, vm.team.bench)) if (c.key === data.card.key) c.move = { id: 'tarzan.leap', name: 'GORILLA LEAP', icon: '🌴', ready };
+    return ['profile', vm, { profile: data }, side === 'back' ? ['flip'] : []];
+  }
+  function album(taps, tune) {
+    const a = px().albumView();
+    for (const s of a.stars) s.entries.forEach(stretch);
+    if (tune) tune(a);
+    return ['powerAlbum', vmOf(), { powers: a }, taps];
+  }
+  const star = (id, extra) => ['star:' + id].concat(extra || []);
+  const NEWS = [
+    { k: 'seen', key: 'bala', id: 'bala.ricochet', text: 'New move seen: Ricochet Rocket', icon: '🚀' },
+    { k: 'first', key: 'becks', id: 'becks.corner', text: 'Becks used Around the Corner for the first time', icon: '↪️' },
+    { k: 'challenge', key: 'becks', id: 'becks.satellite', text: 'Becks won his challenge. Satellite Kick at level 10!', icon: '📡' },
+    { k: 'foil', key: 'loco', id: 'loco.pinball', text: 'Pinball is now a foil card', icon: '🪩' },
+  ];
+  const CASES = {
+    'powers:becks': () => powers('becks', 'mid'),
+    'powers:becks-locked': () => powers('becks', 'mid', ['move:becks.backspin'], (v) => { v.moves[2].note = LONG.note; v.moves.forEach(stretch); }),
+    'powers:becks-legend': () => powers('becks', 'open', ['move:becks.satellite']),
+    'powers:becks-new': () => powers('becks', 'new', ['move:becks.corner']),
+    'powers:becks-done': () => powers('becks', 'done', ['move:becks.satellite'], (v) => { v.moves[3].state = 'open'; v.moves[3].lock = ''; v.evo.state = 'on'; v.evo.works = ['becks.bend', 'becks.satellite']; v.moves.forEach(stretch); }),
+    'powers:loco': () => powers('loco', 'open', ['move:loco.circus'], (v) => { v.moves.forEach(stretch); v.challenge.state = 'banked'; v.challenge.by = 'easy'; v.challenge.easy = { text: 'Make saves in your matches', n: 6, need: 6 }; }),
+    'powers:oscar': () => powers('oscar', 'mid', ['move:oscar.drawbridge'], (v) => { v.evo.state = 'pick'; }),
+    'powers:captain': () => powers('captain', 'mid', ['move:c.charge']),
+    'powers:captain-done': () => powers('captain', 'done', ['move:c.full']),
+    'profile': () => profile('front', false),
+    'profile:back': () => profile('back', true),
+    'staralbum': () => ['album', vmOf(), { album: cx().album() }, []],
+    'album': () => album([], (a) => { a.fresh = ['loco.arms']; }),
+    'album:foils': () => album(star('arana')),
+    'album:mixed': () => album(star('loco')),
+    'album:becks': () => album(star('becks'), (a) => { const s = a.stars.find((q) => q.id === 'becks'); const st = ['got', 'seen', 'foil', 'hidden', 'got']; s.entries.forEach((e, i) => { e.state = st[i]; if (e.state === 'hidden') e.name = null; else e.name = e.name || (FS.MoveList.get(e.id) || { name: 'WHIP IT' }).name; e.tip = e.tip || LONG.tip; }); }),
+    'album:hidden': () => album(star('migue')),
+    'card:foil': () => album(star('arana', ['card:0']), (a) => { a.stars[0].entries[0].story = { got: { ch: 'rio', foe: '' }, first: { ch: 'rio', foe: 'Chancla' }, foil: { ch: 'nowhere', foe: 'Chancla' } }; a.stars[0].entries[0].facts = { uses: 12, good: 8, goals: 3, assists: 2, saves: 9, wins: 4 }; }),
+    'card:seen': () => album(star('loco', ['card:3'])),
+    'card:hidden': () => album(star('migue', ['card:4'])),
+    'card:evo': () => album(star('arana', ['card:2'])),
+    'news': () => ['result', null, cx().outcome('big'), []],
+  };
+  for (let i = 0; i < 4; i++) CASES['art:' + (i + 1)] = () => ['art', null, i, []];
+  function sheet(n, t) {
+    const ids = FS.MoveList.ENTRIES.filter((id) => !id.endsWith('.evo')).concat(FS.MoveList.of('captain').map((q) => q.id), FS.MoveList.ENTRIES.filter((id) => id.endsWith('.evo')));
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, 1280, 720);
+    ids.slice(n * 30, n * 30 + 30).forEach((id, i) => {
+      const x = (i % 5) * 256 + 3, y = Math.floor(i / 5) * 120 + 2;
+      FS.PowerArt.draw(ctx, id, x, y, 250, 116, t, id[0] === 'c' && id[1] === '.' ? FS.Legends.star(px().legend('Abuela')) : null);
+      ctx.fillStyle = '#000';
+      ctx.fillRect(x, y, 130, 15);
+      FS.Render.txt(ctx, id, x + 3, y + 8, 13, '#fff', { align: 'left', stroke: false, font: 'Arial' });
+    });
+  }
+  function fit() {
+    const k = Math.min(innerWidth / 1280, innerHeight / 720);
+    canvas.style.width = 1280 * k + 'px';
+    canvas.style.height = 720 * k + 'px';
+  }
+  window.show = function (name, o) {
+    o = o || {};
+    fit();
+    const [screen, vm, extra, taps] = CASES[name]();
+    const V = FS.CareerView;
+    ctx.clearRect(0, 0, 1280, 720);
+    V.open('none');
+    if (screen === 'art') {
+      sheet(extra, o.t === undefined ? 1.5 : o.t);
+      return name;
+    }
+    if (screen === 'result') {
+      // What the full-time screen has round its figures, as js/ui.js and js/road.js draw it.
+      ctx.drawImage(FS.Venues.get('rio'), 0, 0, 1280, 720);
+      ctx.fillStyle = 'rgba(8,6,16,0.78)';
+      ctx.fillRect(0, 0, 1280, 720);
+      FS.Render.txt(ctx, 'FULL TIME', 640, 70, 64, '#fff', { italic: true });
+      FS.Render.txt(ctx, 'THE NIGHT OWLS OF SEVILLA WIN', 640, 136, 40, '#ffd60a', { italic: true });
+      for (const [x, c] of [[250, '#12b5a6'], [700, '#7a3ff2']]) {
+        ctx.fillStyle = c;
+        ctx.fillRect(x, 180, 330, 150);
+      }
+      V.drawResult(ctx, 3, extra);
+      FS.ChemView.drawResult(ctx, 3, extra.chem);
+      V.drawMilestones(ctx, 3, extra.milestones || [{ icon: '🏅', title: 'FIRST HAT-TRICK', text: 'Three in one match' }, { icon: '🧤', title: 'CLEAN SHEET', text: 'Nothing got past' }]);
+      FS.PowerView.drawNews(ctx, o.t === undefined ? 3 : o.t, NEWS);
+      for (const [x, label, c] of [[360, 'TRY AGAIN', '#ffe600'], [650, 'CONTINUE', '#2a2a3a']]) {
+        ctx.fillStyle = c;
+        ctx.fillRect(x, 622, 270, 66);
+        FS.Render.txt(ctx, label, x + 135, 655, 26, c === '#ffe600' ? '#111' : '#fff', { stroke: false });
+      }
+      return name;
+    }
+    V.open(screen, vm, extra);
+    wait(0.4);
+    for (const id of taps || []) {
+      const b = V.items().find((i) => i.id === id);
+      if (!b) throw new Error('no ' + id + ' among ' + V.items().map((i) => i.id));
+      V.tap(b.x + b.w / 2, b.y + b.h / 2);
+      wait(0.4);
+    }
+    wait(o.t === undefined ? 1.4 : o.t);
+    if (o.keys) V.step(Object.assign({}, IDLE, { right: true }), 1 / 60);
+    V.draw(ctx);
+    return name;
+  };
+  window.CASES = Object.keys(CASES);
+  const q = new URLSearchParams(location.search);
+  if (q.get('case')) show(q.get('case'), { t: q.has('t') ? +q.get('t') : undefined, keys: q.get('keys') });
+</script>
