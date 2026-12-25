@@ -50,7 +50,7 @@ const TOP = {
   replay: 1,
   end: ENDS.length - 1,
 };
-const freshCfg = () => ({ mode: 2, venue: 0, t1: 0, t2: 1, diff: 1, len: 1, fight: 0, stars: 0, items: TOP.items, replay: 1, end: 0 });
+const freshCfg = () => ({ mode: 2, venue: 0, t1: 0, t2: 1, diff: 1, len: 1, fight: 0, stars: 0, items: FS.ITEMS_ON, replay: 1, end: 0 });
 
 // Puts a seat's controls back to nothing, keeping the same object.
 function rest(inp) {
@@ -71,7 +71,7 @@ class Sim {
       items: FS.ITEM_KEYS.filter((k, i) => c.items & (1 << i)),
       replay: !!c.replay,
       ending: ENDS[c.end],
-      seats: seats.map((s) => ({ team: s.team, name: s.name, col: s.col, remote: true })),
+      seats: seats.map((s) => ({ team: s.team, name: s.name, col: s.col, own: s.own, remote: true })),
     }, extra)));
     if (!Array.isArray(m.seats) || m.seats.length !== seats.length) throw new Error('js/game.js did not make the seats');
     m.net = { side: -1, seat: -1 };

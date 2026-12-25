@@ -23,15 +23,15 @@
   FS.STARS = [
     {
       id: 'arana', n: 'Black Spider', num: 1, pos: 'gk', skin: 0, hair: 'cap', hc: '#15151c',
-      stats: { ref: 94, div: 90, thr: 82 }, price: 18,
-      perk: { read: 0.09 }, perkT: 'Reads shots early',
-      sig: { k: 'arms', name: 'EIGHT ARMS', tip: 'Now and then he grows a giant reach and saves everything near him', when: 'auto', time: 2, wait: 60 },
+      stats: { ref: 95, div: 91, thr: 82 }, price: 18,
+      perk: { read: 0.11 }, perkT: 'Reads shots early',
+      sig: { k: 'arms', name: 'EIGHT ARMS', tip: 'Now and then he grows a giant reach and saves everything near him', when: 'auto', time: 2, wait: 55 },
     },
     {
       id: 'loco', n: 'El Loco', num: 22, pos: 'gk', skin: 3, hair: 'curls', hc: '#17100a', stache: true,
-      stats: { ref: 93, div: 91, thr: 95 }, price: 18,
-      perk: { out: 16, read: 0.1 }, perkT: 'Comes further off his line',
-      sig: { k: 'scorpion', name: 'SCORPION!', tip: 'Now and then he heels a shot away and launches a counter-attack', when: 'auto', time: 1.6, wait: 45 },
+      stats: { ref: 92, div: 90, thr: 95 }, price: 18,
+      perk: { out: 16, read: 0.09 }, perkT: 'Comes further off his line',
+      sig: { k: 'scorpion', name: 'SCORPION!', tip: 'Now and then he heels a shot away and launches a counter-attack', when: 'auto', time: 1.6, wait: 55 },
     },
     {
       id: 'dibu', n: 'Dibu', num: 23, pos: 'gk', skin: 1, hair: 'short', hc: '#2a1a0c', beard: '#3a2414',
@@ -67,8 +67,8 @@
     },
     {
       id: 'juancho', n: 'Juancho', num: 4, pos: 'def', skin: 2, hair: 'short', hc: '#17100a', beard: '#17100a',
-      stats: { spd: 84, sho: 79, pas: 80, skl: 74, str: 94 }, price: 28,
-      perk: { tough: 0.1 }, perkT: 'Rides slide tackles',
+      stats: { spd: 90, sho: 85, pas: 84, skl: 80, str: 97 }, price: 28,
+      perk: { tough: 0.2 }, perkT: 'Rides slide tackles',
       sig: { k: 'spook', name: 'NIGHTMARE', tip: 'Terrifies the other keeper, who freezes with fear for 2.5 seconds. Shoot!', when: 'any', time: 0 },
     },
     {
@@ -135,7 +135,7 @@
       id: 'josedelu', n: 'Josedelu', num: 9, pos: 'fwd', skin: 1, hair: 'quiff', hc: '#2a1a0c', beard: '#3a2414',
       stats: { spd: 82, sho: 94, pas: 78, skl: 80, str: 88 }, price: 28,
       perk: { volley: 1.12 }, perkT: 'Deadly volleys and bicycle kicks',
-      sig: { k: 'onetime', name: 'ONE-TIMER', tip: 'Hits the next ball first time: nearly always a goal. Small risk of a torn ACL: 15 seconds out', when: 'any', time: 5, boost: 1.15 },
+      sig: { k: 'onetime', name: 'ONE-TIMER', tip: 'Hits the next ball first time. Best from a pass, close in and unmarked. It can tear his ACL: 15 seconds out', when: 'any', time: 5, boost: 1.15 },
     },
     {
       id: 'magic', n: 'Magic Juan', num: 8, pos: 'fwd', skin: 2, hair: 'tophat', hc: '#17100a',
@@ -181,7 +181,7 @@
   }
   FS.STARS.forEach(rate);
   // Squad slots, in the order game.js lines a team up.
-  FS.SQUAD = ['gk', 'def', 'fwd', 'fwd'];
+  FS.SQUAD = ['gk', 'out', 'out', 'out']; // a keeper and any three others
   // What fills the star meter (1 is full).
   const FILL = { pass: 0.03, skill: 0.08, steal: 0.025, save: 0.03, fight: 0.14, goal: 0.06, against: 0.12, time: 0.0025 };
   // OSCARZILLA: how long he is dizzy once he has shrunk back.
@@ -190,9 +190,10 @@
   const SPOOK = 2.5;
   // ENERGY RUSH: how fast time runs for everybody else.
   Match.WARP = 0.35;
-  // ONE-TIMER. near/far: how often it goes in from close and from long range.
+  // ONE-TIMER. near/far: how often it goes in from close and from long range, hit
+  // from a pass. own: less when he had the ball already. mark: less with a rival on him.
   // tear: how often the knee goes. fall: seconds on the floor before leaving. out: seconds out.
-  const ONE = { near: 0.88, far: 0.5, tear: 0.12, fall: 1, out: 15 };
+  const ONE = { near: 0.84, far: 0.3, own: 0.12, mark: 0.22, tear: 0.15, fall: 1, out: 15 };
   // TRIPLE CHIPI. gap: how far apart the three run. fooled: how often a keeper goes
   // for the wrong ball, and calm for one who is hard to surprise.
   const TRIPLE = { gap: 105, fooled: 0.6, calm: 0.25 };
@@ -218,7 +219,7 @@
   FS.starTeam = function (def, ids) {
     return Object.assign({}, def, { players: ids.map((i) => FS.STARS[i]) });
   };
-  // True for two full squads with everyone in his place and nobody twice.
+  // True for two full squads with a keeper in goal, none elsewhere, and nobody twice.
   FS.squadsOk = function (q) {
     if (!Array.isArray(q) || q.length !== 2) return false;
     const seen = new Set();
@@ -226,7 +227,7 @@
       if (!Array.isArray(s) || s.length !== 4) return false;
       for (let i = 0; i < 4; i++) {
         const st = Number.isInteger(s[i]) ? FS.STARS[s[i]] : null;
-        if (!st || st.pos !== FS.SQUAD[i] || seen.has(s[i])) return false;
+        if (!st || (st.pos === 'gk') !== (i === 0) || seen.has(s[i])) return false;
         seen.add(s[i]);
       }
     }
@@ -527,7 +528,7 @@
 
     starShot(p) {
       if (p.sig.k === 'onetime') {
-        this.oneTime(p);
+        this.oneTime(p, true);
         return;
       }
       const b = this.ball;
@@ -726,15 +727,17 @@
       if (o && o.team === p.team && o !== p && !this.seatOf(o) && !o.trick) this.pass(o, p, this.seatOf(p));
     },
 
-    oneTime(p) {
+    // own: he had the ball at his feet, nobody passed it to him.
+    oneTime(p, own) {
       const g = this.goal(1 - p.team);
       const k = this.players.find((q) => q.team !== p.team && q.role === 'gk');
       const s = this.seatOf(p);
       const my = s ? s.inp.my : 0;
       const side = Math.abs(my) > 0.3 ? Math.sign(my) : k && k.y > g.cy ? -1 : 1;
-      const far = clamp((hyp(g.x - p.x, g.cy - p.y) - 400) / 500, 0, 1);
+      const far = clamp((hyp(g.x - p.x, g.cy - p.y) - 300) / 500, 0, 1);
+      const marked = this.players.some((o) => o.team !== p.team && o.role !== 'gk' && o.state !== 'bin' && o.state !== 'down' && o.frozen <= 0 && hyp(o.x - p.x, o.y - p.y) < 62);
       p.eff.star = 0;
-      if (Math.random() < FS.lerp(ONE.near, ONE.far, far)) {
+      if (Math.random() < FS.lerp(ONE.near, ONE.far, far) - (own ? ONE.own : 0) - (marked ? ONE.mark : 0)) {
         this.launch(p, g.cy + side * (g.y1 - g.cy - rand(14, 30)), rand(24, 70), 1250);
         this.ball.sure = this.ball.kickId;
       } else if (k && Math.random() < 0.5) this.launch(p, k.y, 40, 900); // straight at the keeper

@@ -160,8 +160,27 @@ console.log('ONE-TIMER (Josedelu):');
       if (f.state !== 'bin') back++;
     }
   }
-  check(goals / N > 0.82 && goals / N < 0.98, 'goes in ' + Math.round((goals / N) * 100) + '% of the time');
-  check(torn / N > 0.07 && torn / N < 0.17, 'tears the ACL ' + Math.round((torn / N) * 100) + '% of the time');
+  check(goals / N > 0.6 && goals / N < 0.8, 'the ball at his feet: goes in ' + Math.round((goals / N) * 100) + '% of the time');
+  // From a pass, with a rival on him, and from far out.
+  const rate = (from, own, mark) => {
+    let g = 0;
+    for (let i = 0; i < 400; i++) {
+      const { m, f, k } = match('oscar', 'josedelu');
+      const o = m.players.find((p) => p.team === 1 && p.role !== 'gk');
+      clear(m, [f]);
+      place(k, PW - 26, MID);
+      place(f, PW - from, MID + (i % 2 ? 80 : -80));
+      if (mark) place(o, f.x - 30, f.y);
+      m.give(f);
+      m.oneTime(f, own);
+      const s = m.ball.sure === m.ball.kickId;
+      g += s;
+    }
+    return g / 400;
+  };
+  const [pass, own, mark, far] = [rate(280, false), rate(280, true), rate(280, false, true), rate(800, false)];
+  check(pass > own + 0.03 && pass > mark + 0.12 && far < 0.4 && mark > 0.5, 'a sure goal from a pass ' + [pass, own, mark, far].map((v) => Math.round(v * 100) + '%').join(', at his feet ').replace(', at his feet ', ' (at his feet ').replace(', at his feet ', ', marked ').replace(', at his feet ', ', far out ') + ')');
+  check(torn / N > 0.1 && torn / N < 0.2, 'tears the ACL ' + Math.round((torn / N) * 100) + '% of the time');
   check(sat === torn && back === torn, 'then sits out 15 seconds, and comes back every time (' + torn + ')');
 }
 {

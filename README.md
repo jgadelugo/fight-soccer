@@ -138,7 +138,8 @@ Without the ball the same button is a flip jump: it hops slide tackles and sets 
 Set **PLAYERS** to **STAR DRAFT** on the setup screen and both teams pick from one pool of 22 stars before kick-off: 15 famous-looking ones, two home-grown superstars, Oscar Alba and Migueldinho, and five from the family: Juancho, Caroloca, Josedelu, Magic Juan and Chipi.
 
 - Player 2 picks first: the joiner online, the CPU when you play alone. Then it snakes: 2, 1, 1, 2, 2, 1, 1, 2.
-- A squad is one keeper, one defender and two forwards. Nobody can be picked twice.
+- A squad is one keeper and any three outfield players: three forwards if you like. Nobody can be picked twice.
+- In a family game everyone on the team picks in turn, and **the first outfield player you pick is the one you play as**. You are him again at every kick-off. If you pass to a computer team-mate, you become the one you passed to.
 - You have 15 seconds a pick, then one is made for you. The **?** card gives you a surprise.
 - A rematch drafts again.
 
@@ -161,14 +162,14 @@ Each star also has ratings out of 99, and they really change how he plays:
 
 | Star | Position | Price | Ratings | Always | Special move |
 | --- | --- | --- | --- | --- | --- |
-| Black Spider | Keeper | $18 | 94 90 82 | Reads shots early | **EIGHT ARMS.** Now and then he grows a giant reach and saves everything near him |
-| El Loco | Keeper | $18 | 93 91 95 | Comes further off his line | **SCORPION!.** Now and then he heels a shot away and launches a counter-attack |
+| Black Spider | Keeper | $18 | 95 91 82 | Reads shots early | **EIGHT ARMS.** Now and then he grows a giant reach and saves everything near him |
+| El Loco | Keeper | $18 | 92 90 95 | Comes further off his line | **SCORPION!.** Now and then he heels a shot away and launches a counter-attack |
 | Dibu | Keeper | $18 | 92 90 84 | Special shots never surprise him | **MIND GAMES.** Now and then he dances on his line and the other team runs the wrong way |
 | Il Capitano | Defender | $24 | 86 74 88 78 95 | Longer slide tackles | **THE WALL.** Without the ball: a homing tackle that cannot miss, and he keeps the ball |
 | Hombre Bala | Defender | $20 | 87 95 78 74 86 | The hardest shot in the draft | **BANANA ROCKET.** A wild shot that starts wide and bends into the corner |
 | Tarzán | Defender | $14 | 82 66 76 66 97 | Starts every fight well ahead | **JUNGLE ROAR.** Without the ball: a roar that knocks over everyone near him |
 | Oscar Alba | Defender | $28 | 93 78 90 86 90 | Runs all day: sprints three times as long | **OSCARZILLA.** Any time, with or without the ball: he and his hair grow huge for 5 seconds. Anyone he touches goes flying and loses the ball. But his shot is an ordinary one, and when he shrinks back he is dizzy for 2 seconds and drops the ball |
-| Juancho | Defender | $28 | 84 79 80 74 94 | Rides slide tackles | **NIGHTMARE.** Any time: terrifies the other keeper, who freezes with fear for 2.5 seconds |
+| Juancho | Defender | $28 | 90 85 84 80 97 | Rides slide tackles | **NIGHTMARE.** Any time: terrifies the other keeper, who freezes with fear for 2.5 seconds |
 | Caroloca | Defender | $28 | 94 80 85 88 74 | Sprints twice as long | **ENERGY RUSH.** Any time: she speeds up and everybody else, the ball too, goes into slow motion for 3 seconds. Her own shot ends it |
 | O Rei | Forward | $36 | 92 95 88 94 82 | Deadly volleys and bicycle kicks | **THE KING'S KICK.** Flicks it up and hits a flaming bicycle kick |
 | El Diez | Forward | $34 | 88 92 91 97 82 | Rides slide tackles | **HAND OF GOD.** Punches it in over the keeper. Sometimes the ref sees it: yellow card |
@@ -179,7 +180,7 @@ Each star also has ratings out of 99, and they really change how he plays:
 | Kyky | Forward | $28 | 99 91 79 89 74 | The fastest man on the street | **JET MODE.** 2.5 seconds nobody can catch him |
 | A Rainha | Forward | $20 | 85 86 83 90 72 | Her chips fool keepers | **SAMBA STORM.** Everyone near her gets dizzy, for a long time |
 | Becks | Forward | $16 | 75 86 97 76 76 | The sharpest passes in the draft | **BEND IT.** Shoots, then you steer the ball up or down in the air |
-| Josedelu | Forward | $28 | 82 94 78 80 88 | Deadly volleys and bicycle kicks | **ONE-TIMER.** With the ball, or waiting for it: smashes it first time, nearly always a goal. About one time in eight the ACL tears: 15 seconds out |
+| Josedelu | Forward | $28 | 82 94 78 80 88 | Deadly volleys and bicycle kicks | **ONE-TIMER.** With the ball, or waiting for it: smashes it first time. Best from a pass, close in and with nobody on him. About one time in seven the ACL tears: 15 seconds out |
 | Magic Juan | Forward | $28 | 83 90 90 95 72 | Bigger green zone on the power bar | **HOCUS POCUS.** The match stops and you shoot through his eyes: one tap to aim, one for the power. Both right: nobody can stop it. One right: an ordinary shot. None: over the bar |
 | Chipi | Forward | $28 | 93 83 84 93 66 | Skill moves recharge fast | **TRIPLE CHIPI.** Two copies of her run out, each with a ball. The other side cannot tell which is real, and tackling a copy pops it. When she shoots, all three do |
 | Migueldinho | Forward | $28 | 90 97 86 92 84 | Lucky 21: one green shot in five catches fire | **TRUENO 21.** A growing lightning ball. It zaps everyone near it and can carry the keeper into the net |
@@ -216,11 +217,11 @@ You choose which ones drop. On the setup screen, under the street picture, tap a
 
 | | | |
 | --- | --- | --- |
-| 🔥 | Fuego Shot | Your next shot is a fireball that flattens anyone in the way, keeper included |
+| 🔥 | Fuego Shot | For 8 seconds, a shot from close to the goal is a fireball. Somebody in the way goes flying but puts it out, and the keeper beats away about half of those he reaches. Get knocked over and you lose it |
 | ⚡ | Turbo | 8 seconds of extra speed |
 | 💪 | Gigante | 8 seconds huge: you bowl people over and cannot be punched or tackled |
 | 🧊 | Freeze | The other team is frozen for 3 seconds |
-| 🐔 | Chicken Ball | The ball turns into a chicken that will not sit still |
+| 🐔 | Chicken Ball | The ball turns into a chicken that will not sit still. Off unless you turn it on |
 | 🥅 | Big Goal | The goal you attack grows for 10 seconds |
 | 🥊 | Iron Fist | A big head start in your next fight |
 
@@ -259,6 +260,7 @@ tools/practicecheck.js  tries every practice switch with no browser
 tools/replaycheck.js  the power-up choice and the replay after a goal, with no browser
 tools/starcheck.js  CPU matches between random star squads: how often each star wins
 tools/specialcheck.js  Oscar Alba's and Migueldinho's special moves, with no browser
+tools/draftcheck.js    the draft rules, playing as your pick, the fireball, with no browser
 tools/pitchcheck.js    the bigger pitch for more people, with no browser
 tools/familycheck.js   the five family stars' special moves, with no browser
 tools/endcheck.js  half time, and how a tied match ends, with no browser

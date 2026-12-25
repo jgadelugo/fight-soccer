@@ -79,6 +79,10 @@
   // away from him, and cannot touch his throw until it is out of there (or `cover`
   // seconds have passed). wait: how long a player has to pick a throw.
   const KEEPER = { zone: 150, push: 260, cover: 0.8, wait: 2, cpuWait: 0.75, early: 0.25 };
+  // The fireball. hold: seconds to use it. from: how close to the goal it has to be
+  // hit to burn (further out it is an ordinary shot). save: how often a keeper who gets
+  // to it beats it away; otherwise it takes him along.
+  const FIRE = { hold: 8, from: 430, speed: 1180, save: 0.5 };
   // A pass on its way. reach: how close the ball has to come to the team-mate it is
   // meant for (anyone else needs 22). steer: how much the stick bends his run to it.
   // time: seconds before it counts as a loose ball. roll: seconds a ball he
@@ -171,6 +175,7 @@
       this.done = false;
       this.winner = -1;
       this.first = true;
+      this.kicks = 0;
       // Practice: no clock, and a set of switches for trying things out. Each
       // switch is a number, an index into the choices the practice menu shows.
       this.prac = o.practice
@@ -207,9 +212,9 @@
     makeSeats(o) {
       this.seated = !!o.seats;
       const list = o.seats
-        ? o.seats.map((s) => ({ team: s.team, name: s.name, col: s.col, inp: s.inp || FS.Input.blank(), remote: !!s.remote }))
+        ? o.seats.map((s) => ({ team: s.team, name: s.name, col: s.col, own: s.own, inp: s.inp || FS.Input.blank(), remote: !!s.remote }))
         : (o.humans || [null, null]).map((n, t) => (n === null ? null : { team: t, name: 'P' + (n + 1), col: n, inp: FS.Input.p[n], remote: false })).filter(Boolean);
-      this.seats = list.map((s, i) => ({ i, team: s.team, name: s.name, col: s.col, ctrl: null, inp: s.inp, remote: s.remote, away: false, callT: 0, idleAt: -1, ctrlAt: -1, swapAt: -9, swapSeen: [] }));
+      this.seats = list.map((s, i) => ({ i, team: s.team, name: s.name, col: s.col, ctrl: null, inp: s.inp, remote: s.remote, own: s.own >= 1 && s.own <= 3 ? s.team * 4 + s.own : -1, away: false, callT: 0, idleAt: -1, ctrlAt: -1, swapAt: -9, swapSeen: [] }));
     }
 
     teamSeats(t) {
@@ -344,8 +349,11 @@
         p.dir = p.faceX = p.team === 0 ? 1 : -1; p.faceY = 0;
       }
       for (const s of this.seats) s.callT = 0;
+      this.ownCtrl();
       const mine = this.players.filter((p) => p.team === team && p.state !== 'bin');
-      const k = mine.find((p) => p.role === 'fwd') || mine.find((p) => p.role === 'def') || mine[0];
+      // Whoever picked somebody to play as takes the kick, each in turn.
+      const picked = mine.filter((p) => this.seats.some((s) => s.own >= 0 && s.ctrl === p && !s.away));
+      const k = picked[this.kicks++ % (picked.length || 1)] || mine.find((p) => p.role === 'fwd') || mine.find((p) => p.role === 'def') || mine[0];
       k.x = W / 2 - (team === 0 ? 14 : -14);
       k.y = H / 2;
       this.give(k);
@@ -591,13 +599,26 @@
     }
 
     // ------------------------------------------------------------ control
+    // At every kick-off people go back to the player they picked in the draft.
+    ownCtrl() {
+      const back = this.seats.filter((s) => s.own >= 0 && !s.away);
+      for (const s of back) s.ctrl = null;
+      for (const s of back) if (this.players[s.own].state !== 'bin') this.setCtrl(s, this.players[s.own]);
+    }
+
+    // The player this seat picked, if nobody has him now.
+    ownFree(s) {
+      const p = s.own >= 0 ? this.players[s.own] : null;
+      return p && p.state !== 'bin' && !this.seatOf(p) ? p : null;
+    }
+
     fixCtrl() {
       if (this.pens) return; // only the runner is controlled
       const o = this.ball.owner;
       if (o) this.takeBall(o, null);
       // Whoever has waited longest gets the first free player.
       const need = this.seats.filter((s) => !s.away && (!s.ctrl || s.ctrl.state === 'bin'));
-      need.sort((a, c) => this.waited(c) - this.waited(a));
+      need.sort((a, c) => !!this.ownFree(c) - !!this.ownFree(a) || this.waited(c) - this.waited(a));
       for (const s of need) {
         this.pickCtrl(s, null);
         if (!s.ctrl && s.idleAt < 0) s.idleAt = this.time;
@@ -634,6 +655,8 @@
           best = p;
         }
       }
+      const own = this.ownFree(seat);
+      if (own && own !== exclude) best = own;
       if (best) this.setCtrl(seat, best);
       else if (seat.ctrl && seat.ctrl.state === 'bin') seat.ctrl = null; // wait for one
     }
@@ -891,7 +914,7 @@
       const over = strike ? 0 : clamp((power - zone.hi) / (1 - zone.hi), 0, 1);
       const sweet = !strike && power >= zone.lo && !over;
       // Lucky 21: now and then a shot of his let go in the green catches fire by itself.
-      const fire = p.eff.fuego > 0 || (!!p.perk.lucky && sweet && Math.random() < p.perk.lucky);
+      const fire = Math.abs(g.x - p.x) < FIRE.from && (p.eff.fuego > 0 || (!!p.perk.lucky && sweet && Math.random() < p.perk.lucky));
       const chip = !strike && !fire && power < SHOT.chip;
       let ty;
       if (strike) {
@@ -920,7 +943,7 @@
       if (sweet) sp = 1120;
       sp *= (strike ? p.perk.volley : p.perk.power) || 1;
       if (fire) {
-        sp = 1300;
+        sp = FIRE.speed;
         if (p.eff.fuego <= 0) this.say('LUCKY 21!', p.x, p.y, 110, '#ff7a1f', 30);
         p.eff.fuego = 0;
       }
@@ -1156,6 +1179,7 @@
         b.owner = null;
         b.vx = rand(-90, 90); b.vy = rand(-90, 90); b.vz = 170;
       }
+      p.eff.fuego = 0; // that puts it out
       p.state = 'down'; p.st = dur; p.vx = vx || 0; p.vy = vy || 0; p.vz = 200; p.z = Math.max(p.z, 1);
       p.trick = 0;
       p.charging = false; p.noBallT = Math.max(p.noBallT, dur);
@@ -1197,7 +1221,8 @@
     // ------------------------------------------------------------ players
     speedOf(p, dt) {
       const team = this.teams[p.team];
-      let sp = p.role === 'gk' ? 185 : p.role === 'def' ? 200 : 212;
+      const kind = p.look.pos || p.role; // a star is as fast wherever he lines up
+      let sp = kind === 'gk' ? 185 : kind === 'def' ? 200 : 212;
       if (team.human === null && !this.attract) sp *= this.diff.speed;
       if (this.prac && this.prac.stamina && team.human !== null) {
         p.stamina = 1;
@@ -1561,7 +1586,7 @@
 
       if (p.ai.t > 0) return;
       p.ai.t = D.dec * rand(0.7, 1.3);
-      const range = D.shootR + (p.eff.fuego > 0 ? 260 : 0);
+      const range = Math.max(D.shootR, p.eff.fuego > 0 ? FIRE.from - 20 : 0);
       if (dG < range && Math.random() < (dG < 230 ? 0.95 : 0.85)) {
         const keeper = this.players.find((k) => k.team !== p.team && k.role === 'gk');
         const kOut = keeper ? Math.abs(keeper.x - g.x) : 0;
@@ -2105,8 +2130,25 @@
 
         if (b.fire && p.team !== b.lastTeam) {
           this.knock(p, 1.3, b.vx * 0.25, b.vy * 0.25);
-          b.vx *= 0.93;
-          b.vy *= 0.93;
+          if ((this.stars && this.isSpecial()) || (gk && Math.random() > FIRE.save)) {
+            b.vx *= 0.93; // nothing stops THE KING'S KICK
+            b.vy *= 0.93;
+          } else {
+            // Whoever gets in the way goes flying but puts the flame out. A keeper
+            // beats it away, a body only slows it down.
+            b.fire = false;
+            if (gk) {
+              b.vx = (p.team === 0 ? 1 : -1) * Math.abs(b.vx) * 0.4;
+              b.vy = b.vy * 0.4 + rand(-220, 220);
+              b.vz = rand(180, 320);
+              b.shot = false;
+              this.stats[p.team].saves++;
+              this.fill(p.team, 'save');
+            } else {
+              b.vx *= 0.6;
+              b.vy *= 0.6;
+            }
+          }
           this.say('BOOM!', p.x, p.y, 70, '#ff7a1f', 34);
           this.shake = 10;
           FS.Audio.sfx('punch');
@@ -2213,7 +2255,7 @@
       this.puff('spark', p.x, p.y, 40, 14, def.color);
       FS.Audio.sfx('item');
       switch (type) {
-        case 'fuego': p.eff.fuego = 15; break;
+        case 'fuego': p.eff.fuego = FIRE.hold; break;
         case 'turbo': p.eff.turbo = 8; break;
         case 'giant': p.eff.giant = 8; break;
         case 'fist': p.eff.fist = 20; break;

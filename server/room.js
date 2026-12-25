@@ -358,7 +358,7 @@ class Room {
         }
         break;
       case 'dpick':
-        if (this.st === 'draft' && !this.held() && msg.n === this.draft.turn && p.id === this.picker()) D.pick(this.draft, msg.i);
+        if (this.st === 'draft' && !this.held() && msg.n === this.draft.turn && p.id === this.picker()) D.pick(this.draft, msg.i, p.id);
         this.tellDraft();
         break;
       case 'i':
@@ -414,17 +414,12 @@ class Room {
     this.tellDraft();
   }
 
-  // Whose pick it is: team-mates take turns, anyone away is passed over. 0: the computer.
+  // Whose pick it is: team-mates take turns, anyone away is passed over. Everyone
+  // gets an outfield player of their own first (D.next). 0: the computer.
   picker() {
     const side = D.side(this.draft);
     if (side < 0) return 0;
-    const mates = this.lineup.filter((q) => q.team === side && this.people.has(q.id));
-    const turn = this.draft.squads[side].filter((v) => v !== null).length;
-    for (let j = 0; j < mates.length; j++) {
-      const q = mates[(turn + j) % mates.length];
-      if (this.people.get(q.id).on) return q.id;
-    }
-    return 0;
+    return D.next(this.draft, this.lineup.filter((q) => q.team === side && this.people.has(q.id) && this.people.get(q.id).on).map((q) => q.id));
   }
 
   draftText() {
@@ -440,8 +435,14 @@ class Room {
     this.broadcast(this.draftText());
   }
 
-  start(squads) {
+  // own: who plays as whom, from the draft.
+  start(squads, own) {
     this.lineup = this.lineup.filter((q) => this.people.has(q.id));
+    if (own) {
+      for (const q of this.lineup) q.own = own[q.team].indexOf(q.id);
+      // Anyone who missed their turns gets one of the others.
+      for (const q of this.lineup) if (q.own < 1) q.own = [1, 2, 3].find((s) => !this.lineup.some((k) => k.team === q.team && k.own === s));
+    }
     this.squads = squads || null;
     this.draft = null;
     try {
@@ -539,8 +540,8 @@ class Room {
   stepDraft(dt) {
     const d = this.draft;
     if (!this.held()) {
-      D.step(d, Math.min(dt, 0.25), this.picker() ? -1 : D.side(d));
-      if (D.ready(d)) return this.start(d.squads);
+      D.step(d, Math.min(dt, 0.25), this.picker() ? -1 : D.side(d), this.picker());
+      if (D.ready(d)) return this.start(d.squads, d.own);
     }
     this.tellDraft();
   }

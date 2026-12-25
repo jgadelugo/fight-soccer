@@ -15,12 +15,18 @@
   D.ORDER = ORDER;
 
   D.fresh = function (cash) {
-    return { cash: cash ? CASH : 0, turn: 0, squads: [[null, null, null, null], [null, null, null, null]], left: CLOCK, hold: 0, last: null, think: 1.4, sel: 6, t: 0 };
+    return { cash: cash ? CASH : 0, turn: 0, squads: [[null, null, null, null], [null, null, null, null]], own: [[0, 0, 0, 0], [0, 0, 0, 0]], log: [], left: CLOCK, hold: 0, last: null, think: 1.4, sel: 6, t: 0 };
   };
   D.over = (d) => d.turn >= ORDER.length;
   D.side = (d) => (D.over(d) ? -1 : ORDER[d.turn]);
   D.owner = (d, i) => (d.squads[0].includes(i) ? 0 : d.squads[1].includes(i) ? 1 : -1);
-  const slotFor = (d, team, i) => FS.SQUAD.findIndex((pos, s) => pos === FS.STARS[i].pos && d.squads[team][s] === null);
+  // One keeper and any three others. A defender lines up at the back if that place
+  // is free, a forward only when nothing else is left.
+  const kind = (i) => (FS.STARS[i].pos === 'gk' ? 'gk' : 'out');
+  const slotFor = (d, team, i) => {
+    const s = (FS.STARS[i].pos === 'gk' ? [0] : FS.STARS[i].pos === 'def' ? [1, 2, 3] : [2, 3, 1]).find((q) => d.squads[team][q] === null);
+    return s === undefined ? -1 : s;
+  };
   D.money = (d, t) => d.cash - d.squads[t].reduce((a, i) => a + (i === null ? 0 : FS.STARS[i].price), 0);
   // Can this team buy him and still fill its other places, even if the other team
   // snaps up the cheapest stars first? So nobody can ever get stuck.
@@ -29,9 +35,9 @@
     let left = D.money(d, t) - FS.STARS[i].price;
     const open = (k, pos) => FS.SQUAD.filter((q, s) => q === pos && d.squads[k][s] === null).length;
     for (const pos of new Set(FS.SQUAD)) {
-      const n = open(t, pos) - (FS.STARS[i].pos === pos ? 1 : 0);
+      const n = open(t, pos) - (kind(i) === pos ? 1 : 0);
       const gone = open(1 - t, pos);
-      const prices = FS.STARS.filter((s, k) => s.pos === pos && k !== i && D.owner(d, k) < 0).map((s) => s.price).sort((a, b) => a - b);
+      const prices = FS.STARS.filter((s, k) => kind(k) === pos && k !== i && D.owner(d, k) < 0).map((s) => s.price).sort((a, b) => a - b);
       for (let k = 0; k < n; k++) left -= prices[gone + k];
     }
     return left >= 0;
@@ -40,10 +46,15 @@
     const t = D.side(d);
     return t >= 0 && d.hold <= 0 && !!FS.STARS[i] && D.owner(d, i) < 0 && slotFor(d, t, i) >= 0 && D.afford(d, t, i);
   };
-  D.pick = function (d, i) {
+  // who: the id of the person picking, in the family room. The first outfield
+  // player somebody picks is the one they play as (d.own).
+  D.pick = function (d, i, who) {
     if (!D.can(d, i)) return false;
     const t = D.side(d);
-    d.squads[t][slotFor(d, t, i)] = i;
+    const s = slotFor(d, t, i);
+    d.squads[t][s] = i;
+    if (who && s > 0 && !d.own[t].includes(who)) d.own[t][s] = who;
+    d.log.push(who || 0);
     d.last = [t, i];
     d.turn++;
     d.left = CLOCK;
@@ -61,9 +72,16 @@
     for (const i of can) if ((r -= FS.STARS[i].price ** 2) <= 0) return i;
     return can[can.length - 1];
   };
-  // Runs the clocks. cpu: the team the computer picks for, or -1.
+  // Which of these people picks next: whoever still has nobody to play as, then
+  // whoever has picked least. ids: the team-mates who are here, in order.
+  D.next = function (d, ids) {
+    const t = D.side(d);
+    const n = (id) => (d.own[t].includes(id) ? 100 : 0) + d.log.filter((k) => k === id).length;
+    return ids.length ? ids.reduce((a, id) => (n(id) < n(a) ? id : a)) : 0;
+  };
+  // Runs the clocks. cpu: the team the computer picks for, or -1. who: as in D.pick.
   // Returns true when someone was picked by the clock or the CPU.
-  D.step = function (d, dt, cpu) {
+  D.step = function (d, dt, cpu, who) {
     d.t += dt;
     if (d.hold > 0) {
       d.hold -= dt;
@@ -75,12 +93,12 @@
       return d.think <= 0 && D.pick(d, D.cpu(d));
     }
     d.left -= dt;
-    return d.left <= 0 && D.pick(d, D.any(d));
+    return d.left <= 0 && D.pick(d, D.any(d), who);
   };
   D.ready = (d) => D.over(d) && d.hold <= 0;
 
   // What the joiner needs, and reading it back safely.
-  D.pack = (d) => ({ cash: d.cash ? 1 : 0, turn: d.turn, sq: d.squads, left: Math.ceil(d.left), hold: Math.round(d.hold * 100) / 100, last: d.last });
+  D.pack = (d) => ({ cash: d.cash ? 1 : 0, turn: d.turn, sq: d.squads, own: d.own, left: Math.ceil(d.left), hold: Math.round(d.hold * 100) / 100, last: d.last });
   D.unpack = function (old, o) {
     const ok = o && Number.isInteger(o.turn) && Array.isArray(o.sq) && o.sq.length === 2 && o.sq.every((s) => Array.isArray(s) && s.length === 4 && s.every((v) => v === null || !!FS.STARS[v]));
     if (!ok) return old;
@@ -88,6 +106,7 @@
     d.cash = o.cash ? CASH : 0;
     d.turn = FS.clamp(o.turn, 0, ORDER.length);
     d.squads = o.sq;
+    if (Array.isArray(o.own) && o.own.length === 2 && o.own.every((s) => Array.isArray(s) && s.length === 4 && s.every(Number.isInteger))) d.own = o.own;
     d.left = +o.left || 0;
     d.hold = +o.hold || 0;
     d.last = Array.isArray(o.last) && FS.STARS[o.last[1]] ? o.last : null;
@@ -100,7 +119,7 @@
   const PICK = { x: 1000, y: 446, w: 254, h: 84 };
   const BACK = { x: 318, y: 20, w: 100, h: 54 };
   const TILES = FS.STARS.length + 1; // the last one is the mystery pick
-  const POS = { gk: ['KEEPER', '#ffb703'], def: ['DEFENDER', '#5cc8ff'], fwd: ['FORWARD', '#ff6b5a'] };
+  const POS = { gk: ['KEEPER', '#ffb703'], def: ['DEFENDER', '#5cc8ff'], fwd: ['FORWARD', '#ff6b5a'], out: ['ANYONE', '#c79bff'] };
   // Rating colours: green is elite, orange is a weak spot.
   const heat = (v) => (v >= 90 ? '#6dfc9a' : v >= 80 ? '#ffffff' : '#ff9d5c');
   const box = (i) => [CARD.x + (i % COLS) * (CARD.w + CARD.gx), CARD.y + Math.floor(i / COLS) * (CARD.h + CARD.gy)];
@@ -153,7 +172,8 @@
 
   // o: { defs: the two crews, names: what to call the two sides, mine: the side(s)
   // this device picks for, venue, touch }. The family room also says who picks
-  // (title), whether that is the computer (noClock) and what BACK does, if anything.
+  // (title), whether that is the computer (noClock), what BACK does, if anything,
+  // a line of help (hint) and who plays as whom (tag).
   D.draw = function (ctx, d, o) {
     const R = FS.Render;
     const txt = R.txt;
@@ -177,7 +197,7 @@
       const c = R.ink(def.c1) === '#ffffff' ? def.c2 : def.c1;
       const who = o.title || o.names[side] + (o.names[side] === 'YOU' ? ' PICK' : ' PICKS');
       txt(ctx, who + '  ·  ' + (d.turn + 1) + ' of ' + ORDER.length, 640, 34, 32, c, { italic: true });
-      txt(ctx, mine ? (o.touch ? 'Tap a star, then DRAFT' : 'Arrows or WASD to look, ENTER to draft') : 'Look around while you wait', 640, 68, 16, 'rgba(255,255,255,0.75)', { stroke: false, font: 'Arial, sans-serif' });
+      txt(ctx, mine ? o.hint || (o.touch ? 'Tap a star, then DRAFT' : 'Arrows or WASD to look, ENTER to draft') : 'Look around while you wait', 640, 68, 16, 'rgba(255,255,255,0.75)', { stroke: false, font: 'Arial, sans-serif' });
       const left = Math.max(0, Math.ceil(d.left));
       if (o.names[side] !== 'CPU' && !o.noClock) txt(ctx, String(left), 1230, 48, 54, left <= 5 ? '#ff5a3c' : '#ffffff', { italic: true });
     } else {
@@ -293,6 +313,8 @@
         if (st) {
           person(ctx, st, cx, 668, 1.05, def, side < 0 ? 'cheer' : 'idle', t);
           txt(ctx, st.n, cx, 688, 17, '#ffffff', { stroke: false });
+          const tag = o.tag && d.own[k][q] ? o.tag(d.own[k][q]) : '';
+          if (tag) txt(ctx, tag, cx, 563, tag.length > 9 ? 14 : 17, '#ffe600', { lw: 4 });
         } else {
           ctx.strokeStyle = POS[FS.SQUAD[q]][1];
           ctx.setLineDash([7, 6]);

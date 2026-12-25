@@ -32,7 +32,7 @@
     // items: one bit a power-up in FS.ITEM_KEYS order, set when it may drop.
     // replay: 1 for an instant replay after every goal
     // end: what a tied match goes to, an index into UI.ENDS
-    cfg: { mode: 0, venue: 0, t1: 0, t2: 1, diff: 1, len: 1, fight: 0, stars: 0, items: (1 << FS.ITEM_KEYS.length) - 1, replay: 1, end: 0 },
+    cfg: { mode: 0, venue: 0, t1: 0, t2: 1, diff: 1, len: 1, fight: 0, stars: 0, items: FS.ITEMS_ON, replay: 1, end: 0 },
     draft: null, // the star draft being played, see js/draft.js
     sub: 'menu', // online screen: menu | host | join | msg
     entry: '', // code being typed on the join screen
@@ -72,7 +72,7 @@
   const ALL_ITEMS = (1 << FS.ITEM_KEYS.length) - 1;
   try {
     const o = JSON.parse(localStorage.getItem(SKEY)) || {};
-    if (Number.isInteger(o.items) && o.items >= 0 && o.items <= ALL_ITEMS) App.cfg.items = o.items;
+    if (Number.isInteger(o.items) && o.items >= 0 && o.items <= ALL_ITEMS) App.cfg.items = o.v ? o.items : o.items & FS.ITEMS_ON; // saved before the chicken was off by itself
     if (o.replay === 0 || o.replay === 1) App.cfg.replay = o.replay;
     if (UI.ENDS[o.end]) App.cfg.end = o.end;
     if (UI.SIDES[o.side]) App.side = o.side;
@@ -405,7 +405,7 @@
   function saveSetup() {
     const c = App.cfg;
     try {
-      localStorage.setItem(SKEY, JSON.stringify({ items: c.items, replay: c.replay, end: c.end, side: App.side }));
+      localStorage.setItem(SKEY, JSON.stringify({ v: 1, items: c.items, replay: c.replay, end: c.end, side: App.side }));
     } catch (e) {
       // private browsing: it just resets next time
     }
@@ -476,7 +476,7 @@
     const m = (App.match = new FS.Match({
       venue: FS.VENUE_ORDER[c.venue],
       teams: [c.t1, c.t2],
-      seats: msg.seats.map((q) => ({ team: q.team, name: q.name, col: q.col, remote: true })),
+      seats: msg.seats.map((q) => ({ team: q.team, name: q.name, col: q.col, own: q.own, remote: true })),
       difficulty: UI.DIFFS[c.diff],
       fightStyle: UI.FIGHTS[c.fight].style,
       wideZones: UI.FIGHTS[c.fight].wide,
@@ -515,6 +515,8 @@
       names: [0, 1].map((t) => (me && me.team === t ? 'YOU' : defs[t].short)),
       title: who === r.id ? 'YOUR PICK' : (picker ? picker.name : 'CPU') + ' PICKS',
       noClock: !who,
+      hint: side >= 0 && !App.draft.own[side].includes(r.id) ? 'Your first outfield player is the one YOU play as' : '',
+      tag: (id) => (id === r.id ? 'YOU' : (r.person(id) || { name: '' }).name),
       back: draftLeaves() ? '◀ LEAVE' : '◀ LOBBY',
       venue: FS.VENUE_ORDER[c.venue],
       touch: document.body.classList.contains('touch'),

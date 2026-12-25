@@ -87,7 +87,7 @@
   FS.VENUE_ORDER = ['rio', 'bue', 'par'];
 
   FS.ITEMS = {
-    fuego: { icon: '🔥', name: 'FUEGO SHOT', color: '#ff6a1f', tip: 'Next shot is an unstoppable fireball' },
+    fuego: { icon: '🔥', name: 'FUEGO SHOT', color: '#ff6a1f', tip: 'Shoot from close within 8s: a fireball' },
     turbo: { icon: '⚡', name: 'TURBO', color: '#ffe94a', tip: 'Run like lightning for 8s' },
     giant: { icon: '💪', name: 'GIGANTE', color: '#7cff6b', tip: 'Huge for 8s: bowl people over' },
     hielo: { icon: '🧊', name: 'FREEZE', color: '#8fe3ff', tip: 'Other team frozen solid' },
@@ -96,4 +96,6 @@
     fist: { icon: '🥊', name: 'IRON FIST', color: '#ff4b4b', tip: 'Huge head start in your next fight' },
   };
   FS.ITEM_KEYS = Object.keys(FS.ITEMS);
+  // The ones that drop unless somebody chooses: a bit for each, all but the chicken.
+  FS.ITEMS_ON = ((1 << FS.ITEM_KEYS.length) - 1) & ~(1 << FS.ITEM_KEYS.indexOf('gallina'));
 })();

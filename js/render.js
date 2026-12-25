@@ -723,7 +723,8 @@
     const g = pr(b.x, b.y, 0);
     const y = g.y - b.z * g.s;
     const mega = b.mega > 0 && b.chicken <= 0;
-    const r = 7.6 * g.s * (mega ? FS.megaSize(b.mega) : 1);
+    // Drawn a quarter bigger than it plays, so it is easy to see on a phone.
+    const r = g.s * (mega ? Math.max(9.6, 7.6 * FS.megaSize(b.mega)) : 9.6);
     const sh = Math.max(0.35, 1 - b.z / 300);
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath();

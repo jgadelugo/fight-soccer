@@ -42,6 +42,7 @@ Rules:
 8. Shootout: team-mates take turns as the runner.
 9. With one seat on a team everything plays exactly as before.
 10. The pitch grows with the number of seats: 1-2 the usual size, 3-4 8% longer and wider, 5-6 15%, 7-8 20% (`FS.pitchFor`). Goals stay the same. Every device works it out from `seats`, so it is not sent.
+11. A seat may have `own` (1 to 3): the place in the squad of the star this person picked. They get him at every kick-off, he goes to them first when he is back from the bin, and in a team with such seats those players take the kick-offs in turn. 3 still holds: a pass to a computer player makes you him.
 
 `m.netTap(seat, id, at, move)`: a fight tap, or a tap in Magic Juan's shot, from a remote seat.
 
@@ -94,7 +95,7 @@ The same snapshots as the two-player mode, with:
 | `{t:'hi', id, key, code}` | Joined. `code`: the game's. `key` is secret: keep it in `localStorage`, never show it |
 | `{t:'no', why}` | `code`, `slow` (too many wrong codes, wait a minute), `gone` (the answer to `back`: that game is over), `full`, `busy` (all the games are taken), `many` (this address has started enough), `version`. Then the socket closes; do not retry by itself except for `slow` |
 | `{t:'room', st, cap, paused, c, p}` | The whole lobby, on every change. `st`: `lobby`, `draft`, `match`, `result`. `cap`: the captain's id. `c`: the setup, same fields as `App.cfg`. `p`: `[{id, name, team, col, on}]` |
-| `{t:'start', c, seats, you, seeds, squads}` | A match begins, or you came back to one. `seats`: `[{id, team, name, col}]`. `you`: your seat index or -1. `squads` only after a draft |
+| `{t:'start', c, seats, you, seeds, squads}` | A match begins, or you came back to one. `seats`: `[{id, team, name, col, own}]`, `own` only after a draft. `you`: your seat index or -1. `squads` only after a draft |
 | `{t:'s', ...}` | Snapshot, 30 a second |
 | `{t:'draft', d, who}` | `d`: `D.pack`. `who`: the id of the person picking, or 0 when the computer picks |
 | `{t:'k'}` | At least every second when nothing else is sent. With `p`: the answer to that number |
@@ -109,4 +110,4 @@ The same snapshots as the two-player mode, with:
 - **Late arrivals** watch until the next match.
 - **A lost line between matches** keeps its place on the team for 10 seconds. After that somebody who is here can have it; if nobody does, it is theirs again when they are back or at kick-off.
 - **Teams:** a new person goes to the smaller team if it has room, otherwise watches. A team with nobody is a CPU team at the chosen difficulty.
-- **Draft:** team-mates take turns picking for their team; the computer picks for a team without people. If the picker is away the clock or the computer picks.
+- **Draft:** team-mates take turns picking for their team. Whoever has no outfield player of their own yet goes first (`D.next`), so everyone gets one: `d.own` has their ids by place; the computer picks for a team without people. If the picker is away the clock or the computer picks.
