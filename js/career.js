@@ -4,11 +4,19 @@
 // one chapter in here. The save is js/careersave.js. FS.Ladder and FS.UI load after
 // this file: only read them inside functions. Who is who is js/careerorigins.js,
 // and what moves between you and your rival is js/careerfeud.js.
-(function () {
+//
+// The same engine runs both kinds of career, one for each set of rules. A Classic one
+// must stay exactly as it was, so whatever is different asks `rookie` first.
+// docs/legends/rookie-interface.md
+window.FS.CareerEngine = function (rules) {
   const FS = window.FS;
   const C = FS.Career; // started by js/careerorigins.js
+  const E = { rules }; // what this engine gives out
   const L = FS.Legends;
-  const G = FS.CareerGrowth;
+  const Rules = FS.CareerRules;
+  const K = FS.CareerRookie;
+  const rookie = rules === Rules.ROOKIE;
+  const G = FS.CareerGrowth.under(rules);
   const Save = FS.CareerSave;
   const Ch = FS.CareerChapters;
   const Col = FS.Collection;
@@ -16,17 +24,19 @@
   const H = FS.CareerHistory;
   const Rv = () => FS.CareerRival || {};
 
-  C.KEY = Save.KEY;
-
-  C.START = { you: { gk: 'loco', out: ['tarzan', 'becks'] }, them: { gk: 'dibu', out: ['bala', 'rainha'] } };
   const EXTRA_XP = 30; // instead of a pack with nobody in it, and what a training pack gives
   const HEAD_START = 40;
+  const EVENTS_OF_OWN = 8; // how many events a chapter that runs itself has
+  const BOSS_XP = 20; // Rookie: once in a career, for the first boss beaten
   const SCOUT_XP = 2; // scouting matches between two story matches that still teach something
 
   const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
   const obj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
   const copy = (o) => JSON.parse(JSON.stringify(o));
-  const star = (id) => FS.STARS.find((s) => s.id === id) || null;
+  const star = rookie ? K.star : (id) => FS.STARS.find((s) => s.id === id) || null;
+  // A Legend's star as he plays here. boss: he keeps the whole of his power.
+  const legendStar = rookie ? (legend, boss) => L.star(boss ? K.boss(legend) : K.captain(legend)) : (legend) => L.star(legend);
+  const weakest = (ids) => Save.weakest(ids, star);
   const isKeeper = (id) => !!star(id) && star(id).pos === 'gk';
   const packName = (kind) => (has(Sc.PACKS, kind) ? Sc.PACKS[kind].name : 'PACK');
   const originOf = (id) => {
@@ -42,34 +52,37 @@
   // A card from a star or a Legend's star, with his training on a copy.
   function card(base, person, key, id, legend, icon) {
     const p = person || freshPerson();
-    const q = G.grow(base, p.picks);
     const at = G.levelOf(p.xp);
-    return {
+    const q = G.grow(base, p.picks, at.level);
+    const more = rookie ? { rookie: true, cap: Rules.cap(at.level), rank: Rules.rank(at.level), unlock: Rules.next(at.level), retrain: p.picks.length > 0 } : null;
+    return Object.assign({
       key, id, n: base.n, num: base.num, pos: base.pos, legend, star: q,
       ovr: q.ovr, stats: Object.assign({}, q.stats), base: { ovr: base.ovr, stats: Object.assign({}, base.stats) },
       special: { name: q.sig.name, tip: q.sig.tip, icon }, evo: q.evo || [], perk: base.perkT, traits: q.traits || [],
       level: at.level, xp: p.xp, from: at.from, next: at.next, pending: G.pending(p),
-    };
+    }, more);
   }
   const rated = (c) => Object.assign(c, { rarity: Col.rarity(c.id) });
   const starCard = (id, person) => rated(card(star(id), person, id, id, false, '★'));
   // For the album: as good as he ever got, with nothing left to choose.
-  C.albumCard = (id, level) => {
+  E.albumCard = (id, level) => {
     const p = freshPerson();
     p.xp = G.XP[level - 1] || 0;
     return Object.assign(starCard(id, p), { pending: 0 });
   };
-  const legendCard = (id, legend, person) => card(L.star(legend), person, 'captain', id, true, legend.power.icon);
-  const readyCard = (id, ch, person) => legendCard(id, C.ready(id, ch), person);
+  const legendCard = (id, legend, person, boss) => card(legendStar(legend, boss), person, 'captain', id, true, legend.power.icon);
+  const readyCard = (id, ch, person, boss) => legendCard(id, C.ready(id, ch), person, boss);
 
   // Cards for saved Legends, for choosing a captain. Same order as the shelf.
-  C.cards = (legends) =>
+  // A rookie on the shelf plays a Classic career with the points everybody has there.
+  const forHere = (o) => (rookie ? L.toRookie(o) : L.full(o));
+  E.cards = (legends) =>
     (Array.isArray(legends) ? legends : [])
-      .map((o) => L.clean(o))
+      .map(forHere)
       .filter(Boolean)
       .map((l) => legendCard('custom', l));
 
-  C.origins = () =>
+  E.origins = () =>
     Object.keys(C.PAIRS).map((id) => ({
       origin: originOf(id), rival: originOf(C.ORIGINS[id].rivalOrigin),
       captain: readyCard(C.PAIRS[id][0]), rivalCaptain: readyCard(C.PAIRS[id][1]),
@@ -78,6 +91,7 @@
   // How grown somebody must be to have this XP, with the first thing on offer picked
   // each time. For the other side, who have nobody to choose for them.
   function autoPicks(base, xp) {
+    if (rookie) return K.picks(base, G.levelOf(xp).level);
     let p = freshPerson();
     p.xp = xp;
     for (let i = 0; i < G.MAX; i++) {
@@ -92,7 +106,7 @@
 
   // ---------------------------------------------------------------- my team
   const captainLegend = (s) => (s.captain.kind === 'custom' ? L.clean(s.captain.legend) : C.ready(s.captain.id));
-  const baseOf = (s, key) => (key === 'captain' ? L.star(captainLegend(s)) : star(key));
+  const baseOf = (s, key) => (key === 'captain' ? legendStar(captainLegend(s)) : star(key));
   const members = (s) => ['captain', s.team.gk].concat(s.team.out, s.team.bench);
   const playing = (s) => [s.team.gk, 'captain'].concat(s.team.out);
   const mine = (s, key) =>
@@ -230,8 +244,15 @@
     const ours = members(s);
     const keepers = [d.gk].concat(FS.STARS.filter((q) => q.pos === 'gk').map((q) => q.id)).filter((id) => star(id) && !ours.includes(id));
     const gk = keepers.find((id) => id !== s.rival.gk) || s.rival.gk;
-    return { captain: d.captain, short: d.short, kit: Object.assign({}, d.kit), gk, out: out.slice(0, 2), level: d.level || 1 };
+    return { captain: d.captain, short: d.short, kit: Object.assign({}, d.kit), gk, out: out.slice(0, 2), level: rookie ? foeLevel(ch, fx.kind, ch.fixtures ? ch.fixtures.indexOf(fx) + 1 : 0) : d.level || 1 };
   }
+  // How far along a crew met on the road is, in a Rookie career. n: which match of the
+  // chapter it is, 0 for one that is not of the story.
+  const foeLevel = (ch, kind, n) => {
+    const own = Ch.runsItself(ch);
+    const of = own ? EVENTS_OF_OWN : ch.fixtures.length;
+    return K.foeLevel({ order: Ch.info(ch).order, kind, n: n > 0 ? n : Math.ceil(of / 2), of });
+  };
   // Their captain, keeper and two, with what the match needs to know about them.
   function foe(s, ch, fx) {
     if (fx.opponent === 'rival') {
@@ -243,8 +264,9 @@
     const o = local(s, ch, fx);
     const legend = C.ready(o.captain, ch);
     const xp = G.XP[Math.min(G.MAX, Math.max(1, o.level)) - 1];
-    const base = (k) => (k === 'captain' ? L.star(legend) : star(k));
-    return { rival: false, name: fx.opponent.name || legend.n, short: o.short, full: legend.n + '’s crew', kit: Ch.kit(o.kit, me(s).kit), captain: o.captain, gk: o.gk, out: o.out, xp: () => xp, picks: (k) => autoPicks(base(k), xp) };
+    const boss = fx.kind === 'boss';
+    const base = (k) => (k === 'captain' ? legendStar(legend, boss) : star(k));
+    return { rival: false, boss, level: o.level, name: fx.opponent.name || legend.n, short: o.short, full: legend.n + '’s crew', kit: Ch.kit(o.kit, me(s).kit), captain: o.captain, gk: o.gk, out: o.out, xp: () => xp, picks: (k) => autoPicks(base(k), xp) };
   }
   function foeCards(ch, o) {
     const person = (k) => {
@@ -253,7 +275,7 @@
       p.picks = o.picks(k);
       return p;
     };
-    const captain = readyCard(o.captain, ch, person('captain'));
+    const captain = readyCard(o.captain, ch, person('captain'), o.boss);
     return [starCard(o.gk, person(o.gk)), captain].concat(o.out.map((id) => starCard(id, person(id))));
   }
   // Where one of theirs is kept: the captain under his own id.
@@ -261,8 +283,8 @@
   const theirXp = (rival, k) => (rival.people[theirKey(rival, k)] || {}).xp || 0;
   // What they have trained, the way their crew trains.
   function theirPicks(rival, k) {
-    const base = k === 'captain' ? L.star(C.ready(rival.captain)) : star(k);
-    const up = ask('up', null, copy(rival), theirKey(rival, k), base);
+    const base = k === 'captain' ? legendStar(C.ready(rival.captain)) : star(k);
+    const up = ask('up', null, copy(rival), theirKey(rival, k), base, rules);
     if (Array.isArray(up)) return up.filter((q) => obj(q) && Number.isInteger(q.l) && typeof q.id === 'string');
     return autoPicks(base, theirXp(rival, k));
   }
@@ -303,10 +325,14 @@
       return p.offer.length > 0;
     });
   }
+  // What somebody new to a crew begins with, by the XP of those who start.
+  const startXp = (xps) => G.XP[K.recruitLevel(xps.map((xp) => G.levelOf(xp).level)) - 1];
   // Signs a star: onto the bench, with the Person he keeps for good.
   function recruit(s, id, how) {
     s.team.bench.push(id);
     s.people[id] = (has(s.people, id) && G.read(s.people[id]) && s.people[id]) || G.fresh(how);
+    // Nobody new is left behind, and nobody who comes back has lost a thing.
+    if (rookie) s.people[id] = Object.assign({}, s.people[id], { xp: Math.max(s.people[id].xp, startXp(playing(s).map((k) => s.people[k].xp))) });
     offTheTable(s, id);
     if (s.target === id) s.target = null;
   }
@@ -444,6 +470,8 @@
     if (!read) return read;
     const n = copy(read);
     catchUp(n, seeded(n.id + ':' + n.packN));
+    // A choice nobody could have made waits to be made again.
+    if (rookie) for (const k of members(n)) n.people[k] = G.reconcile(n.people[k], baseOf(n, k));
     return n;
   }
 
@@ -596,7 +624,7 @@
       captain: {
         unlocked: s.captainOpen, custom: s.captain.kind === 'custom',
         // Legends won along the way, on top of your own shelf.
-        offers: (s.captains || []).map((c) => legendCard(c.id, L.clean(c.legend), s.people.captain)),
+        offers: (s.captains || []).map((c) => legendCard(c.id, L.clean(c.legend), rookie ? G.reconcile(s.people.captain, legendStar(L.clean(c.legend))) : s.people.captain)),
       },
       training: training(s), badges: s.badges.map((b) => ({ id: b.id, name: b.name, icon: b.icon })), summary,
     };
@@ -623,12 +651,24 @@
       const picks = o.picks(k);
       if (picks.length) up[k] = picks;
     }
-    return {
+    return dress(s, {
       v: 2, attempt, chapter: ch.id, fixture: fx.id, n: Math.max(1, (ch.fixtures || []).indexOf(fx) + 1), kind: fx.kind, title: fx.title, replay,
       venue: r.venue || ch.venue, difficulty: r.difficulty || 'easy', duration: r.duration || 90, items: r.items ? r.items.slice() : null,
       ending: r.ending || 'pens', fight: r.fight || null, start: fx.start ? copy(fx.start) : null,
       sides: [mySide, { name: o.name, short: o.short, full: o.full, kit: Object.assign({}, o.kit), captain: legend, gk: o.gk, out: o.out.slice(), up, duos: o.rival ? chem.theirs(s, !!fx.down) : [] }],
-    };
+    }, o);
+  }
+  // Level and picks of everybody on one side, for a Rookie plan. The captain is 'captain'.
+  const crewOf = (keys, xp, picks) => keys.reduce((o, k) => ((o[k] = { level: G.levelOf(xp(k)).level, picks: copy(picks(k)) }), o), {});
+  // The same plan under the rules of this career. o: the other side, from foe or castOf.
+  function dress(s, plan, o) {
+    if (!rookie || !plan) return plan;
+    const mySide = plan.sides[0];
+    return K.dress(plan, {
+      you: crewOf(['captain', mySide.gk].concat(mySide.out), (k) => s.people[k].xp, (k) => s.people[k].picks),
+      rival: o.rival ? crewOf(['captain', plan.sides[1].gk].concat(plan.sides[1].out), o.xp, o.picks) : null,
+      level: o.level, boss: !!o.boss,
+    });
   }
 
   // ---------------------------------------------------------------- after a match
@@ -667,6 +707,13 @@
       badges.push(G.badges(s.people[k]).filter((b) => !had.includes(b.id)).map((b) => ({ icon: b.icon, name: b.name, text: b.text })));
     }
     return { before, parts, marks, badges };
+  }
+  // The first boss anybody beats in a Rookie career is worth something extra, once.
+  function firstBoss(s, keys, out) {
+    if (!rookie || s.claimed.includes('rookie:first:boss')) return;
+    s.claimed.push('rookie:first:boss');
+    addXp(s, keys, BOSS_XP);
+    out.push({ icon: '👑', name: '+' + BOSS_XP + ' XP', text: 'Your first boss!' });
   }
   function cup(s, keys, ch) {
     for (const k of keys) {
@@ -733,7 +780,7 @@
     const keys = open.keys;
     // Who spoke, before anything moves.
     const o = foe(s, ch, fx);
-    const speaker = readyCard(o.rival ? s.rival.captain : o.captain, ch);
+    const speaker = readyCard(o.rival ? s.rival.captain : o.captain, ch, null, o.boss);
     const names = [{}, { captain: speaker.n }];
     for (const k of keys) names[0][k] = mine(s, k).n;
     for (const k of open.them) if (star(k)) names[1][k] = star(k).n;
@@ -741,8 +788,9 @@
     const prog = enter(s, ch.id);
     const f = fxOf(s, ch.id, fx.id) || (prog.fx[fx.id] = { plays: 0, lost: 0 });
     f.plays++;
-    const got = earn(s, keys, r, { replay, chapter: ch.id, fixture: fx.id, title: fx.title, xp: !replay });
+    const got = earn(s, keys, r, { replay, chapter: ch.id, fixture: fx.id, title: fx.title, xp: rookie || !replay });
     const rewards = [];
+    if (!replay && won && fx.kind === 'boss') firstBoss(s, keys, rewards);
     const at = { ch: ch.id, fx: fx.id, keys, beaten: open.them.slice(1) };
     const moved = !replay && (won || !fx.must);
     if (!replay && !won && fx.must) f.lost++;
@@ -808,12 +856,14 @@
     const rest = ids.filter((k) => free.includes(k) && !isKeeper(k) && k !== s.target);
     if (!rest.length) return { id: null, replaced: null };
     const id = rest.reduce((a, b) => (star(b).ovr > star(a).ovr ? b : a));
-    const i = s.rival.out.indexOf(Save.weakest(s.rival.out));
+    const i = s.rival.out.indexOf(weakest(s.rival.out));
+    const begins = rookie ? startXp(['captain', s.rival.gk].concat(s.rival.out).map((k) => theirXp(s.rival, k))) : 0;
     const replaced = s.rival.out[i];
     s.rival.out[i] = id;
     s.rival.bench.push(replaced);
-    while (s.rival.bench.length > Save.THEIR_BENCH) s.rival.bench.splice(s.rival.bench.indexOf(Save.weakest(s.rival.bench)), 1);
+    while (s.rival.bench.length > Save.THEIR_BENCH) s.rival.bench.splice(s.rival.bench.indexOf(weakest(s.rival.bench)), 1);
     s.rival.people[id] = s.rival.people[id] || { xp: 0 };
+    if (s.rival.people[id].xp < begins) s.rival.people[id] = Object.assign({}, s.rival.people[id], { xp: begins });
     offTheTable(s, id);
     s.passed = id;
     theySigned(s, id, 'pack');
@@ -825,7 +875,7 @@
   const { ask, heatLevel, says, tagsOf, meetingOf, theySigned, stakesOf, challengeView, between, afterMatch, settleChallenge, rivalryView } = FS.CareerFeud({
     EXTRA_XP, SCOUT_XP, has, obj, copy, star, isKeeper, me, them, starCard, readyCard, mine, training, squadOf, rivalsOf, freeStars, current, record,
     passedOn, words, foeCards, theirPicks, rivalSide, theirCard, addXp, offTheTable, join, givePack, wonAlready, stageOf, gainsFrom, earn, potmOf,
-    victory,
+    victory, weakest, rules,
   });
 
   // ---------------------------------------------------------------- chemistry
@@ -834,7 +884,7 @@
 
   // ---------------------------------------------------------------- chapters that run themselves
   // What such a chapter may know about the career: docs/legends/buenos-aires.md.
-  function ctxFor(s, random, saved) {
+  function ctxFor(s, random, saved, ch) {
     const boost = (people, keys) => keys.reduce((o, k, i) => ((o[i === 0 ? 'captain' : k] = G.levelOf((people(k) || {}).xp || 0).level - 1), o), {});
     const keys = ['captain', s.team.gk].concat(s.team.out);
     const up = {};
@@ -845,11 +895,11 @@
     return {
       origin: me(s), rivalOrigin: them(s),
       you: {
-        captain: captainLegend(s), name: captainLegend(s).n, gk: s.team.gk, out: s.team.out.slice(), bench: s.team.bench.slice(),
+        captain: capOf(captainLegend(s)), name: captainLegend(s).n, gk: s.team.gk, out: s.team.out.slice(), bench: s.team.bench.slice(),
         boost: boost((k) => s.people[k], keys), owned: members(s).slice(1),
       },
       rival: {
-        id: s.rival.captain, captain: C.ready(s.rival.captain), gk: s.rival.gk, out: s.rival.out.slice(),
+        id: s.rival.captain, captain: capOf(C.ready(s.rival.captain)), gk: s.rival.gk, out: s.rival.out.slice(),
         boost: boost((k) => s.rival.people[k], [s.rival.captain, s.rival.gk].concat(s.rival.out)), up,
         signings: s.rival.out.concat(s.rival.bench).filter((id) => !C.START.them.out.includes(id)),
       },
@@ -859,9 +909,29 @@
       meetings: s.meetings.map((m) => ({ chapter: m.ch, n: m.n, won: m.won, score: m.score.slice(), pens: m.pens && m.pens.slice(), challenge: m.challenge || null })),
       signing: s.signing ? { you: s.signing.you, rival: s.signing.rival } : null,
       claimed: s.claimed.slice(), // what the chapters have handed out so far, by key
-      chem: chem.facts(s), saved, random,
+      chem: chem.facts(s), saved, random, cast: rookie ? castOf(s, ch) : null,
     };
   }
+  // Everybody as they really play, for a chapter that draws its own cards, or null when
+  // the stars are as js/stars.js has them. at: 'you', 'rival', or { kind, n }: the crew met
+  // in that event. Without it: somebody who is in nobody's crew.
+  function castOf(s, ch) {
+    const at = (ch || current(s));
+    const level = (q) => foeLevel(at, q.kind, q.n);
+    const grown = (base, p) => G.grow(base, p.picks, G.levelOf(p.xp).level);
+    const who = (q, key, base) => {
+      if (q === 'you') return grown(base, s.people[key]);
+      if (q === 'rival') return grown(base, { xp: theirXp(s.rival, key), picks: theirPicks(s.rival, key) });
+      if (!q) return grown(base, freshPerson());
+      return G.grow(base, K.picks(base, level(q)), level(q));
+    };
+    return {
+      star: (id, q) => who(q === 'you' && !has(s.people, id) ? undefined : q, id, star(id)),
+      legend: (legend, q) => who(q, 'captain', legendStar(legend, !!q && q.kind === 'boss')),
+      foe: (plan) => (plan.foe === 'rival' ? rivalSide(s.rival) : { rival: false, boss: plan.kind === 'boss', level: level(plan) }),
+    };
+  }
+  const capOf = (legend) => (rookie ? K.captain(legend) : legend);
   const runner = (s, id) => {
     const ch = Ch.get(id);
     return ch && Ch.runsItself(ch) && unlocked(s, ch) ? ch : null;
@@ -926,7 +996,7 @@
     if (!Ch.runsItself(ch) || !has(s.chapters, ch.id)) return out;
     try {
       const state = stateOf(s, ch);
-      const v = state && ch.view(state, ctxFor(s, () => 0.5, true));
+      const v = state && ch.view(state, ctxFor(s, () => 0.5, true, ch));
       for (const t of (v && v.trophies) || []) if (obj(t) && typeof t.id === 'string' && typeof t.text === 'string') out[t.id] = t.text;
     } catch (e) {
       console.error(e);
@@ -937,21 +1007,10 @@
 
   // ---------------------------------------------------------------- one career
   const TOOK = 'Another tab saved newer progress. It is loaded now.';
+  const KEPT = 'This browser has no room to keep your old career safe, so nothing was changed.';
   const DROPPED = 'This career moved on in another tab, so that match was not counted.';
 
-  C.live = null; // the career the game itself is using
-  // The newest progress there is, as text: from memory when it would not store.
-  C.newest = () => {
-    const mem = C.live && C.live.unsaved();
-    if (mem) return mem;
-    try {
-      return window.localStorage.getItem(Save.KEY) || window.localStorage.getItem(Save.OLD);
-    } catch (e) {
-      return null;
-    }
-  };
-
-  C.create = function (opts) {
+  E.create = function (opts) {
     opts = opts || {};
     let storage = opts.storage;
     if (storage === undefined) {
@@ -962,7 +1021,7 @@
       }
     }
     const random = opts.random || Math.random;
-    let box = Save.open(storage);
+    let box = Save.open(storage, rules);
     const album = Col.open(storage); // kept over restores and new careers
     let loaded = false;
     let s = null; // the career, the same shape as the save
@@ -971,8 +1030,8 @@
     let ownRewards = [];
     let ownSigning = null; // who went where in the last act
     let looked = null; // the pack picked in the list
-    const c = { saved: true }; // false once a write has failed
-    if (opts.storage === undefined) C.live = c;
+    const c = { saved: true, rules, rookie }; // saved: false once a write has failed
+    if (opts.storage === undefined) C.started(c);
 
     // Everybody in the crew goes in the album, with how far they have come.
     function collect() {
@@ -1051,7 +1110,7 @@
     };
     // After a restore: forget what is held and read the storage again.
     c.reread = () => {
-      box = Save.open(storage);
+      box = Save.open(storage, rules);
       s = null;
       open = null;
       c.saved = true;
@@ -1101,8 +1160,13 @@
         packN: 0, wins: 0, scouted: 0, target: null, tries: {}, passed: null,
         totals: Save.totals([]), heat: 0, challenge: null, stakeTries: {}, rivalSigned: [], chem: FS.Chemistry.fresh(),
       };
+      if (rookie) next.rules = rules; // a Classic career never says
       next.past = H.fresh(next);
       if (album.won('house')) givePack(next, 'champion', {}, random);
+      if (!box.putAside()) {
+        message = KEPT;
+        return false;
+      }
       return commit(next);
     };
 
@@ -1201,7 +1265,9 @@
         ch.star = starId;
         return true;
       });
-    c.album = () => album.view();
+    c.album = () => album.view(E.albumCard);
+    c.origins = E.origins;
+    c.cards = E.cards;
     c.albumSeen = () => album.see();
     c.albumData = () => album.data();
 
@@ -1211,9 +1277,11 @@
         if (!n.captainOpen) return null;
         if (legend !== null) {
           const won = typeof legend === 'string' && (n.captains || []).find((q) => q.id === legend);
-          const l = L.clean(won ? won.legend : legend);
+          const l = forHere(won ? won.legend : legend);
           if (!l) return null;
           n.captain = { kind: 'custom', legend: l };
+          // The place keeps its level. What does not suit the new one is chosen again.
+          if (rookie) n.people.captain = G.reconcile(n.people.captain, baseOf(n, 'captain'));
         }
         n.captainDone = true;
         return true;
@@ -1226,6 +1294,15 @@
         const p = G.pick(n.people[key], baseOf(n, key), optionId);
         if (!p) return null;
         n.people[key] = Object.assign({}, n.people[key], p);
+        return mine(n, key);
+      });
+
+    // Every choice of one player's, to be made again. Free, between matches, in a
+    // Rookie career: what comes out is worked out from the start each time.
+    c.retrain = (key) =>
+      change((n) => {
+        if (!rookie || !members(n).includes(key) || !n.people[key].picks.length) return null;
+        n.people[key] = G.retrain(n.people[key]);
         return mine(n, key);
       });
 
@@ -1325,7 +1402,7 @@
       open = null;
       return true;
     };
-    c.view = () => (s ? Object.assign({ saved: c.saved }, view(s, album.summary(), looked), { chem: chem.view(s) }) : null);
+    c.view = () => (s ? Object.assign({ saved: c.saved, rules }, view(s, album.summary(), looked), { chem: chem.view(s) }) : null);
     c.chem = chem.api(() => s, change); // docs/legends/chemistry.md
 
     c.profile = function (key) {
@@ -1349,7 +1426,7 @@
       view(id) {
         const ch = s && runner(s, id);
         const state = ch && stateOf(s, ch);
-        return state ? ch.view(state, ctxFor(s, random, c.saved)) : null;
+        return state ? ch.view(state, ctxFor(s, random, c.saved, ch)) : null;
       },
       begin(id, o) {
         if (!s || look()) return null;
@@ -1360,14 +1437,15 @@
         const n = copy(s);
         n.seq++;
         const attempt = 'c' + n.seq;
-        const got = ch.plan(state, ctxFor(n, random, c.saved), attempt, o);
+        let got = ch.plan(state, ctxFor(n, random, c.saved, ch), attempt, o);
         if (!got) return null;
         got.attempt = attempt;
         const side = got.sides[0];
         const keys = [side.gk, 'captain'].concat(side.out).filter((k) => members(n).includes(k));
         side.up = upFor(n, keys);
         chem.dress(n, got);
-        if (!commit(n)) return null;
+        got = dress(n, got, rookie && castOf(n, ch).foe(got));
+        if (!got || !commit(n)) return null;
         open = { id: attempt, career: s.id, own: ch.id, plan: copy(got), keys, mark: JSON.stringify(progress(s, ch.id).state) };
         return got;
       },
@@ -1377,19 +1455,20 @@
         if (!stillOpen() || JSON.stringify(progress(s, open.own).state) !== open.mark) return drop();
         const ch = Ch.get(open.own);
         const state = stateOf(s, ch);
-        const done = state && ch.finish(state, ctxFor(s, random, c.saved), copy(open.plan), r, facts);
+        const done = state && ch.finish(state, ctxFor(s, random, c.saved, ch), copy(open.plan), r, facts);
         if (!done) return null;
         const n = copy(s);
         const outcome = done.outcome || {};
         const replay = !!outcome.replay;
         const keys = open.keys;
-        const got = earn(n, keys, r, { replay, chapter: ch.id, fixture: open.plan.fixture, title: open.plan.title, xp: !replay });
+        const got = earn(n, keys, r, { replay, chapter: ch.id, fixture: open.plan.fixture, title: open.plan.title, xp: rookie || !replay });
         // A match against your rival, when the chapter says it was one.
         const p = open.plan;
         const meeting = outcome.meeting && !replay
           ? meetingOf(n, r, keys, { ch: ch.id, fx: String(p.fixture), n: Number.isInteger(p.n) ? p.n : Number.isInteger(p.fixture) ? p.fixture : 1, title: typeof p.title === 'string' ? p.title : Ch.info(ch).name })
           : null;
         const rewards = grant(n, ch, done.grants, keys, outcome.rewards);
+        if (!replay && r.winner === 0 && p.kind === 'boss') firstBoss(n, keys, rewards);
         if (!replay) {
           n.scouted = 0;
           if (r.winner === 0) victory(n, random, rewards);
@@ -1414,7 +1493,7 @@
         return !!change((n) => {
           const ch = runner(n, id);
           const state = ch && stateOf(n, ch);
-          const done = state && ch.act(state, ctxFor(n, random, c.saved), action);
+          const done = state && ch.act(state, ctxFor(n, random, c.saved, ch), action);
           if (!done) return null;
           ownRewards = grant(n, ch, done.grants, playing(n));
           const took = done.passed && done.passed.length ? rivalSigns(n, done.passed) : { id: null };
@@ -1433,5 +1512,36 @@
     };
 
     return c;
+  };
+  return E;
+};
+
+(function () {
+  const FS = window.FS;
+  const C = FS.Career;
+  const Save = FS.CareerSave;
+  const { CLASSIC, ROOKIE } = FS.CareerRules;
+  C.START = { you: { gk: 'loco', out: ['tarzan', 'becks'] }, them: { gk: 'dibu', out: ['bala', 'rainha'] } };
+  const engines = { [CLASSIC]: FS.CareerEngine(CLASSIC), [ROOKIE]: FS.CareerEngine(ROOKIE) };
+  C.SLOTS = [CLASSIC, ROOKIE];
+  C.KEY = Save.KEY;
+  // The rules of a career are those of the place it is kept in. Without a slot: Classic.
+  C.create = (opts) => engines[(opts && opts.slot) || CLASSIC].create(opts);
+  for (const k of ['cards', 'origins', 'albumCard']) C[k] = engines[CLASSIC][k];
+
+  C.lives = {}; // the careers the game itself is using, by slot
+  C.live = null; // the one used last
+  C.started = (c) => (C.lives[c.rules] = C.live = c);
+  // The newest progress of a slot, as text: from memory when it would not store.
+  C.newest = (slot) => {
+    slot = slot || (C.live ? C.live.rules : CLASSIC);
+    const live = C.lives[slot];
+    const mem = live && live.unsaved();
+    if (mem) return mem;
+    try {
+      return Save.stored(window.localStorage, slot);
+    } catch (e) {
+      return null;
+    }
   };
 })();

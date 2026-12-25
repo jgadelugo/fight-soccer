@@ -7,6 +7,14 @@
   const FS = window.FS;
   const G = FS.CareerGrowth;
   const Save = (FS.CareerSave = { KEY: 'fightsoccer.career.v2', OLD: 'fightsoccer.career.v1' });
+  const Rules = FS.CareerRules;
+  // A career of each kind has a place of its own, so neither can write over the other.
+  // Classic keeps the one it always had. docs/legends/rookie-interface.md
+  Save.ROOKIE = 'fightsoccer.career.rookie';
+  Save.ASIDE = 'fightsoccer.career.rookie.before'; // a Rookie career that was replaced
+  Save.SLOT = 'fightsoccer.career.slot'; // the one played last
+  const PLACES = { [Rules.CLASSIC]: [Save.KEY, Save.OLD], [Rules.ROOKIE]: [Save.ROOKIE, null] };
+  Save.keyOf = (slot) => PLACES[slot][0];
 
   const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
   const obj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
@@ -59,7 +67,8 @@
   }
   Save.BENCH = 6; // your bench, keepers included
   Save.THEIR_BENCH = 2;
-  const weakest = (ids) => ids.reduce((a, b) => (star(b).ovr < star(a).ovr ? b : a));
+  // of: how to look somebody up, when it is not as js/stars.js has them.
+  const weakest = (ids, of) => ids.reduce((a, b) => ((of || star)(b).ovr < (of || star)(a).ovr ? b : a));
   Save.weakest = weakest;
   // One key for one reward, so it is given once however it is reached.
   Save.rewardKey = (ch, fx, when, i) => [ch, fx, when, i].join(':');
@@ -157,12 +166,12 @@
     }
   }
 
-  function captainOf(c, mine) {
+  function captainOf(c, mine, rookie) {
     if (c === undefined) return { kind: 'ready', id: mine };
     if (!obj(c)) return null;
     if (c.kind === 'ready') return FS.Career.ready(c.id) ? c : null;
     if (c.kind !== 'custom' || !obj(c.legend) || typeof c.legend.n !== 'string' || !obj(c.legend.stats) || !obj(c.legend.power)) return null;
-    const legend = FS.Legends.clean(c.legend);
+    const legend = rookie ? FS.Legends.toRookie(c.legend) : FS.Legends.clean(c.legend);
     return legend && Object.assign({}, c, { legend });
   }
 
@@ -207,6 +216,10 @@
   // Changes s, a fresh copy, into something that can be played. null when it cannot.
   function check(s) {
     const C = FS.Career;
+    const rules = Rules.of(s);
+    if (!rules) return null; // from a newer game: not ours to touch
+    const rookie = rules === Rules.ROOKIE;
+    const least = (ids) => weakest(ids, rookie ? FS.CareerRookie.star : star);
     // A home of your own that is damaged is repaired; an unknown name is not.
     if (s.origin && typeof s.origin === 'object') s.origin = C.repair(s.origin);
     else if (!has(C.PAIRS, s.origin)) return null;
@@ -214,7 +227,7 @@
     s.id = word(s.id) ? s.id : 'k0';
     s.rev = count(s.rev);
     s.seq = count(s.seq);
-    s.captain = captainOf(s.captain, mine);
+    s.captain = captainOf(s.captain, mine, rookie);
     const t = s.team;
     if (!s.captain || !obj(t) || !keeper(t.gk) || !Array.isArray(t.out) || t.out.length !== 2 || !t.out.every(outfielder)) return null;
     if (t.bench === undefined) t.bench = [];
@@ -228,7 +241,7 @@
     if (!C.ready(v.captain)) v.captain = theirs;
     v.bench = list(v.bench).filter((id, i, a) => outfielder(id) && a.indexOf(id) === i && !squad.includes(id) && !v.out.includes(id));
     // Their bench holds two: the weakest go free.
-    while (v.bench.length > Save.THEIR_BENCH) v.bench.splice(v.bench.indexOf(weakest(v.bench)), 1);
+    while (v.bench.length > Save.THEIR_BENCH) v.bench.splice(v.bench.indexOf(least(v.bench)), 1);
     const theirPeople = obj(v.people) ? v.people : {};
     v.people = {};
     for (const id of [v.gk].concat(v.out, v.bench, Object.keys(theirPeople))) {
@@ -331,42 +344,65 @@
       return null;
     }
   };
-  const parse = (text) => {
+  // The career in a text, when it is one of the kind that belongs in that place.
+  const parse = (text, slot) => {
     try {
-      return Save.read(JSON.parse(text));
+      const s = Save.read(JSON.parse(text));
+      return s && Rules.of(s) === slot ? s : null;
     } catch (e) {
       return null;
     }
   };
+  const some = (t) => t !== null && t !== undefined;
+  // What a place holds, as text, or null. Version 1 only counts while there is no
+  // version 2: an old tab may still write it.
+  const both = (storage, slot) => PLACES[slot].map((key) => (storage && key ? storage.getItem(key) : null));
+  const text = (two) => (some(two[0]) ? two[0] : some(two[1]) ? two[1] : null);
+  Save.stored = (storage, slot) => text(both(storage, slot || Rules.CLASSIC));
+  Save.parse = parse;
 
   // ---------------------------------------------------------------- the box
   // The only thing that touches storage. It remembers what it last saw there, so it
   // can tell when another tab (or a restore) has been at it since.
-  Save.open = function (storage) {
+  Save.open = function (storage, slot) {
+    slot = slot || Rules.CLASSIC;
+    const KEY = Save.keyOf(slot);
     let seen = null; // [version 2 text, version 1 text] as last read or written
     let unwritten = null; // { id, rev } of progress that would not store
-    const peek = () => (storage ? [storage.getItem(Save.KEY), storage.getItem(Save.OLD)] : [null, null]);
-    // Version 1 only counts while there is no version 2: an old tab may still write it.
-    const text = (two) => (two[0] !== null && two[0] !== undefined ? two[0] : two[1]);
+    const peek = () => both(storage, slot);
 
-    // The other writer's state, or null. look: leave it to be found again.
-    function newer(look) {
+    // What somebody else has stored since, as { now, s }, or null. s is null when it
+    // cannot be read here.
+    function others() {
       let now;
       try {
         now = peek();
       } catch (e) {
         return null; // cannot read: nothing to compare
       }
-      if (!seen || text(now) === text(seen) || text(now) === null || text(now) === undefined) return null;
-      const s = parse(text(now));
+      if (!seen || text(now) === text(seen) || text(now) === null) return null;
+      return { now, s: parse(text(now), slot) };
+    }
+    // The other writer's state, or null. look: leave it to be found again.
+    function newer(look) {
+      const got = others();
       // Progress that would not store, and is further on than theirs, is not given up.
-      if (!s || (unwritten && s.id === unwritten.id && s.rev < unwritten.rev)) return null;
+      if (!got || !got.s || (unwritten && got.s.id === unwritten.id && got.s.rev < unwritten.rev)) return null;
       if (!look) {
-        seen = now;
+        seen = got.now;
         unwritten = null;
       }
-      return s;
+      return got.s;
     }
+
+    const readable = () => {
+      try {
+        peek();
+        return !!storage;
+      } catch (e) {
+        return false;
+      }
+    };
 
     return {
       newer,
@@ -381,23 +417,46 @@
         seen = now;
         unwritten = null;
         const t = text(now);
-        if (t === null || t === undefined) return { how: 'none', s: null };
-        const s = parse(t);
+        if (t === null) return { how: 'none', s: null };
+        const s = parse(t, slot);
         return { how: s ? 'ok' : 'broken', s };
       },
       write(s) {
         if (newer(true)) return 'newer';
         s.rev = count(s.rev) + 1;
-        const t = JSON.stringify(s);
-        try {
-          storage.setItem(Save.KEY, t); // no storage at all throws here too
-        } catch (e) {
+        const failed = () => {
           unwritten = { id: s.id, rev: s.rev };
           return 'failed';
+        };
+        const t = JSON.stringify(s);
+        try {
+          // Something this game cannot read was put there meanwhile, by a newer one
+          // perhaps, or the storage will not say what it holds: that stays, and this
+          // career goes on in memory.
+          peek();
+          const got = others();
+          if (got && !got.s) return failed();
+          storage.setItem(KEY, t); // no storage at all throws here too
+          if (storage.getItem(KEY) !== t) return failed(); // some say yes and keep nothing
+        } catch (e) {
+          return failed();
         }
         seen = [t, seen && seen[1]];
         unwritten = null;
         return 'ok';
+      },
+      // Before a new career takes the place of a Rookie one: the old one is kept as it was.
+      // false when it would not fit, and then nothing may be replaced.
+      putAside() {
+        if (slot !== Rules.ROOKIE) return true;
+        try {
+          const was = text(peek());
+          if (was === null) return true;
+          storage.setItem(Save.ASIDE, was);
+          return storage.getItem(Save.ASIDE) === was;
+        } catch (e) {
+          return !readable(); // what cannot be read is never written over: see write
+        }
       },
     };
   };

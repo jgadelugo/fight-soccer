@@ -14,7 +14,7 @@
     const C = FS.Career;
     const { EXTRA_XP, SCOUT_XP, has, obj, copy, star, isKeeper, me, them, starCard, readyCard, mine, training, squadOf, rivalsOf, freeStars, current,
       record, passedOn, words, foeCards, theirPicks, rivalSide, theirCard, addXp, offTheTable, join, givePack, wonAlready, stageOf, gainsFrom, earn,
-      potmOf, victory } = career;
+      potmOf, victory, weakest, rules } = career;
 
     // ---------------------------------------------------------------- what they say
     // Meetings are matches against the rival. Scores are [you, them]; the rival tells
@@ -95,7 +95,7 @@
     // Returns a star they signed by themselves, or null.
     function grown(s, ev, random) {
       const was = rivalsOf(s);
-      const got = ask('grow', null, copy(s.rival), ev, random);
+      const got = ask('grow', null, copy(s.rival), ev, random, rules);
       if (!obj(got) || !obj(got.people) || !Array.isArray(got.out)) return null;
       const next = Object.assign({}, s.rival, got, { bench: Array.isArray(got.bench) ? got.bench.slice() : [] });
       // Whoever you passed up last keeps the shirt: you are meant to meet them again.
@@ -107,7 +107,7 @@
         next.bench = next.bench.filter((id) => id !== passed).concat(next.out[at]);
         next.out[at] = passed;
       }
-      while (next.bench.length > Save.THEIR_BENCH && next.bench.every(star)) next.bench.splice(next.bench.indexOf(Save.weakest(next.bench)), 1);
+      while (next.bench.length > Save.THEIR_BENCH && next.bench.every(star)) next.bench.splice(next.bench.indexOf(weakest(next.bench)), 1);
       const all = [next.gk].concat(next.out, next.bench);
       const mine = squadOf(s);
       const fine = C.ready(next.captain) && isKeeper(next.gk) && next.out.length === 2 && next.out.every((id) => !!star(id) && !isKeeper(id)) &&
@@ -136,7 +136,7 @@
       const bench = s.rival.bench.filter((k) => k !== id && isKeeper(k) === keeper);
       const free = freeStars(s).filter((k) => isKeeper(k) === keeper && k !== s.target && !wonAlready(s, k));
       if (bench.length) return bench.reduce((a, b) => (star(b).ovr > star(a).ovr ? b : a));
-      return free.length ? Save.weakest(free) : null;
+      return free.length ? weakest(free) : null;
     };
     const stakesOf = (s) => rivalsOf(s).filter((id) => s.rival.bench.includes(id) || spareFor(s, id) !== null);
     function offerChallenge(s) {
