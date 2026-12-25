@@ -517,7 +517,11 @@
   function bracketItems() {
     const out = [toMap()];
     const ev = eventOf('cup');
-    return ev ? out.concat(playButtons(ev, 852, 628, 404, 74)) : out;
+    if (!ev) return out;
+    if (ev.state !== 'done') return out.concat(playButtons(ev, 852, 628, 404, 74));
+    // The cup is over: the way on comes first, playing it again is there for whoever wants to.
+    const again = playButtons(ev, 436, 628, 396, 74).map((b) => Object.assign(b, { first: false, fill: '#3d3670', fg: '#ffffff' }));
+    return out.concat(again, [main('on', 852, 628, 404, 74, 'BACK TO THE STREET ▶', () => send({ a: 'map' }), { size: 30 })]);
   }
   function chalk(ctx, x0, y0, x1, y1, color) {
     ctx.strokeStyle = color;
@@ -591,12 +595,18 @@
     a.trophy(ctx, 1096, 350 + (cup.won ? Math.sin(S.t * 3) * 6 : 0), 1.7);
     a.say(ctx, 'THE DENTED CUP', 1096, 452, 30, C().gold, 280, { italic: true, stroke: C().ink });
     a.say(ctx, cup.won ? 'YOURS. DENT AND ALL.' : 'Dropped twice. Once on purpose.', 1096, 486, 18, '#ffffff', 280, { font: a.SANS, stroke: C().ink });
-    const note = cup.bye
+    const over = (eventOf('cup') || {}).state === 'done';
+    const final = cup.leg === 'final';
+    const note = over
+      ? cup.won ? 'It leaks. It is still yours.' : 'So close. Play it again?'
+      : cup.bye
       ? 'The cousins fielded a fifth cousin. Thrown out: you go through.'
       : cup.lost ? (cup.lost === 1 ? 'Lost the semifinal once. Lose again and somebody counts the cousins.' : 'Semifinals lost: ' + cup.lost + '.')
+        : playable && final ? 'One more win and the cup is yours. Draws go to penalties.'
         : playable ? 'Win the semifinal to reach the final. Draws go to penalties.' : 'Reach this stop to play the cup.';
-    a.box(ctx, 24, 628, 808, 74, C().plate, C().ink, 3, 14);
-    a.wrap(ctx, note, 428, 665, 20, '#fff2d0', 780, 2, { mid: true });
+    const wide = over ? 396 : 808;
+    a.box(ctx, 24, 628, wide, 74, C().plate, C().ink, 3, 14);
+    a.wrap(ctx, note, 24 + wide / 2, 665, 20, '#fff2d0', wide - 28, 2, { mid: true });
   }
 
   // ---------------------------------------------------------------- the front page

@@ -412,6 +412,13 @@ ok(at('play'), 'PLAY is there while they talk');
 sends('bracket play semi', screen('bracket', fx.vm('semi')), ['play'], { a: 'play', e: 'cup', leg: 'semi' });
 sends('bracket play final', screen('bracket', fx.vm('final')), ['play'], { a: 'play', e: 'cup', leg: 'final' });
 sends('bracket map', screen('bracket', fx.vm('semi')), ['back'], { a: 'map' });
+// The cup is over: ENTER goes on, and does not start the final again.
+{
+  const over = fx.vm('cleared');
+  sends('bracket over', screen('bracket', over), ['on'], { a: 'map' });
+  screen('bracket', over)();
+  ok(at('play:semi') && at('play:final'), 'bracket: a cup that is over can be played again');
+}
 screen('bracket', fx.vm('new'))();
 ok(!at('play'), 'bracket: no playing a cup not reached');
 sends('paper next', screen('paper', fx.vm('mid'), { outcome: fx.outcome('dirt', true) }), ['next'], { a: 'next' });

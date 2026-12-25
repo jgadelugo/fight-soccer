@@ -154,6 +154,8 @@ vm.career = { packs: 0, training: 0,                   // how many wait
 
 The map must offer the packs and the training when there are any, and the way to the next chapter once this one is cleared. A cleared chapter keeps its map: say how many stars are missing and where. **Draw without `vm.career` too:** a preview host may leave it out.
 
+The button in focus always leads on. A replay is there to be chosen, never where ENTER lands after a match is settled: whoever only presses ENTER must reach the end of the chapter.
+
 ## Report
 
 `FS.Tally.report(m)`, for any career match once `m.done`. All sides are `[you, them]`.
