@@ -4,7 +4,27 @@ Design notebook · 25 December 2026 · [MVP handoff](mvp-handoff.md) · [Start a
 
 **The pitch.** Pick where you're from. Win a place on a street team. Open a pack, keep one player and watch your biggest rival sign one of the others. Build a team that can beat them, then take it around the world. Years later, the card you treasure might still be the keeper who saved your first derby.
 
-The owner wants to explore player levels and ranks, mystery packs, recruiting stars, earning a created player and a personal rivalry based on where you come from. The rest of this notebook records proposals, including alternatives and rough tuning. Only the [first chapter](mvp-handoff.md) is proposed for the initial build.
+The owner wants to explore player levels and ranks, mystery packs, recruiting stars, earning a created player and a personal rivalry based on where you come from. The rest of this notebook records proposals, including alternatives and rough tuning. The first build was the [first chapter](mvp-handoff.md); the next section says what is in the game now.
+
+## What is built
+
+| Update | In the game |
+| --- | --- |
+| 1.0 | Rio: five matches, four origins, packs, a captain of your own, the boss |
+| 1.1 | An older tab can't overwrite newer progress, a backup always has the newest progress, a restore says all it replaces. You choose who makes room. Shorter full time. Cards you can enlarge |
+| 1.2 | Ten levels with choices: training, traits at 3 and 7, a special move evolution at 5, a mastery at 10. XP for playing, winning and what you did, for every position, win or lose. Cards with a back |
+| 1.3 | An album of all the stars with rarity and clues, Scout Packs with a theme to pick, Victory, Training, Rivalry, Boss and Champion Packs, scouting missions, a bench of six |
+| 1.4 | A rival with a memory: record, heat, moments, banter, levels and signings of their own, and three kinds of challenge. Fourteen homes in seven rivalries, or a home and rival of your own |
+
+Where the build differs from the ideas below:
+
+- **Rarity has five steps:** Common, Rising, Star, Elite, Legend. Which star is which is a list in `js/collection.js`.
+- **No second copies.** A pack only offers stars who can still join. Once nobody is left it becomes training.
+- **A favorite can always be had.** Each star has a scouting mission, which gets easier after three tries. A star your rival took can be won from them. Your rival never signs the star you are scouting.
+- **The album is for life, the crew is for one career.** Starting over keeps the album, your Legends, your powers and boss rewards.
+- **Origins are identity only.** No crew is stronger than another.
+
+Not built: chemistry pairs, street reputation, special editions, the home court, seasons and New Game+, and chapters 3 to 5. Chapter 2 has its own page, [Buenos Aires](buenos-aires.md), once it is connected.
 
 ## Where the career belongs
 

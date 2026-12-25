@@ -32,7 +32,7 @@ FS.CareerChapters.drop(id)           // for checks only
 Script tags in `index.html`, which is also the list the offline copy is made from. Never add a tag for a file that does not exist.
 
 - A told chapter goes right after `js/chapters/rio.js`, before `js/career.js`.
-- A chapter that runs itself goes after `js/roadchapter.js` (coming with update 1.2; until then after `js/road.js`) and before `js/touch.js`, helpers first and the file that calls `add` last.
+- A chapter that runs itself goes after `js/roadchapter.js` and before `js/touch.js`, helpers first and the file that calls `add` last.
 
 `FS.Ladder`, `FS.UI` and `FS.Render` load late. Read them inside functions.
 
@@ -161,6 +161,19 @@ Tally = { key: 'captain' | starId, team, place: 0..3, pos, legend: bool,
 ```
 
 `clock` is seconds played. `green` counts perfect shots, `greenGoals` the ones that went in.
+
+## What the career does around a chapter
+
+Every chapter gets these for free. One that runs itself should know about them, because they change what it is handed.
+
+- **Homes.** `ctx.origin` is one of fourteen or a home of the player's own (`id: 'custom'`), with any name of 12 characters and any two of eight kits. Never list origins by hand.
+- **Kits.** `FS.CareerMatch.start` gives the other side an away kit when the two are hard to tell apart. A check of a chapter's own kits should look at `FS.CareerChapters.kit(theirs, yours)`.
+- **Squads.** The bench holds up to six. Stars have grown, and so has the rival's crew. Take both from `ctx`; never build them from `FS.STARS`.
+- **The rival.** The outcome of a match against them says `meeting: true`. It then counts in the record, the heat and what they say later. `replay: true` never counts. What changed comes back as `outcome.rivalry`.
+- **Signings.** A `recruit` grant with `passed` lets the rival take the best star passed over. They never take the one being scouted.
+- **Packs.** Packs a chapter earns wait on the career's front page. A Scout Pack is closed until a theme is picked: `pack.offer` is null until `c.theme(packId, themeId)`.
+- **Challenges and scouting matches** run in the player's current chapter, on its pitch, without the chapter being asked.
+- **Going on.** A chapter whose `after` is cleared opens by itself.
 
 ## Checking a chapter
 
