@@ -1,6 +1,314 @@
 'use strict';
-// Fight Soccer — Road to Legend: the save's shape. docs/legends/career-interface.md
+// Fight Soccer — Road to Legend: the save's shape. Reading it, checking it, moving an
+// old one over, and never writing over newer progress. docs/legends/career-interface.md
+// No rules of play here. FS.Career and FS.Ladder load after this file: only read
+// them inside functions.
 (function () {
   const FS = window.FS;
-  FS.CareerSave = { KEY: 'fightsoccer.career.v2', OLD: 'fightsoccer.career.v1' };
+  const G = FS.CareerGrowth;
+  const Save = (FS.CareerSave = { KEY: 'fightsoccer.career.v2', OLD: 'fightsoccer.career.v1' });
+
+  const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+  const obj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
+  const word = (s) => typeof s === 'string' && s.trim() !== '';
+  const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+  const count = (v) => (int(v, 0, 1e9) ? v : 0);
+  const list = (v) => (Array.isArray(v) ? v : []);
+  const pair = (a) => Array.isArray(a) && a.length === 2 && int(a[0], 0, 99) && int(a[1], 0, 99);
+  // Scores that agree with who won. Penalties decide when there were any.
+  const decided = (score, pens, winner) => {
+    if (!pair(score) || (pens !== null && !pair(pens))) return false;
+    const by = pens || score;
+    return by[winner] > by[1 - winner];
+  };
+  const star = (id) => FS.STARS.find((s) => s.id === id) || null;
+  const keeper = (id) => !!star(id) && star(id).pos === 'gk';
+  const outfielder = (id) => !!star(id) && star(id).pos !== 'gk';
+  const twice = (ids) => new Set(ids).size !== ids.length;
+
+  Save.decided = decided;
+  // One key for one reward, so it is given once however it is reached.
+  Save.rewardKey = (ch, fx, when, i) => [ch, fx, when, i].join(':');
+
+  // ---------------------------------------------------------------- version 1
+  const ORDER = ['first', 'pickup', 'turbo', 'rematch', 'salsa']; // the five matches version 1 knew
+
+  // A version 1 save that can be played, or null. The same checks its own game made.
+  function checkV1(o) {
+    const C = FS.Career;
+    if (!has(C.PAIRS, o.origin)) return null;
+    const [mine, theirs] = C.PAIRS[o.origin];
+    const res = o.results;
+    if (!Array.isArray(res) || res.length > 5) return null;
+    for (let i = 0; i < res.length; i++) {
+      const r = res[i];
+      if (!obj(r) || r.n !== i + 1 || typeof r.won !== 'boolean' || !decided(r.score, r.pens, r.won ? 0 : 1)) return null;
+      if (i === 4 && !r.won) return null; // a lost final is not a result
+    }
+    const done = res.length;
+    if (!int(o.finalLosses, 0, 1e6) || (o.finalLosses && done < 4) || !int(o.seq, done + o.finalLosses, 1e9)) return null;
+    if (typeof o.captainDone !== 'boolean' || (o.captainDone && done < 4) || (!o.captainDone && (done > 4 || o.finalLosses))) return null;
+
+    const c = o.captain;
+    const ready = obj(c) && c.kind === 'ready' && c.id === mine;
+    const custom = obj(c) && c.kind === 'custom' && o.captainDone && obj(c.legend) && typeof c.legend.n === 'string' && obj(c.legend.stats) && obj(c.legend.power);
+    if (!ready && !custom) return null;
+
+    const t = o.team;
+    const v = o.rival;
+    const g = o.signing;
+    if (!obj(t) || !obj(v) || (g !== null && !obj(g))) return null;
+    const outs = (a, n) => Array.isArray(a) && (n === undefined || a.length === n) && a.every(outfielder);
+    if (!keeper(t.gk) || !keeper(v.gk) || !outs(t.out, 2) || !outs(t.bench) || !outs(v.out, 2) || v.captain !== theirs) return null;
+    if (t.bench.length !== (g ? 1 : 0) || twice([t.gk, v.gk].concat(t.out, t.bench, v.out))) return null;
+    const mineIds = t.out.concat(t.bench);
+    if (g) {
+      if (done < 1 || !mineIds.includes(g.you)) return null;
+      if (g.rival === null ? g.replaced !== null : !v.out.includes(g.rival) || !outfielder(g.replaced) || v.out.includes(g.replaced) || mineIds.includes(g.replaced)) return null;
+    }
+    const free = FS.STARS.filter((s) => s.pos !== 'gk' && !mineIds.includes(s.id) && !v.out.includes(s.id)).map((s) => s.id);
+    if (o.offer !== null) {
+      if (done !== 1 || g || !outs(o.offer) || !int(o.offer.length, 1, 3) || twice(o.offer) || !o.offer.every((id) => free.includes(id))) return null;
+    } else if (done && !g && free.length) return null; // a pack was owed and is gone
+    const who = ['captain', t.gk].concat(mineIds);
+    if (!obj(o.xp) || Object.keys(o.xp).length !== who.length || !who.every((k) => has(o.xp, k) && int(o.xp[k], 0, 1e6))) return null;
+    return o;
+  }
+
+  // The same place in the same story, in the new shape. The id is the same every
+  // time, so two tabs moving one career over still know it is one career.
+  function fromV1(o) {
+    if (!checkV1(o)) return null;
+    const res = o.results;
+    const done = res.length;
+    const g = o.signing;
+    const cleared = done === 5;
+    const rio = FS.CareerChapters.get('rio');
+    const badges = cleared ? list(rio && rio.rewards).filter((r) => r.k === 'badge').map((r) => ({ id: r.id, name: r.name, icon: r.icon })) : [];
+    const people = {};
+    for (const k of Object.keys(o.xp)) {
+      const p = G.fromV1(o.xp[k]);
+      p.how = g && g.you === k ? { k: 'pack', pack: 'scout', ch: 'rio', fx: 'first' } : { k: k === 'captain' ? 'captain' : 'start' };
+      people[k] = p;
+    }
+    const fx = {};
+    res.forEach((r, i) => (fx[ORDER[i]] = { plays: 1, won: r.won, score: r.score, pens: r.pens, lost: 0 }));
+    if (o.finalLosses) {
+      fx.salsa = Object.assign(fx.salsa || { plays: 0 }, { lost: o.finalLosses });
+      fx.salsa.plays += o.finalLosses;
+    }
+    const claimed = [];
+    if (done >= 1) claimed.push(Save.rewardKey('rio', 'first', 'done', 0));
+    if (done >= 4) claimed.push(Save.rewardKey('rio', 'rematch', 'done', 0));
+    if (cleared) badges.forEach((b, i) => claimed.push(Save.rewardKey('rio', 'chapter', 'cleared', i)));
+    return {
+      v: 2, id: 'v1-' + o.origin, rev: 0, seq: o.seq, origin: o.origin, captain: o.captain,
+      captainOpen: done >= 4, captainDone: o.captainDone,
+      team: o.team, people,
+      rival: { captain: o.rival.captain, gk: o.rival.gk, out: o.rival.out, bench: g && g.replaced ? [g.replaced] : [], people: {} },
+      chapter: 'rio', chapters: { rio: { fx, goals: [], cleared, state: null } },
+      meetings: res.filter((r) => r.n === 1 || r.n === 4).map((r) => ({ ch: 'rio', fx: ORDER[r.n - 1], seq: r.n, won: r.won, score: r.score, pens: r.pens })),
+      packs: o.offer ? [{ id: 'p1', kind: 'scout', offer: o.offer, must: true, ch: 'rio', fx: 'first' }] : [],
+      claimed, signing: g, badges,
+    };
+  }
+
+  // ---------------------------------------------------------------- version 2
+  function person(raw) {
+    try {
+      const p = G.read(raw);
+      return p && Object.assign({}, raw, p); // what this game does not know is kept
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function captainOf(c, mine) {
+    if (c === undefined) return { kind: 'ready', id: mine };
+    if (!obj(c)) return null;
+    if (c.kind === 'ready') return FS.Career.ready(c.id) ? c : null;
+    if (c.kind !== 'custom' || !obj(c.legend) || typeof c.legend.n !== 'string' || !obj(c.legend.stats) || !obj(c.legend.power)) return null;
+    const legend = FS.Legends.clean(c.legend);
+    return legend && Object.assign({}, c, { legend });
+  }
+
+  // One chapter's progress, made safe to read. Only for chapters this game has.
+  function chapter(c) {
+    const fx = obj(c.fx) ? c.fx : {};
+    for (const k of Object.keys(fx)) {
+      const f = fx[k];
+      if (!obj(f)) {
+        delete fx[k];
+        continue;
+      }
+      f.plays = count(f.plays);
+      f.lost = count(f.lost);
+      if (f.score === undefined && f.won === undefined) continue;
+      if (f.pens === undefined) f.pens = null;
+      if (typeof f.won !== 'boolean' || !decided(f.score, f.pens, f.won ? 0 : 1)) {
+        delete f.won;
+        delete f.score;
+        delete f.pens;
+      }
+    }
+    c.fx = fx;
+    c.goals = list(c.goals).filter(word);
+    c.cleared = c.cleared === true;
+    if (c.state === undefined) c.state = null;
+    return c;
+  }
+
+  // Changes s, a fresh copy, into something that can be played. null when it cannot.
+  function check(s) {
+    const C = FS.Career;
+    if (!has(C.PAIRS, s.origin)) return null;
+    const [mine, theirs] = C.PAIRS[s.origin];
+    s.id = word(s.id) ? s.id : 'k0';
+    s.rev = count(s.rev);
+    s.seq = count(s.seq);
+    s.captain = captainOf(s.captain, mine);
+    const t = s.team;
+    if (!s.captain || !obj(t) || !keeper(t.gk) || !Array.isArray(t.out) || t.out.length !== 2 || !t.out.every(outfielder)) return null;
+    if (t.bench === undefined) t.bench = [];
+    if (!Array.isArray(t.bench) || !t.bench.every((id) => !!star(id))) return null;
+    const squad = [t.gk].concat(t.out, t.bench);
+
+    if (s.rival === undefined) s.rival = { captain: theirs, gk: C.START.them.gk, out: C.START.them.out.slice() };
+    const v = s.rival;
+    if (!obj(v) || !keeper(v.gk) || !Array.isArray(v.out) || v.out.length !== 2 || !v.out.every(outfielder)) return null;
+    if (twice(squad.concat(v.gk, v.out))) return null;
+    if (!C.ready(v.captain)) v.captain = theirs;
+    v.bench = list(v.bench).filter((id, i, a) => outfielder(id) && a.indexOf(id) === i && !squad.includes(id) && !v.out.includes(id));
+    const theirPeople = obj(v.people) ? v.people : {};
+    v.people = {};
+    for (const id of [v.gk].concat(v.out, v.bench, Object.keys(theirPeople))) {
+      if (id === '__proto__') continue;
+      const p = has(theirPeople, id) && obj(theirPeople[id]) ? theirPeople[id] : {};
+      v.people[id] = Object.assign({}, p, { xp: count(p.xp) });
+    }
+
+    // Everybody who was ever signed keeps his Person, on the pitch or not.
+    const people = {};
+    const raw = obj(s.people) ? s.people : {};
+    for (const k of Object.keys(raw)) if (k !== '__proto__') people[k] = person(raw[k]) || raw[k];
+    for (const k of ['captain'].concat(squad)) people[k] = (has(people, k) && person(people[k])) || G.fresh({ k: k === 'captain' ? 'captain' : 'start' });
+    s.people = people;
+
+    s.chapter = word(s.chapter) ? s.chapter : 'rio';
+    const chapters = obj(s.chapters) ? s.chapters : {};
+    for (const k of Object.keys(chapters)) {
+      if (!FS.CareerChapters.get(k)) continue; // from a newer game: left exactly as it is
+      if (obj(chapters[k])) chapter(chapters[k]);
+      else delete chapters[k];
+    }
+    s.chapters = chapters;
+
+    s.meetings = list(s.meetings).filter((m) => obj(m) && typeof m.won === 'boolean' && decided(m.score, m.pens === undefined ? null : m.pens, m.won ? 0 : 1));
+    for (const m of s.meetings) if (m.pens === undefined) m.pens = null;
+    const used = squad.concat(v.out, v.bench);
+    const free = (id, i, a) => outfielder(id) && a.indexOf(id) === i && !used.includes(id);
+    s.packs = list(s.packs).filter((p) => obj(p) && word(p.id) && Array.isArray(p.offer));
+    for (const p of s.packs) {
+      p.offer = p.offer.filter(free).slice(0, 3);
+      p.kind = word(p.kind) ? p.kind : 'scout';
+      p.must = p.must === true;
+    }
+    s.packs = s.packs.filter((p) => p.offer.length);
+    s.claimed = list(s.claimed).filter(word);
+    s.captainDone = s.captainDone === true;
+    s.captainOpen = s.captainOpen === true || s.captainDone;
+
+    const g = s.signing;
+    const sound =
+      obj(g) && squad.includes(g.you) && !!star(g.you) &&
+      (g.rival === null || v.out.includes(g.rival) || v.bench.includes(g.rival)) &&
+      (g.replaced === null || outfielder(g.replaced));
+    s.signing = sound ? g : null;
+    s.badges = list(s.badges).filter((b) => obj(b) && word(b.id) && word(b.name) && word(b.icon));
+    s.captains = list(s.captains).filter((c) => obj(c) && word(c.id) && FS.Legends.clean(c.legend));
+    return s;
+  }
+
+  // A state that can be played, as a fresh object, or null. Version 1 is moved over.
+  Save.read = function (o) {
+    if (!obj(o)) return null;
+    try {
+      const copy = JSON.parse(JSON.stringify(o));
+      if (copy.v === 2) return check(copy);
+      const moved = copy.v === 1 && fromV1(copy);
+      return moved ? check(moved) : null;
+    } catch (e) {
+      return null;
+    }
+  };
+  const parse = (text) => {
+    try {
+      return Save.read(JSON.parse(text));
+    } catch (e) {
+      return null;
+    }
+  };
+
+  // ---------------------------------------------------------------- the box
+  // The only thing that touches storage. It remembers what it last saw there, so it
+  // can tell when another tab (or a restore) has been at it since.
+  Save.open = function (storage) {
+    let seen = null; // [version 2 text, version 1 text] as last read or written
+    let unwritten = null; // { id, rev } of progress that would not store
+    const peek = () => (storage ? [storage.getItem(Save.KEY), storage.getItem(Save.OLD)] : [null, null]);
+    // Version 1 only counts while there is no version 2: an old tab may still write it.
+    const text = (two) => (two[0] !== null && two[0] !== undefined ? two[0] : two[1]);
+
+    // The other writer's state, or null. look: leave it to be found again.
+    function newer(look) {
+      let now;
+      try {
+        now = peek();
+      } catch (e) {
+        return null; // cannot read: nothing to compare
+      }
+      if (!seen || text(now) === text(seen) || text(now) === null || text(now) === undefined) return null;
+      const s = parse(text(now));
+      // Progress that would not store, and is further on than theirs, is not given up.
+      if (!s || (unwritten && s.id === unwritten.id && s.rev < unwritten.rev)) return null;
+      if (!look) {
+        seen = now;
+        unwritten = null;
+      }
+      return s;
+    }
+
+    return {
+      newer,
+      // how: 'none' | 'ok' | 'broken'. unread: the storage would not say
+      load() {
+        let now;
+        try {
+          now = peek();
+        } catch (e) {
+          return { how: 'none', s: null, unread: true };
+        }
+        seen = now;
+        unwritten = null;
+        const t = text(now);
+        if (t === null || t === undefined) return { how: 'none', s: null };
+        const s = parse(t);
+        return { how: s ? 'ok' : 'broken', s };
+      },
+      write(s) {
+        if (newer(true)) return 'newer';
+        s.rev = count(s.rev) + 1;
+        const t = JSON.stringify(s);
+        try {
+          storage.setItem(Save.KEY, t); // no storage at all throws here too
+        } catch (e) {
+          unwritten = { id: s.id, rev: s.rev };
+          return 'failed';
+        }
+        seen = [t, seen && seen[1]];
+        unwritten = null;
+        return 'ok';
+      },
+    };
+  };
 })();
