@@ -191,23 +191,24 @@
   // ------------------------------------------------------------------- growing
   const role = (star) => (star.pos === 'gk' ? 'gk' : 'out');
   // What his ratings alone are worth in perk numbers: rate() on a blank copy.
-  function rated(pos, stats) {
+  // rate: how these rules turn ratings into numbers.
+  function rated(pos, stats, rate) {
     const c = { pos, stats, perk: {} };
-    FS.rateStar(c);
+    rate(c);
     return c;
   }
   // The part of his perk that is not his ratings' doing.
-  function ownPerk(star) {
-    const r = rated(star.pos, star.stats).perk;
+  function ownPerk(star, rate) {
+    const r = rated(star.pos, star.stats, rate).perk;
     const own = {};
     for (const k of ['speed', 'power', 'pass', 'quick']) own[k] = (star.perk[k] || 1) / (r[k] || 1);
     for (const k of ['tough', 'brawn']) own[k] = (star.perk[k] || 0) - (r[k] || 0) + 1e-9;
     return own;
   }
   // Moves his perk numbers from the old ratings to the new ones.
-  function rerate(g, stats) {
-    const was = rated(g.pos, g.stats).perk;
-    const now = rated(g.pos, stats);
+  function rerate(g, stats, rate) {
+    const was = rated(g.pos, g.stats, rate).perk;
+    const now = rated(g.pos, stats, rate);
     for (const k of Object.keys(now.perk)) {
       if (now.perk[k] === was[k]) continue; // untrained: not even a rounding error
       if (k === 'tough' || k === 'brawn' || k === 'aim') g.perk[k] = (g.perk[k] || 0) - was[k] + now.perk[k];
@@ -227,14 +228,15 @@
   const inPool = (star, id) => POOL[role(star)][3].includes(id) || POOL[role(star)][7].includes(id);
 
   // One pick into the copy. Anything unknown or not allowed is left out.
-  function train(g, own, l, id) {
+  // by: rate, as above, and raise, what training does to one rating.
+  function train(g, own, l, id, by) {
     const keys = KEYS[role(g)];
     if (l === 0) {
       const k = g.pos === 'gk' ? 'thr' : 'pas';
-      if (id === 'pas') rerate(g, Object.assign({}, g.stats, { [k]: Math.min(TOP, g.stats[k] + OLD_STEP) }));
+      if (id === 'pas') rerate(g, Object.assign({}, g.stats, { [k]: Math.min(TOP, g.stats[k] + OLD_STEP) }), by.rate);
       return;
     }
-    if (KIND[l] === 'stat' && keys.includes(id)) rerate(g, Object.assign({}, g.stats, { [id]: Math.min(TOP, g.stats[id] + STEP) }));
+    if (KIND[l] === 'stat' && keys.includes(id)) rerate(g, Object.assign({}, g.stats, { [id]: by.raise(g.stats[id]) }), by.rate);
     else if (KIND[l] === 'trait' && inPool(g, id) && canTake(g, own, id)) {
       addTrait(g.perk, TRAITS[id]);
       g.traits.push(named(id, TRAITS[id]));
@@ -253,11 +255,19 @@
     }
   }
 
+  const untrained = (star) => Object.assign({}, star, { stats: Object.assign({}, star.stats), perk: Object.assign({}, star.perk), sig: star.sig ? Object.assign({}, star.sig) : star.sig, traits: [], evo: [], mastery: null });
+  // A card has no place of its own for a mastery, so it is listed with the traits.
+  function finish(g) {
+    if (g.mastery) g.traits.push(g.mastery);
+    return g;
+  }
+  const CLASSIC = { rate: (c) => FS.rateStar(c), raise: (v) => Math.min(TOP, v + STEP) };
+
   // The only place training becomes numbers. star is a rated star and is never
   // changed: rating it again would multiply its perks twice.
   G.grow = function (star, picks) {
-    const g = Object.assign({}, star, { stats: Object.assign({}, star.stats), perk: Object.assign({}, star.perk), sig: star.sig ? Object.assign({}, star.sig) : star.sig, traits: [], evo: [], mastery: null });
-    const own = ownPerk(star);
+    const g = untrained(star);
+    const own = ownPerk(star, CLASSIC.rate);
     const done = new Set();
     let old = 0;
     const list = (Array.isArray(picks) ? picks : []).filter(obj);
@@ -266,33 +276,31 @@
         if (q.l !== l || (l ? done.has(l) : old >= 2)) continue;
         if (l) done.add(l);
         else old++;
-        train(g, own, l, q.id);
+        train(g, own, l, q.id, CLASSIC);
       }
     }
-    // A card has no place of its own for a mastery, so it is listed with the traits.
-    if (g.mastery) g.traits.push(g.mastery);
-    return g;
+    return finish(g);
   };
 
   // ---------------------------------------------------------------- what waits
-  // The levels reached with nothing picked. A version 1 player's passing stands
-  // in for the first one.
-  function waiting(p) {
+  // The levels reached with nothing picked. standIn: a version 1 player's passing
+  // stands in for the first one.
+  function waiting(p, standIn) {
     const taken = new Set(p.picks.map((q) => q.l));
-    if (taken.has(0)) taken.add(2);
+    if (standIn && taken.has(0)) taken.add(2);
     const out = [];
     for (let l = 2; l <= G.levelOf(p.xp).level; l++) if (!taken.has(l)) out.push(l);
     return out;
   }
-  G.pending = (p) => waiting(p).length;
+  G.pending = (p) => waiting(p, true).length;
 
   const option = (id, name, icon, text, was, now, off) => ({ id, name, icon, text, was, now, off: !!off });
-  function options(g, own, level) {
+  // stat(k): the rating before and after training it. skip: traits not to offer.
+  function options(g, own, level, stat, skip) {
     const kind = KIND[level];
     if (kind === 'stat') {
       const list = KEYS[role(g)].map((k) => {
-        const was = g.stats[k];
-        const now = Math.min(TOP, was + STEP);
+        const [was, now] = stat(k);
         return option(k, STATS[k][0], STATS[k][1], was === now ? 'Already as good as it gets' : STATS[k][2], was, now, was === now);
       });
       // Nothing left to train: the level still has to be spent on something.
@@ -302,7 +310,7 @@
     let list;
     if (kind === 'trait') {
       const pool = POOL[role(g)];
-      const open = (ids) => ids.filter((id) => canTake(g, own, id));
+      const open = (ids) => ids.filter((id) => canTake(g, own, id) && !(skip && skip.has(id)));
       list = open(pool[level]);
       for (const id of open(pool[level === 3 ? 7 : 3])) if (list.length < 2) list.push(id);
       list = list.map((id) => option(id, TRAITS[id].name, TRAITS[id].icon, TRAITS[id].tip, null, null));
@@ -313,20 +321,22 @@
   }
   const TITLE = { stat: 'TRAINING DAY', trait: 'NEW HABIT', evo: 'UPGRADE THE SPECIAL', mastery: 'MASTERY' };
 
+  const choiceAt = (levels, list) => ({ level: levels[0], kind: KIND[levels[0]], title: TITLE[KIND[levels[0]]], left: levels.length - 1, options: list });
   G.choice = function (p, star) {
-    const levels = waiting(p);
+    const levels = waiting(p, true);
     if (!levels.length) return null;
-    const level = levels[0];
     const g = G.grow(star, p.picks);
-    return { level, kind: KIND[level], title: TITLE[KIND[level]], left: levels.length - 1, options: options(g, ownPerk(star), level) };
+    const stat = (k) => [g.stats[k], CLASSIC.raise(g.stats[k])];
+    return choiceAt(levels, options(g, ownPerk(star, CLASSIC.rate), levels[0], stat));
   };
-  G.pick = function (p, star, id) {
-    const c = G.choice(p, star);
+  // The person with one choice made, or null when it was not on offer.
+  function picked(p, c, id) {
     if (!c || !c.options.some((o) => o.id === id && !o.off)) return null;
     const n = copy(p);
     n.picks.push({ l: c.level, id });
     return n;
-  };
+  }
+  G.pick = (p, star, id) => picked(p, G.choice(p, star), id);
 
   // ---------------------------------------------------------------- one match
   // What he did, by where he plays: [count, points each, how many count, words].
@@ -389,19 +399,24 @@
     return true;
   }
 
-  G.earn = function (p, ev) {
+  // replay: what a match played again pays, from what it would have paid.
+  function earn(p, ev, replay) {
     const n = copy(p);
     const t = ev.tally || null;
     const at = () => ({ level: G.levelOf(n.xp).level, xp: n.xp });
     const before = at();
     const parts = [];
-    if (ev.xp !== false && !ev.replay) {
+    if (ev.xp !== false && (!ev.replay || replay)) {
       parts.push({ text: 'Played the match', n: 20 });
       if (ev.won) parts.push({ text: 'Won', n: 10 });
       parts.push(...contribution(t, ev.pos, ev.clean));
       if (ev.potm) parts.push({ text: 'Player of the match', n: 5 });
     }
-    const gained = parts.reduce((a, q) => a + q.n, 0);
+    let gained = parts.reduce((a, q) => a + q.n, 0);
+    if (ev.replay && gained) {
+      gained = replay(gained);
+      parts.splice(0, parts.length, { text: 'Replay: half XP', n: gained });
+    }
     n.xp += gained;
     const st = n.st;
     st.games++;
@@ -435,7 +450,8 @@
       if (remember(n, m)) marks.push({ icon: MARK[m.k][0], text: markText(m) });
     }
     return { person: n, gained, parts, before, after, up: after.level > before.level, marks };
-  };
+  }
+  G.earn = (p, ev) => earn(p, ev, null);
 
   // -------------------------------------------------------------- achievements
   const badge = (id, icon, name, text, k, at) => ({ id, icon, name, text, k, at });
@@ -458,8 +474,8 @@
   G.badges = (p) => BADGES.filter((b) => p.st[b.k] >= b.at).map((b) => ({ id: b.id, icon: b.icon, name: b.name, text: b.text }));
 
   const NAMES = { games: 'Matches', wins: 'Wins', goals: 'Goals', assists: 'Assists', saves: 'Saves', steals: 'Balls won', blocks: 'Blocks', fights: 'Fights won', skills: 'Skill moves', specials: 'Specials used', specialGoals: 'Special goals', clean: 'Clean sheets', potm: 'Best on the pitch', hat: 'Hat-tricks' };
-  G.profile = function (p, star) {
-    const g = G.grow(star, p.picks);
+  // g: the player as grown. list: the picks that count.
+  function profile(p, star, g, list) {
     const told = (q) => {
       if (q.l === 0) return { name: 'OLD LESSONS', icon: '📼', text: (star.pos === 'gk' ? 'Throwing +' : 'Passing +') + OLD_STEP };
       const kind = KIND[q.l];
@@ -467,7 +483,7 @@
       const o = kind === 'trait' ? g.traits.find((x) => x.id === q.id) && named(q.id, TRAITS[q.id]) : kind === 'evo' ? g.evo.find((x) => x.id === q.id) : kind === 'mastery' && g.mastery && g.mastery.id === q.id ? g.mastery : null;
       return o ? { name: o.name, icon: o.icon, text: o.tip } : null;
     };
-    const picks = p.picks
+    const picks = list
       .slice()
       .sort((a, b) => a.l - b.l)
       .map((q) => {
@@ -480,13 +496,91 @@
     const st = first.concat(ST.filter((k) => !first.includes(k) && p.st[k] > 0)).map((k) => ({ name: NAMES[k], n: p.st[k] }));
     const marks = p.marks.map((m) => ({ icon: MARK[m.k][0], text: markText(m), when: m.t || m.ch || 'Once' }));
     return { picks, st, marks, badges: G.badges(p).map((b) => ({ icon: b.icon, name: b.name, text: b.text })) };
-  };
+  }
+  G.profile = (p, star) => profile(p, star, G.grow(star, p.picks), p.picks);
 
   // ---------------------------------------------------------------- whose rules
   // The same functions for a career's rules. docs/legends/rookie-interface.md
-  // PINNED STUB: worker A makes 'rookie' real. The names and what they take stay.
+  // Classic: every pick it has stands, so there is nothing to choose again.
   G.reconcile = (p) => p;
   G.retrain = (p) => Object.assign(copy(p), { picks: [] });
-  const rookie = Object.assign({}, G, { preview: (stats) => ({ stats: Object.assign({}, stats), ovr: 75 }) });
-  G.under = (rules) => (rules === 'rookie' ? rookie : G);
+
+  // Rookie: +1 to every rating at each level, then that level's pick, and no step
+  // goes past its level's ceiling. FS.CareerRules has the numbers.
+  const rookie = Object.assign({}, G);
+  const levelOf = (p) => G.levelOf(p.xp).level;
+  // A ceiling stops a rating rising. It never takes anything away.
+  const raise = (v, n, cap) => Math.max(v, Math.min(cap, v + n));
+  const training = (l) => ({ rate: (c) => FS.CareerRules.rate(c), raise: (v) => raise(v, FS.CareerRules.FOCUS, FS.CareerRules.cap(l)) });
+
+  // Always from the level 1 star, so nothing ever adds up twice.
+  rookie.grow = function (star, picks, level) {
+    const R = FS.CareerRules;
+    const top = Math.max(1, Math.min(G.MAX, Math.floor(level) || 1));
+    const g = untrained(star);
+    const own = ownPerk(star, R.rate);
+    const list = (Array.isArray(picks) ? picks : []).filter(obj);
+    for (let l = 2; l <= top; l++) {
+      const stats = {};
+      for (const k of Object.keys(g.stats)) stats[k] = raise(g.stats[k], R.EACH, R.cap(l));
+      rerate(g, stats, R.rate);
+      const q = list.find((x) => x.l === l);
+      if (q) train(g, own, l, q.id, training(l));
+    }
+    return Object.assign(finish(g), { level: top, cap: R.cap(top) });
+  };
+
+  // What one step would do to a rating of g, who has just arrived at level l.
+  const step = (g, l) => (k) => [g.stats[k], training(l).raise(g.stats[k])];
+
+  rookie.pending = (p) => waiting(p).length;
+  // Levels may be chosen late. The ratings shown are the ones the player has now
+  // and would have now; traits and moves are judged as they were at that level.
+  rookie.choice = function (p, star) {
+    const levels = waiting(p);
+    if (!levels.length) return null;
+    const l = levels[0];
+    const level = levelOf(p);
+    const then = rookie.grow(star, p.picks.filter((q) => q.l < l), l);
+    const now = rookie.grow(star, p.picks, level);
+    const stat = (k) => [now.stats[k], rookie.grow(star, p.picks.concat({ l, id: k }), level).stats[k]];
+    // A trait already chosen for a later level is not offered again.
+    const skip = new Set(p.picks.map((q) => q.id));
+    return choiceAt(levels, options(then, ownPerk(star, FS.CareerRules.rate), l, stat, skip));
+  };
+  rookie.pick = (p, star, id) => picked(p, rookie.choice(p, star), id);
+  rookie.profile = function (p, star) {
+    const level = levelOf(p);
+    return profile(p, star, rookie.grow(star, p.picks, level), p.picks.filter((q) => q.l > 0 && q.l <= level));
+  };
+  rookie.earn = (p, ev) => earn(p, ev, (n) => Math.floor(n / 2));
+
+  // For a player who is somebody else now, or was saved by hand: every pick is
+  // tried again, lowest level first, and the impossible ones wait to be chosen.
+  rookie.reconcile = function (p, star) {
+    const own = ownPerk(star, FS.CareerRules.rate);
+    const kept = [];
+    for (let l = 2; l <= levelOf(p); l++) {
+      const q = p.picks.find((x) => x.l === l);
+      if (!q) continue;
+      const then = rookie.grow(star, kept, l);
+      const skip = new Set(p.picks.filter((x) => x.id !== q.id).map((x) => x.id));
+      if (options(then, own, l, step(then, l), skip).some((o) => o.id === q.id && !o.off)) kept.push(q);
+    }
+    if (kept.length === p.picks.length) return p;
+    const left = p.picks.filter((q) => kept.includes(q)).map((q) => ({ l: q.l, id: q.id }));
+    // Once more: with a pick gone, another may no longer be allowed.
+    return rookie.reconcile(Object.assign(copy(p), { picks: left }), star);
+  };
+
+  // Five outfield ratings and the one always trained: what they come to.
+  rookie.preview = function (stats, key, level) {
+    const R = FS.CareerRules;
+    const c = { pos: 'fwd', stats: Object.assign({}, stats), perk: {} };
+    R.rate(c);
+    const g = rookie.grow(c, R.FOCUS_AT.map((l) => ({ l, id: key })), level === undefined ? G.MAX : level);
+    return { stats: g.stats, ovr: g.ovr };
+  };
+
+  G.under = rookie.under = (rules) => (rules === 'rookie' ? rookie : G);
 })();

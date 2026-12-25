@@ -6,8 +6,13 @@
   const Road = (FS.Road = {});
   const own = () => FS.RoadChapter;
   const V = () => FS.CareerView;
-  let c = null; // the career
+  const { CLASSIC, ROOKIE } = FS.CareerRules;
+  const cs = {}; // the careers of this device, by slot
+  const hows = {}; // what loading each said
+  let c = null; // the one being played
   let how = 'none'; // what loading it said
+  let last = null; // the slot played last, once this page knows
+  let before = null; // the slot somebody came from to start a new career
   let out = null; // what the match on the full-time screen did for the career
   let mine = false; // that match belongs to a chapter that runs itself
   let later = []; // whose training was put off, until the next match
@@ -19,10 +24,39 @@
   // Read again each time the road is opened, unless this device cannot save:
   // then the career in memory is the only one there is.
   // peek: only looking, so nothing is written.
-  function wake(peek) {
-    if (c && !c.saved) return;
-    c = c || FS.Career.create();
-    how = c.load(peek);
+  function wake(slot, peek) {
+    const q = cs[slot] || (cs[slot] = FS.Career.create({ slot }));
+    hows[slot] = q.load(peek);
+    return q;
+  }
+  // From here on it is about this career.
+  function use(slot) {
+    c = wake(slot);
+    how = hows[slot];
+    FS.Career.live = c;
+    if (c.exists()) remember(slot);
+  }
+  function remember(slot) {
+    last = slot;
+    try {
+      window.localStorage.setItem(FS.CareerSave.SLOT, slot);
+    } catch (e) {
+      // this page still knows
+    }
+  }
+  // The career CONTINUE means: the last one played, or whichever there is. A Rookie one
+  // on a device without any.
+  function usual() {
+    let slot = last;
+    if (!slot) {
+      try {
+        slot = window.localStorage.getItem(FS.CareerSave.SLOT);
+      } catch (e) {
+        // no storage here
+      }
+    }
+    const all = [slot, CLASSIC, ROOKIE].filter((q) => cs[q]);
+    return all.find((q) => hows[q] === 'ok') || all.find((q) => hows[q] === 'broken') || ROOKIE;
   }
   function show(screen, extra) {
     const App = FS.App;
@@ -52,7 +86,18 @@
     if (c.exists() && isOwn()) HELP.told() || own().open(c, c.view().chapter.id, HELP);
     else hub();
   }
-  const origins = () => show('origin', { origins: FS.Career.origins(), friends: c.friends(), replace: c.exists(), broken: how === 'broken' });
+  // Every new career is a Rookie one, so a Classic one is never what it replaces.
+  function origins() {
+    before = c.rules === CLASSIC ? CLASSIC : null;
+    const old = before ? how : hows[CLASSIC];
+    if (before) use(ROOKIE);
+    const v = c.view();
+    show('origin', {
+      origins: c.origins(), friends: c.friends(), broken: how === 'broken',
+      replace: v ? 'your ' + v.origin.name + ' Rookie career, captain level ' + v.team.captain.level : '',
+      classic: old === 'ok' || old === 'broken' ? old : '',
+    });
+  }
   function home() {
     FS.Audio.sfx('ok');
     calm();
@@ -64,18 +109,30 @@
     FS.Audio.crowd(0.6);
   }
 
-  Road.open = function () {
-    wake();
+  // slot: which career, or the usual one.
+  Road.open = function (slot) {
+    for (const q of [CLASSIC, ROOKIE]) wake(q, true);
+    // A Classic career that cannot be read is not what a new one would replace, so with a
+    // Rookie one going on there is only the panel that can put a copy back.
+    if (slot === CLASSIC && hows[CLASSIC] === 'broken' && hows[ROOKIE] === 'ok' && FS.Save.open) return FS.Save.open();
+    use(slot || usual());
     FS.App.noLegends(); // nobody left over from a draft or the ladder
     calm();
     hub();
   };
   // For the Legends screen: { state: 'none' | 'broken' | 'ok', news, vm }. vm: the career's
-  // view model, or null. Nothing is written.
+  // view model, or null. slots: the same for both careers, each with its slot, the usual one
+  // first; a Classic one only when there is something to say about it. Nothing is written.
   Road.preview = function () {
-    wake(true);
-    const vm = c.view();
-    return { state: vm ? 'ok' : how === 'broken' ? 'broken' : 'none', news: news(vm), vm };
+    const was = FS.Career.live;
+    for (const slot of [CLASSIC, ROOKIE]) wake(slot, true);
+    FS.Career.live = was || cs[usual()];
+    const all = [CLASSIC, ROOKIE].map((slot) => {
+      const vm = cs[slot].view();
+      return { slot, state: vm ? 'ok' : hows[slot] === 'broken' ? 'broken' : 'none', news: news(vm), vm };
+    });
+    const slots = all.filter((q) => q.slot === ROOKIE || q.state !== 'none').sort((a, b) => (b.slot === usual()) - (a.slot === usual()));
+    return Object.assign({}, slots[0], { slots });
   };
   // What is next in the career, in a few words. '' without one.
   Road.news = () => Road.preview().news;
@@ -90,7 +147,7 @@
   }
   // Another tab saved. Take it, unless a match is on: full time sorts that out.
   window.addEventListener('storage', (e) => {
-    if (!c || (e && e.key && e.key !== FS.Career.KEY)) return;
+    if (!c || (e && e.key && e.key !== FS.CareerSave.keyOf(c.rules))) return;
     if (FS.App.match && FS.App.match.career && FS.App.state !== 'career') return;
     if (c.sync() && FS.App.state === 'career') hub();
   });
@@ -214,7 +271,7 @@
   // ---------------------------------------------------------------- your captain
   // Legends won along the way stand in front of the player's own shelf.
   const won = () => c.view().captain.offers || [];
-  const captain = () => show('captain', { shelf: won().concat(FS.Career.cards(FS.Legends.store.list)) });
+  const captain = () => show('captain', { shelf: won().concat(c.cards(FS.Legends.store.list)) });
   function lead(legend) {
     c.captain(legend);
     front();
@@ -320,7 +377,11 @@
   // ---------------------------------------------------------------- what the screens ask for
   const DO = {
     start: (q) => {
-      if (c.start(q.origin, q.friend)) how = 'ok';
+      if (c.start(q.origin, q.friend)) {
+        how = hows[c.rules] = 'ok';
+        before = null;
+        remember(c.rules);
+      }
       hub();
     },
     play: () => (isOwn() ? front() : kick()),
@@ -394,6 +455,11 @@
       else if (c.choice(q.key)) train(q.key);
       else rest();
     },
+    // Every choice of one player's again, one after the other.
+    retrain: (q) => {
+      if (c.retrain(q.key)) train(q.key);
+      else profile(q.key, null, true);
+    },
     later: () => {
       later = later.concat(c.view().training);
       if (then) grew(then);
@@ -407,12 +473,18 @@
       else rest();
     },
     captain: (q) => {
-      if (q.how === 'create') FS.Workshop.makeFor((l) => (l ? lead(l) : captain()));
+      if (q.how === 'create') FS.Workshop.makeFor((l) => (l ? lead(l) : captain()), c.rules);
       else if (q.how !== 'shelf') lead(null);
       else lead(q.i < won().length ? won()[q.i].id : FS.Legends.store.list[q.i - won().length]);
     },
     back: () => {
-      if (onward) DO.next();
+      if (V().screen === 'origin' && before) {
+        // No new career after all: back to the one they came from.
+        use(before);
+        before = null;
+        if (c.exists()) rest();
+        else FS.Workshop.open();
+      } else if (onward) DO.next();
       else if (away) {
         const go = away;
         away = null;

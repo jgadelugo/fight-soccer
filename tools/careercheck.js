@@ -670,7 +670,8 @@ part('storage', () => {
     ok('storage that ' + name + ': the game goes on in memory', fine === true, fine);
   }
   const c = C.create({ storage: { getItem: boom, setItem: () => {} } });
-  ok('storage that throws on read only does not break loading', c.load() === 'none' && c.start('barcelona') && c.load() === 'ok' && c.saved);
+  // What is there cannot be seen, so it is not written over: the career is in memory only.
+  ok('storage that throws on read only does not break loading', c.load() === 'none' && c.start('barcelona') && c.load() === 'ok' && c.saved === false);
   const d = C.create();
   d.start('brazil');
   ok('the default storage is localStorage, under its own key, and it is the live one', J(Object.keys(mem).sort()) === J([KEY, FS.Collection.KEY]) && KEY === 'fightsoccer.career.v2' && C.live === d && C.newest() === mem[KEY]);

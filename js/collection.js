@@ -185,7 +185,8 @@
       al.load();
       write({ seen: Object.keys(held.stars) });
     };
-    al.view = function () {
+    // cardOf: how a star looks in the career that is asking.
+    al.view = function (cardOf) {
       al.load();
       const got = Col.count(held);
       const stars = FS.STARS.slice()
@@ -193,7 +194,7 @@
         .map((s) => {
           const best = held.stars[s.id] ? held.stars[s.id].best : 0;
           const n = times(s.id);
-          return { id: s.id, card: FS.Career.albumCard(s.id, best || 1), rarity: Col.rarity(s.id), got: n > 0, times: n, frame: frame(n), best, clue: Col.clue(s.id) };
+          return { id: s.id, card: (cardOf || FS.Career.albumCard)(s.id, best || 1), rarity: Col.rarity(s.id), got: n > 0, times: n, frame: frame(n), best, clue: Col.clue(s.id) };
         });
       const rewards = Col.REWARDS.map((r) => Object.assign({}, r, { got: got >= r.at }));
       return {

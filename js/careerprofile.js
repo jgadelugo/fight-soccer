@@ -191,6 +191,16 @@
         });
       }
     }
+    // Rookie careers: every choice again, whenever you like. Asked twice.
+    if (!S.flip && at >= 0 && p.card.retrain) {
+      const sure = S.sel === 'retrain';
+      const again = () => {
+        if (sure) return send({ a: 'retrain', key: p.card.key });
+        S.sel = 'retrain';
+        moved('retrain');
+      };
+      out.push(item('retrain', 640, y, 350, 80, sure ? 'SURE? CHOOSE AGAIN ▶' : '⟲ RETRAIN, FREE', again, { size: 30, fill: sure ? YELLOW : '#2c2a46', fg: sure ? '#111111' : '#ffffff' }));
+    }
     if (p.card.pending > 0) out.push(main('train', 1004, y, 260, 80, '▲ TRAIN', () => send({ a: 'go', to: 'train', key: p.card.key }), { first: false, fill: GREEN }));
     return out;
   }
@@ -207,17 +217,19 @@
       say(ctx, LONG[k] || k.toUpperCase(), 408, y, 26, '#ffffff', 170, { align: 'left' });
       say(ctx, v, 632, y, 40, v >= 90 ? GREEN : v >= 80 ? '#ffffff' : '#ff9d5c', 70, { align: 'right' });
       if (v > was) say(ctx, '+' + (v - was), 638, y, 28, GREEN, 40, { align: 'left' });
-      say(ctx, v >= 99 ? 'MAX' : 'base ' + was, 758, y, MIN, v >= 99 ? YELLOW : SOFT, 74, { align: 'right', font: SANS });
+      const full = v >= (c.cap || 99); // a Rookie's ceiling goes up with his level
+      say(ctx, full ? 'MAX' : (c.rookie ? 'from ' : 'base ') + was, 758, y, MIN, full ? YELLOW : SOFT, 74, { align: 'right', font: SANS });
       box(ctx, 408, y + 24, 348, 8, '#05040c', null, 0, 4);
       box(ctx, 408, y + 24, (348 * v) / 99, 8, GREEN, null, 0, 4);
       box(ctx, 408, y + 24, (348 * Math.min(was, v)) / 99, 8, '#c9c9d6', null, 0, 4);
     });
     const up = c.ovr - c.base.ovr;
     say(ctx, 'OVERALL ' + c.ovr + (up > 0 ? '  (+' + up + ')' : ''), 582, 466, 36, YELLOW, 350);
-    say(ctx, 'LEVEL ' + c.level, 408, 520, 34, '#ffffff', 160, { align: 'left' });
-    say(ctx, c.next ? 'XP ' + c.xp + ' / ' + c.next : 'XP ' + c.xp + ' · TOP', 756, 520, 24, c.next ? SOFT : GREEN, 180, { align: 'right' });
+    say(ctx, 'LEVEL ' + c.level + (c.rookie ? '  ·  ' + c.rank : ''), 408, 520, 34, '#ffffff', c.rookie ? 200 : 160, { align: 'left' });
+    say(ctx, c.next ? 'XP ' + c.xp + ' / ' + c.next : 'XP ' + c.xp + ' · TOP', 756, 520, 24, c.next ? SOFT : GREEN, c.rookie ? 140 : 180, { align: 'right' });
     bar(ctx, 408, 548, 348, 20, along(c), c.next ? YELLOW : GREEN);
     if (c.pending > 0) say(ctx, '▲ ' + c.pending + (c.pending > 1 ? ' CHOICES' : ' CHOICE') + ' WAITING', 582, 588, 24, GREEN, 340);
+    else if (c.unlock) say(ctx, 'LEVEL ' + (c.level + 1) + ': ' + c.unlock.toUpperCase() + ', MAX ' + FS.CareerRules.cap(c.level + 1), 582, 588, 22, SOFT, 350);
   }
   // What they can do, in words.
   function abilities(ctx, c) {
@@ -456,12 +468,13 @@
     ctx.restore();
     say(ctx, c.title, 802, 118, 30, master ? YELLOW : '#ffffff', 900);
     const sel = c.options.find((o) => o.id === S.sel);
+    const free = !!card.rookie;
     const more = c.left > 0 ? c.left + (c.left > 1 ? ' more choices' : ' more choice') + ' after this' : '';
-    say(ctx, sel ? (sel.name + ': sure? It is for good.') : more || 'Tap one. It is for good.', 600, 668, 26, sel ? YELLOW : SOFT, 520, { font: SANS });
+    say(ctx, sel ? sel.name + (free ? ': sure? You can retrain later.' : ': sure? It is for good.') : more || (free ? 'Tap one. You can retrain later, for free.' : 'Tap one. It is for good.'), 600, 668, 26, sel ? YELLOW : SOFT, 520, { font: SANS });
     if (master) confetti(ctx, S.t);
   }
 
-  SCREENS.profile = { items: profileItems, bg: profileBg, over: (ctx) => V.kit.keep.over(ctx), fresh: arrive };
+  SCREENS.profile = { items: profileItems, bg: profileBg, over: (ctx) => V.kit.keep.over(ctx), fresh: arrive, back: () => (S.sel === 'retrain' ? cancel() : send({ a: 'back' })) };
   // Back first drops what was picked, then leaves it waiting.
   SCREENS.train = { items: trainItems, bg: trainBg, back: () => (S.sel ? cancel() : send({ a: 'later' })) };
 })();

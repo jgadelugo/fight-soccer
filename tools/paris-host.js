@@ -188,7 +188,7 @@
 
   // The road plays on with this very one: a browser that cannot save has no other.
   const create = FS.Career.create;
-  FS.Career.create = (o) => (o ? create(o) : c);
+  FS.Career.create = (o) => (o && (o.storage || o.slot === 'rookie') ? create(o) : c);
   const fresh = ['new', 'home', 'custom', 'at', 'losing', 'lost', 'look', 'sewn', 'duos'].some((k) => arg(k) !== null);
   if (fresh || c.load() !== 'ok' || c.view().chapter.id !== 'par') {
     rio(c, HOMES.includes(arg('home')) ? arg('home') : 'barcelona', arg('custom') !== null);
@@ -202,6 +202,6 @@
     box(c.own.rewards());
   }
   unpack(c);
-  Road.open(); // the career's hub: PLAY goes to the platform
+  Road.open('classic'); // the career's hub: PLAY goes to the platform
   FS.CareerView.on({ a: 'play' });
 })();

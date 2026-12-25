@@ -526,7 +526,7 @@
     }
     shout(ctx, ch.name, 182, 32, 40, 510, { align: 'left' });
     if (vm.saved === false) say(ctx, '⚠ NOT SAVING: closing the page loses it', 182, 68, 22, PINK, 510, { align: 'left', font: SANS });
-    else say(ctx, ch.place.toUpperCase() + '  ·  ' + vm.origin.crew, 182, 68, 22, bright(vm.origin.kit), 510, { align: 'left' });
+    else say(ctx, ch.place.toUpperCase() + '  ·  ' + vm.origin.crew + (vm.rules ? '  ·  ' + vm.rules.toUpperCase() + ' CAREER' : ''), 182, 68, 22, bright(vm.origin.kit), 510, { align: 'left' });
     if (!vm.rivalry) rivalPanel(ctx, vm);
     fixtureRow(ctx, vm);
     // A pack or the captain comes first, whatever the chapter.

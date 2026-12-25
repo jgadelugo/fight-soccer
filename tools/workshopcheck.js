@@ -157,7 +157,8 @@ function wanted(n) {
   if (!n) return out.concat('new', 'lucky');
   for (let i = 0; i < n; i++) out.push('card' + i);
   if (n < 6) out.push('new');
-  return out.concat('edit', 'copy', 'del', 'share', 'try', 'ladder', 'play');
+  // The sample Legends are old designs, so there is a way to make a rookie of the chosen one.
+  return out.concat('edit', 'copy', 'del', 'rookie', 'share', 'try', 'ladder', 'play');
 }
 // Everything wrong with the screen as it stands, in words.
 function faults(w, n) {
