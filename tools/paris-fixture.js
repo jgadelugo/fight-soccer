@@ -230,6 +230,8 @@
       for (let i = 0; i < score[team]; i++) {
         const two = i % 2 ? ['captain', s.out[1]] : [s.out[1], 'captain'];
         goals.push({ team, key: two[0], assist: how === 'engines' ? two[1] : null, own: false, clock: 20 + i, special: false, green: false, chip: false, volley: false, score: [1, 0] });
+        players.find((q) => q.team === team && q.key === two[0]).goals++;
+        if (how === 'engines') players.find((q) => q.team === team && q.key === two[1]).assists++;
       }
     });
     return { v: 1, score, pens: null, won: score[0] > score[1], team: [zero(), zero()], players, goals, fights: [], cards: [], trailed: 0, led: 1, comeback: false, late: false, clean: false, potm: { team: 0, key: 'captain' } };

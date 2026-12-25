@@ -122,7 +122,7 @@ for (const home of fx.HOMES.concat('mine')) {
       if (i === 8) break;
       const p = C.plan(c.s, c.ctx, 'v');
       const leg = i === 6 ? v.night.leg : '';
-      same([p.v, p.n, p.title, p.fixture, p.start, p.venue, p.ending, p.chapter, p.e, p.leg, p.replay, p.fight], [2, i + 1, C.EVENTS[i].title, C.EVENTS[i].e + (leg && '-' + leg), null, 'par', 'pens', 'par', C.EVENTS[i].e, leg, false, null], home + ' plan');
+      same([p.v, p.n, p.title, p.fixture, p.start, p.venue, p.ending, p.chapter, p.e, p.leg, p.replay, p.fight], [2, i + 1, leg ? { chef: 'BUTTERFINGERS', mime: 'THE FOURTH WALL', ourlet: 'FINAL FITTING' }[leg] : C.EVENTS[i].title, C.EVENTS[i].e + (leg && '-' + leg), null, 'par', 'pens', 'par', C.EVENTS[i].e, leg, false, null], home + ' plan');
       const agreed = fx.plan(p.e, { ctx: c.ctx, leg });
       same([p.kind, p.difficulty, p.duration, p.items, p.foe], [agreed.kind, agreed.difficulty, agreed.duration, agreed.items, agreed.foe], home + ' ' + p.fixture + ' as agreed');
       const rules = (r) => Object.assign({}, r, { flair: [r.flair.gain, r.flair.both, r.flair.wants, r.flair.stale] });

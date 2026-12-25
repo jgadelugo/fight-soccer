@@ -53,7 +53,7 @@ c.finish(r).milestones, c.own.finish(...).milestones → at most two { id, icon,
 
 ## What the player sees
 
-- **PASSPORT** on the career's own page opens it, on five pages. ME: home, crew, captain, rival, the numbers and up to six highlights. CITIES: one stamp per chapter. STORY: everything that happened, newest first. TROPHIES: championships and cups on top, then bosses, achievements and milestones; tap one to see how it was won. CREW: the records, and everybody who ever played for you.
+- **PASSPORT** on the career's own page opens it, on five pages. ME: home, crew, captain, rival, the numbers and up to six highlights. CITIES: one stamp per chapter. STORY: everything that happened, newest first. TROPHIES: championships first and then cups on top, then bosses, achievements and milestones; tap one to see how it was won. CREW: the records, and everybody who ever played for you.
 - **A match worth remembering opens as a ticket**: the score, who scored and from whom, who decided it, who was in goal, and the four who played. Tapping one opens their profile, and BACK returns to the same page.
 - **A player's MEMORIES** tell how they joined, what they are known for in the crew, and their matches. Somebody who leaves keeps all of it.
 - **The rivalry's MOMENTS** are a timeline of the meetings that mattered. The players you passed over are listed with whom you took instead, and what they have done to you since.

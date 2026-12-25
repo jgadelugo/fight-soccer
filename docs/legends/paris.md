@@ -426,7 +426,7 @@ In a match: `]` wins it now, `[` loses it, `=` gives 30 flair.
 
 | | |
 | --- | --- |
-| `node tools/paris-check.js` | **the whole chapter in the real game.** All fourteen homes and one of your own on ENTER alone, with a reload after every match; every match played for real; losing everything; a controller alone and fingers alone; damaged and old saves; nothing left behind in other matches. About half a minute. `losing`, `odd`, `hands`, `leaks` run one part |
+| `node tools/paris-check.js` | **the whole chapter in the real game.** All fourteen homes and one of your own on ENTER alone, with a reload after every match; every match played for real; losing everything; a controller alone and fingers alone; damaged and old saves; nothing left behind in other matches. About half a minute. `losing`, `odd`, `hands`, `passport`, `leaks` run one part |
 | `node tools/paris-rulescheck.js` | events, stars, rewards once only, replays, help, damaged states |
 | `node tools/paris-matchcheck.js` | flair, each rule, the boss, the time there is to walk out of a shadow |
 | `node tools/paris-viewcheck.js` | every screen, button, key and tap; no text cut off or too small |
@@ -463,10 +463,10 @@ With duos, 200 matches a line, a normal player and then a beginner. One standard
 | `guests`, only theirs | 50%, 16% | 62%, 42% | 63%, 48% |
 | `guests`, both crews | 51%, 20% | 68%, 54% | 88%, 74% |
 
-## Still to come together
+## With the rest of the career
 
 **Career 2.1, chemistry 2.2 and the Passport 2.3** are in: this branch has `main` merged into it. If the shape of `ctx.chem`, `m.chem` or `Result.chem` changes, change `js/chapters/paris-chem.js` and `tools/paris-chemcheck.js`, nothing else. Should it stop fitting, Paris goes by the match reports and nothing breaks.
 
-**The Passport 2.3** can read a chapter's `summary(state)`, `stars`, and the trophies `par-pass`, `par-hanger`, `par-title`, `par-tower`. The state also keeps `style` (total, best match, ovations) for it.
+**The Passport** needs nothing from here: the stamp, THE GUEST LIST, THE GOLDEN HANGER, CITY OF LIGHTS and Lady Pigeon on the shelf come from the trophies and the `Plan`. Each show of the night has its own `plan.title`, so three memories are not all called THE SLEEPLESS NIGHT. The state's `style` (total, best match, ovations) is not shown there.
 
 **The next chapter** opens with `after: 'par'`. The teaser promises only two crews and one street.

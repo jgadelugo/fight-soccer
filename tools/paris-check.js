@@ -7,6 +7,7 @@
 // 4. The look, the atelier, quitting, a repeated full time, damaged and old saves.
 // 5. By controller alone, and by touch alone: a stop, its match, the look, the atelier.
 // 6. Nothing leaks: the ladder, the Legends shelf, powers, the setup, other matches.
+// 7. What the Passport keeps of it: the stamp, the trophies, the nights by name.
 //   node tools/paris-check.js
 const { fork } = require('child_process');
 const { load, ok, same, plain, section, done } = require('./paris-load.js');
@@ -336,6 +337,38 @@ const PARTS = {
     section('a controller alone, and fingers alone');
   },
 
+  // ----------------------------------------------------------- the Passport
+  passport() {
+    let w = game('?new&at=6&duos', {});
+    const stamp = () => plain(H(w).career.passport()).stamps.find((q) => q.id === 'par');
+    ok(stamp().state === 'visited' && stamp().done === 6 && !stamp().won, 'on the way: ' + JSON.stringify(stamp()));
+    for (const leg of LEGS) w = go(w, 'night', leg, 3, 1).w;
+    w = go(w, 'pigeon', '', 1, 2).w;
+    ok(stamp().state === 'visited', 'a lost finale wins no city');
+    w = go(w, 'pigeon', '', 2, 1).w;
+    const p = plain(H(w).career.passport());
+    const q = stamp();
+    ok(q.state === 'won' && q.done === 8 && q.of === 8 && q.stars.max === 24 && q.match.title === 'LADY PIGEON', 'the stamp: ' + JSON.stringify(q));
+    same(q.trophies.map((t) => t.name), H(w).view().trophies.map((t) => t.name), 'its trophies are the chapter’s');
+    same(p.trophies.filter((t) => t.chapter === 'par').map((t) => t.kind).filter((k) => k !== 'feat').sort(), ['boss', 'cup', 'title', 'trophy'], 'the trophy room');
+    ok(p.trophies.some((t) => t.id === 'par-title' && /Lady Pigeon/.test(t.how)) && p.trophies.some((t) => t.kind === 'cup' && t.id === 'par-hanger' && /Mme Ourlet/.test(t.how)), 'and how they were won');
+    // Three titles and two cups are more than one shelf: the titles come first.
+    w.FS.Road.open();
+    w.FS.CareerView.on({ a: 'go', to: 'passport' });
+    w.frames(60);
+    const page = w.FS.CareerView.items().find((i) => i.id === 'tab:trophies');
+    w.tap(page.x + page.w / 2, page.y + page.h / 2);
+    w.frames(60);
+    const names = w.FS.CareerView.items().map((i) => i.label);
+    for (const t of p.trophies.filter((q) => q.kind === 'title')) ok(names.includes(t.name), t.name + ' is not on the first shelf: ' + names);
+    // Three shows in one night are three memories, each by its own name.
+    const shows = H(w).save().past.matches.filter((m) => m.ch === 'par' && m.fx.startsWith('night-'));
+    same(shows.map((m) => m.t), ['BUTTERFINGERS', 'THE FOURTH WALL', 'FINAL FITTING'].slice(0, shows.length), 'the shows by name');
+    ok(shows.length === 3, 'all of them kept');
+    ok(!/undefined|null|NaN/.test(p.timeline.map((m) => m.title + m.text).join() + p.trophies.map((t) => t.name + t.text + t.how).join()), 'words for all of it');
+    section('what the Passport keeps of Paris');
+  },
+
   // -------------------------------------------------------------- no leaks
   leaks() {
     const w = game('?new&at=7', {});
@@ -371,7 +404,7 @@ if (part) {
   if (process.exitCode === undefined) done('');
 } else {
   const { HOMES } = require('./paris-fixture.js')(load().FS);
-  const jobs = HOMES.concat('mine').map((h) => ['enter', h]).concat([['losing'], ['odd'], ['hands'], ['leaks']], ['barcelona', 'mine', 'usa', 'turin'].map((h) => ['real', h]));
+  const jobs = HOMES.concat('mine').map((h) => ['enter', h]).concat([['losing'], ['odd'], ['hands'], ['passport'], ['leaks']], ['barcelona', 'mine', 'usa', 'turin'].map((h) => ['real', h]));
   let next = 0;
   let failed = 0;
   let left = jobs.length;

@@ -385,7 +385,9 @@
   // A page is one shelf of big ones over two of small ones. When either runs out, the
   // other takes its shelves.
   function roomPages() {
-    const big = data().trophies.filter((t) => BIG[t.kind]);
+    // Championships before cups: with three cities won there are more than one shelf holds.
+    const all = data().trophies;
+    const big = all.filter((t) => t.kind === 'title').concat(all.filter((t) => BIG[t.kind] && t.kind !== 'title'));
     const small = data().trophies.filter((t) => !BIG[t.kind]);
     const out = [];
     let b = 0;

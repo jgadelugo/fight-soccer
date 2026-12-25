@@ -536,7 +536,7 @@
     let captain = L.clean(ctx.you.captain);
     if (i === PIGEON && s.wear && s.sewn) captain = wearing(ctx, s.sewn.power);
     const out = {
-      v: 2, attempt, chapter: 'par', fixture: q.e + (leg && '-' + leg), n: i + 1, title: q.title, kind: q.kind, replay, venue: 'par',
+      v: 2, attempt, chapter: 'par', fixture: q.e + (leg && '-' + leg), n: i + 1, title: leg ? f.title : q.title, kind: q.kind, replay, venue: 'par',
       difficulty: slow ? (spoiled(s) ? 'beginner' : 'easy') : f.difficulty, duration: q.duration, items: f.items && f.items.slice(), ending: 'pens', fight: null, start: null,
       e: q.e, leg, foe: other.who, rules,
       sides: [
