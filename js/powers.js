@@ -29,6 +29,8 @@
   const SPARE = 0.6; // after an effect, how long before another power can touch him
   const WORD = { knock: 'SPLAT!', freeze: 'FROZEN!', dizzy: 'DIZZY!', fool: 'WRONG WAY!', push: 'WHOOSH!' };
   P.LAST = LAST;
+  // The longest a trained effect may last. WRONG WAY and DIZZY are not quite out of it.
+  P.full = (fx) => (fx === 'dizzy' ? 4 : fx === 'fool' ? 3.2 : 2.5);
   P.BLAST = BLAST;
   P.PULL = PULL;
   P.DASH = DASH;
@@ -56,7 +58,7 @@
     const w = p.sig.w;
     if (w.act === 'pull') {
       const o = m.ball.owner;
-      return o && open(o, p) && hyp(o.x - p.x, o.y - p.y) <= PULL[w.size - 1] ? o : null;
+      return o && open(o, p) && hyp(o.x - p.x, o.y - p.y) <= PULL[w.size - 1] * (p.sig.wide || 1) ? o : null;
     }
     let best = null;
     for (const o of others(m, p)) if (!best || hyp(o.x - p.x, o.y - p.y) < hyp(best.x - p.x, best.y - p.y)) best = o;
@@ -71,7 +73,9 @@
     const d = hyp(ux, uy) || 1;
     ux /= d;
     uy /= d;
-    const t = LAST[w.fx][w.size - 1] * (k || 1);
+    let t = LAST[w.fx][w.size - 1] * (k || 1);
+    // A trained one lasts longer, up to as long as anyone may be out of it.
+    if (p.sig.long) t = Math.max(t, Math.min(t * p.sig.long, P.full(w.fx)));
     const b = m.ball;
     // All but WRONG WAY shake the ball loose.
     if (w.fx !== 'fool' && w.fx !== 'knock' && b.owner === o) {
@@ -131,6 +135,7 @@
     } else if (cost === 'card' && Math.random() < 0.3) {
       p.yellow++;
       m.stats[p.team].yellow++;
+      m.credit(p, 'card', { red: p.yellow >= 2 && m.benchCount(p.team) < 2 });
       m.say('YELLOW CARD!', p.x, p.y, 120, '#ffe100', 32);
       FS.Audio.sfx('card');
       if (p.yellow < 2) return;
@@ -154,7 +159,7 @@
     for (let k = 0; k < n; k++) {
       const t = list.length ? list[k % list.length] : null;
       const a = (t ? Math.atan2(t.y - p.y, t.x - p.x) : p.team === 0 ? 0 : Math.PI) + (n > 1 ? (k - (n - 1) / 2) * 0.7 : 0);
-      const sp = THROW.speed[i];
+      const sp = THROW.speed[i] * (p.sig.speed || 1);
       m.throws.push({ x: p.x + Math.cos(a) * 20, y: p.y + Math.sin(a) * 14, z: 46, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, sp, t: 0, by: p, tgt: t, icon: w.icon, color: w.color, big: w.size });
     }
     FS.Audio.sfx('whoosh');
@@ -178,8 +183,9 @@
     }
     if (w.act === 'throw') throwThings(m, p);
     else if (w.act === 'blast') {
-      for (const o of near(m, p, BLAST[i])) hit(m, p, o, o.x - p.x, o.y - p.y);
-      m.ring('blast', p.x, p.y, 0, 0, BLAST[i], w.color);
+      const r = BLAST[i] * (p.sig.wide || 1);
+      for (const o of near(m, p, r)) hit(m, p, o, o.x - p.x, o.y - p.y);
+      m.ring('blast', p.x, p.y, 0, 0, r, w.color);
       m.shake = 17;
       FS.Audio.sfx('boom');
     } else if (w.act === 'wave') {
@@ -219,7 +225,7 @@
   P.run = function (m, p) {
     const w = p.sig.w;
     if (p.state !== 'free' && p.state !== 'kick') return;
-    const R = (w.act === 'grow' ? GROW : DASH).reach[w.size - 1];
+    const R = (w.act === 'grow' ? GROW : DASH).reach[w.size - 1] * (p.sig.wide || 1);
     const b = m.ball;
     if (Math.random() < 0.25 && (p.vx || p.vy)) m.puff(w.act === 'grow' ? 'dust' : 'spark', p.x, p.y, w.act === 'grow' ? 0 : 30, 1, w.color);
     if (m.phase !== 'play') return;
@@ -279,7 +285,10 @@
       case 'throw':
         if (theirs) return open(o, p) && hyp(o.x - p.x, o.y - p.y) < 650;
         return !!o && o.team === p.team && others(m, p).some((q) => hyp(q.x - o.x, q.y - o.y) < 160);
-      case 'blast': return (theirs && open(o, p) && hyp(o.x - p.x, o.y - p.y) < BLAST[i] * 0.9) || near(m, p, BLAST[i] * 0.85).length >= 2;
+      case 'blast': {
+        const r = BLAST[i] * (p.sig.wide || 1);
+        return (theirs && open(o, p) && hyp(o.x - p.x, o.y - p.y) < r * 0.9) || near(m, p, r * 0.85).length >= 2;
+      }
       case 'dash': return dG < 800 && dG > 150;
       case 'grow': return theirs ? hyp(o.x - p.x, o.y - p.y) < 450 : o === p && near(m, p, 220).length > 0;
       case 'wave': return others(m, p).length >= 2 && (theirs || (!!o && o.team === p.team && Math.abs(g.x - o.x) < 560));
@@ -347,7 +356,7 @@
     }
     m.puff('spark', b.x, b.y, b.z + 8, 1, w.color);
     for (const o of m.players) {
-      if (!open(o, p) || hyp(o.x - b.x, o.y - b.y) > SHOT_REACH[w.size - 1] || b.z - o.z > 110) continue;
+      if (!open(o, p) || hyp(o.x - b.x, o.y - b.y) > SHOT_REACH[w.size - 1] * (p.sig.wide || 1) || b.z - o.z > 110) continue;
       // Thrown aside, out of the ball's way.
       hit(m, p, o, b.vx * 0.2, o.y >= b.y ? 1000 : -1000);
       m.shake = Math.max(m.shake, 8);

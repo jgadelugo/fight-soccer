@@ -2429,6 +2429,7 @@
         o.noBallT = 0.5;
         o.charging = false;
         this.stats[d.team].steals++;
+        this.credit(d.by, 'steal');
       }
       b.owner = null; b.passTo = null; b.passAt = -9; b.shot = false; b.fire = false; b.curve = null;
       b.special = -1; b.sure = -1; b.lob = -1; b.mega = 0; b.rollT = 0; b.kickId++;
@@ -2685,6 +2686,7 @@
         w.yellow = Math.min(w.yellow, 1);
       }
       if (f.red) this.stats[w.team].red++;
+      if (!f.free) this.credit(w, 'card', { red: f.red });
       f.phase = 'outro';
       f.t = 0;
       this.shake = 14;
