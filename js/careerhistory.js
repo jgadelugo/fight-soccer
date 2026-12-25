@@ -103,8 +103,9 @@
     const done = (id, yes) => yes && p.miles.push({ id, o: 1 });
     const won = crewGames(s) ? count(s.people.captain.st.wins) > 0 : told.some((m) => m.w);
     done('win', won);
-    done('goal', H.sum(s, 'goals') > 0 || (v1 && told.length > 0));
-    done('clean', H.sum(s, 'clean') > 0 || (v1 && told.length > 0));
+    // A win, or a score the save lists, means goals, whether anybody counted them or not.
+    done('goal', H.sum(s, 'goals') > 0 || won || told.some((m) => m.s[0] > 0) || (v1 && told.length > 0));
+    done('clean', H.sum(s, 'clean') > 0 || told.some((m) => m.w && !m.s[1]) || (v1 && told.length > 0));
     done('derby', s.totals.w > 0);
     done('trophy', list(s.badges).length > 0);
     done('boss', told.some((m) => m.k === 'boss' && m.w) || Ch.list().some((ch) => Ch.runsItself(ch) && has(s.chapters, ch.id)));
@@ -365,6 +366,19 @@
     }
     return news;
   }
+  // Two people who have become as close as it gets, where the career keeps chemistry
+  // (docs/legends/chemistry.md). Its own screen celebrates it: this only writes the day down.
+  function friends(p, before, next, now) {
+    const C = FS.Chemistry;
+    if (!C || !obj(next.chem) || !obj(next.chem.you) || !obj(before.chem) || !obj(before.chem.you)) return;
+    const top = C.TIERS.length - 1;
+    const tier = (s, key) => (has(s.chem.you, key) ? C.tierOf(s.chem.you[key].x) : 0);
+    for (const key of Object.keys(next.chem.you)) {
+      const id = 'bond-' + key;
+      if (safe(id) && tier(next, key) === top && tier(before, key) < top && !p.miles.some((e) => e.id === id)) p.miles.push({ id, n: now.n, d: now.d, v: top });
+    }
+    trimMiles(p);
+  }
   // Firsts are kept for good. Of the rest, the smallest of the oldest go.
   const isFirst = (id) => !id.includes('-');
   function trimMiles(p) {
@@ -435,6 +449,7 @@
       news = play(p, before, next, match, now, badges, cleared);
       p.last = p.last.concat(n).slice(-8);
     }
+    if (match) friends(p, before, next, now);
     const m = match && p.matches.find((q) => q.n === n && !q.o);
     for (const id of badges) p.cups[id] = Object.assign(at({ ch: match ? cut(match.ch, 16) : from.ch }), m && { t: m.t, k: m.k }, m && m.x && { w: m.x });
     return news;

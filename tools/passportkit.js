@@ -68,11 +68,12 @@ function report(FS, plan, goals, o) {
   return { v: 1, score, pens: o.pens || null, won: o.pens ? o.pens[0] > o.pens[1] : winner === 0, team, players, goals: list, fights, cards: [], trailed, led, comeback: winner === 0 && trailed > 0, late, clean: score[1] === 0, potm: { team: best.team, key: best.key } };
 }
 
-// One tab. o: { seed, day (days since 1970 the career starts on), wins (how often it wins) }
+// One tab. o: { seed, day (days since 1970 the career starts on), wins (how often it wins), add }
 function player(mem, o) {
   o = Object.assign({ seed: 1, day: 20440, wins: 0.68 }, o);
   const w = game({ store: mem });
   const FS = w.FS;
+  if (o.add) o.add(FS); // a chapter of one's own, before the career is read
   const random = seeded(o.seed);
   const c = FS.Career.create({ random });
   let today = o.day;

@@ -15,7 +15,7 @@
   delete window.module;
   // The game's own scripts, in index.html's order, without the ones that run it.
   const SKIP = ['road', 'roadchapter', 'touch', 'main'];
-  const FILES = 'core data audio game stars words legends powers rivals forge careerchapters chapters/rio careergrowth collection careerscout careerrival careerorigins careerhistory careersave careerfeud careerstory career net venues render ending replay starfx magicview ui draft workshop ladder save offline tally careermatch careercards careeralbum careerview careerpack careerkeepsake careerprofile careerrivalry careerreport'.split(' ');
+  const FILES = 'core data audio game stars words legends powers rivals forge careerchapters chapters/rio careergrowth collection careerscout careerrival careerorigins careerhistory chemistry careersave careerfeud careerchem careerstory career net venues render ending replay starfx magicview ui draft workshop ladder save offline tally careermatch careercards careeralbum careerview careerpack careerkeepsake careerprofile careerrivalry careerreport chemview'.split(' ');
   for (const f of FILES) if (!SKIP.includes(f)) document.write('<script src="../js/' + f + '.js"><\/script>');
 </script>
 <script>

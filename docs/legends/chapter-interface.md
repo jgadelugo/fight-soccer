@@ -119,7 +119,7 @@ All pure: never change an argument, keep nothing between calls, no randomness bu
 | `recruit`, `star` | Signs him: into the bench, into the collection |
 | `captain`, `id`, `legend` | That Legend may captain the crew: offered on the captain screen |
 | `power`, `power` | The power goes in the player's forge box |
-| `trophy`, `id`, `name`, `icon`, `text` | A badge in the career and in the collection |
+| `trophy`, `id`, `name`, `icon`, `text` | A badge in the career and in the collection. Begin the id with the chapter's own and a dash (`bue-cup`): an old career's Passport then knows where it was won |
 | `xp`, `who`, `amount` | XP for `'captain'`, a star id, or `'four'`: everybody who played |
 
 - `act` may return `passed: [starId]`: the rival signs the best of them.
@@ -192,6 +192,7 @@ Every chapter gets these for free. One that runs itself should know about them, 
 - **Signings.** A `recruit` grant with `passed` lets the rival take the best star passed over. They never take the one being scouted.
 - **Packs.** Packs a chapter earns wait on the career's front page and in `vm.career.packs`. A Scout Pack is closed until a theme is picked: `pack.offer` is null until `c.theme(packId, themeId)`.
 - **Challenges and scouting matches** run in the player's current chapter, on its pitch, without the chapter being asked.
+- **Chemistry.** Bonds grow and signature duos play in every chapter's matches, on both sides, and `ctx.chem` says who gets on with whom. A chapter must be winnable without any. [What to know](chemistry.md#for-chapters-and-the-career-passport).
 - **Going on.** A chapter whose `after` is cleared opens by itself.
 
 ## Checking a chapter
