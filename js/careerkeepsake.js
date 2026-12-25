@@ -21,7 +21,7 @@
   const INK = '#2a1c14';
   const PAPER = '#f4e8cf';
   const tone = (m) => TONES[m.tone] || TONES.plain;
-  const when = (m) => [m.day || (m.old ? 'Before the Passport' : ''), m.place].filter(Boolean).join('  ·  ');
+  const when = (m) => [m.day || (m.old ? 'LONG AGO' : ''), m.place].filter(Boolean).join('  ·  ');
   const can = (m) => !!(m && m.match);
 
   // The card behind a key, when this screen has it.
@@ -104,8 +104,8 @@
     dim(ctx, 0.82);
     paper(ctx, tone(m));
     FS.Render.emoji(ctx, m.icon, X + 52, Y + 44, 48);
-    say(ctx, m.title, X + 96, Y + 45, 42, '#111111', 540, { align: 'left', italic: true });
-    say(ctx, when(m), X + W - 24, Y + 45, 24, '#111111', 260, { align: 'right' });
+    say(ctx, m.title, X + 96, Y + 45, 42, '#111111', 500, { align: 'left', italic: true });
+    say(ctx, when(m), X + W - 24, Y + 45, 24, '#111111', 310, { align: 'right' });
     const q = m.match;
     const mid = X + W / 2;
     if (!q) return void wrap(ctx, m.text, mid, 300, 32, INK, W - 120, 4);

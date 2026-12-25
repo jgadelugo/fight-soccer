@@ -347,6 +347,8 @@ js/careerrival.js  Road to Legend: what the rival remembers, says and wants
 js/tally.js       Road to Legend: who did what in a career match
 js/careerview.js  Road to Legend: the career's screens
 js/careerreport.js  Road to Legend: what a chapter's match did for the career
+js/careerhistory.js, js/careerstory.js, js/careerkeepsake.js, js/careerpassport.js
+                  Road to Legend: what a career remembers, in words and pictures, and the Passport
 js/road.js        Road to Legend: joins those three to the rest of the game
 js/chapters/       Road to Legend: Rio, and the eight events of Buenos Aires
 forge-server/     Legends: the optional AI server for typed powers
@@ -400,6 +402,9 @@ tools/legend21check.js  Road to Legend from the Legends menu through Buenos Aire
 tools/buenosaires-*.js  Road to Legend: Buenos Aires, its checks and a preview of its own
 docs/legends/career-interface.md  how the parts of Road to Legend fit together
 docs/legends/chemistry.md         team chemistry and signature duos
+docs/legends/career-passport.md   the Career Passport and what a career remembers
+tools/passportcheck.js  Road to Legend: the career's memory: old saves, repeats, two tabs, damage, years of matches
+tools/passportviewcheck.js, tools/legacyviewcheck.js  Road to Legend: the Passport, the profiles and the rivalry's past, with no browser
 tools/seatcheck.js  several people a team: who controls whom, bins, fights, shootouts, snapshots
 tools/roomcheck.js  the family server with real connections, bad data and strangers (about 90 seconds)
 tools/lagcheck.js  the family room on a slow line: your own player answers at once and ends up where the server has him
