@@ -13,6 +13,7 @@
   const Ch = FS.CareerChapters;
   const Col = FS.Collection;
   const Sc = FS.CareerScout;
+  const H = FS.CareerHistory;
   const Rv = () => FS.CareerRival || {};
 
   C.KEY = Save.KEY;
@@ -816,7 +817,7 @@
 
   // ---------------------------------------------------------------- the rivalry
   // What moves between you and them is js/careerfeud.js. It gets these helpers.
-  const { ask, heatLevel, says, meetingOf, theySigned, stakesOf, challengeView, between, afterMatch, settleChallenge, rivalryView } = FS.CareerFeud({
+  const { ask, heatLevel, says, tagsOf, meetingOf, theySigned, stakesOf, challengeView, between, afterMatch, settleChallenge, rivalryView } = FS.CareerFeud({
     EXTRA_XP, SCOUT_XP, has, obj, copy, star, isKeeper, me, them, starCard, readyCard, mine, training, squadOf, rivalsOf, freeStars, current, record,
     passedOn, words, foeCards, theirPicks, rivalSide, theirCard, addXp, offTheTable, join, givePack, wonAlready, stageOf, gainsFrom, earn, potmOf,
     victory,
@@ -906,6 +907,24 @@
     prog.cleared = true;
   }
 
+  // ---------------------------------------------------------------- the career told back
+  // What js/careerhistory.js remembers, in words: the Passport, the profiles and the
+  // rivalry's past. docs/legends/career-passport.md
+  // A chapter's own words for its trophies, by id: any chapter whose view lists them.
+  function trophyWords(s, ch) {
+    const out = {};
+    if (!Ch.runsItself(ch) || !has(s.chapters, ch.id)) return out;
+    try {
+      const state = stateOf(s, ch);
+      const v = state && ch.view(state, ctxFor(s, () => 0.5, true));
+      for (const t of (v && v.trophies) || []) if (obj(t) && typeof t.id === 'string' && typeof t.text === 'string') out[t.id] = t.text;
+    } catch (e) {
+      console.error(e);
+    }
+    return out;
+  }
+  const story = FS.CareerStory({ has, obj, star, isKeeper, me, them, mine, starCard, theirCard, readyCard, squadOf, rivalsOf, standing, current, record, tagsOf, wordsOf: trophyWords });
+
   // ---------------------------------------------------------------- one career
   const TOOK = 'Another tab saved newer progress. It is loaded now.';
   const DROPPED = 'This career moved on in another tab, so that match was not counted.';
@@ -961,7 +980,9 @@
       return true;
     }
     // Writes the next state and makes it the current one. false when another tab got there first.
-    function commit(next) {
+    // match: what was played, when that is what moved it. It gets the milestones, match.news.
+    function commit(next, match) {
+      remember(next, match);
       const how = box.write(next);
       if (how === 'newer') {
         look();
@@ -971,6 +992,28 @@
       c.saved = how === 'ok';
       collect();
       return true;
+    }
+    // Every step of the career goes through here, so nothing else has to tell the history.
+    // It must never cost anybody a match: whatever goes wrong in it is only written down.
+    function remember(next, match) {
+      if (!s || s.id !== next.id) return; // a new career begins with a past of its own
+      try {
+        const news = H.track(s, next, match);
+        if (match) match.news = news;
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    // Who gets on with whom, in a game that keeps chemistry. docs/legends/chemistry.md
+    const bonds = () => (c.chem && typeof c.chem.facts === 'function' ? c.chem.facts() : null);
+    // The milestones of a match that has been saved.
+    function told(match) {
+      try {
+        return match.news && match.news.length ? story.celebrate(s, match.news) : [];
+      } catch (e) {
+        console.error(e);
+        return [];
+      }
     }
     // Every choice: look first, try it on a copy, keep it only if it was written.
     // f returns what the caller gets, or null to refuse.
@@ -1048,6 +1091,7 @@
         packN: 0, wins: 0, scouted: 0, target: null, tries: {}, passed: null,
         totals: Save.totals([]), heat: 0, challenge: null, stakeTries: {}, rivalSigned: [],
       };
+      next.past = H.fresh(next);
       if (album.won('house')) givePack(next, 'champion', {}, random);
       return commit(next);
     };
@@ -1136,7 +1180,9 @@
       return all.sort((a, b) => (b.state === 'on') - (a.state === 'on'));
     };
     // Heat, the record, what happened, their crew and what they want.
-    c.rivalry = () => (s ? rivalryView(s) : null);
+    c.rivalry = () => (s ? Object.assign(rivalryView(s), { past: story.rivalry(s) }) : null);
+    // The whole journey: the Passport's view model.
+    c.passport = () => (s ? Object.assign({ saved: c.saved }, story.passport(s)) : null);
     // Whom you want from them, while the challenge is for one of theirs. null: nobody.
     c.stake = (starId) =>
       !!change((n) => {
@@ -1255,8 +1301,10 @@
       if (!stillOpen() || moved()) return drop();
       const n = copy(s);
       const got = open.challenge ? settleChallenge(n, open, r, random) : open.scout ? settleScout(n, open, r, random) : settle(n, open, r, random);
-      if (!commit(n)) return drop();
+      const match = { attempt: open.id, r, keys: open.keys, replay: !!got.replay, ch: got.chapter, fx: got.fixture, title: got.title, kind: got.kind, foe: got.opponent.name, captain: got.opponent.captain.n };
+      if (!commit(n, match)) return drop();
       open = null;
+      got.milestones = told(match);
       return got;
     };
 
@@ -1273,15 +1321,9 @@
       if (!p) return null;
       const g = G.profile(p, baseOf(s, key));
       const active = playing(s).includes(key);
-      const how = p.how || { k: 'start' };
-      const ch = how.ch && Ch.get(how.ch);
-      const where = ch ? Ch.info(ch).place : '';
-      const told = {
-        start: 'In your crew from the start', captain: 'Your captain', rival: 'Won from your rival',
-        pack: 'Signed from a pack' + (where ? ' in ' + where : ''), mission: 'Joined you' + (where ? ' in ' + where : ''), gift: 'A gift to your crew',
-      };
+      const how = story.howText(s, key);
       return {
-        card: mine(s, key), how: told[how.k] || told.start, since: where, active,
+        card: mine(s, key), how: how.text, since: how.place, active, legacy: story.legacy(s, key, bonds()),
         picks: g.picks, st: g.st, marks: g.marks, badges: g.badges,
         cups: (p.cups || []).map((id) => {
           const won = Ch.get(id);
@@ -1344,9 +1386,11 @@
         const gains = gainsFrom(n, keys, got);
         const dared = n.challenge && (!s.challenge || s.challenge.id !== n.challenge.id || s.challenge.kind !== n.challenge.kind);
         const first = progress(n, ch.id).cleared && !progress(s, ch.id).cleared;
-        if (!commit(n)) return drop();
+        const other = p.sides[1];
+        const match = { attempt: open.id, r, keys, replay, ch: ch.id, fx: String(p.fixture), title: typeof p.title === 'string' ? p.title : Ch.info(ch).name, kind: p.kind, foe: other.name, captain: other.captain && other.captain.n };
+        if (!commit(n, match)) return drop();
         open = null;
-        return { outcome, gains, rewards, training: training(s), rivalry, replay, record: record(s), challenge: dared ? challengeView(s) : null, cleared: first };
+        return { milestones: told(match), outcome, gains, rewards, training: training(s), rivalry, replay, record: record(s), challenge: dared ? challengeView(s) : null, cleared: first };
       },
       act(id, action) {
         ownRewards = [];

@@ -278,6 +278,6 @@
       };
     }
 
-    return { ask, heatLevel, says, meetingOf, theySigned, stakesOf, challengeView, between, afterMatch, settleChallenge, rivalryView };
+    return { ask, heatLevel, says, tagsOf, meetingOf, theySigned, stakesOf, challengeView, between, afterMatch, settleChallenge, rivalryView };
   };
 })();

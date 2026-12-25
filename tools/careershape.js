@@ -65,7 +65,7 @@ const spot = { score: pair, place: 'word' };
 const rivalry = {
   origin, rival: origin, captains: list(card, 2, 2), heat: 'int', level, record, goals: pair, fights: pair, pens: record, streak, best: maybe(spot), worst: maybe(spot),
   matches: list({ place: 'word', title: 'word', won: 'bool', score: pair, pens: maybe(pair), tags: list(mark), hero: 'str' }), moments: list({ icon: 'word', text: 'word', when: 'str' }),
-  team: list(card, 4, 4), bench: list(card), signings: list({ card, text: 'word' }), challenge: maybe(challenge), stakes: list(card),
+  'past?': (v, at, bad) => look(v, rivalpast, at, bad), team: list(card, 4, 4), bench: list(card), signings: list({ card, text: 'word' }), challenge: maybe(challenge), stakes: list(card),
 };
 const stars = { got: 'int', max: 'int' };
 // The match YOUR CUP offers again: by fx in a told chapter, by e and leg in one that runs itself.
@@ -92,18 +92,46 @@ const at = { level: 'int', xp: 'int' };
 const gain = { card, gained: 'int', parts: list({ text: 'word', n: 'int' }), before: at, after: at, up: 'bool', marks: list(mark), badges: list({ icon: 'word', name: 'word', text: 'word' }) };
 const feud = { before: 'int', after: 'int', level, tags: list(mark), signed: maybe(card), 'theirs?': maybe(card) };
 // What a match of a chapter that runs itself did for the career: the `report` screen. The chapter's own outcome is in it too.
-const progress = { won: 'bool', replay: 'bool', gains: list(gain, 4, 4), rewards: list({ icon: 'word', name: 'word', text: 'str', 'power?': 'any' }), rivalry: maybe(feud), record, challenge: maybe(challenge), cleared: 'bool' };
+const progress = { won: 'bool', replay: 'bool', gains: list(gain, 4, 4), rewards: list({ icon: 'word', name: 'word', text: 'str', 'power?': 'any' }), rivalry: maybe(feud), record, challenge: maybe(challenge), cleared: 'bool', 'milestones?': (v, at, bad) => list(milestone, 0, 2)(v, at, bad) };
 const outcome = {
   attempt: 'word', chapter: 'word', fixture: 'word', n: 'int', kind: KINDS, title: 'word', replay: 'bool', won: 'bool', score: pair, pens: maybe(pair), headline: 'word', line: 'word',
   opponent: { name: 'word', kit, captain: card }, record, gains: list(gain, 4, 4), goals: list(Object.assign({ fresh: 'bool' }, goal), 0, 3), rewards: list({ icon: 'word', name: 'word', text: 'str' }),
   potm: maybe({ name: 'word', you: 'bool' }), cleared: 'bool', next: STAGES, training: list('word'),
-  'rivalry?': maybe(feud),
+  'rivalry?': maybe(feud), 'milestones?': (v, at, bad) => list(milestone, 0, 2)(v, at, bad),
   'scouting?': maybe({ star: card, met: 'bool', signed: 'bool', text: 'word' }),
 };
 const choice = { level: 'int', kind: ['stat', 'trait', 'evo', 'mastery'], title: 'word', left: 'int', options: list({ id: 'word', name: 'word', icon: 'word', text: 'str', was: maybe('int'), now: maybe('int'), off: 'bool' }, 2, 6) };
+// ---- the Passport, docs/legends/career-passport.md. day: '4 DEC 2026', or '' when nobody wrote it down.
+const who = { key: 'word', name: 'word' };
+const match = {
+  id: 'word', day: 'str', old: 'bool', chapter: 'word', place: 'str', title: 'word', kind: 'str', foe: 'str', rival: 'bool', replay: 'bool', won: 'bool', score: pair, pens: maybe(pair),
+  cast: list(who, 0, 4), keeper: maybe(Object.assign({ saves: 'int' }, who)), goals: list(Object.assign({ assist: 'str' }, who), 0, 9), winner: maybe(who), theirs: 'str', best: maybe(who), tags: list(mark, 0, 4), lines: list('word', 0, 3),
+};
+const TONES = ['gold', 'rival', 'crew', 'city', 'plain'];
+const moment = { id: 'word', icon: 'word', title: 'word', text: 'word', tone: TONES, day: 'str', place: 'str', keys: list('word', 0, 4), match: maybe(match), also: list(mark, 0, 3), old: 'bool', q: 'num', 'role?': 'str' };
+const trophy = { id: 'word', icon: 'word', name: 'word', kind: ['title', 'cup', 'boss', 'trophy', 'feat'], text: 'str', how: 'str', chapter: 'str', place: 'str', day: 'str', old: 'bool', who: maybe(who), match: maybe(match) };
+const title = { icon: 'word', label: 'word' };
+const legacy = {
+  here: 'bool', joined: { text: 'word', day: 'str', place: 'str', back: 'str' }, left: maybe({ text: 'word', day: 'str' }), titles: list(Object.assign({ text: 'word' }, title)),
+  derby: maybe({ games: 'int', wins: 'int', goals: 'int' }), winners: 'int', bosses: 'int', moments: list(moment),
+  bonds: list({ pair: 'word', key: 'word', name: 'word', tier: 'int', icon: 'word', title: 'word', duo: 'str', text: 'word', games: 'int' }, 0, 3), partly: 'bool',
+};
+const rivalpast = {
+  timeline: list(moment, 0, 200), ruined: 'int', partly: 'bool', tormentor: maybe({ name: 'word', goals: 'int', winners: 'int', games: 'int' }),
+  passed: list({ key: 'word', card, instead: 'str', day: 'str', now: ['theirs', 'yours', 'gone'], games: 'int', goals: 'int', winners: 'int', text: 'word' }),
+};
+const milestone = { id: 'word', icon: 'word', title: 'word', text: 'word', key: maybe('word') };
+const passport = {
+  'saved?': 'bool', origin, captain: card, rival: { origin, captain: card, record }, captains: list({ name: 'word', day: 'str' }, 1, 8), since: 'str', old: ['', 'v1', 'v2'], unknown: 'str', counted: 'int',
+  totals: { games: 'int', wins: 'int', losses: 'int', goals: 'int', assists: 'int', saves: 'int', fights: 'int', clean: 'int', specials: 'int', hats: 'int' },
+  highlights: list({ icon: 'word', label: 'word', value: 'word', text: 'word', match: maybe(match) }, 0, 6),
+  stamps: list({ id: 'word', n: 'int', name: 'word', place: 'word', venue: 'word', state: ['won', 'visited', 'ahead'], now: 'bool', first: 'str', won: 'str', old: 'bool', done: 'int', of: 'int', stars: maybe(stars), trophies: list({ icon: 'word', name: 'word' }), match: maybe(match) }, 1),
+  timeline: list(moment, 1, 200), trophies: list(trophy, 0, 99), records: list({ id: 'word', icon: 'word', label: 'word', key: 'word', name: 'word', n: 'int', here: 'bool', text: 'word' }),
+  people: list({ key: 'word', name: 'word', card, here: 'bool', captain: 'bool', how: 'word', games: 'int', goals: 'int', assists: 'int', saves: 'int', cups: 'int', joined: 'str', left: 'str', titles: list(title) }, 1),
+};
 const profile = {
   card, how: 'word', since: 'str', active: 'bool', picks: list({ level: 'int', name: 'word', icon: 'word', text: 'str' }), st: list({ name: 'word', n: 'int' }), marks: list({ icon: 'word', text: 'word', when: 'str' }),
-  badges: list({ icon: 'word', name: 'word', text: 'str' }), cups: list({ icon: 'word', name: 'word' }),
+  badges: list({ icon: 'word', name: 'word', text: 'str' }), cups: list({ icon: 'word', name: 'word' }), 'legacy?': legacy,
 };
 const COUNTS = ['goals', 'assists', 'own', 'shots', 'saves', 'steals', 'blocks', 'fights', 'lost', 'skills', 'specials', 'specialGoals', 'green', 'greenGoals', 'chips', 'volleys', 'items', 'touches', 'yellow', 'red', 'hurt'];
 const counts = COUNTS.reduce((o, k) => ((o[k] = 'int'), o), {});
@@ -113,6 +141,6 @@ const report = {
   fights: list({ team: [0, 1], key: 'word', foe: 'word', clock: 'num' }), cards: list({ team: [0, 1], key: 'word', red: 'bool', clock: 'num' }),
   trailed: 'int', led: 'int', comeback: 'bool', late: 'bool', clean: 'bool', potm: { team: [0, 1], key: 'word' },
 };
-const all = { rivalry, album, mission, card, vm, outcome, progress, gain, choice, profile, report, signing, origin };
+const all = { passport, legacy, moment, trophy, match, milestone, rivalpast, rivalry, album, mission, card, vm, outcome, progress, gain, choice, profile, report, signing, origin };
 for (const k of Object.keys(all)) module.exports[k] = (v) => look(v, all[k], k, []);
 module.exports.COUNTS = COUNTS;
