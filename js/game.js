@@ -229,6 +229,10 @@
     // Fills a team's star meter. js/stars.js puts the real one here; the crews have none.
     fill() {}
 
+    // Who did what, for a match that keeps count of its players: js/tally.js gives a
+    // career match its own. Everywhere else it does nothing, and nothing reads it.
+    credit() {}
+
     // ------------------------------------------------------------ seats
     // One seat for each person (server/PROTOCOL.md). The old `humans` option
     // makes one for each human, on this device's own controls.
@@ -857,6 +861,7 @@
       this.say('OLÉ!', p.x, p.y, 136, '#ffffff', 34);
       this.excite = 1;
       this.stats[p.team].skills++;
+      this.credit(p, 'skill');
       this.fill(p.team, 'skill');
     }
 
@@ -993,6 +998,7 @@
       b.vy = (dy / d) * sp;
       b.vz = clamp((hT - b.z + 0.5 * this.ballG() * t * t) / t, -250, chip || high ? 900 : 640);
       if (this.prac && this.teams[p.team].human !== null) this.prac.last = { power, over: over > 0, sweet, chip, strike: !!strike, fire, speed: Math.round(sp / 10) };
+      this.credit(p, 'shot', { sweet, chip, fire, strike: !!strike, air: !!strike && p.z > 18, from: b.lastKicker });
       b.owner = null; b.shot = true; b.fire = fire; b.passTo = null;
       b.lastTeam = p.team; b.lastKicker = p; b.kickId++;
       if (chip) b.lob = b.kickId;
@@ -1198,6 +1204,7 @@
       b.lastTeam = p.team; b.robber = p;
       o.noBallT = 1;
       this.stats[p.team].steals++;
+      this.credit(p, 'steal');
       this.fill(p.team, 'steal');
       this.say('ROBO!', o.x, o.y, 80, '#ffffff', 30);
       this.shake = Math.max(this.shake, 4);
@@ -1800,6 +1807,7 @@
     // ------------------------------------------------------------ ball
     give(p) {
       const b = this.ball;
+      if (b.lastKicker !== p) this.credit(p, 'touch', b.lastKicker);
       if (b.passTo === p && b.lastKicker !== p) this.fill(p.team, 'pass');
       const from = b.passKick === b.kickId && b.passSeat !== null ? this.seats[b.passSeat] : null;
       if (this.carried()) this.dog.mood = 'leave';
@@ -1838,6 +1846,7 @@
       this.fill(team, 'goal');
       this.fill(side, 'against');
       this.goalInfo.star = star ? k.sig.name : '';
+      this.credit(k, 'goal', { team, own: this.goalInfo.own, star: !!star, pens: !!q });
       this.goalInfo.len = star ? 5.4 : this.prac ? 1.5 : q ? 2 : 3.4;
       this.phase = 'goal';
       this.phaseT = this.goalInfo.len;
@@ -2211,6 +2220,7 @@
               b.vz = rand(180, 320);
               b.shot = false;
               this.stats[p.team].saves++;
+              this.credit(p, 'save');
               this.fill(p.team, 'save');
             } else {
               b.vx *= 0.6;
@@ -2226,6 +2236,7 @@
           if (b.lastTeam !== p.team && sp3 > 380) {
             if (b.mega > 0 && this.megaCarry(p)) break;
             this.stats[p.team].saves++;
+            this.credit(p, 'save');
             this.fill(p.team, 'save');
             if (this.stars && !this.pens && this.scorpion(p)) {
               FS.Audio.sfx('save');
@@ -2256,6 +2267,7 @@
         if (trap) {
           if (b.lastTeam !== p.team && b.lastKicker && sp3 > 300) {
             this.stats[p.team].steals++;
+            this.credit(p, 'steal');
             this.fill(p.team, 'steal');
           }
           this.give(p);
@@ -2282,6 +2294,7 @@
         b.shot = false;
         b.passAt = -9; // it is anyone's now
         p.noBallT = 0.25;
+        this.credit(p, 'block');
         this.say('BLOCK!', p.x, p.y, 80, '#ffffff', 26);
         FS.Audio.sfx('bounce');
         break;
@@ -2506,6 +2519,7 @@
     }
 
     applyItem(type, p) {
+      this.credit(p, 'item', type);
       const def = FS.ITEMS[type];
       const b = this.ball;
       this.banner = { txt: def.icon + ' ' + def.name + ' · ' + p.name, color: def.color, t: 0, dur: 2.4, team: p.team };
@@ -2653,6 +2667,7 @@
       f.loser = f.winner === f.a ? f.d : f.a;
       const w = f.winner;
       this.stats[w.team].fights++;
+      this.credit(w, 'fight', f.loser);
       this.fill(w.team, 'fight');
       // A headbutt special (sly) goes unseen: no card if he wins.
       f.free = !!f.sly && w === f.a;
