@@ -252,7 +252,7 @@ What to know before changing either side:
 node tools/buenosaires-preview.js
 ```
 
-Then http://localhost:8791. It is the real game with `tools/buenosaires-host.js` in the page, which makes a career that has won Rio and opens Buenos Aires. The game itself never loads that file, and the preview has an address of its own, so it cannot touch a real save. In the address: `?new`, `?home=milan`, `?custom` (your own captain), `?at=5` (events already done), `?auto` (the CPU plays your side), `?fast=8`, `?show=map:mid` (one screen with sample data). In a match `]` wins it and `[` loses it.
+Then http://localhost:8791. It is the real game with `tools/buenosaires-host.js` in the page, which makes a career that has won Rio and opens Buenos Aires. The game itself never loads that file, and the preview has an address of its own, so it cannot touch a real save. In the address: `?new`, `?home=milan`, `?home=mine` (a home the player made up), `?custom` (your own captain), `?at=5` (events already done), `?auto` (the CPU plays your side), `?fast=8`, `?show=map:mid` (one screen with sample data). In a match `]` wins it and `[` loses it.
 
 ### Checks
 

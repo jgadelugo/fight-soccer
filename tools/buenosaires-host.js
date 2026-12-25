@@ -5,7 +5,7 @@
 // address of its own, so it cannot touch the save of the game itself.
 //
 // In the address:
-//   ?new              start over.  ?home=brazil  ?custom (your own captain)
+//   ?new              start over.  ?home=brazil  ?home=mine (a home made up by the player)  ?custom (your own captain)
 //   ?at=5             skip to that many events done (won, with sample results)
 //   ?auto             the CPU plays your side too.  ?fast=8 runs matches eight times as fast
 //   ?show=<screen>:<sample>[:<home>[:<event>]][&lost]   a screen filled from tools/buenosaires-fixture.js
@@ -45,7 +45,9 @@
   if (!C || !V) return;
 
   // ---------------------------------------------------------------- a career
-  const HOMES = Object.keys(FS.Career.ORIGINS);
+  const HOMES = Object.keys(FS.Career.ORIGINS).concat('mine');
+  // A home the player makes up, with the longest names there can be.
+  const MINE = { custom: { name: 'WWWWWWWWWWWW', crew: 'WWWWWWWWWWWWWWWWWW', kit: 3, rival: 'MMMMMMMMMMMM', rivalCrew: 'MMMMMMMMMMMMMMMMMM', rivalKit: 4 } };
   const won = (attempt) => ({ attempt, score: [2, 1], pens: null, winner: 0, report: null });
 
   // Every training choice that waits: the first thing on offer.
@@ -70,7 +72,7 @@
   // Through Rio, with the opening match lost, then on to Buenos Aires.
   function rio(c, home, custom) {
     c.load();
-    c.start(home);
+    c.start(home === 'mine' ? MINE : home);
     for (let i = 0; i < 60 && c.view().stage !== 'cleared'; i++) {
       const v = c.view();
       if (v.stage === 'pack') unpack(c);

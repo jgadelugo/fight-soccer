@@ -49,7 +49,7 @@ const crewOf = (w) => {
 };
 
 // ------------------------------------------------------------ 1. ENTER alone
-for (const home of ['barcelona', 'madrid', 'brazil', 'argentina']) {
+for (const home of ['barcelona', 'madrid', 'brazil', 'argentina', 'usa', 'mine']) {
   let w = game('?new&home=' + home, {});
   const before = shelf(w);
   const cfg = plain(w.FS.App.cfg);
