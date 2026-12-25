@@ -43,6 +43,7 @@
       seats: m.seats.map((s) => [P.indexOf(s.ctrl), s.away]),
       items: m.items.map(copy),
       peels: m.peels.map(copy),
+      dog: m.dog ? copy(m.dog) : null,
       parts: m.parts.map(copy),
       texts: m.texts.map(copy),
       bigGoal: m.bigGoal.slice(),
@@ -145,6 +146,8 @@
     v.seats = m.seats.map((s, i) => Object.assign({}, s, { ctrl: at(a.seats[i][0]), away: a.seats[i][1], callT: 0 }));
     v.items = a.items;
     v.peels = a.peels;
+    v.dog = a.dog && copy(a.dog);
+    if (a.dog && b.dog) mix(v.dog, a.dog, b.dog, 60);
     v.parts = a.parts;
     v.texts = a.texts;
     v.bigGoal = a.bigGoal;

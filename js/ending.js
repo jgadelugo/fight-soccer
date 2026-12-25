@@ -81,6 +81,7 @@
       this.penStats = JSON.parse(JSON.stringify(this.stats)); // the shootout does not count in the match numbers
       this.items = [];
       this.peels = [];
+      this.dog = null;
       this.ball.beach = 0;
       this.bigGoal = [0, 0];
       this.guard = null;

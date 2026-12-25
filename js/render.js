@@ -850,6 +850,147 @@
     ctx.globalAlpha = 1;
   }
 
+  // Kenta, a yellow English Labrador: broad head, deep chest, short legs and an
+  // otter's tail. His collar and the ring under him are in the colour of the team he
+  // fetches for. COAT is the place to change his colour.
+  const COAT = { main: '#efd9a7', dark: '#cda667', light: '#fbf1d8', ear: '#d9b577', nose: '#2b2024', line: '#3b2a1c' };
+  function drawDog(ctx, d, m) {
+    const g = pr(d.x, d.y, 0);
+    const s = g.s * 1.12;
+    const col = m.teams[d.team].def.c1;
+    const run = Math.hypot(d.vx, d.vy) > 40;
+    const sit = d.mood === 'sit' || (!run && d.mood !== 'leave');
+    const t = m.time * 17;
+    const line = (pts, w, c) => {
+      ctx.beginPath();
+      ctx.moveTo(pts[0], pts[1]);
+      for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+      ctx.strokeStyle = COAT.line;
+      ctx.lineWidth = w + 3;
+      ctx.stroke();
+      ctx.strokeStyle = c;
+      ctx.lineWidth = w;
+      ctx.stroke();
+    };
+    const blob = (path, c) => {
+      ctx.beginPath();
+      path();
+      ctx.closePath();
+      ctx.fillStyle = c;
+      ctx.fill();
+      ctx.strokeStyle = COAT.line;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    };
+    ctx.fillStyle = 'rgba(0,0,0,0.33)';
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(g.x, g.y, 33 * s, 9 * s, 0, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(g.x, g.y);
+    ctx.scale(d.dir < 0 !== FS.VIEW.flip ? -s : s, s);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const bob = run ? -Math.abs(Math.sin(t)) * 4 : 0;
+    const wag = Math.sin(m.time * (sit ? 26 : 15)) * (sit ? 9 : 5);
+    // A leg from the hip (x, y) swinging by a.
+    const leg = (x, y, a, c) => {
+      const kx = x + Math.sin(a) * 9;
+      const fx = x + Math.sin(a) * 19;
+      const fy = Math.min(-2.5, y + Math.cos(a) * -y - 2.5);
+      line([x, y, kx, (y + fy) / 2, fx, fy, fx + 3.5, fy], 6.5, c);
+    };
+    if (sit) {
+      line([-15, -5, -29, -5 - Math.abs(wag) * 0.4, -39, -9 - Math.abs(wag)], 6, COAT.main);
+      leg(10, -24, 0.05, COAT.dark);
+      blob(() => {
+        // the back slopes down to where he sits
+        ctx.moveTo(18, -39);
+        ctx.bezierCurveTo(21, -26, 17, -14, 8, -9);
+        ctx.lineTo(-14, -2);
+        ctx.bezierCurveTo(-27, -4, -23, -22, -12, -31);
+        ctx.bezierCurveTo(-4, -39, 6, -46, 18, -39);
+      }, COAT.main);
+      blob(() => ctx.ellipse(-9, -10, 11, 9, -0.3, 0, TAU), COAT.main);
+      line([-6, -2.5, 3, -2.5], 5, COAT.main);
+      leg(14, -24, 0, COAT.main);
+    } else {
+      ctx.translate(0, bob);
+      ctx.rotate(run ? Math.sin(t) * 0.05 : 0);
+      const a = run ? Math.sin(t) * 0.85 : 0;
+      const b = run ? Math.sin(t + 2.5) * 0.85 : 0;
+      line([-22, -34, -32, -37 + wag * 0.4, -43, -35 + wag], 6.5, COAT.main);
+      leg(-15, -21, b + 0.25, COAT.dark);
+      leg(16, -21, a - 0.25, COAT.dark);
+      blob(() => {
+        ctx.moveTo(-23, -36);
+        ctx.bezierCurveTo(-12, -42, 6, -41, 20, -43);
+        ctx.bezierCurveTo(29, -36, 26, -20, 17, -17); // the deep chest
+        ctx.bezierCurveTo(4, -13, -8, -19, -17, -18);
+        ctx.bezierCurveTo(-27, -20, -28, -31, -23, -36);
+      }, COAT.main);
+      leg(-18, -22, b, COAT.main);
+      leg(14, -21, a, COAT.main);
+    }
+    // The head, the same sitting or running.
+    ctx.translate(sit ? 18 : 23, sit ? -46 : -43);
+    ctx.rotate(sit ? -0.06 : run ? Math.sin(t + 1) * 0.05 : 0);
+    ctx.beginPath();
+    ctx.moveTo(-9, 8);
+    ctx.quadraticCurveTo(-1, 14, 6, 11);
+    ctx.strokeStyle = COAT.line;
+    ctx.lineWidth = 7.5;
+    ctx.stroke();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    if (d.mood !== 'carry') {
+      // tongue out
+      blob(() => ctx.ellipse(16, 10 + Math.sin(m.time * 14), 3, 5.5, -0.15, 0, TAU), '#ff8fa3');
+    } else blob(() => ctx.ellipse(13, 10, 8, 3.6, 0.25, 0, TAU), COAT.dark); // the jaw under the ball
+    blob(() => {
+      ctx.moveTo(-10, -3);
+      ctx.bezierCurveTo(-9, -14, 5, -15, 10, -8); // broad skull and a clear stop
+      ctx.bezierCurveTo(16, -8, 23, -6, 23, 0);
+      ctx.bezierCurveTo(23, 7, 16, 8, 9, 7);
+      ctx.bezierCurveTo(1, 11, -10, 8, -10, -3);
+    }, COAT.main);
+    ctx.fillStyle = COAT.light;
+    ctx.beginPath();
+    ctx.ellipse(16, 3.5, 5.5, 3, 0.05, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = COAT.nose;
+    ctx.beginPath();
+    ctx.ellipse(21.5, -3.6, 3.4, 2.7, 0.2, 0, TAU);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(7.5, -4.5, 2.1, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(8.2, -5.2, 0.75, 0, TAU);
+    ctx.fill();
+    blob(() => {
+      ctx.moveTo(-6, -10);
+      ctx.bezierCurveTo(1, -12, 3, -5, 1, 1);
+      ctx.bezierCurveTo(-1, 7, -7, 7, -9, 1);
+      ctx.bezierCurveTo(-11, -4, -10, -8, -6, -10);
+    }, COAT.ear);
+    ctx.fillStyle = '#ffd60a';
+    ctx.strokeStyle = COAT.line;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(1, 16, 3, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    txt(ctx, 'KENTA', g.x, g.y - 74 * s, 16, col, { italic: true });
+  }
+
   // The beach ball: six bright stripes that turn as it rolls.
   function drawBeach(ctx, b, m, x, y, s) {
     const r = 21 * s;
@@ -1251,7 +1392,7 @@
     const two = m.teams[1].human !== null && !m.net;
     if (m.prac) {
       txt(ctx, 'WASD move · J shoot (hold) / slide tackle · K pass / switch player · L PUNCH · SPACE skill move · SHIFT sprint', 640, 678, 13, '#ffffff', { stroke: false, font: 'Arial, sans-serif' });
-      txt(ctx, 'PRACTICE:  R new ball · F start a fight · 0-9 power-ups · T slow motion · P practice menu', 640, 697, 12.5, '#6dfc9a', { stroke: false, font: 'Arial, sans-serif' });
+      txt(ctx, 'PRACTICE:  R new ball · F start a fight · 0-9 and - power-ups · T slow motion · P practice menu', 640, 697, 12.5, '#6dfc9a', { stroke: false, font: 'Arial, sans-serif' });
     } else if (two) {
       txt(ctx, 'P1  WASD move · J shoot/slide · K pass/switch · L punch · SPACE skill · L-SHIFT sprint · charging: W/S aim', 640, 678, 12.5, PCOL[0], { stroke: false, font: 'Arial, sans-serif' });
       txt(ctx, 'P2  ARROWS move · , shoot/slide · . pass/switch · / punch · R-SHIFT skill · ENTER sprint · charging: ↑/↓ aim', 640, 697, 12.5, PCOL[1], { stroke: false, font: 'Arial, sans-serif' });
@@ -1929,6 +2070,7 @@
     const list = [];
     for (const p of m.players) if (p.state !== 'bin') list.push({ y: p.y, f: () => drawPlayer(ctx, p, m) });
     for (const q of m.peels) list.push({ y: q.y - 6, f: () => drawPeel(ctx, q, m) });
+    if (m.dog) list.push({ y: m.dog.y, f: () => drawDog(ctx, m.dog, m) });
     for (const it of m.items) list.push({ y: it.y, f: () => drawItem(ctx, it, m) });
     list.push({ y: m.ball.y + 1, f: () => drawBall(ctx, m) });
     const copies = [];

@@ -41,7 +41,7 @@ Arcade street soccer where you can also jump, punch and dive. Land a punch and t
 
 The menu also hands out any power-up, puts the ball back at your feet (**NEW BALL**) and starts a fight on the spot (**FIGHT NOW**). Punching a dummy starts one too. After every shot the top right corner shows its power, whether it was in the green, and its speed.
 
-While you play, on a keyboard: `R` new ball, `F` fight, `1` to `7` power-ups, `T` slow motion. On a phone there are NEW and FIGHT buttons beside the pause button.
+While you play, on a keyboard: `R` new ball, `F` fight, `1` to `9`, `0` and `-` power-ups, `T` slow motion. On a phone there are NEW and FIGHT buttons beside the pause button.
 
 ## On a phone
 
@@ -207,13 +207,13 @@ The famous ones go by nicknames on purpose: no real names, faces or badges. Star
   - *Extra time, penalties*: extra time lasts 40% of the match, in two halves with a short half-time. Every goal counts and it is always played to the end. Still tied, it goes to penalties.
   - *Straight to penalties*, *Golden goal* (next goal wins) or *It is a draw*.
 - **Penalties** are the old American kind. Run at the keeper from far out: 5 seconds to score, rebounds included. Shoot, chip, or beat the keeper with a skill move, because running straight at the keeper loses the ball. The keeper always plays automatically. Best of 5, then sudden death. No power-ups, fights or star specials.
-- **Instant replay.** After every goal the build-up plays back, then the goal itself in slow motion with a close-up. Any button, or a tap, skips it. The 🎬 switch on the setup screen (key `8`) turns replays off. Practice has none.
+- **Instant replay.** After every goal the build-up plays back, then the goal itself in slow motion with a close-up. Any button, or a tap, skips it. The 🎬 switch on the setup screen (key `V`) turns replays off. Practice has none.
 
 ## Power-ups
 
 Crates parachute onto the pitch. Run over one to use it.
 
-Six of the ten drop unless you choose: the first six in the table. On the setup screen, under the street picture, tap a power-up to switch it off or on (keys `1` to `9`, then `0`). Switch them all off for a match with no crates. Online, the host chooses and the joiner sees the choice. The choice is remembered on that device.
+Seven of the eleven drop unless you choose: the first seven in the table. On the setup screen, under the street picture, tap a power-up to switch it off or on (keys `1` to `9`, then `0` and `-`). Switch them all off for a match with no crates. Online, the host chooses and the joiner sees the choice. The choice is remembered on that device.
 
 | | | |
 | --- | --- | --- |
@@ -223,6 +223,7 @@ Six of the ten drop unless you choose: the first six in the table. On the setup 
 | 🛡️ | Bubble Shield | For 15 seconds, the next tackle, punch, fireball or banana pops the bubble instead of hitting you |
 | 🏖️ | Beach Ball | For 8 seconds the ball is huge, slow and floaty, for both teams. Shots wobble and keepers can hardly hold it. A fireball or a star's special move bursts it |
 | 🍌 | Banana Trail | You drop three peels as you run. The other team slips on them; jump over or go around. Keepers never slip |
+| 🦮 | Kenta | An English Labrador runs after the ball, takes it off an opponent or picks it up loose, and brings it back to you. He leaves keepers with the ball alone, and a skill move holds him off for a moment. There is only one Kenta: if the other team calls him while he has the ball, he takes it to them |
 | 💪 | Gigante | Off unless you turn it on. 8 seconds huge: you bowl people over and cannot be punched or tackled |
 | 🧊 | Freeze | Off unless you turn it on. The other team is frozen for 3 seconds |
 | 🐔 | Chicken Ball | Off unless you turn it on. The ball turns into a chicken that will not sit still |
@@ -264,7 +265,7 @@ tools/replaycheck.js  the power-up choice and the replay after a goal, with no b
 tools/starcheck.js  CPU matches between random star squads: how often each star wins
 tools/specialcheck.js  Oscar Alba's and Migueldinho's special moves, with no browser
 tools/draftcheck.js    the draft rules, playing as your pick, the fireball, with no browser
-tools/itemcheck.js     the shield, the beach ball, the banana trail, which power-ups drop, with no browser
+tools/itemcheck.js     the shield, the beach ball, the banana trail, Kenta, which power-ups drop, with no browser
 tools/pitchcheck.js    the bigger pitch for more people, with no browser
 tools/familycheck.js   the five family stars' special moves, with no browser
 tools/endcheck.js  half time, and how a tied match ends, with no browser

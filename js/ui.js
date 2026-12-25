@@ -70,7 +70,7 @@
   };
   UI.ROW = { x: 60, y: 108, w: 560, h: 34, gap: 38 };
   // The setup screen's switches: the power-ups, then the replay.
-  UI.EXTRA = { x: 664, y: 370, w: 556, h: 98, cx: 676, cw: 40, gap: 6, rx: 1144, rw: 64 };
+  UI.EXTRA = { x: 664, y: 370, w: 556, h: 98, cx: 676, cw: 36, gap: 6, rx: 1144, rw: 64 };
   // Which switch a tap landed on: a power-up's number, one more for the replay, -1 none.
   UI.extraAt = function (x, y) {
     const e = UI.EXTRA;
@@ -92,9 +92,11 @@
     { k: 'heads', name: 'HEADS', d: 0, v: ['NORMAL', 'BIG HEADS'] },
   ];
   UI.PROW = { x: 60, y: 88, w: 560, h: 42, gap: 48 };
-  // The power-up buttons on the practice menu: two rows of five.
+  // The key that stands for each power-up.
+  UI.itemKey = (i) => '1234567890-'[i];
+  // The power-up buttons on the practice menu: three rows of four.
   UI.itemRect = function (i) {
-    return [664 + (i % 5) * 112, 118 + Math.floor(i / 5) * 86, 108, 76];
+    return [664 + (i % 4) * 140, 114 + Math.floor(i / 4) * 60, 136, 55];
   };
   // What a tap on the practice menu landed on: a row (and which way to turn it) or a power-up.
   UI.pracAt = function (x, y) {
@@ -290,7 +292,7 @@
         txt(ctx, '▶', 598 + w, y + 18, 21, '#111111', { stroke: false });
       }
     });
-    let hint = touch() ? 'Tap a row to change it (left side goes back), then KICK OFF' : 'W/S choose · A/D change · 0-9 power-ups · V replay · ENTER kick off';
+    let hint = touch() ? 'Tap a row to change it (left side goes back), then KICK OFF' : 'W/S choose · A/D change · 0-9 and - power-ups · V replay · ENTER kick off';
     if (guest) hint = 'Your friend is setting up the match. ' + (touch() ? 'Tap YOUR CREW or YOU SHOOT AT' : 'W/S and A/D') + ' to change yours.';
     else if (net) hint = 'Connected! Your friend sees this screen and picks their own crew.';
     txt(ctx, hint, 340, 502, 15, net ? '#6dfc9a' : 'rgba(255,255,255,0.8)', { stroke: false, font: SANS });
@@ -317,7 +319,7 @@
     ctx.fill();
     const count = FS.ITEM_KEYS.filter((k, i) => c.items & (1 << i)).length;
     txt(ctx, count ? 'POWER-UPS  ·  ' + count + ' of ' + FS.ITEM_KEYS.length + ' drop' : 'POWER-UPS  ·  none drop', E.x + 14, E.y + 18, 17, '#ffe600', { stroke: false, align: 'left' });
-    txt(ctx, guest ? 'your friend chooses these' : kb ? 'keys 0 to 9 switch them, V the replay' : 'tap to switch on or off', E.x + E.w - 14, E.y + 18, 13, 'rgba(255,255,255,0.6)', { stroke: false, align: 'right', font: SANS });
+    txt(ctx, guest ? 'your friend chooses these' : kb ? 'keys 0 to 9 and - switch them, V the replay' : 'tap to switch on or off', E.x + E.w - 14, E.y + 18, 13, 'rgba(255,255,255,0.6)', { stroke: false, align: 'right', font: SANS });
     const chip = (x, w, on, icon, color, label) => {
       const y = E.y + 34;
       ctx.fillStyle = on ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.35)';
@@ -342,7 +344,7 @@
     FS.ITEM_KEYS.forEach((k, i) => {
       const it = FS.ITEMS[k];
       const on = !!(c.items & (1 << i));
-      chip(E.cx + i * (E.cw + E.gap), E.cw, on, it.icon, it.color, kb ? (i + 1) % 10 + (on ? '' : ' OFF') : on ? 'ON' : 'OFF');
+      chip(E.cx + i * (E.cw + E.gap), E.cw, on, it.icon, it.color, kb ? UI.itemKey(i) + (on ? '' : ' OFF') : on ? 'ON' : 'OFF');
     });
     chip(E.rx, E.rw, !!c.replay, '🎬', '#ffffff', (kb ? 'V ' : '') + 'REPLAY');
 
@@ -536,7 +538,7 @@
       }
     });
 
-    txt(ctx, kb ? 'POWER-UPS  ·  keys 0 to 9, also while you play' : 'POWER-UPS  ·  tap one to get it', 664, 100, 17, 'rgba(255,255,255,0.75)', { stroke: false, align: 'left' });
+    txt(ctx, kb ? 'POWER-UPS  ·  keys 0 to 9 and -, also while you play' : 'POWER-UPS  ·  tap one to get it', 664, 100, 17, 'rgba(255,255,255,0.75)', { stroke: false, align: 'left' });
     FS.ITEM_KEYS.forEach((k, i) => {
       const b = UI.itemRect(i);
       const it = FS.ITEMS[k];
@@ -547,8 +549,8 @@
       ctx.strokeStyle = it.color;
       ctx.lineWidth = 2.5;
       ctx.stroke();
-      R.emoji(ctx, it.icon, b[0] + b[2] / 2, b[1] + 29, 30);
-      txt(ctx, (kb ? (i + 1) % 10 + '  ' : '') + it.name, b[0] + b[2] / 2, b[1] + 60, 12.5, got ? '#111111' : it.color, { stroke: false });
+      R.emoji(ctx, it.icon, b[0] + b[2] / 2, b[1] + 20, 25);
+      txt(ctx, (kb ? UI.itemKey(i) + '  ' : '') + it.name, b[0] + b[2] / 2, b[1] + 44, 13, got ? '#111111' : it.color, { stroke: false });
     });
     button(ctx, 'pBall', kb ? 'NEW BALL  ·  R' : 'NEW BALL', '#ffe600', '#111111', 26);
     button(ctx, 'pFight', kb ? 'FIGHT NOW  ·  F' : 'FIGHT NOW', '#ff5a4a', '#111111', 26);
@@ -569,7 +571,7 @@
     button(ctx, 'pMute', FS.Audio.muted ? 'SOUND ON' : 'MUTE', '#2a2a3a', '#ffffff');
     button(ctx, 'pQuit', kb ? 'QUIT  ·  Q' : 'QUIT', '#2a2a3a', '#ffffff');
     const hint = kb
-      ? 'W/S choose  ·  A/D change  ·  ENTER play.     While you play:  R new ball  ·  F fight  ·  0-9 power-ups  ·  T slow motion'
+      ? 'W/S choose  ·  A/D change  ·  ENTER play.     While you play:  R new ball  ·  F fight  ·  0-9 and - power-ups  ·  T slow motion'
       : 'Tap a row to change it (the left side goes back). While you play, the II button brings this menu back.';
     txt(ctx, hint, 640, 664, 16, 'rgba(255,255,255,0.8)', { stroke: false, font: SANS });
   };

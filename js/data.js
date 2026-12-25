@@ -98,8 +98,9 @@
     shield: { icon: '🛡️', name: 'BUBBLE SHIELD', color: '#7fe9ff', tip: 'The next hit pops the bubble, not you' },
     playa: { icon: '🏖️', name: 'BEACH BALL', color: '#ffd60a', tip: 'A huge, slow, floaty ball for 8s' },
     banana: { icon: '🍌', name: 'BANANA TRAIL', color: '#ffe135', tip: 'You drop 3 peels. The other team slips on them' },
+    kenta: { icon: '🦮', name: 'KENTA', color: '#f2cf8a', tip: 'He fetches the ball and brings it to your team' },
   };
   FS.ITEM_KEYS = Object.keys(FS.ITEMS);
   // The ones that drop unless somebody chooses, a bit for each.
-  FS.ITEMS_ON = ['fuego', 'turbo', 'gol', 'shield', 'playa', 'banana'].reduce((a, k) => a | (1 << FS.ITEM_KEYS.indexOf(k)), 0);
+  FS.ITEMS_ON = ['fuego', 'turbo', 'gol', 'shield', 'playa', 'banana', 'kenta'].reduce((a, k) => a | (1 << FS.ITEM_KEYS.indexOf(k)), 0);
 })();

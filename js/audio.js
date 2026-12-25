@@ -118,6 +118,12 @@
     item() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.12, { at: i * 0.06, vol: 0.2, type: 'triangle' })); },
     freeze() { tone(1800, 0.5, { to: 400, type: 'triangle', vol: 0.22 }); noise(0.3, { ft: 'highpass', f: 4000, vol: 0.2 }); },
     cluck() { tone(700, 0.07, { to: 400, type: 'square', vol: 0.16 }); tone(900, 0.09, { at: 0.09, to: 500, type: 'square', vol: 0.16 }); },
+    bark() {
+      for (const at of [0, 0.19]) {
+        tone(330, 0.11, { at, to: 150, type: 'sawtooth', vol: 0.3 });
+        noise(0.09, { at, vol: 0.35, ft: 'bandpass', f: 900, fto: 450 });
+      }
+    },
     card() { tone(2400, 0.2, { vol: 0.13, type: 'square' }); },
     save() { noise(0.1, { vol: 0.4, f: 900 }); tone(200, 0.1, { to: 120, vol: 0.4 }); },
     fire() { noise(0.5, { vol: 0.5, ft: 'bandpass', f: 300, fto: 1500 }); tone(80, 0.4, { to: 220, type: 'sawtooth', vol: 0.25 }); },

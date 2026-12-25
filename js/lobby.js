@@ -270,20 +270,20 @@
     FS.ITEM_KEYS.forEach((k, i) => {
       const it = FS.ITEMS[k];
       const on = !!(c.items & (1 << i));
-      const x = 20 + (i % 5) * 250;
-      const y = 150 + Math.floor(i / 5) * 230;
+      const x = 20 + (i % 4) * 313;
+      const y = 122 + Math.floor(i / 4) * 194;
       ctx.fillStyle = on ? '#2a2a3a' : 'rgba(0,0,0,0.6)';
-      rr(ctx, x, y, 240, 200, 16);
+      rr(ctx, x, y, 301, 182, 16);
       ctx.fill();
       ctx.strokeStyle = on ? it.color : 'rgba(255,255,255,0.22)';
       ctx.lineWidth = on ? 4 : 2;
       ctx.stroke();
       ctx.globalAlpha = on ? 1 : 0.4;
-      R.emoji(ctx, it.icon, x + 120, y + 68, 72);
+      R.emoji(ctx, it.icon, x + 150, y + 60, 68);
       ctx.globalAlpha = 1;
-      txt(ctx, it.name, x + 120, y + 134, 26, on ? it.color : 'rgba(255,255,255,0.5)', { stroke: false });
-      txt(ctx, on ? 'ON' : 'OFF', x + 120, y + 172, 24, on ? '#6dfc9a' : '#ff6b5a', { stroke: false });
-      buttons.push({ x, y, w: 240, h: 200, run: cap ? send({ t: 'set', k: 'items', v: c.items ^ (1 << i) }) : () => FS.Audio.sfx('back') });
+      txt(ctx, it.name, x + 150, y + 122, 28, on ? it.color : 'rgba(255,255,255,0.5)', { stroke: false });
+      txt(ctx, on ? 'ON' : 'OFF', x + 150, y + 157, 24, on ? '#6dfc9a' : '#ff6b5a', { stroke: false });
+      buttons.push({ x, y, w: 301, h: 182, run: cap ? send({ t: 'set', k: 'items', v: c.items ^ (1 << i) }) : () => FS.Audio.sfx('back') });
     });
   }
 

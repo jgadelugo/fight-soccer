@@ -1,6 +1,6 @@
 'use strict';
-// Headless check of the bubble shield, the beach ball and the banana trail, and
-// of which power-ups drop unless somebody chooses.
+// Headless check of the bubble shield, the beach ball, the banana trail and
+// Kenta, and of which power-ups drop unless somebody chooses.
 //   node tools/itemcheck.js
 const path = require('path');
 
@@ -43,7 +43,7 @@ const run = (m, secs, f) => {
 console.log('which ones drop:');
 {
   const on = FS.ITEM_KEYS.filter((k, i) => FS.ITEMS_ON & (1 << i));
-  check(on.join() === 'fuego,turbo,gol,shield,playa,banana', 'unless somebody chooses: ' + on.join(', '));
+  check(on.join() === 'fuego,turbo,gol,shield,playa,banana,kenta', 'unless somebody chooses: ' + on.join(', '));
   check(FS.ITEM_KEYS.slice(0, 7).join() === 'fuego,turbo,giant,hielo,gallina,gol,fist', 'the old ones keep their places, so saved choices still fit');
 }
 
@@ -198,22 +198,123 @@ console.log('the banana trail:');
   check(m.peels.length === 0, 'peels go away by themselves');
 }
 
-console.log('real matches, only the three new ones:');
+console.log('Kenta:');
 {
-  const n = { taken: 0, pop: 0, slip: 0 };
+  const dog = () => {
+    const q = make();
+    at(q.a, 300, 260);
+    at(q.z, 700, 260);
+    return q;
+  };
+  {
+    const { m, a, z } = dog();
+    m.give(z);
+    m.applyItem('kenta', a);
+    let took = 0;
+    let back = 0;
+    run(m, 6, (i) => {
+      if (!took && m.carried(0)) took = i / 120;
+      if (took && !back && m.ball.owner === a) back = i / 120;
+    });
+    check(took > 0.5 && back > took, 'he takes it off an opponent 400 away after ' + took.toFixed(1) + ' s and brings it back after ' + back.toFixed(1) + ' s');
+    check(z.state !== 'down', 'and hurts nobody');
+    check(m.ball.owner === a && !m.dog, 'then he is off the pitch, and the ball stays');
+  }
+  {
+    const { m, a, z } = dog();
+    Object.assign(m.ball, { x: 640, y: 120 });
+    m.applyItem('kenta', a);
+    run(m, 1.6);
+    check(m.carried(0), 'a loose ball he picks up');
+    at(z, m.dog.x, m.dog.y);
+    check(!m.canStrike(z), 'nobody can volley it out of his mouth');
+    m.applyItem('kenta', z);
+    check(m.carried(1) && !m.carried(0), 'an opponent who calls him then has him, ball and all');
+    z.x = 900;
+    run(m, 3);
+    check(m.ball.owner === z, 'and gets it');
+  }
+  {
+    const { m, a, z } = dog();
+    const k = m.players.find((p) => p.team === 1 && p.role === 'gk');
+    at(k, FS.PITCH.w - 40, 260);
+    m.applyItem('kenta', a);
+    let near = 1e9;
+    let had = false;
+    run(m, 6, () => {
+      m.give(k);
+      if (m.dog) near = Math.min(near, Math.hypot(m.dog.x - k.x, m.dog.y - k.y));
+      had = had || m.carried();
+    });
+    check(!had && near > FS.Match.KEEPER.zone, 'the keeper with the ball he leaves alone, and stays ' + near.toFixed(0) + ' away');
+    const o = m.players.find((p) => p.team === 0 && p !== a && p.role !== 'gk');
+    at(o, 420, 300);
+    m.dog = null;
+    m.give(o);
+    m.applyItem('kenta', a);
+    run(m, 5);
+    check(m.ball.owner === o, 'he does not take it off his own team');
+    m.give(z);
+    Object.assign(z, { x: m.dog.x + 5, y: m.dog.y });
+    m.ball.x = z.x;
+    m.ball.y = z.y;
+    z.trick = FS.Match.TRICK.ROULETTE;
+    check(!m.dogTakes(m.dog) && m.dog.wait > 0, 'a skill move beats him for a moment');
+    z.trick = 0;
+    m.dog.t = 0;
+    run(m, 1);
+    check(m.carried(0), 'but only for a moment');
+  }
+  {
+    const { m, a } = dog();
+    m.applyItem('kenta', a);
+    m.applyItem('playa', a);
+    Object.assign(m.ball, { x: 420, y: 260 });
+    run(m, 1);
+    check(m.ball.beach <= 0, 'his teeth burst the beach ball');
+  }
+  {
+    // Everybody on the floor: he cannot give it to anyone.
+    const { m, a } = dog();
+    m.applyItem('kenta', a);
+    Object.assign(m.ball, { x: 420, y: 260 });
+    let held = 0;
+    run(m, 14, () => {
+      for (const p of m.players) if (p.team === 0 && p.role !== 'gk') Object.assign(p, { state: 'down', st: 1 });
+      if (m.carried()) held += STEP;
+    });
+    check(held < 7.3 && !m.dog && !m.ball.owner, 'he never keeps it longer than ' + held.toFixed(1) + ' s');
+  }
+  {
+    const { m, a, z } = dog();
+    m.applyItem('kenta', a);
+    Object.assign(m.ball, { x: 420, y: 260 });
+    run(m, 0.6);
+    check(m.carried(0), 'he has it when the whistle goes');
+    m.kickoff(1, false);
+    check(!m.dog && m.ball.owner && m.ball.owner.team === 1, 'a kick-off sends him home');
+    void z;
+  }
+}
+
+console.log('real matches, only the four new ones:');
+{
+  const n = { taken: 0, pop: 0, slip: 0, good: 0, dogs: 0 };
   let broke = 0;
   const N = 8;
   for (let i = 0; i < N; i++) {
-    const m = new FS.Match({ venue: Object.keys(FS.VENUES)[i % 4], teams: [0, 1], attract: true, duration: 150, items: ['shield', 'playa', 'banana'] });
+    const m = new FS.Match({ venue: Object.keys(FS.VENUES)[i % 4], teams: [0, 1], attract: true, duration: 150, items: ['shield', 'playa', 'banana', 'kenta'] });
     const say = m.say.bind(m);
     m.say = (s, ...r) => {
       if (s === 'POP!') n.pop++;
       if (s === 'SLIP!') n.slip++;
+      if (s === 'GOOD DOG!') n.good++;
       say(s, ...r);
     };
     const apply = m.applyItem.bind(m);
     m.applyItem = (k, p) => {
       n.taken++;
+      if (k === 'kenta') n.dogs++;
       apply(k, p);
     };
     let left = 120 * 900;
@@ -227,6 +328,7 @@ console.log('real matches, only the three new ones:');
     if (left <= 0) broke++;
   }
   check(!broke, N + ' matches end, no broken numbers');
+  check(n.good > 0, 'Kenta brings a ball back ' + n.good + ' of the ' + n.dogs + ' times he is called');
   check(n.taken > N && n.pop > 0 && n.slip > 0, 'a match has ' + (n.taken / N).toFixed(1) + ' power-ups, ' + (n.pop / N).toFixed(1) + ' pops and ' + (n.slip / N).toFixed(1) + ' slips');
 }
 

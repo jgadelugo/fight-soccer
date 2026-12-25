@@ -8,7 +8,7 @@
 // run it headless.
 (function () {
   const FS = window.FS;
-  const VERSION = 16; // bump when the messages change
+  const VERSION = 17; // bump when the messages change
   const PREFIX = 'fight-soccer-v' + VERSION + '-';
   const SEND_EVERY = 1 / 30;
   // Keeping the two screens together. The guest reports the number of the last
@@ -87,6 +87,7 @@
     return d;
   }
 
+  const MOODS = ['fetch', 'carry', 'sit', 'leave'];
   let seq = 0;
   Net.encode = function (m, paused) {
     const P = m.players;
@@ -119,6 +120,7 @@
       b: [r1(b.x), r1(b.y), r1(b.z), Math.round(b.vx), b.fire ? 1 : 0, r2(b.chicken), r2(b.spin), idx(b.owner), b.mega > 0 ? r2(b.mega) : 0, b.beach > 0 ? r1(b.beach) || 0.1 : 0, ...(b.passTo && m.passFor(b.passTo) ? [idx(b.passTo)] : [])],
       it: m.items.map((i) => [i.type, r1(i.x), r1(i.y), r1(i.z), r2(i.t)]),
       ...(m.peels.length ? { pe: m.peels.map((q) => [Math.round(q.x), Math.round(q.y), q.team, r1(q.t)]) } : {}),
+      ...(m.dog ? { dg: [r1(m.dog.x), r1(m.dog.y), m.dog.dir, m.dog.team, MOODS.indexOf(m.dog.mood), Math.round(m.dog.vx), Math.round(m.dog.vy)] } : {}),
       st: m.stats.map((q) => [q.shots, q.steals, q.fights, q.yellow, q.red, q.saves, q.skills]),
     };
     if (m.period || m.brk || m.half > 1) s.pd = [m.period, m.brk, m.half];
@@ -468,6 +470,13 @@
     b.beach = s.b[9] || 0;
     b.passTo = s.b[10] === undefined ? null : at(s.b[10]); // while a pass is on its way to him
     m.peels = (s.pe || []).map((q) => ({ x: q[0], y: q[1], team: q[2], t: q[3] }));
+    if (s.dg) {
+      const g = s.dg;
+      const fresh = !m.dog;
+      if (fresh) m.dog = { x: g[0], y: g[1], z: 0 };
+      aim(m.dog, g[0], g[1], 0, snap || fresh);
+      Object.assign(m.dog, { dir: g[2], team: g[3], mood: MOODS[g[4]], vx: g[5], vy: g[6] });
+    } else m.dog = null;
     m.items = s.it.map((i) => ({ type: i[0], x: i[1], y: i[2], z: i[3], t: i[4] }));
     for (let t = 0; t < 2; t++) {
       const q = s.st[t];
@@ -520,6 +529,7 @@
       p.anim = p._fa + (p._ta - p._fa) * a;
     }
     glide(m.ball);
+    if (m.dog) glide(m.dog);
     if (m.room) runOwn(m, dt);
     m.stepFx(dt);
     stepDuel(m, dt);

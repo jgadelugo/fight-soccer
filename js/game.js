@@ -93,6 +93,13 @@
   // The banana trail. drops: when a peel falls, seconds before it runs out.
   // life: how long a peel lies there. r: how close is a step on it. slip: seconds down.
   const PEEL = { time: 6, drops: [5.7, 3.7, 1.7], life: 8, r: 20, slip: 0.7 };
+  // Kenta, the English Labrador. time: how long he stays to look for the ball. run,
+  // carry: how fast he is without and with it. turn: how quickly he changes direction.
+  // grab, jump: how close and how low the ball has to be. hot: a faster ball gets past
+  // him. hand: how close he comes to give it back. patient: after so many seconds with
+  // it any team-mate will do, and after `most` he lets go. sit: his moment afterwards.
+  // again: how long a skill move keeps him busy.
+  const DOG = { time: 12, run: 340, carry: 300, turn: 7, grab: 30, jump: 64, hot: 700, hand: 32, patient: 4, most: 7, sit: 0.9, again: 0.7 };
   // A pass on its way. reach: how close the ball has to come to the team-mate it is
   // meant for (anyone else needs 22). steer: how much the stick bends his run to it.
   // time: seconds before it counts as a loose ball. roll: seconds a ball he
@@ -164,6 +171,7 @@
       this.stats = [0, 1].map(() => ({ shots: 0, steals: 0, fights: 0, yellow: 0, red: 0, saves: 0, skills: 0 }));
       this.items = [];
       this.peels = []; // { x, y, team, t }: banana skins on the ground
+      this.dog = null; // Kenta, while he is on the pitch: callDog()
       this.itemT = 5;
       // items: which power-ups may drop this match (all of them unless told).
       this.itemKeys = Array.isArray(o.items) ? o.items.filter((k) => !!FS.ITEMS[k]) : FS.ITEM_KEYS;
@@ -351,6 +359,7 @@
       b.x = W / 2; b.y = H / 2; b.z = 0; b.vx = b.vy = b.vz = 0;
       b.owner = null; b.passTo = null; b.shot = false; b.fire = false; b.inNet = null; b.mega = 0;
       this.peels = [];
+      this.dog = null;
       this.trip = null;
       for (const p of this.players) {
         if (p.hurt > 0) this.injure(p);
@@ -463,6 +472,7 @@
       if (this.fight || this.magic) return; // a punch just landed, or a magic shot begins
       this.stepGuard(dt);
       this.collide();
+      if (this.dog) this.stepDog(w ? dt * Match.WARP : dt);
       // The ball is in slow motion too, unless it was she who kicked it.
       this.stepBall(w && !this.ball.owner && this.ball.lastKicker !== w ? dt * Match.WARP : dt);
       if (this.trip) this.stepTrip();
@@ -893,7 +903,7 @@
     // ------------------------------------------------------------ actions
     canStrike(p) {
       const b = this.ball;
-      if (b.owner || p.noBallT > 0) return false;
+      if (b.owner || p.noBallT > 0 || this.carried()) return false;
       const zr = b.z - p.z;
       return b.z > 16 && zr > -8 && zr < (p.perk.leap ? 130 : 100) && hyp(b.x - p.x, b.y - p.y) < 40;
     }
@@ -1507,7 +1517,7 @@
         this.aiCarrier(p, dt, D);
         return;
       }
-      const teamHas = !!b.owner && b.owner.team === p.team;
+      const teamHas = b.owner ? b.owner.team === p.team : this.carried(p.team);
       if (b.passTo === p && !b.owner) {
         this.moveTo(p, b.x + b.vx * 0.15, b.y + b.vy * 0.15, true);
         return;
@@ -1716,8 +1726,9 @@
         return;
       }
       // Incoming shot: read it after a short reaction delay, then shuffle or dive.
-      const lob = !b.owner && b.lob === b.kickId && b.vx * out < 0 && (b.vz > 0 || b.z > 30);
-      if (lob || (!b.owner && b.vx * out < -260)) {
+      const loose = !b.owner && !this.carried();
+      const lob = loose && b.lob === b.kickId && b.vx * out < 0 && (b.vz > 0 || b.z > 30);
+      if (lob || (loose && b.vx * out < -260)) {
         const t = (p.x - b.x) / b.vx;
         if (t > 0 && t < (lob ? 1.6 : 1)) {
           if (p.ai.shotId !== b.kickId) {
@@ -1760,7 +1771,7 @@
         }
       }
       // Loose ball in the box: come and collect it.
-      if (!b.owner && Math.abs(b.x - g.x) < 170 && b.y > g.y0 - 70 && b.y < g.y1 + 70 && hyp(b.vx, b.vy) < 330) {
+      if (loose && Math.abs(b.x - g.x) < 170 && b.y > g.y0 - 70 && b.y < g.y1 + 70 && hyp(b.vx, b.vy) < 330) {
         const kdist = hyp(b.x - p.x, b.y - p.y);
         let od = 1e9;
         for (const o of this.players) if (o.team !== p.team && o.state !== 'bin') od = Math.min(od, hyp(b.x - o.x, b.y - o.y));
@@ -1784,6 +1795,7 @@
       const b = this.ball;
       if (b.passTo === p && b.lastKicker !== p) this.fill(p.team, 'pass');
       const from = b.passKick === b.kickId && b.passSeat !== null ? this.seats[b.passSeat] : null;
+      if (this.carried()) this.dog.mood = 'leave';
       b.special = -1;
       b.sure = -1;
       b.mega = 0;
@@ -1906,7 +1918,7 @@
       if (!pr.ret) return;
       // The ball comes back: soon after their keeper or a defender has it, a
       // little later when it is rolling around loose.
-      pr.idle = b.owner && b.owner.team === 0 ? 0 : pr.idle + dt;
+      pr.idle = (b.owner && b.owner.team === 0) || this.carried(0) ? 0 : pr.idle + dt;
       if (pr.idle > (b.owner ? 0.8 : 2.4)) this.pracBall();
     }
 
@@ -2074,6 +2086,15 @@
             FS.Audio.sfx('cluck');
           }
         }
+        return;
+      }
+
+      if (this.carried()) {
+        const d = this.dog;
+        b.x = clamp(d.x + d.dir * 45, 5, W - 5);
+        b.y = d.y + 2;
+        b.z = 27;
+        b.vx = d.vx; b.vy = d.vy; b.vz = 0;
         return;
       }
 
@@ -2323,6 +2344,159 @@
       }
     }
 
+    // ------------------------------------------------------------ Kenta
+    // Does he have the ball in his mouth (for team t)?
+    carried(t) {
+      const d = this.dog;
+      return !!d && d.mood === 'carry' && (t === undefined || d.team === t);
+    }
+
+    // There is only one Kenta. Called while he is out, he changes sides, ball and all.
+    callDog(p) {
+      const b = this.ball;
+      if (!this.dog) {
+        this.dog = { x: clamp(p.x - p.faceX * 28, 10, W - 10), y: clamp(p.y + 8, 10, H - 10), z: 0, vx: 0, vy: 0, dir: p.dir, team: p.team, by: p, mood: 'fetch', t: 0, wait: 0.2 };
+      } else {
+        const d = this.dog;
+        Object.assign(d, { team: p.team, by: p, t: 0, wait: 0 });
+        if (d.mood === 'carry') {
+          b.lastTeam = p.team;
+          b.lastKicker = p;
+        } else d.mood = 'fetch';
+      }
+      this.say('WOOF!', this.dog.x, this.dog.y, 70, '#f2cf8a', 34);
+      FS.Audio.sfx('bark');
+    }
+
+    // Who he brings it to: whoever called him, else the nearest team-mate on his feet.
+    dogMate(d) {
+      const fit = (p) => p.team === d.team && p.role !== 'gk' && p.state !== 'bin' && p.state !== 'down' && p.frozen <= 0;
+      if (fit(d.by) && !(d.mood === 'carry' && d.t > DOG.patient)) return d.by;
+      let best = null;
+      for (const p of this.players) if (fit(p) && (!best || hyp(p.x - d.x, p.y - d.y) < hyp(best.x - d.x, best.y - d.y))) best = p;
+      return best;
+    }
+
+    // Is the ball his own team's business right now: at their feet, a pass or a shot of theirs?
+    dogLeaves(d) {
+      const b = this.ball;
+      if (b.owner) return b.owner.team === d.team;
+      return (b.shot && b.lastTeam === d.team) || (!!b.passTo && b.passTo.team === d.team && this.passFor(b.passTo));
+    }
+
+    // Could he take the ball where he is? A keeper's ball he leaves alone, a skill
+    // move beats him, and the hardest shots go past.
+    dogTakes(d) {
+      const b = this.ball;
+      const o = b.owner;
+      if (d.wait > 0 || hyp(b.x - d.x, b.y - d.y) > DOG.grab || this.dogLeaves(d)) return false;
+      if (this.guard && this.guard.k.team !== d.team && this.guarded(b)) return false;
+      if (o) {
+        if (o.role === 'gk' || o.z > 40) return false;
+        if (o.eff.star <= 0 && (!o.trick || o.trick === TRICK.FLIP)) return true;
+        d.wait = DOG.again;
+        return false;
+      }
+      return b.z < DOG.jump && !b.fire && b.sure !== b.kickId && !(this.stars && this.isSpecial()) && hyp(b.vx, b.vy) < DOG.hot;
+    }
+
+    dogGrab(d) {
+      const b = this.ball;
+      const o = b.owner;
+      this.burst(); // teeth
+      if (o) {
+        o.noBallT = 0.5;
+        o.charging = false;
+        this.stats[d.team].steals++;
+      }
+      b.owner = null; b.passTo = null; b.passAt = -9; b.shot = false; b.fire = false; b.curve = null;
+      b.special = -1; b.sure = -1; b.lob = -1; b.mega = 0; b.rollT = 0; b.kickId++;
+      b.lastTeam = d.team; b.lastKicker = d.by;
+      d.mood = 'carry';
+      d.t = 0;
+      this.say('WOOF!', d.x, d.y, 70, '#f2cf8a', 34);
+      this.puff('dust', d.x, d.y, 0, 5, this.venue.dust);
+      FS.Audio.sfx('bark');
+    }
+
+    stepDog(dt) {
+      const d = this.dog;
+      const b = this.ball;
+      const on = this.phase === 'play';
+      d.t += dt;
+      if (d.wait > 0) d.wait -= dt;
+      let tx = d.x;
+      let ty = d.y;
+      let sp = DOG.run;
+      if (on && d.mood === 'fetch') {
+        if (d.t > DOG.time) d.mood = 'leave';
+        else if (this.dogTakes(d)) this.dogGrab(d);
+      }
+      if (on && d.mood === 'fetch') {
+        const k = this.guard && this.guard.k.team !== d.team ? this.guard.k : null;
+        if (this.dogLeaves(d)) {
+          // Nothing to fetch: he trots along behind whoever called him.
+          const p = this.dogMate(d);
+          if (p) {
+            tx = p.x - p.dir * 50;
+            ty = p.y + 26;
+          }
+        } else if (k) {
+          // Their keeper has it: he waits outside his space.
+          const l = hyp(d.x - k.x, d.y - k.y) || 1;
+          const far = KEEPER.zone + 30;
+          tx = k.x + ((d.x - k.x) / l) * far;
+          ty = k.y + ((d.y - k.y) / l) * far;
+        } else {
+          const lead = Math.min(0.3, hyp(b.x - d.x, b.y - d.y) / 600);
+          tx = b.x + b.vx * lead;
+          ty = b.y + b.vy * lead;
+        }
+      } else if (on && d.mood === 'carry') {
+        sp = DOG.carry;
+        const p = this.dogMate(d);
+        if (d.t > DOG.most) {
+          // Nobody will take it off him: he puts it down.
+          d.mood = 'leave';
+          b.vx = b.vy = b.vz = 0;
+        } else if (p && p.state === 'free' && p.z < 30 && hyp(p.x - d.x, p.y - d.y) < DOG.hand) {
+          d.mood = 'sit';
+          d.t = 0;
+          this.give(p);
+          if (b.owner === p) {
+            // From his mouth to the player's feet.
+            b.rollT = PASS.roll;
+            b.rollX = b.x - p.x;
+            b.rollY = b.y - p.y;
+          }
+          this.say('GOOD DOG!', d.x, d.y, 76, '#ffffff', 30);
+        } else if (p) {
+          tx = p.x + p.vx * 0.12;
+          ty = p.y + p.vy * 0.12;
+        }
+      } else if (d.mood === 'sit') {
+        if (d.t > DOG.sit) d.mood = 'leave';
+      } else if (d.mood === 'leave') {
+        ty = d.y < H / 2 ? -40 : H + 40;
+        tx = d.x + d.dir * 60;
+        if (d.y < 6 || d.y > H - 6) {
+          this.puff('dust', d.x, d.y, 0, 8, this.venue.dust);
+          this.dog = null;
+          return;
+        }
+      }
+      const dx = tx - d.x;
+      const dy = ty - d.y;
+      const l = hyp(dx, dy) || 1;
+      sp *= Math.min(1, l / 30);
+      const k = 1 - Math.exp(-DOG.turn * dt);
+      d.vx += ((dx / l) * sp - d.vx) * k;
+      d.vy += ((dy / l) * sp * 0.9 - d.vy) * k;
+      d.x = clamp(d.x + d.vx * dt, 10, W - 10);
+      d.y = clamp(d.y + d.vy * dt, 5, H - 5);
+      if (Math.abs(d.vx) > 30) d.dir = d.vx > 0 ? 1 : -1;
+    }
+
     applyItem(type, p) {
       const def = FS.ITEMS[type];
       const b = this.ball;
@@ -2337,6 +2511,7 @@
         case 'gol': this.bigGoal[1 - p.team] = 10; break;
         case 'shield': p.eff.shield = SHIELD.time; break;
         case 'banana': p.eff.banana = PEEL.time; break;
+        case 'kenta': this.callDog(p); break;
         case 'playa':
           b.beach = BEACH.time;
           b.chicken = 0;
@@ -2633,6 +2808,7 @@
   Match.RED_TIME = RED_TIME;
   Match.PUNCH_TIME = PUNCH_TIME;
   Match.SHOT = SHOT;
+  Match.DOG = DOG;
   Match.TRICK = TRICK;
   Match.TRICK_TIME = TRICK_TIME;
   FS.Match = Match;

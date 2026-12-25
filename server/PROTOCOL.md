@@ -56,6 +56,7 @@ The same snapshots as the two-player mode, with:
 - `aw`: bit mask of away seats (left out when 0). `cl`: bit mask of seats that are calling (left out when 0).
 - `b[9]`: seconds the beach ball has left, or 0. `p[i][24]`: seconds of bubble shield left, or 0. `p[i][25]`: 1 while he is dropping banana skins.
 - `pe`: the banana skins on the ground, `[x, y, team that dropped it, age]` each (left out when there are none).
+- `dg`: Kenta, `[x, y, direction, team, mood, vx, vy]` (left out when he is not on the pitch). Mood: 0 looking for the ball, 1 carrying it, 2 sitting, 3 leaving. While he carries it `b[7]` is -1: nobody has the ball.
 - `b[10]`: the player a pass is on its way to (left out when there is none). He runs to meet it on the server, so his own device follows the server until he has it.
 - `f[13]`: `[seatA, seatD]`, seat index or -1. A device runs its own marker when the seat is its own.
 - `p[i][26]`, `p[i][27]`: seconds of fear left (NIGHTMARE), and 1 when he is on the bench with an injury. Left out when neither applies.
