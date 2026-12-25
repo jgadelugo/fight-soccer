@@ -106,6 +106,15 @@
     ctx.restore();
   };
 
+  function warning(ctx, m, f) {
+    const k = clamp(f.t / f.warn, 0, 1);
+    ctx.globalAlpha = 0.75 + 0.25 * Math.sin(m.time * (6 + 14 * k));
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = k > 0.7 ? PINK : CREAM;
+    ground(ctx, f.x, f.y, f.r);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
   // The warning: a shadow with a crumb in it, filling up.
   function shadow(ctx, m, f) {
     if (f.landed) return;
@@ -118,11 +127,7 @@
     ctx.fillStyle = VIOLET;
     ground(ctx, f.x, f.y, f.r * k);
     ctx.fill();
-    ctx.globalAlpha = 0.75 + 0.25 * Math.sin(m.time * (6 + 14 * k));
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = k > 0.7 ? PINK : CREAM;
-    ground(ctx, f.x, f.y, f.r);
-    ctx.stroke();
+    warning(ctx, m, f);
     ctx.globalAlpha = 1;
     ctx.fillStyle = LAMP;
     ground(ctx, f.x, f.y, 9);
@@ -258,6 +263,8 @@
     if (!s) return;
     ctx.save();
     darkness(ctx, m);
+    // A warning is never in the dark.
+    if (s.dark > 0) for (const f of s.flocks) if (!f.landed) warning(ctx, m, f);
     const [you, them] = s.flair;
     if ((you && you.ovation > 0) || (them && them.ovation > 0)) beams(ctx, m, !!(you && you.ovation > 0));
     const w = s.wall;
@@ -286,13 +293,14 @@
     ctx.stroke();
   }
 
-  function meter(ctx, m, t, x, y, w) {
+  // On a phone the sin bin hangs right below it.
+  function meter(ctx, m, t, x, y, w, touch) {
     const s = m.par;
     const S = s.flair[t];
     const F = FS.ParisFlair;
     const on = S.ovation > 0;
     const edge = on ? (Math.floor(m.time * 6) % 2 ? LAMP : PINK) : VIOLET;
-    panel(ctx, x, y, w, 62, edge);
+    panel(ctx, x, y, w, touch ? 63 : 68, edge);
     const name = on ? 'OVATION! ' + Math.ceil(S.ovation) + 's' : F.RANKS[F.RANKS.reduce((n, r, i) => (S.v >= r.at ? i : n), 0)].name;
     text(ctx, (t ? 'THEIR FLAIR' : 'FLAIR') + ' · ' + name, x + 10, y + 15, 18, on ? LAMP : CREAM);
     text(ctx, String(Math.floor(S.v)), x + w - 10, y + 15, 18, PINK, 'right');
@@ -314,7 +322,7 @@
       if (q) {
         text(ctx, (w < 300 ? 'WANTED: ' : 'THE CROWD WANTS: ') + q.text, x + 10, y + 50, 15, TEAL);
         ctx.fillStyle = TEAL;
-        ctx.fillRect(bx, y + 58, bw * clamp(q.t / q.of, 0, 1), 2);
+        ctx.fillRect(bx, y + (touch ? 58 : 61), bw * clamp(q.t / q.of, 0, 1), touch ? 2 : 3);
       } else text(ctx, on ? 'Chickens sit still for you' : 'Mix your moves. No repeats', x + 10, y + 50, 15, 'rgba(255,246,228,0.65)');
     } else text(ctx, 'They have style too', x + 10, y + 50, 15, 'rgba(255,246,228,0.65)');
   }
@@ -398,8 +406,8 @@
       const left = t === tl;
       const x = left ? (touch ? 104 : 14) : 950;
       const w = left && touch ? 232 : 316;
-      meter(ctx, m, t, x, 8, w);
-      pop(ctx, S, x, touch ? 138 : 78, Math.min(w, 260));
+      meter(ctx, m, t, x, 8, w, touch);
+      pop(ctx, S, x, touch ? 138 : 82, Math.min(w, 260));
     }
     hint(ctx, m);
     card(ctx, m);

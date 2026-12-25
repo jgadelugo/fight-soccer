@@ -141,7 +141,9 @@
     S.pop = { txt: val > 0 ? def.name : 'DÉJÀ VU', pts: shown, t: 1.8 };
     if (p && !plain && s.shown !== m.time + ':' + id) {
       s.shown = m.time + ':' + id;
-      if (val > 0) m.say(def.name + ' +' + shown, p.x, p.y, 172, f < 1 ? '#c9bfe8' : '#ff3d9a', 24);
+      // The game has already called out a trick or a shot by name: only the points.
+      const called = def.family !== 'heart' && !id.startsWith('goal:');
+      if (val > 0) m.say((called ? '' : def.name + ' ') + '+' + shown, p.x, p.y, 172, f < 1 ? '#c9bfe8' : '#ff3d9a', called ? 28 : 24);
       else if (own) m.say('DÉJÀ VU', p.x, p.y, 172, '#9a93b8', 26);
     }
     if (own && f === 0) emit(m, 'stale', id, p);

@@ -5,7 +5,8 @@
 // 2. The same, losing whatever can be lost, then playing everything again for the stars.
 // 3. Every match played for real by the CPU through the game's own loop.
 // 4. The look, the atelier, quitting, a repeated full time, damaged and old saves.
-// 5. Nothing leaks: the ladder, the Legends shelf, powers, the setup, other matches.
+// 5. By controller alone, and by touch alone: a stop, its match, the look, the atelier.
+// 6. Nothing leaks: the ladder, the Legends shelf, powers, the setup, other matches.
 //   node tools/paris-check.js
 const { fork } = require('child_process');
 const { load, ok, same, plain, section, done } = require('./paris-load.js');
@@ -34,7 +35,7 @@ function finish(w, a, b, pens) {
   m.penStats = m.stats;
   m.endMatch();
   m.phaseT = 0.05;
-  w.frames(3);
+  for (let i = 0; i < 40 && w.FS.App.state === 'match'; i++) w.frames(1); // a goal may still be in slow motion
   ok(w.FS.App.state === 'result', 'no full time, but ' + w.FS.App.state);
 }
 const shelf = (w) => plain(w.FS.Legends.store.list);
@@ -255,6 +256,81 @@ const PARTS = {
     section('the look, the atelier, quitting, no storage, damaged and older saves');
   },
 
+  // -------------------------------------------------- controller, and touch
+  hands() {
+    const w = game('?new', {});
+    const V = w.FS.ParisView;
+    const pad = { connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    const b = (n) => {
+      w.frames(100);
+      pad.buttons[n].pressed = true;
+      w.frames(2);
+      pad.buttons[n].pressed = false;
+      w.frames(4);
+    };
+    const [A, B, LEFT, RIGHT] = [0, 1, 14, 15];
+    const at = () => H(w).screen;
+    const on = () => (V.items().find((i) => i.on) || {}).id;
+    w.navigator.getGamepads = () => [pad, null, null, null];
+    b(A);
+    ok(at() === 'event', 'pad: a stop opens, not ' + at());
+    b(B);
+    ok(at() === 'map', 'pad: B goes back, not to ' + at());
+    const was = on();
+    b(LEFT);
+    b(RIGHT);
+    ok(at() === 'map' && !!was, 'pad: walking about the map');
+    V.on({ a: 'open', e: 'train' });
+    b(A);
+    ok(at() === 'match', 'pad: A plays, not ' + at());
+    const m = w.FS.App.match;
+    for (let i = 0; i < 400 && m.phase !== 'play'; i++) w.frames(1);
+    const me = m.seats[0].ctrl;
+    const x = me.x;
+    pad.axes[0] = -1;
+    w.frames(12);
+    pad.axes[0] = 0;
+    ok(me.x < x - 5, 'pad: the stick moves your player');
+    finish(w, 2, 1);
+    for (let i = 0; i < 8 && at() !== 'look'; i++) b(A);
+    ok(at() === 'look', 'pad: on to the look, not ' + at());
+    b(RIGHT);
+    b(A);
+    ok(at() === 'map' && !!H(w).view().look.id, 'pad: a look chosen');
+    w.navigator.getGamepads = () => [null, null, null, null];
+
+    // Touch: only taps on what is drawn.
+    const tap = (id) => {
+      w.frames(100);
+      const i = V.items().find((q) => q.id === id || q.id.startsWith(id));
+      if (!ok(!!i, 'touch: nothing called ' + id + ' on ' + at())) return;
+      ok(i.w >= 44 && i.h >= 44, 'touch: ' + i.id + ' is too small for a finger');
+      w.tap(i.x + i.w / 2, i.y + i.h / 2);
+      w.frames(4);
+    };
+    tap('stop:critic');
+    ok(at() === 'event', 'touch: a stop opens');
+    tap('play');
+    ok(at() === 'match', 'touch: play');
+    finish(w, 2, 1);
+    w.frames(100);
+    for (let i = 0; i < 4 && at() === 'result'; i++) press(w); // the full-time buttons are the game's own
+    ok(at() === 'paper', 'touch: the broadcast, not ' + at());
+    tap('next');
+    if (at() === 'paper') tap('next');
+    const t = game('?new&at=7', {});
+    const TV = t.FS.ParisView;
+    const finger = (id) => {
+      t.frames(100);
+      const i = TV.items().find((q) => q.id.startsWith(id));
+      if (ok(!!i, 'touch: nothing called ' + id + ' on ' + H(t).screen + ' of ' + TV.items().map((q) => q.id))) t.tap(i.x + i.w / 2, i.y + i.h / 2);
+      t.frames(4);
+    };
+    for (const id of ['atelier', 'cloth:bell', 'cut:0', 'tonight']) finger(id);
+    ok(!!H(t).view().atelier.sewn, 'touch: sewn');
+    section('a controller alone, and fingers alone');
+  },
+
   // -------------------------------------------------------------- no leaks
   leaks() {
     const w = game('?new&at=7', {});
@@ -290,7 +366,7 @@ if (part) {
   if (process.exitCode === undefined) done('');
 } else {
   const { HOMES } = require('./paris-fixture.js')(load().FS);
-  const jobs = HOMES.concat('mine').map((h) => ['enter', h]).concat([['losing'], ['odd'], ['leaks']], ['barcelona', 'mine', 'usa', 'turin'].map((h) => ['real', h]));
+  const jobs = HOMES.concat('mine').map((h) => ['enter', h]).concat([['losing'], ['odd'], ['hands'], ['leaks']], ['barcelona', 'mine', 'usa', 'turin'].map((h) => ['real', h]));
   let next = 0;
   let failed = 0;
   let left = jobs.length;
