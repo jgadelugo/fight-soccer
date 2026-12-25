@@ -83,6 +83,16 @@
   // hit to burn (further out it is an ordinary shot). save: how often a keeper who gets
   // to it beats it away; otherwise it takes him along.
   const FIRE = { hold: 8, from: 430, speed: 1180, save: 0.5 };
+  // The beach ball. time: seconds. g: how much of the usual gravity it feels. kick:
+  // how hard it can be hit. drag: how the air slows it. reach: easier to get to,
+  // unless it is a shot. sway: how a shot wobbles. hold: how often a keeper who would
+  // catch a ball can hold on to this one.
+  const BEACH = { time: 8, g: 0.45, kick: 0.85, drag: 0.2, bounce: 0.85, reach: 14, sway: 1300, hold: 0.2 };
+  // The bubble shield. time: how long it waits for a hit. safe: seconds after the pop.
+  const SHIELD = { time: 15, safe: 0.5 };
+  // The banana trail. drops: when a peel falls, seconds before it runs out.
+  // life: how long a peel lies there. r: how close is a step on it. slip: seconds down.
+  const PEEL = { time: 6, drops: [5.7, 3.7, 1.7], life: 8, r: 20, slip: 0.7 };
   // A pass on its way. reach: how close the ball has to come to the team-mate it is
   // meant for (anyone else needs 22). steer: how much the stick bends his run to it.
   // time: seconds before it counts as a loose ball. roll: seconds a ball he
@@ -138,7 +148,7 @@
       for (let t = 0; t < 2; t++) for (let s = 0; s < 4; s++) this.players.push(this.makePlayer(t, s));
       this.ball = {
         x: W / 2, y: H / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: null, lastTeam: 0, lastKicker: null, passTo: null, passAt: -9, rollT: 0, rollX: 0, rollY: 0,
-        shot: false, fire: false, chicken: 0, chT: 0, squirmT: 1, spin: 0, kickId: 0, lob: -1, special: -1, specialName: '', curve: null, mega: 0, sure: -1, inNet: null,
+        shot: false, fire: false, chicken: 0, beach: 0, chT: 0, squirmT: 1, spin: 0, kickId: 0, lob: -1, special: -1, specialName: '', curve: null, mega: 0, sure: -1, inNet: null,
       };
       this.duration = o.duration || 150;
       this.clock = this.duration;
@@ -153,6 +163,7 @@
       this.score = [0, 0];
       this.stats = [0, 1].map(() => ({ shots: 0, steals: 0, fights: 0, yellow: 0, red: 0, saves: 0, skills: 0 }));
       this.items = [];
+      this.peels = []; // { x, y, team, t }: banana skins on the ground
       this.itemT = 5;
       // items: which power-ups may drop this match (all of them unless told).
       this.itemKeys = Array.isArray(o.items) ? o.items.filter((k) => !!FS.ITEMS[k]) : FS.ITEM_KEYS;
@@ -198,7 +209,8 @@
         state: 'free', st: 0, anim: 0, moving: false, stamina: 1, tired: false, yellow: 0, binT: 0, binMax: 1,
         cdPunch: 0, cdSlide: 0, noBallT: 0, charging: false, charge: 0, aim: 0, hit: false, frozen: 0, holdT: 0, carryT: 0,
         trick: 0, trT: 0, trX: 0, trY: 0, trS: 1, cdTrick: 0, dizzy: 0,
-        eff: { turbo: 0, giant: 0, fuego: 0, fist: 0, star: 0 },
+        eff: { turbo: 0, giant: 0, fuego: 0, fist: 0, star: 0, shield: 0, banana: 0 },
+        safe: 0,
         ai: { t: 0, react: 0, seen: 0, shotId: -1, caught: false, hold: 0, aim: 0, fake: 0, lure: -1 },
       };
     }
@@ -338,6 +350,7 @@
       const b = this.ball;
       b.x = W / 2; b.y = H / 2; b.z = 0; b.vx = b.vy = b.vz = 0;
       b.owner = null; b.passTo = null; b.shot = false; b.fire = false; b.inNet = null; b.mega = 0;
+      this.peels = [];
       this.trip = null;
       for (const p of this.players) {
         if (p.hurt > 0) this.injure(p);
@@ -948,6 +961,8 @@
         p.eff.fuego = 0;
       }
       if (b.chicken > 0) sp *= 0.8;
+      if (fire || p.eff.star > 0) this.burst();
+      if (b.beach > 0) sp *= BEACH.kick;
       let t = clamp(d / sp, 0.08, 0.85);
       let hT = fire ? 30 : rand(8, 30 + power * 55);
       if (chip) {
@@ -960,7 +975,7 @@
       }
       b.vx = (dx / d) * sp;
       b.vy = (dy / d) * sp;
-      b.vz = clamp((hT - b.z + 0.5 * this.gB * t * t) / t, -250, chip || high ? 900 : 640);
+      b.vz = clamp((hT - b.z + 0.5 * this.ballG() * t * t) / t, -250, chip || high ? 900 : 640);
       if (this.prac && this.teams[p.team].human !== null) this.prac.last = { power, over: over > 0, sweet, chip, strike: !!strike, fire, speed: Math.round(sp / 10) };
       b.owner = null; b.shot = true; b.fire = fire; b.passTo = null;
       b.lastTeam = p.team; b.lastKicker = p; b.kickId++;
@@ -1017,11 +1032,11 @@
       const dx = tx - b.x;
       const dy = ty - b.y;
       const d = hyp(dx, dy) || 1;
-      const sp = clamp(430 + d * 0.45, 470, 720) * (p.perk.pass || 1);
+      const sp = clamp(430 + d * 0.45, 470, 720) * (p.perk.pass || 1) * (b.beach > 0 ? 0.85 : 1);
       b.vx = (dx / d) * sp;
       b.vy = (dy / d) * sp;
       b.z = Math.max(b.z, 0);
-      b.vz = d > 330 ? 0.5 * this.gB * (d / sp) : 70;
+      b.vz = d > 330 ? 0.5 * this.ballG() * (d / sp) : 70;
       b.owner = null; b.shot = false; b.fire = false; b.passTo = m; b.passAt = this.time;
       b.lastTeam = p.team; b.lastKicker = p; b.kickId++;
       b.passSeat = from ? from.i : null; b.passKick = b.kickId;
@@ -1049,7 +1064,7 @@
       for (let t = 0; t <= 1.2; t += 0.05) {
         x = clamp(b.x + b.vx * t, 5, W - 5);
         y = clamp(b.y + b.vy * t, 5, H - 5);
-        const z = b.z + b.vz * t - 0.5 * this.gB * t * t;
+        const z = b.z + b.vz * t - 0.5 * this.ballG() * t * t;
         if (z < 70 && hyp(x - p.x, y - p.y) < sp * t + PASS.reach * 0.5) break;
       }
       const sprint = p.sprint;
@@ -1161,7 +1176,7 @@
         this.say('BONK!', p.x, p.y, 70, '#7cff6b', 30);
         return;
       }
-      this.knock(o, 0.9, p.vx * 0.3, p.vy * 0.3);
+      if (!this.knock(o, 0.9, p.vx * 0.3, p.vy * 0.3)) return; // his bubble took it
       b.owner = null; b.passTo = null; b.shot = false;
       b.vx = p.vx * 0.6 + rand(-60, 60); b.vy = p.vy * 0.6 + rand(-60, 60); b.vz = 190;
       b.lastTeam = p.team; b.robber = p;
@@ -1172,8 +1187,23 @@
       this.shake = Math.max(this.shake, 4);
     }
 
-    knock(p, dur, vx, vy) {
-      if (p.state === 'bin') return;
+    // The bubble shield takes a hit for him. For a moment after that nothing else
+    // touches him, or whoever popped it would have him down at once.
+    pop(p) {
+      if (p.safe > 0) return true;
+      if (p.eff.shield <= 0) return false;
+      p.eff.shield = 0;
+      p.safe = SHIELD.safe;
+      this.say('POP!', p.x, p.y, 110, '#7fe9ff', 34);
+      this.puff('spark', p.x, p.y, 45, 14, '#7fe9ff');
+      FS.Audio.sfx('bounce');
+      return true;
+    }
+
+    // Down he goes. Returns false when he does not: a bubble takes any hit but one
+    // that is sure (a lost fight, a torn knee).
+    knock(p, dur, vx, vy, sure) {
+      if (p.state === 'bin' || (!sure && this.pop(p))) return false;
       const b = this.ball;
       if (b.owner === p) {
         b.owner = null;
@@ -1184,6 +1214,7 @@
       p.trick = 0;
       p.charging = false; p.noBallT = Math.max(p.noBallT, dur);
       this.puff('star', p.x, p.y, 70, 4, '#ffe94a');
+      return true;
     }
 
     startPunch(p) {
@@ -1213,7 +1244,7 @@
           FS.Audio.sfx('punch');
           return;
         }
-        this.startFight(p, o);
+        if (!this.pop(o)) this.startFight(p, o);
         return;
       }
     }
@@ -1262,6 +1293,8 @@
       if (e.giant > 0) e.giant -= dt;
       if (e.fuego > 0) e.fuego -= dt;
       if (e.fist > 0) e.fist -= dt;
+      if (e.shield > 0) e.shield -= dt;
+      if (p.safe > 0) p.safe -= dt;
       p.ix = 0; p.iy = 0; p.sprint = false;
       const team = this.teams[p.team];
 
@@ -1404,8 +1437,7 @@
             const big = a.eff.giant > 0 ? a : c.eff.giant > 0 ? c : null;
             const small = big === a ? c : a;
             if (big && small.eff.giant <= 0 && small.role !== 'gk' && small.frozen <= 0 && hyp(big.vx, big.vy) > 80) {
-              this.knock(small, 1, big.vx * 0.8, big.vy * 0.8);
-              this.say('SPLAT!', small.x, small.y, 60, '#7cff6b', 28);
+              if (this.knock(small, 1, big.vx * 0.8, big.vy * 0.8)) this.say('SPLAT!', small.x, small.y, 60, '#7cff6b', 28);
               FS.Audio.sfx('tackle');
               continue;
             }
@@ -1703,7 +1735,7 @@
           p.ai.seen += dt;
           if (p.ai.seen >= p.ai.react) {
             const yC = b.y + b.vy * t + p.ai.fake;
-            const zC = Math.max(0, b.z + b.vz * t - 0.5 * this.gB * t * t);
+            const zC = Math.max(0, b.z + b.vz * t - 0.5 * this.ballG() * t * t);
             const dy = yC - p.y;
             if (lob && p.ai.caught) {
               // Chipped while off his line: all he can do is watch it drop.
@@ -1969,6 +2001,7 @@
     stepBall(dt) {
       const b = this.ball;
       if (b.chicken > 0) b.chicken -= dt;
+      if (b.beach > 0) b.beach -= dt;
       b.spin += hyp(b.vx, b.vy) * dt * 0.02;
 
       if (b.inNet !== null) {
@@ -2005,7 +2038,7 @@
           b.vx = rand(-80, 80); b.vy = rand(-80, 80); b.vz = 120;
           return;
         }
-        const reach = o.eff.giant > 0 ? 26 : 18;
+        const reach = o.eff.giant > 0 || b.beach > 0 ? 26 : 18;
         b.x = o.x + o.faceX * reach;
         b.y = o.y + o.faceY * 10 + 2;
         b.z = o.z + (o.role === 'gk' ? 36 : 0);
@@ -2048,11 +2081,17 @@
       if (b.curve) this.stepCurve(b, dt);
       if (b.mega > 0) this.stepMega(b, dt);
       b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-      if (b.z > 0 || b.vz > 0) b.vz -= this.gB * dt;
+      if (b.z > 0 || b.vz > 0) b.vz -= this.ballG() * dt;
+      if (b.beach > 0) {
+        const f = Math.exp(-BEACH.drag * dt);
+        b.vx *= f;
+        b.vy *= f;
+        if (b.shot) b.vy += Math.cos(this.time * 9) * BEACH.sway * dt;
+      }
       if (b.z <= 0) {
         b.z = 0;
         if (b.vz < -110) {
-          b.vz = -b.vz * this.venue.bounce;
+          b.vz = -b.vz * (b.beach > 0 ? BEACH.bounce : this.venue.bounce);
           FS.Audio.sfx('bounce');
         } else {
           b.vz = 0;
@@ -2123,7 +2162,7 @@
         const dy = b.y - p.y;
         const mine = !gk && this.passFor(p); // the pass is meant for him: he stretches for it
         const d = hyp(dx, mine ? dy : dy * 1.3);
-        const reach = (gk ? (dive ? 36 : 26) : mine ? PASS.reach : 22) * (p.eff.giant > 0 ? 1.4 : 1) * (gk && p.eff.star > 0 ? 1.7 : 1);
+        const reach = (gk ? (dive ? 36 : 26) : mine ? PASS.reach : 22) * (p.eff.giant > 0 ? 1.4 : 1) * (gk && p.eff.star > 0 ? 1.7 : 1) + (b.beach > 0 && !gk && !b.shot ? BEACH.reach : 0);
         const zr = b.z - p.z;
         const top = gk ? (dive ? 62 : 98) : 80;
         if (d > reach || zr < -12 || zr > top) continue;
@@ -2163,7 +2202,7 @@
               FS.Audio.sfx('save');
               break;
             }
-            if (Math.random() < clamp(1.22 - sp3 / 1150, 0.2, 0.95)) {
+            if (Math.random() < clamp(1.22 - sp3 / 1150, 0.2, 0.95) * (b.beach > 0 ? BEACH.hold : 1)) {
               this.give(p);
               this.say('SAVE!', p.x, p.y, 100, '#ffffff', 30);
             } else {
@@ -2227,6 +2266,7 @@
         this.itemT = rand(7, 11);
         if (this.items.length < 2 && this.itemKeys.length) this.items.push({ type: pick(this.itemKeys), x: rand(170, W - 170), y: rand(70, H - 70), z: 430, t: 0 });
       }
+      this.stepPeels(dt);
       for (let i = this.items.length - 1; i >= 0; i--) {
         const it = this.items[i];
         it.t += dt;
@@ -2248,6 +2288,41 @@
       }
     }
 
+    // What pulls the ball down right now.
+    ballG() {
+      return this.ball.beach > 0 ? this.gB * BEACH.g : this.gB;
+    }
+
+    // A fireball or a star's special is too much for a beach ball.
+    burst() {
+      const b = this.ball;
+      if (b.beach <= 0) return;
+      b.beach = 0;
+      this.say('POP!', b.x, b.y, b.z + 40, '#ffd60a', 36);
+      this.puff('confetti', b.x, b.y, 30, 16, '#ff5a9d');
+      FS.Audio.sfx('bounce');
+    }
+
+    // Banana skins: who drops one, and who steps on one.
+    stepPeels(dt) {
+      for (const p of this.players) {
+        if (p.eff.banana <= 0 || p.state === 'bin') continue;
+        const was = p.eff.banana;
+        p.eff.banana -= dt;
+        if (PEEL.drops.some((t) => was > t && p.eff.banana <= t)) this.peels.push({ x: clamp(p.x - p.faceX * 18, 10, W - 10), y: clamp(p.y - p.faceY * 14, 10, H - 10), team: p.team, t: 0 });
+      }
+      for (let i = this.peels.length - 1; i >= 0; i--) {
+        const q = this.peels[i];
+        q.t += dt;
+        const o = this.players.find((p) => p.team !== q.team && p.role !== 'gk' && p.z <= 4 && p.frozen <= 0 && (p.state === 'free' || p.state === 'kick' || p.state === 'slide') && hyp(p.x - q.x, p.y - q.y) < PEEL.r);
+        if (o) {
+          if (o.eff.giant <= 0 && this.knock(o, PEEL.slip, o.vx * 0.9, o.vy * 0.9)) this.say('SLIP!', o.x, o.y, 90, '#ffe135', 34);
+          FS.Audio.sfx('whoosh');
+        }
+        if (o || q.t > PEEL.life) this.peels.splice(i, 1);
+      }
+    }
+
     applyItem(type, p) {
       const def = FS.ITEMS[type];
       const b = this.ball;
@@ -2260,8 +2335,16 @@
         case 'giant': p.eff.giant = 8; break;
         case 'fist': p.eff.fist = 20; break;
         case 'gol': this.bigGoal[1 - p.team] = 10; break;
+        case 'shield': p.eff.shield = SHIELD.time; break;
+        case 'banana': p.eff.banana = PEEL.time; break;
+        case 'playa':
+          b.beach = BEACH.time;
+          b.chicken = 0;
+          b.fire = false;
+          break;
         case 'gallina':
           b.chicken = 8;
+          b.beach = 0;
           FS.Audio.sfx('cluck');
           break;
         case 'hielo':
@@ -2367,7 +2450,7 @@
         const w = f.winner;
         const l = f.loser;
         if (f.binned) this.bin(l, BIN_TIME);
-        else this.knock(l, 2.5, 0, 0);
+        else this.knock(l, 2.5, 0, 0, true);
         w.cdPunch = 1.5;
         if (f.red) {
           w.yellow = 0;

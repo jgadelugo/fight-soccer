@@ -321,7 +321,7 @@ console.log('on the other screen:');
   m.signature(d, 0, 0);
   run(m, 0.2);
   const s = JSON.parse(JSON.stringify(FS.Net.encode(m)));
-  check(Array.isArray(s.tr) && s.p.some((a) => a[24] > 0), 'the copies and the scared keeper are in the picture');
+  check(Array.isArray(s.tr) && s.p.some((a) => a[26] > 0), 'the copies and the scared keeper are in the picture');
   const q = match('juancho', 'chipi').m;
   q.net = { side: 1, seat: -1 };
   FS.Net.apply(q, s);

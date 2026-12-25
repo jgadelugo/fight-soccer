@@ -384,9 +384,9 @@
       const d = hyp(dx, dy) || 1;
       if (d < 34) {
         p.homing = null;
-        this.knock(o, 1.2, p.vx * 0.3, p.vy * 0.3);
-        o.noBallT = 1.2;
         p.state = 'free';
+        if (!this.knock(o, 1.2, p.vx * 0.3, p.vy * 0.3)) return; // his bubble took it
+        o.noBallT = 1.2;
         this.give(p);
         this.stats[p.team].steals++;
         this.say('NOT TODAY!', p.x, p.y, 90, '#ffffff', 34);
@@ -531,6 +531,7 @@
         this.oneTime(p, true);
         return;
       }
+      this.burst(); // the ball flies the way it was meant to
       const b = this.ball;
       const s = p.sig;
       const g = this.goal(1 - p.team);
@@ -652,6 +653,7 @@
       }
       if (!best) return false;
       p.eff.star = 0;
+      this.burst();
       const d = hyp(best.x - b.x, best.y - b.y) || 1;
       const t = clamp(d / 720, 0.35, 1.1);
       b.z = Math.max(b.z, 30);
@@ -669,7 +671,7 @@
     spook(p) {
       const k = this.players.find((o) => o.team !== p.team && o.role === 'gk');
       if (!k || k.state === 'bin') return;
-      if (this.ball.owner === k) this.knock(k, 0.1, 0, 0); // drops it
+      if (this.ball.owner === k) this.knock(k, 0.1, 0, 0, true); // drops it
       k.scared = SPOOK * (k.perk.calm ? 0.5 : 1);
       k.state = 'free';
       k.trick = 0;
@@ -701,6 +703,7 @@
 
     // A shot at a spot on the goal line: ty along it, hT high, at sp a second.
     launch(p, ty, hT, sp) {
+      this.burst(); // a beach ball could not take it
       const b = this.ball;
       const g = this.goal(1 - p.team);
       const dx = g.x - b.x;
@@ -745,7 +748,7 @@
       this.say('BOOOM!', p.x, p.y, 120, '#ffe94a', 44);
       this.slow = Math.max(this.slow, 0.3);
       if (this.pens || Math.random() >= ONE.tear) return;
-      this.knock(p, 2, 0, 0);
+      this.knock(p, 2, 0, 0, true);
       p.hurt = ONE.fall;
       this.say('AY, MY KNEE!', p.x, p.y, 90, '#ff5a3c', 36);
     },
@@ -758,7 +761,7 @@
       if (this.benchCount(p.team) < 2) {
         this.bin(p, ONE.out);
         p.injured = true;
-      } else this.knock(p, 4, 0, 0);
+      } else this.knock(p, 4, 0, 0, true);
     },
 
     // ------------------------------------------------------- TRIPLE CHIPI

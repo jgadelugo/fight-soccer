@@ -80,6 +80,8 @@
       this.pens = { team: Math.random() < 0.5 ? 0 : 1, n: [0, 0], m: [[], []], t: PEN.time, p: null, res: '' };
       this.penStats = JSON.parse(JSON.stringify(this.stats)); // the shootout does not count in the match numbers
       this.items = [];
+      this.peels = [];
+      this.ball.beach = 0;
       this.bigGoal = [0, 0];
       this.guard = null;
       this.ball.chicken = 0;

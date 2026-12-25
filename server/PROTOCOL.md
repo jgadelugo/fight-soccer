@@ -54,9 +54,11 @@ The same snapshots as the two-player mode, with:
 
 - `c`: for every seat, the index of the player it controls, or -1.
 - `aw`: bit mask of away seats (left out when 0). `cl`: bit mask of seats that are calling (left out when 0).
-- `b[9]`: the player a pass is on its way to (left out when there is none). He runs to meet it on the server, so his own device follows the server until he has it.
+- `b[9]`: seconds the beach ball has left, or 0. `p[i][24]`: seconds of bubble shield left, or 0. `p[i][25]`: 1 while he is dropping banana skins.
+- `pe`: the banana skins on the ground, `[x, y, team that dropped it, age]` each (left out when there are none).
+- `b[10]`: the player a pass is on its way to (left out when there is none). He runs to meet it on the server, so his own device follows the server until he has it.
 - `f[13]`: `[seatA, seatD]`, seat index or -1. A device runs its own marker when the seat is its own.
-- `p[i][24]`, `p[i][25]`: seconds of fear left (NIGHTMARE), and 1 when he is on the bench with an injury. Left out when neither applies.
+- `p[i][26]`, `p[i][27]`: seconds of fear left (NIGHTMARE), and 1 when he is on the bench with an injury. Left out when neither applies.
 - `tr`: Chipi and her copies, `[player, her place 0-2, bit mask of popped copies, 0 or [kickId, x at the kick, [[place, offset, offset at the goal], ...]]]`. Every device works out where the copies are from where she is.
 - `mg`: Magic Juan's shot, `[player, seat or -1, phase, t, id, target, tolerance, green from, green to, fill time, tapped aim, aim right, tapped power, power right, showing the result, rt]`. The kicker's own device runs each tap on its own clock and sends it as an `h` message, exactly as in a fight.
 

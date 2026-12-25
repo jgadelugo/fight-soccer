@@ -8,7 +8,7 @@
 // run it headless.
 (function () {
   const FS = window.FS;
-  const VERSION = 15; // bump when the messages change
+  const VERSION = 16; // bump when the messages change
   const PREFIX = 'fight-soccer-v' + VERSION + '-';
   const SEND_EVERY = 1 / 30;
   // Keeping the two screens together. The guest reports the number of the last
@@ -113,10 +113,12 @@
         r1(p.eff.turbo), r1(p.eff.giant), r1(p.eff.fuego), r1(p.eff.fist),
         p.trick, r2(p.trT), p.dizzy > 0 ? r1(p.dizzy) : 0,
         p.charging ? r2(p.aim) : 0, p.eff.star > 0 ? r2(p.eff.star) || 0.01 : 0, p.fooled > 0 ? r1(p.fooled) : 0,
+        p.eff.shield > 0 ? r1(p.eff.shield) || 0.1 : 0, p.eff.banana > 0 ? 1 : 0,
         ...(p.scared > 0 || p.injured ? [r1(Math.max(0, p.scared)), p.injured ? 1 : 0] : []),
       ]),
-      b: [r1(b.x), r1(b.y), r1(b.z), Math.round(b.vx), b.fire ? 1 : 0, r2(b.chicken), r2(b.spin), idx(b.owner), b.mega > 0 ? r2(b.mega) : 0, ...(b.passTo && m.passFor(b.passTo) ? [idx(b.passTo)] : [])],
+      b: [r1(b.x), r1(b.y), r1(b.z), Math.round(b.vx), b.fire ? 1 : 0, r2(b.chicken), r2(b.spin), idx(b.owner), b.mega > 0 ? r2(b.mega) : 0, b.beach > 0 ? r1(b.beach) || 0.1 : 0, ...(b.passTo && m.passFor(b.passTo) ? [idx(b.passTo)] : [])],
       it: m.items.map((i) => [i.type, r1(i.x), r1(i.y), r1(i.z), r2(i.t)]),
+      ...(m.peels.length ? { pe: m.peels.map((q) => [Math.round(q.x), Math.round(q.y), q.team, r1(q.t)]) } : {}),
       st: m.stats.map((q) => [q.shots, q.steals, q.fights, q.yellow, q.red, q.saves, q.skills]),
     };
     if (m.period || m.brk || m.half > 1) s.pd = [m.period, m.brk, m.half];
@@ -259,7 +261,7 @@
     const mine = b.owner === p;
     ME.ball += ((mine ? 1 : 0) - ME.ball) * (1 - Math.exp(-14 * dt));
     if (ME.ball > 0.01) {
-      const reach = p.eff.giant > 0 ? 26 : 18;
+      const reach = p.eff.giant > 0 || b.beach > 0 ? 26 : 18;
       const tx = mine && go ? ME.x + ME.fx * reach : b.x + ME.x - p.x;
       const ty = mine && go ? ME.y + ME.fy * 10 + 2 : b.y + ME.y - p.y;
       b.x += (tx - b.x) * ME.ball;
@@ -444,8 +446,10 @@
       p.aim = a[21];
       p.eff.star = a[22];
       p.fooled = a[23];
-      p.scared = a[24] || 0;
-      p.injured = !!a[25];
+      p.eff.shield = a[24];
+      p.eff.banana = a[25];
+      p.scared = a[26] || 0;
+      p.injured = !!a[27];
     }
     if (m.room) compare();
     // Your own marker follows your thumb at once, not a round trip later.
@@ -461,7 +465,9 @@
     b.spin = s.b[6];
     b.owner = at(s.b[7]);
     b.mega = s.b[8] || 0;
-    b.passTo = s.b[9] === undefined ? null : at(s.b[9]); // while a pass is on its way to him
+    b.beach = s.b[9] || 0;
+    b.passTo = s.b[10] === undefined ? null : at(s.b[10]); // while a pass is on its way to him
+    m.peels = (s.pe || []).map((q) => ({ x: q[0], y: q[1], team: q[2], t: q[3] }));
     m.items = s.it.map((i) => ({ type: i[0], x: i[1], y: i[2], z: i[3], t: i[4] }));
     for (let t = 0; t < 2; t++) {
       const q = s.st[t];

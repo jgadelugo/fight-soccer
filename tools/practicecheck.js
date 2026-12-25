@@ -165,7 +165,9 @@ console.log('power-ups and switches:');
   run(m, 1);
   check(FS.ITEM_KEYS.every((k) => m.pracItem(k)), 'every power-up can be handed out');
   const p = me(m);
-  check(p.eff.fuego > 0 && p.eff.turbo > 0 && p.eff.giant > 0 && p.eff.fist > 0 && m.bigGoal[1] > 0 && m.ball.chicken > 0, 'and they all take effect');
+  check(p.eff.fuego > 0 && p.eff.turbo > 0 && p.eff.giant > 0 && p.eff.fist > 0 && m.bigGoal[1] > 0 && p.eff.shield > 0 && p.eff.banana > 0 && m.ball.beach > 0, 'and they all take effect');
+  m.pracItem('gallina');
+  check(m.ball.chicken > 0 && m.ball.beach <= 0, 'the ball is a chicken or a beach ball, never both');
   run(m, 12);
   check(finite(m), 'all of them at once: still fine');
 

@@ -551,6 +551,26 @@
     if (p.eff.turbo > 0) icons += '⚡';
     if (p.eff.giant > 0) icons += '💪';
     if (p.eff.fist > 0) icons += '🥊';
+    if (p.eff.banana > 0) icons += '🍌';
+    if (p.eff.shield > 0 && (p.eff.shield > 2 || Math.floor(m.time * 8) % 2)) {
+      // The bubble. It blinks when it is about to go by itself.
+      const by = fy - 42 * s;
+      const br = 47 * s * (p.eff.giant > 0 ? 1.6 : 1);
+      const gr = ctx.createRadialGradient(g.x, by, br * 0.55, g.x, by, br);
+      gr.addColorStop(0, 'rgba(127,233,255,0.05)');
+      gr.addColorStop(1, 'rgba(127,233,255,0.45)');
+      ctx.fillStyle = gr;
+      ctx.strokeStyle = 'rgba(220,250,255,0.9)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(g.x, by, br, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(g.x, by, br * 0.78, 3.5, 4.3);
+      ctx.stroke();
+    }
     if (icons) emoji(ctx, icons, g.x, top - 8, 16);
     if (p.charging) return; // drawShot puts the power bar on top of everything
     if (ctrl && p.stamina < 0.98 && p.eff.turbo <= 0) {
@@ -725,11 +745,15 @@
     const mega = b.mega > 0 && b.chicken <= 0;
     // Drawn a quarter bigger than it plays, so it is easy to see on a phone.
     const r = g.s * (mega ? Math.max(9.6, 7.6 * FS.megaSize(b.mega)) : 9.6);
-    const sh = Math.max(0.35, 1 - b.z / 300);
+    const sh = Math.max(0.35, 1 - b.z / 300) * (b.beach > 0 ? 2 : 1);
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath();
     ctx.ellipse(g.x, g.y, r * 1.2 * sh, r * 0.5 * sh, 0, 0, TAU);
     ctx.fill();
+    if (b.beach > 0) {
+      drawBeach(ctx, b, m, g.x, y, g.s);
+      return;
+    }
     if (b.chicken > 0) {
       ctx.save();
       ctx.translate(g.x, y - r);
@@ -808,6 +832,58 @@
     }
     ctx.stroke();
     ctx.restore();
+  }
+
+  // A banana skin, with a ring in the colour of the team that can walk over it.
+  function drawPeel(ctx, q, m) {
+    const g = pr(q.x, q.y, 0);
+    const s = g.s;
+    ctx.globalAlpha = q.t > 6.5 ? 0.55 + Math.sin(m.time * 18) * 0.35 : 1;
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.strokeStyle = m.teams[q.team].def.c1;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(g.x, g.y, 17 * s, 7 * s, 0, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    emoji(ctx, '🍌', g.x, g.y - 7 * s, 25 * s);
+    ctx.globalAlpha = 1;
+  }
+
+  // The beach ball: six bright stripes that turn as it rolls.
+  function drawBeach(ctx, b, m, x, y, s) {
+    const r = 21 * s;
+    const cy = y - r;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, cy, r, 0, TAU);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.clip();
+    const a0 = b.x * 0.035;
+    ['#ff4f5e', '#ffd60a', '#2fa8ff'].forEach((c, i) => {
+      ctx.fillStyle = c;
+      const a = a0 + (i * TAU) / 3;
+      ctx.beginPath();
+      ctx.moveTo(x, cy);
+      ctx.arc(x, cy, r * 1.1, a, a + TAU / 6);
+      ctx.fill();
+    });
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.beginPath();
+    ctx.ellipse(x - r * 0.35, cy - r * 0.42, r * 0.3, r * 0.18, -0.6, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+    // It blinks when it is about to be an ordinary ball again.
+    ctx.strokeStyle = b.beach < 1.5 && Math.floor(m.time * 8) % 2 ? '#ffffff' : '#1b1b24';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, cy, r, 0, TAU);
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(x, cy, r * 0.16, 0, TAU);
+    ctx.fill();
   }
 
   function drawItem(ctx, it, m) {
@@ -1143,6 +1219,7 @@
     // Under the name of the team that shoots at the big goal.
     if (m.bigGoal[1] > 0) chips.push({ s: '🥅 BIG GOAL ' + Math.ceil(m.bigGoal[1]) + 's', x: x + (tl === 0 ? 96 : 494), c: '#ff7ad9' });
     if (m.bigGoal[0] > 0) chips.push({ s: '🥅 BIG GOAL ' + Math.ceil(m.bigGoal[0]) + 's', x: x + (tl === 0 ? 494 : 96), c: '#ff7ad9' });
+    if (m.ball.beach > 0) chips.push({ s: '🏖️ BEACH BALL ' + Math.ceil(m.ball.beach) + 's', x: x + 295, c: '#ffd60a' });
     if (m.ball.chicken > 0) chips.push({ s: '🐔 CHICKEN ' + Math.ceil(m.ball.chicken) + 's', x: x + 295, c: '#ffffff' });
     for (const c of chips) {
       ctx.fillStyle = 'rgba(10,10,18,0.8)';
@@ -1174,7 +1251,7 @@
     const two = m.teams[1].human !== null && !m.net;
     if (m.prac) {
       txt(ctx, 'WASD move · J shoot (hold) / slide tackle · K pass / switch player · L PUNCH · SPACE skill move · SHIFT sprint', 640, 678, 13, '#ffffff', { stroke: false, font: 'Arial, sans-serif' });
-      txt(ctx, 'PRACTICE:  R new ball · F start a fight · 1-7 power-ups · T slow motion · P practice menu', 640, 697, 12.5, '#6dfc9a', { stroke: false, font: 'Arial, sans-serif' });
+      txt(ctx, 'PRACTICE:  R new ball · F start a fight · 0-9 power-ups · T slow motion · P practice menu', 640, 697, 12.5, '#6dfc9a', { stroke: false, font: 'Arial, sans-serif' });
     } else if (two) {
       txt(ctx, 'P1  WASD move · J shoot/slide · K pass/switch · L punch · SPACE skill · L-SHIFT sprint · charging: W/S aim', 640, 678, 12.5, PCOL[0], { stroke: false, font: 'Arial, sans-serif' });
       txt(ctx, 'P2  ARROWS move · , shoot/slide · . pass/switch · / punch · R-SHIFT skill · ENTER sprint · charging: ↑/↓ aim', 640, 697, 12.5, PCOL[1], { stroke: false, font: 'Arial, sans-serif' });
@@ -1851,6 +1928,7 @@
 
     const list = [];
     for (const p of m.players) if (p.state !== 'bin') list.push({ y: p.y, f: () => drawPlayer(ctx, p, m) });
+    for (const q of m.peels) list.push({ y: q.y - 6, f: () => drawPeel(ctx, q, m) });
     for (const it of m.items) list.push({ y: it.y, f: () => drawItem(ctx, it, m) });
     list.push({ y: m.ball.y + 1, f: () => drawBall(ctx, m) });
     const copies = [];

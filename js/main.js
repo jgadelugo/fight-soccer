@@ -72,7 +72,11 @@
   const ALL_ITEMS = (1 << FS.ITEM_KEYS.length) - 1;
   try {
     const o = JSON.parse(localStorage.getItem(SKEY)) || {};
-    if (Number.isInteger(o.items) && o.items >= 0 && o.items <= ALL_ITEMS) App.cfg.items = o.v ? o.items : o.items & FS.ITEMS_ON; // saved before the chicken was off by itself
+    if (Number.isInteger(o.items) && o.items >= 0 && o.items <= ALL_ITEMS) {
+      // Saved before the set changed: the new ones come on, and what is off by itself goes off.
+      const fresh = FS.ITEMS_ON & ~127;
+      App.cfg.items = o.v === 2 || !o.items ? o.items : (o.items & FS.ITEMS_ON) | fresh;
+    }
     if (o.replay === 0 || o.replay === 1) App.cfg.replay = o.replay;
     if (UI.ENDS[o.end]) App.cfg.end = o.end;
     if (UI.SIDES[o.side]) App.side = o.side;
@@ -405,12 +409,12 @@
   function saveSetup() {
     const c = App.cfg;
     try {
-      localStorage.setItem(SKEY, JSON.stringify({ v: 1, items: c.items, replay: c.replay, end: c.end, side: App.side }));
+      localStorage.setItem(SKEY, JSON.stringify({ v: 2, items: c.items, replay: c.replay, end: c.end, side: App.side }));
     } catch (e) {
       // private browsing: it just resets next time
     }
   }
-  // The switches under the street picture: power-ups 0 to 6, the replay is 7.
+  // The switches under the street picture: the power-ups, then the replay.
   function extra(i) {
     if (isGuest()) return; // the host owns the setup
     const c = App.cfg;
@@ -890,14 +894,15 @@
     else if (App.state === 'title' && e.code === 'KeyC') openCash();
     else if (App.state === 'title' && e.code === 'KeyT') App.startPractice();
     else if (inPractice()) {
-      const d = /^(?:Digit|Numpad)([1-7])$/.exec(e.code);
-      if (d) App.practiceAct(FS.ITEM_KEYS[d[1] - 1]);
+      const d = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
+      if (d) App.practiceAct(FS.ITEM_KEYS[(+d[1] + 9) % 10]);
       else if (e.code === 'KeyR') App.practiceAct('ball');
       else if (e.code === 'KeyF') App.practiceAct('fight');
       else if (e.code === 'KeyT') App.practiceAct('slow');
     } else if (App.state === 'setup') {
-      const d = /^(?:Digit|Numpad)([1-8])$/.exec(e.code);
-      if (d) extra(d[1] - 1);
+      const d = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
+      if (d) extra((+d[1] + 9) % 10);
+      else if (e.code === 'KeyV') extra(FS.ITEM_KEYS.length);
     } else if (App.state === 'online') {
       const d = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
       if (App.sub === 'menu') {

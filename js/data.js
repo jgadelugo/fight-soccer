@@ -94,8 +94,12 @@
     gallina: { icon: '🐔', name: 'CHICKEN BALL', color: '#ffffff', tip: 'The ball becomes a chicken. Good luck.' },
     gol: { icon: '🥅', name: 'BIG GOAL', color: '#ff7ad9', tip: 'Their goal grows for 10s' },
     fist: { icon: '🥊', name: 'IRON FIST', color: '#ff4b4b', tip: 'Huge head start in your next fight' },
+    // New ones go last: which are on is saved as a bit for each, in this order.
+    shield: { icon: '🛡️', name: 'BUBBLE SHIELD', color: '#7fe9ff', tip: 'The next hit pops the bubble, not you' },
+    playa: { icon: '🏖️', name: 'BEACH BALL', color: '#ffd60a', tip: 'A huge, slow, floaty ball for 8s' },
+    banana: { icon: '🍌', name: 'BANANA TRAIL', color: '#ffe135', tip: 'You drop 3 peels. The other team slips on them' },
   };
   FS.ITEM_KEYS = Object.keys(FS.ITEMS);
-  // The ones that drop unless somebody chooses: a bit for each, all but the chicken.
-  FS.ITEMS_ON = ((1 << FS.ITEM_KEYS.length) - 1) & ~(1 << FS.ITEM_KEYS.indexOf('gallina'));
+  // The ones that drop unless somebody chooses, a bit for each.
+  FS.ITEMS_ON = ['fuego', 'turbo', 'gol', 'shield', 'playa', 'banana'].reduce((a, k) => a | (1 << FS.ITEM_KEYS.indexOf(k)), 0);
 })();

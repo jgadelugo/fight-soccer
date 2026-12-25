@@ -213,17 +213,20 @@ The famous ones go by nicknames on purpose: no real names, faces or badges. Star
 
 Crates parachute onto the pitch. Run over one to use it.
 
-You choose which ones drop. On the setup screen, under the street picture, tap a power-up to switch it off or back on (keys `1` to `7`). Switch them all off for a match with no crates. Online, the host chooses and the joiner sees the choice. The choice is remembered on that device.
+Six of the ten drop unless you choose: the first six in the table. On the setup screen, under the street picture, tap a power-up to switch it off or on (keys `1` to `9`, then `0`). Switch them all off for a match with no crates. Online, the host chooses and the joiner sees the choice. The choice is remembered on that device.
 
 | | | |
 | --- | --- | --- |
 | 🔥 | Fuego Shot | For 8 seconds, a shot from close to the goal is a fireball. Somebody in the way goes flying but puts it out, and the keeper beats away about half of those he reaches. Get knocked over and you lose it |
 | ⚡ | Turbo | 8 seconds of extra speed |
-| 💪 | Gigante | 8 seconds huge: you bowl people over and cannot be punched or tackled |
-| 🧊 | Freeze | The other team is frozen for 3 seconds |
-| 🐔 | Chicken Ball | The ball turns into a chicken that will not sit still. Off unless you turn it on |
 | 🥅 | Big Goal | The goal you attack grows for 10 seconds |
-| 🥊 | Iron Fist | A big head start in your next fight |
+| 🛡️ | Bubble Shield | For 15 seconds, the next tackle, punch, fireball or banana pops the bubble instead of hitting you |
+| 🏖️ | Beach Ball | For 8 seconds the ball is huge, slow and floaty, for both teams. Shots wobble and keepers can hardly hold it. A fireball or a star's special move bursts it |
+| 🍌 | Banana Trail | You drop three peels as you run. The other team slips on them; jump over or go around. Keepers never slip |
+| 💪 | Gigante | Off unless you turn it on. 8 seconds huge: you bowl people over and cannot be punched or tackled |
+| 🧊 | Freeze | Off unless you turn it on. The other team is frozen for 3 seconds |
+| 🐔 | Chicken Ball | Off unless you turn it on. The ball turns into a chicken that will not sit still |
+| 🥊 | Iron Fist | Off unless you turn it on. A big head start in your next fight |
 
 ## Project layout
 
@@ -261,6 +264,7 @@ tools/replaycheck.js  the power-up choice and the replay after a goal, with no b
 tools/starcheck.js  CPU matches between random star squads: how often each star wins
 tools/specialcheck.js  Oscar Alba's and Migueldinho's special moves, with no browser
 tools/draftcheck.js    the draft rules, playing as your pick, the fireball, with no browser
+tools/itemcheck.js     the shield, the beach ball, the banana trail, which power-ups drop, with no browser
 tools/pitchcheck.js    the bigger pitch for more people, with no browser
 tools/familycheck.js   the five family stars' special moves, with no browser
 tools/endcheck.js  half time, and how a tied match ends, with no browser

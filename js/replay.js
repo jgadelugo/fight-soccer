@@ -42,6 +42,7 @@
       ctrl: m.teams.map((t) => P.indexOf(t.ctrl)),
       seats: m.seats.map((s) => [P.indexOf(s.ctrl), s.away]),
       items: m.items.map(copy),
+      peels: m.peels.map(copy),
       parts: m.parts.map(copy),
       texts: m.texts.map(copy),
       bigGoal: m.bigGoal.slice(),
@@ -143,6 +144,7 @@
     v.teams = m.teams.map((t, i) => Object.defineProperty(Object.assign({}, t), 'ctrl', { value: at(a.ctrl[i]), writable: true, enumerable: true }));
     v.seats = m.seats.map((s, i) => Object.assign({}, s, { ctrl: at(a.seats[i][0]), away: a.seats[i][1], callT: 0 }));
     v.items = a.items;
+    v.peels = a.peels;
     v.parts = a.parts;
     v.texts = a.texts;
     v.bigGoal = a.bigGoal;
