@@ -72,6 +72,13 @@ const act = (w, q) => {
   w.FS.CareerView.on(q);
   w.frames(2);
 };
+// A Classic career. The screens only start Rookie ones now, so it begins without them.
+const classic = (w, q) => {
+  w.FS.Road.open();
+  w.FS.Career.lives.classic.start(q.origin, q.friend);
+  w.FS.Road.open('classic');
+  w.frames(2);
+};
 // What the rules say now, from the save alone.
 function read(w) {
   const c = w.FS.Career.create({ storage: { getItem: (k) => (k in w.mem ? w.mem[k] : null), setItem() {} } });
@@ -175,7 +182,7 @@ for (const [origin, foe] of [['barcelona', 'madrid'], ['madrid', 'barcelona'], [
     const cfg = plain(w.FS.App.cfg);
     const shelf = plain(w.FS.Legends.store);
     w.FS.Road.open();
-    act(w, { a: 'start', origin });
+    classic(w, { origin });
     at(w, 'career/hub', tag);
     w = reload(w);
     let v = read(w);
@@ -323,7 +330,7 @@ function waiting(full) {
   if (full) for (let i = 0; i < L.MAX; i++) L.store.list.push(Object.assign(L.fresh(), { n: 'Shelf ' + i }));
   L.save();
   w.FS.Road.open();
-  act(w, { a: 'start', origin: 'barcelona' });
+  classic(w, { origin: 'barcelona' });
   for (let n = 1; n <= 4; n++) {
     play(w);
     finish(w, 2, 1);
@@ -385,7 +392,7 @@ section('captains made, picked and kept');
   const w = device({});
   const App = w.FS.App;
   w.FS.Road.open();
-  act(w, { a: 'start', origin: 'brazil' });
+  classic(w, { origin: 'brazil' });
   play(w);
   App.togglePause();
   w.key('KeyQ');
@@ -427,14 +434,14 @@ for (const key of [KEY, OLD]) {
     w.key('KeyL');
     w.hit('road');
     at(w, 'career/origin', 'damaged save ' + s);
-    act(w, { a: 'start', origin: 'madrid' });
+    classic(w, { origin: 'madrid' });
     at(w, 'career/hub', 'a new start after ' + s);
   }
 }
 {
   const w = device({}, true);
   w.FS.Road.open();
-  act(w, { a: 'start', origin: 'madrid' });
+  classic(w, { origin: 'madrid' });
   at(w, 'career/hub', 'no storage');
   play(w);
   finish(w, 1, 0);
@@ -452,7 +459,7 @@ for (const key of [KEY, OLD]) {
   const mem = {};
   const a = device(mem);
   a.FS.Road.open();
-  act(a, { a: 'start', origin: 'barcelona' });
+  classic(a, { origin: 'barcelona' });
   const b = device(mem);
   b.FS.Road.open();
   b.frames(2);
@@ -532,7 +539,7 @@ for (const key of [KEY, OLD]) {
     w.frames(2);
   };
   w.FS.Road.open();
-  act(w, { a: 'start', origin: 'madrid' });
+  classic(w, { origin: 'madrid' });
   act(w, { a: 'travel', id: 'own' });
   at(w, 'career/hub', 'it is locked until Rio is won');
   for (let i = 0; i < 5; i++) {
@@ -650,7 +657,7 @@ for (const key of [KEY, OLD]) {
     same(view().packs, 0, 'packs left');
   }
   w.FS.Road.open();
-  act(w, { a: 'start', origin: 'argentina' });
+  classic(w, { origin: 'argentina' });
   act(w, { a: 'go', to: 'album' });
   at(w, 'career/album');
   same(album().got, 4 - 1, 'the first three in the album');
@@ -741,7 +748,7 @@ for (const key of [KEY, OLD]) {
   const had = album();
   act(w, { a: 'go', to: 'origin' });
   const friend = live().friends()[0].id;
-  act(w, { a: 'start', origin: 'madrid', friend });
+  classic(w, { origin: 'madrid', friend });
   at(w, 'career/hub', 'with a friend');
   ok(crew().includes(friend) && crew().length === 4, 'the friend came along: ' + crew());
   ok(had.stars.every((q) => !q.got || album().stars.find((k) => k.id === q.id).got), 'a new career took something out of the album');
@@ -760,7 +767,7 @@ for (const key of [KEY, OLD]) {
     const tag = origin.custom ? 'a home of your own' : origin;
     let w = device({});
     w.FS.Road.open();
-    act(w, { a: 'start', origin });
+    classic(w, { origin });
     at(w, 'career/hub', tag);
     act(w, { a: 'go', to: 'rivalry' });
     at(w, 'career/rivalry', tag);
@@ -801,7 +808,7 @@ for (const key of [KEY, OLD]) {
     w.FS.Road.open();
   };
   w.FS.Road.open();
-  act(w, { a: 'start', origin: 'colombia' });
+  classic(w, { origin: 'colombia' });
   const kinds = {};
   let sworn = null; // a star of theirs we go for
   let won = 0;

@@ -151,11 +151,11 @@
 
   // The road plays on with this very one: a browser that cannot save has no other.
   const create = FS.Career.create;
-  FS.Career.create = (o) => (o ? create(o) : c);
+  FS.Career.create = (o) => (o && (o.storage || o.slot === 'rookie') ? create(o) : c);
   const fresh = ['new', 'home', 'custom', 'at'].some((k) => arg(k) !== null);
   if (fresh || c.load() !== 'ok' || c.view().chapter.id !== 'bue') rio(c, HOMES.includes(arg('home')) ? arg('home') : 'barcelona', arg('custom') !== null);
   for (let i = 0; i < 40 && fresh && c.own.view('bue').at < Number(arg('at') || 0); i++) skip(c);
   unpack(c);
-  Road.open(); // the career's hub: PLAY goes to the street
+  Road.open('classic'); // the career's hub: PLAY goes to the street
   FS.CareerView.on({ a: 'play' });
 })();

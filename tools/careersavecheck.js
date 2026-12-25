@@ -154,7 +154,7 @@ part('preview', () => {
   const S = a.FS.Save;
   const plan = S.plan ? plain(S.plan(a.w.localStorage, copy)) : [];
   const at = (n) => plan.find((q) => q.name === n) || {};
-  ok('the preview accounts for every part', plan.length === 4, plan);
+  ok('the preview accounts for every part', plan.length === 5, plan);
   ok('an empty shelf in a copy is shown as leaving yours', at('legends').use === false && /2 Legends/.test(at('legends').here), at('legends'));
   S.restore(a.w.localStorage, copy);
   ok('and it does leave yours', JSON.parse(mem['fightsoccer.legends']).list.length === 2);

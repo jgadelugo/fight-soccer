@@ -199,8 +199,12 @@
     return out;
   }
   // What a new career takes away, and what it cannot.
-  const GOES = 'Starting again erases your crew, their levels and the story.';
-  const STAYS = 'Your album, your cups and your Legends stay.';
+  // S.extra.replace: that career, by name. The Classic one is never among what goes.
+  const goes = () => 'This replaces ' + S.extra.replace + ': its crew, levels and story.';
+  const stays = () => 'Your album, your cups and your Legends stay' + (S.extra.classic ? ', and so does your Classic career.' : '.');
+  const start = () =>
+    S.extra.broken ? 'Your saved Rookie career could not be read. A new one takes its place, and it is put aside.' : S.extra.replace ? goes() + ' ' + stays()
+      : S.extra.classic === 'broken' ? 'Your Classic career could not be read. It stays as it is, and this one goes beside it.' : S.extra.classic ? 'A new Rookie career. Your Classic career stays as it is.' : '';
   function originBg(ctx) {
     backdrop(ctx, '#ff7a1a');
     if (S.making) {
@@ -217,7 +221,7 @@
       return;
     }
     title(ctx, S.pair >= 0 ? 'WHICH SIDE ARE YOU ON?' : 'PICK YOUR RIVALRY', 1060);
-    const warn = S.extra.broken ? 'Your saved career could not be read. A new one replaces it.' : S.extra.replace ? GOES + ' ' + STAYS : S.pair >= 0 ? 'The other one becomes your rival. For good.' : 'Pick one of seven, or make your own.';
+    const warn = start() ? start() : S.pair >= 0 ? 'The other one becomes your rival. For good.' : 'Pick one of seven, or make your own.';
     say(ctx, warn, 640, 674, 26, S.extra.broken || S.extra.replace ? PINK : SOFT, 1220, { font: SANS });
   }
   function originConfirm(ctx) {
@@ -226,7 +230,7 @@
     if (S.pick.bring) {
       shout(ctx, 'BRING A FRIEND?', 640, 84, 58, 1000);
       say(ctx, 'One star from your album can start with you. Tap one, or go alone.', 640, 136, 24, '#ffffff', 1100, { font: SANS });
-      if (S.extra.replace) say(ctx, GOES + ' ' + STAYS, 640, 572, 22, PINK, 1120, { font: SANS });
+      if (S.extra.replace) say(ctx, goes() + ' ' + stays(), 640, 572, 22, PINK, 1120, { font: SANS });
       return;
     }
     if (S.pick.i < 0) {
@@ -252,8 +256,8 @@
     }
     say(ctx, 'VS', 640, 270, 76, YELLOW, 100, { italic: true, stroke: '#111111' });
     if (S.extra.replace) {
-      say(ctx, GOES, 640, 532, 24, PINK, 1100, { font: SANS });
-      say(ctx, STAYS, 640, 562, 24, GREEN, 1100, { font: SANS });
+      say(ctx, goes(), 640, 532, 24, PINK, 1100, { font: SANS });
+      say(ctx, stays(), 640, 562, 24, GREEN, 1100, { font: SANS });
     }
   }
   // Back goes up one step of the choosing.

@@ -39,6 +39,8 @@
     return {
       state,
       button: '▶  CONTINUE',
+      home: up(obj(v.origin).name),
+      level: num(obj(obj(v.team).captain).level),
       you: side(obj(v.team).captain, v.origin),
       them: side(rival.captain, rival.origin),
       record: { w: num(record.w), l: num(record.l) },
@@ -207,6 +209,47 @@
     fit(ctx, info.button, x + 340, y + 40, 46, '#111111', 640, { italic: true });
   };
 
-  // The doors to the road on the Legends screen, the first one the usual way in.
-  W.roadDoors = (preview) => [{ id: 'road', slot: undefined, x: 24, y: 94, w: 1232, h: 296, draw: (ctx, b, t) => W.roadPanel(ctx, b, W.roadInfo(preview), t) }];
+  // One of two careers side by side: which it is, where it is and how far.
+  const LOOK = { classic: ['CLASSIC CAREER', '#12324f', '#1f5f8b', '#0f8fa8'], rookie: ['ROOKIE CAREER', '#2a1c6e', '#7a1258', '#d4145a'] };
+  W.roadHalf = function (ctx, b, slot, info, t) {
+    const [name, c0, c1, c2] = LOOK[slot];
+    box(ctx, b.x + 4, b.y + 6, b.w, b.h, 'rgba(0,0,0,0.5)', null, 0, 18);
+    const g = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h);
+    g.addColorStop(0, c0);
+    g.addColorStop(0.45, c1);
+    g.addColorStop(1, c2);
+    box(ctx, b.x, b.y, b.w, b.h, g, '#111111', 4, 18);
+    const x = b.x + 390;
+    const max = 400;
+    const ok = info.state === 'ok';
+    captain(ctx, ok ? info.you.card : KID, ok ? info.you.kit : null, b.x + 96, b.y + 200, 1.75, t, false, 'idle');
+    fit(ctx, name, x, b.y + 34, 40, YELLOW, max, { italic: true, stroke: '#111111' });
+    if (ok) {
+      fit(ctx, info.home + '  ·  LEVEL ' + info.level + ' CAPTAIN', x, b.y + 78, 26, '#ffffff', max);
+      fit(ctx, info.title, x, b.y + 112, 24, '#ffffff', max);
+      const bits = [info.of ? info.done + ' OF ' + info.of + ' DONE' : '', info.stars ? '⭐ ' + info.stars.got + ' / ' + info.stars.max : ''].filter(Boolean);
+      fit(ctx, bits.join('   '), x, b.y + 146, 24, YELLOW, max);
+      fit(ctx, info.waiting.length ? info.waiting.map((q) => q.text).join('  ·  ') : info.news, x, b.y + 180, 24, '#ffffff', max);
+    } else if (info.state === 'broken') {
+      fit(ctx, '⚠ COULD NOT BE READ', x, b.y + 84, 30, '#ffd0c8', max);
+      fit(ctx, 'It is still there, just as it was.', x, b.y + 126, 24, '#ffffff', max, { font: SANS });
+      fit(ctx, 'A copy can be put back in SAVES.', x, b.y + 160, 24, '#ffffff', max, { font: SANS });
+    } else {
+      fit(ctx, 'Start small. Grow into a Legend.', x, b.y + 84, 26, '#ffffff', max, { font: SANS });
+      fit(ctx, 'Train every player, level by level.', x, b.y + 120, 24, '#ffffff', max, { font: SANS });
+      fit(ctx, 'Your Classic career stays as it is.', x, b.y + 156, 24, SOFT, max, { font: SANS });
+    }
+    const y = b.y + b.h - 80;
+    box(ctx, b.x + 16, y, b.w - 32, 68, YELLOW, '#111111', 4, 16);
+    const kind = slot.toUpperCase();
+    fit(ctx, ok ? '▶  CONTINUE ' + kind : info.state === 'broken' ? '▶  SEE WHAT YOU CAN DO' : '▶  START ' + kind + ' CAREER', b.x + b.w / 2, y + 36, 36, '#111111', b.w - 70, { italic: true });
+  };
+
+  // The doors to the road on the Legends screen, the first one the usual way in. A device
+  // that never had a Classic career has one door, over the whole width.
+  W.roadDoors = function (preview) {
+    const slots = Array.isArray(obj(preview).slots) ? preview.slots : [];
+    if (slots.length < 2) return [{ id: 'road', slot: (slots[0] || {}).slot, x: 24, y: 94, w: 1232, h: 296, draw: (ctx, b, t) => W.roadPanel(ctx, b, W.roadInfo(preview), t) }];
+    return slots.map((q, i) => ({ id: i ? 'road:' + q.slot : 'road', slot: q.slot, x: 24 + i * 622, y: 94, w: 610, h: 296, draw: (ctx, b, t) => W.roadHalf(ctx, b, q.slot, W.roadInfo(q), t) }));
+  };
 })();

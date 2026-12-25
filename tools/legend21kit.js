@@ -233,11 +233,9 @@ function enter(w) {
 }
 function start(w, origin) {
   enter(w);
-  const o = w.FS.Career.ORIGINS[origin];
-  const pair = ids(w).find((id) => id === 'pair:' + origin || id === 'pair:' + o.rivalOrigin);
-  hit(w, pair);
-  hit(w, 'origin:' + origin);
-  hit(w, 'yes');
+  // The screens only start Rookie careers now: this one is Classic.
+  w.FS.Career.lives.classic.start(origin);
+  enter(w);
 }
 // The next Rio match, from the hub and back to it.
 function rio(w, a, b, o) {

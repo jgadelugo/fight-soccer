@@ -14,12 +14,15 @@
   const PRACTICE = 'fightsoccer.practice';
   const BEFORE = 'fightsoccer.before-restore'; // what a restore replaced, for UNDO
   const CAREER = FS.CareerSave.KEY;
+  const ROOKIE = FS.CareerSave.ROOKIE; // the Rookie career has a place of its own
+  const ASIDE = FS.CareerSave.ASIDE; // the Rookie career the last new one replaced
   const OLD = FS.CareerSave.OLD; // version 1's own key: only read, or put back by UNDO
   const Col = FS.Collection;
   // The album is put in with what is here, never in its place, so UNDO leaves it.
-  const KEYS = { legends: LEGENDS, career: CAREER, practice: PRACTICE, album: Col.KEY };
-  const TITLES = { legends: 'Legends', career: 'Career', practice: 'Practice', album: 'Album' };
+  const KEYS = { legends: LEGENDS, career: CAREER, rookie: ROOKIE, practice: PRACTICE, album: Col.KEY };
+  const TITLES = { legends: 'Legends', career: 'Classic career', rookie: 'Rookie career', practice: 'Practice', album: 'Album' };
   const PARTS = Object.keys(KEYS);
+  const SLOTS = { career: 'classic', rookie: 'rookie' }; // the parts that are careers
   const MOST = 400000; // characters: far more than a full shelf and a career
 
   const isObject = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
@@ -68,14 +71,16 @@
 
   // ---------------------------------------------------------------- what is in it
   // The career checks itself: js/career.js opens a pretend store that holds only this one.
-  function careerOf(o) {
+  // One that is in the wrong place cannot be read.
+  function careerOf(o, name) {
+    const slot = SLOTS[name];
     if (!isObject(o) || !FS.CareerSave.read(o)) return null;
     try {
-      const c = FS.Career.create({ storage: { getItem: (k) => (k === CAREER ? JSON.stringify(o) : null), setItem: () => {} } });
+      const c = FS.Career.create({ slot, storage: { getItem: (k) => (k === KEYS[name] ? JSON.stringify(o) : null), setItem: () => {} } });
       if (c.load() !== 'ok') return null;
       const v = c.view();
       const done = v.fixtures.filter((f) => f.state === 'done').length;
-      return v.origin.name + ' career, ' + (v.fixtures.length ? done + ' of ' + v.fixtures.length + ' matches' : 'in ' + v.chapter.name);
+      return v.origin.name + (slot === 'rookie' ? ' Rookie' : '') + ' career, ' + (v.fixtures.length ? done + ' of ' + v.fixtures.length + ' matches' : 'in ' + v.chapter.name);
     } catch (e) {
       return null;
     }
@@ -94,7 +99,8 @@
       if (s.beaten.length) bits.push(plural(s.beaten.length, 'boss', 'bosses') + ' beaten');
       return bits.join(', ');
     },
-    career: careerOf,
+    career: (o) => careerOf(o, 'career'),
+    rookie: (o) => careerOf(o, 'rookie'),
     practice: (o) => (isObject(o) && o.best > 0 ? 'best target streak ' + Math.floor(o.best) : ''),
     album(o) {
       if (!isObject(o)) return null;
@@ -104,6 +110,7 @@
   };
   const albumOf = (a, b) => JSON.stringify(Col.merge(parse(a), parse(b)));
   const sayPart = (data, name) => (data[name] === undefined ? '' : SAY[name](data[name]));
+  const BAD = { legends: 'Legends', rookie: 'Rookie career' };
 
   // One line per thing worth keeping. Broken things are left out; bad: their names.
   S.describe = function (data) {
@@ -111,8 +118,9 @@
     const bad = [];
     for (const name of PARTS) {
       const t = sayPart(data, name);
-      if (t) say.push(t);
-      else if (t === null) bad.push(name === 'legends' ? 'Legends' : name);
+      // With two careers, each says which it is.
+      if (t) say.push(name === 'career' && data.rookie ? t.replace(/ career, /, ' Classic career, ') : t);
+      else if (t === null) bad.push(BAD[name] || name);
     }
     return { say, bad };
   };
@@ -128,11 +136,16 @@
   function ahead(store) {
     const out = {};
     if (L.store && (unsaved || (hasLegends(L.store) && stored(store, LEGENDS) === null))) out.legends = JSON.stringify(L.store);
-    const live = FS.Career.live;
-    const career = live && live.unsaved();
-    if (career) out.career = career;
-    const book = live && live.albumData();
-    if (book && albumOf(book, stored(store, Col.KEY)) !== albumOf(stored(store, Col.KEY))) out.album = albumOf(book, stored(store, Col.KEY));
+    let album = stored(store, Col.KEY);
+    const was0 = albumOf(album);
+    for (const name in SLOTS) {
+      const live = FS.Career.lives[SLOTS[name]];
+      const career = live && live.unsaved();
+      if (career) out[name] = career;
+      const book = live && live.albumData();
+      if (book) album = albumOf(book, album);
+    }
+    if (albumOf(album) !== was0) out.album = album;
     const prac = FS.App && FS.App.prac;
     const was = parse(stored(store, PRACTICE));
     if (prac && prac.best > ((was && was.best) || 0)) out.practice = JSON.stringify(Object.assign({}, was, prac));
@@ -172,6 +185,8 @@
     try {
       for (const key in want) was[key] = store.getItem(key);
       for (const key in want) put(key, want[key]);
+      // Some browsers say yes and keep nothing.
+      for (const key in want) if (store.getItem(key) !== want[key]) throw new Error('not kept');
     } catch (e) {
       for (const key in was) {
         try {
@@ -184,7 +199,7 @@
     }
     // What was held in memory is stored now, or was replaced on purpose.
     unsaved = false;
-    if (FS.Career.live) FS.Career.live.reread();
+    for (const slot in FS.Career.lives) FS.Career.lives[slot].reread();
     return true;
   }
   // Only the parts the copy has something in are replaced. The others stay, written
@@ -205,7 +220,7 @@
         if (use.includes(name)) {
           const o = data[name];
           // An old career is moved over first, so it is the one that gets read.
-          if (name === 'career') next = JSON.stringify(o.v === 2 ? o : FS.CareerSave.read(o));
+          if (SLOTS[name]) next = JSON.stringify(o.v === 2 ? o : FS.CareerSave.read(o));
           else if (name === 'album') next = albumOf(next || store.getItem(key), JSON.stringify(o));
           else next = JSON.stringify(name === 'legends' ? L.cleanStore(o) : o);
         }
@@ -231,7 +246,7 @@
     const want = {};
     const newer = ahead(store);
     for (const name of PARTS) if (newer[name]) want[KEYS[name]] = newer[name];
-    for (const key of [LEGENDS, CAREER, OLD, PRACTICE]) if (was[key] === null || typeof was[key] === 'string') want[key] = was[key];
+    for (const key of [LEGENDS, CAREER, OLD, ROOKIE, PRACTICE]) if (was[key] === null || typeof was[key] === 'string') want[key] = was[key];
     // A restore made by version 1 of the career put it under the old key.
     if (want[OLD] !== undefined && was[CAREER] === undefined) {
       const moved = FS.CareerSave.read(parse(want[OLD]));
@@ -239,6 +254,18 @@
     }
     want[BEFORE] = null;
     return writeAll(store, want);
+  };
+
+  // The Rookie career that the last new one replaced, in words, or ''.
+  S.aside = (store) => {
+    const o = parse(stored(store, ASIDE));
+    return (o && careerOf(o, 'rookie')) || '';
+  };
+  // Puts it back, and the one there now takes its place. true when it was done.
+  S.swap = function (store) {
+    if (!S.aside(store)) return false;
+    const now = ahead(store).rookie || stored(store, ROOKIE);
+    return writeAll(store, { [ROOKIE]: stored(store, ASIDE), [ASIDE]: now });
   };
 
   if (typeof document === 'undefined' || !document.body) return; // the check stops here
@@ -307,6 +334,7 @@
     const data = S.collect(box());
     const d = S.describe(data);
     const some = d.say.length > 0;
+    const aside = S.aside(box());
     const standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches);
     frame(
       '<div class="top"><h2 id="svT">SAVES</h2><button class="x">CLOSE</button></div>' +
@@ -314,6 +342,7 @@
         '<p class="dim">Your saves live only in this browser' + (standalone ? '' : ', and on an iPhone the home screen app keeps its own') + '. Keep a copy, or use one to move to another phone.</p>' +
         '<div class="row"><button class="go file"' + (some ? '' : ' disabled') + '>SAVE A COPY</button><button class="code"' + (some ? '' : ' disabled') + '>COPY AS CODE</button>' +
         (S.canUndo(box()) ? '<button class="undo">UNDO LAST RESTORE</button>' : '') + '</div>' +
+        (aside ? '<p>Replaced by a new start: <span class="have">' + safe(aside) + '</span></p><div class="row"><button class="swap">BRING IT BACK</button><span class="dim">The Rookie career you have now is kept in its place.</span></div>' : '') +
         '<p>Have a copy already?</p>' +
         '<div class="row"><textarea aria-label="Paste a code" placeholder="Paste a code here" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>' +
         '<button class="use">USE CODE</button><button class="pick">OPEN A FILE</button><input type="file" accept=".txt,text/plain" hidden></div>'
@@ -342,6 +371,10 @@
     });
     on('.undo', () => {
       if (S.undo(box())) again('undone');
+      else msg(WHY.full, true);
+    });
+    on('.swap', () => {
+      if (S.swap(box())) again('swapped');
       else msg(WHY.full, true);
     });
     on('.use', () => read($('textarea').value));
@@ -436,6 +469,6 @@
     }
     if (!what) return;
     S.open();
-    msg(what === 'undone' ? 'Undone. Your saves are as they were.' : 'Done. The copy is on this device now.');
+    msg(what === 'undone' ? 'Undone. Your saves are as they were.' : what === 'swapped' ? 'Done. That Rookie career is back.' : 'Done. The copy is on this device now.');
   });
 })();

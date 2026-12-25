@@ -39,6 +39,8 @@ function blank() {
     apply: () => blank(),
   });
 }
+// The career a new one would take the place of, as js/road.js names it.
+const OLD = 'your Barcelona Rookie career, captain level 4';
 function device() {
   const boxes = []; // the typing boxes now on the page
   const el = () => ({ tag: '', style: {}, dataset: {}, width: 1280, height: 720, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, addEventListener() {}, getContext: () => blank(), getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 720 }), appendChild() {}, setAttribute() {}, querySelectorAll: () => [] });
@@ -278,9 +280,9 @@ ok('the samples have the shapes in careershape.js', !wrongShape.length, wrongSha
 const cases = [];
 const add = (name, ...a) => cases.push([name, screen(...a)]);
 add('origin', 'origin', null, { origins: fx.origins() });
-add('origin, replacing', 'origin', null, { origins: fx.origins(), replace: true });
+add('origin, replacing', 'origin', null, { origins: fx.origins(), replace: OLD });
 add('origin, broken save', 'origin', null, { origins: fx.origins(), broken: true });
-add('origin, sure', 'origin', null, { origins: fx.origins(), replace: true }, ['pair:barcelona', 'origin:madrid']);
+add('origin, sure', 'origin', null, { origins: fx.origins(), replace: OLD }, ['pair:barcelona', 'origin:madrid']);
 for (const o of fx.origins().filter((q, i) => i % 2 === 0)) add('origin, side of ' + o.origin.id, 'origin', null, { origins: fx.origins() }, ['pair:' + o.origin.id]);
 add('origin, a home', 'origin', null, { origins: fx.origins() }, ['custom']);
 for (const s of samples) {
@@ -360,7 +362,7 @@ add('scouting', 'scouting', fx.vm('twist'), { missions: fx.missions() });
 for (const i of [1, 3, 4, 5]) add('scouting, file ' + i, 'scouting', fx.vm('twist'), { missions: fx.missions() }, ['who:' + fx.missions()[i].star.id]);
 add('scouting, nobody left', 'scouting', fx.vm('twist'), { missions: [] });
 add('lineup, letting go', 'lineup', fx.vm('long'), {}, ['bench:migue', 'drop']);
-const withFriends = { origins: fx.origins(), replace: true, friends: fx.friends() };
+const withFriends = { origins: fx.origins(), replace: OLD, friends: fx.friends() };
 add('origin, sure, friends to come', 'origin', null, withFriends, ['pair:brazil', 'origin:brazil']);
 add('origin, bring a friend', 'origin', null, withFriends, ['pair:brazil', 'origin:brazil', 'yes']);
 add('origin, friend picked', 'origin', null, withFriends, ['pair:brazil', 'origin:brazil', 'yes', 'friend:zizou']);
@@ -546,7 +548,7 @@ function sends(what, setup, steps, want) {
 const origin = screen('origin', null, { origins: fx.origins() });
 const everyone = fx.origins().map((o) => o.origin.id);
 for (let i = 0; i < everyone.length; i++) sends('start ' + everyone[i], origin, ['pair:' + everyone[i - (i % 2)], 'origin:' + everyone[i], 'yes'], { a: 'start', origin: everyone[i] });
-sends('start over an old career', screen('origin', null, { origins: fx.origins(), replace: true }), ['pair:brazil', 'origin:brazil', 'yes'], { a: 'start', origin: 'brazil' });
+sends('start over an old career', screen('origin', null, { origins: fx.origins(), replace: OLD }), ['pair:brazil', 'origin:brazil', 'yes'], { a: 'start', origin: 'brazil' });
 ok('seven rivalries and a home of your own', (origin(), V.items().filter((b) => b.id.startsWith('pair:')).length === 7 && !!at('custom')));
 ok('Escape goes back one step of the choosing', (origin(), tap('pair:milan'), wait(0.4), said(), press('back'), !said().length && !!at('custom')));
 ok('and from a home of your own', (origin(), tap('custom'), wait(0.4), said(), press('back'), !said().length && !!at('custom') && game.boxes.length === 0));
@@ -737,7 +739,7 @@ ok('Escape keeps them', !said().length && !!at('done'));
 const bring = screen('origin', null, withFriends);
 sends('start with a friend', bring, ['pair:brazil', 'origin:brazil', 'yes', 'friend:zizou', 'yes'], { a: 'start', origin: 'brazil', friend: 'zizou' });
 sends('start alone', bring, ['pair:brazil', 'origin:brazil', 'yes', 'yes'], { a: 'start', origin: 'brazil' });
-ok('a lost career is spelled out, and what stays', (screen('origin', null, withFriends, ['pair:brazil', 'origin:brazil'])(), /erases your crew/.test(albumWords()) && /album, your cups and your Legends stay/.test(albumWords())));
+ok('a lost career is spelled out, and what stays', (screen('origin', null, withFriends, ['pair:brazil', 'origin:brazil'])(), /your Barcelona Rookie career.*crew, levels and story/.test(albumWords()) && /album, your cups and your Legends stay/.test(albumWords())));
 
 sends('news next', screen('news', fx.vm('signed'), { signing }), ['next'], { a: 'next' });
 
