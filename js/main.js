@@ -203,16 +203,17 @@
   const L = FS.Legends;
 
   // ------------------------------------------------------------------ Legends draft
-  const mine = () => L.current() || L.fresh();
+  // L.full: outside a career everybody, a rookie too, plays on the same budget.
+  const mine = () => L.full(L.current() || L.fresh());
   // A code from the other device: rubbish gets the fresh rookie.
-  const fromFriend = (code) => L.fromCode(code) || L.fresh();
+  const fromFriend = (code) => L.full(L.fromCode(code) || L.fresh());
   // Who brings what, one for each side. Player 2 on the same keyboard takes the
   // next saved Legend; the CPU, or a lone Legend's friend, gets a rival.
   function lineup() {
     const c = App.cfg;
     const list = L.store.list;
     if (c.mode === 2) return [mine(), fromFriend(App.theirs)];
-    if (c.mode === 1 && list.length > 1) return [mine(), list[(L.store.cur + 1) % list.length]];
+    if (c.mode === 1 && list.length > 1) return [mine(), L.full(list[(L.store.cur + 1) % list.length])];
     if (!App.foe) App.foe = (App.versus && L.clean(App.versus.rival)) || FS.pick(FS.Rivals);
     return [mine(), App.foe];
   }
