@@ -445,7 +445,7 @@
     badge('butler', '🤵', 'THE BUTLER', 'Set up 6 goals', 'assists', 6),
     badge('wall', '🧱', 'HUMAN DOORMAT', 'Made 20 saves', 'saves', 20),
     badge('pick', '🕵️', 'PICKPOCKET', 'Won the ball 20 times', 'steals', 20),
-    badge('ouch', '🤕', 'USES HIS FACE', 'Blocked 8 shots or passes', 'blocks', 8),
+    badge('ouch', '🤕', 'FACE FIRST', 'Blocked 8 shots or passes', 'blocks', 8),
     badge('knuckles', '🥊', 'KNUCKLE SANDWICH', 'Won 10 fights', 'fights', 10),
     badge('show', '🦚', 'SHOW-OFF', 'Beat players with 15 skill moves', 'skills', 15),
     badge('drama', '🎭', 'DRAMA QUEEN', 'Used 10 special moves', 'specials', 10),
