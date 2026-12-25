@@ -138,9 +138,10 @@
 
   // Picks for one of theirs, from their XP: the way that crew trains. key: a star's
   // id, or 'captain' (or the captain's own id). base: that star, or the captain's
-  // Legend as a star.
-  R.up = function (rival, key, base) {
-    const G = FS.CareerGrowth;
+  // Legend as a star. rules 'rookie': base is the rookie, and it is trained as one.
+  const under = (rules) => (rules === 'rookie' ? FS.CareerGrowth.under('rookie') : FS.CareerGrowth);
+  R.up = function (rival, key, base, rules) {
+    const G = under(rules);
     if (!obj(rival) || !obj(base)) return [];
     const w = R.way(rival.captain);
     if (key === 'captain') key = rival.captain; // that is where their captain is kept
@@ -162,8 +163,11 @@
   const BENCH = 2;
 
   // A new rival after one of your matches. ev: { story, meeting, yourLevel, free, chapter }
-  R.grow = function (rival, ev, random) {
-    const G = FS.CareerGrowth;
+  R.grow = function (rival, ev, random, rules) {
+    const G = under(rules);
+    const rookie = rules === 'rookie';
+    // Who is better than whom is judged by what they would be in this career.
+    const ovr = rookie ? (id) => FS.CareerRookie.star(id).ovr : (id) => star(id).ovr;
     if (!obj(rival) || !obj(ev)) return rival;
     const out = JSON.parse(JSON.stringify(rival));
     out.people = obj(out.people) ? out.people : {};
@@ -177,18 +181,20 @@
     // the lineup is otherwise left as it is, with whoever they took off you in it.
     if (ev.story && free.length && random() < SIGNS) {
       const theirs = out.out.concat(out.bench).filter((id) => star(id) && star(id).pos !== 'gk');
-      const worst = Math.min(...theirs.map((id) => star(id).ovr));
+      const worst = Math.min(...theirs.map(ovr));
       // Somebody better than their weakest; anybody while the bench has room.
-      const want = free.filter((id) => out.bench.length < BENCH || star(id).ovr > worst);
+      const want = free.filter((id) => out.bench.length < BENCH || ovr(id) > worst);
       if (want.length) {
         let id = want[Math.floor(random() * want.length)];
-        set(id, Math.max(xpOf(id), G.XP[Math.max(1, level - 1) - 1]));
+        // A rookie comes in a level under their starters, and keeps what he has earned.
+        const at1 = rookie ? FS.CareerRookie.recruitLevel([out.captain, out.gk].concat(out.out).map((k) => G.levelOf(xpOf(k)).level)) : Math.max(1, level - 1);
+        set(id, Math.max(xpOf(id), G.XP[at1 - 1]));
         // Better than their weaker starter: straight in, and that one waits.
-        const at = out.out.reduce((a, b, n) => (star(b).ovr < star(out.out[a]).ovr ? n : a), 0);
-        if (star(id).ovr > star(out.out[at]).ovr) [out.out[at], id] = [id, out.out[at]];
+        const at = out.out.reduce((a, b, n) => (ovr(b) < ovr(out.out[a]) ? n : a), 0);
+        if (ovr(id) > ovr(out.out[at])) [out.out[at], id] = [id, out.out[at]];
         out.bench.push(id);
         // The bench is full: the weakest goes free.
-        while (out.bench.length > BENCH) out.bench.splice(out.bench.reduce((a, b, n) => (star(b).ovr < star(out.bench[a]).ovr ? n : a), 0), 1);
+        while (out.bench.length > BENCH) out.bench.splice(out.bench.reduce((a, b, n) => (ovr(b) < ovr(out.bench[a]) ? n : a), 0), 1);
       }
     }
 

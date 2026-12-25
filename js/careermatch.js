@@ -27,9 +27,17 @@
   // A star's number from his id, or -1.
   const index = (id, keeper) => FS.STARS.findIndex((s) => s.id === id && (s.pos === 'gk') === keeper);
 
+  // 'rookie', 'classic', or null for rules this game does not know. ruleset says it;
+  // rules may too, unless a chapter keeps its match rules there.
+  function kind(plan) {
+    const said = [plan.ruleset, obj(plan.rules) ? undefined : plan.rules].filter((v) => v !== undefined && v !== null);
+    if (!said.every((v) => (v === 'classic' || v === 'rookie') && v === said[0])) return null;
+    return said[0] || 'classic';
+  }
+
   // The four squad numbers of side t: keeper, then the captain at the back if he
   // is a defender, else up front, and defenders furthest back around him.
-  function squad(side, t) {
+  function squad(side, t, rookie) {
     if (!obj(side) || !word(side.name) || !word(side.short) || !word(side.full)) return null;
     if (!obj(side.kit) || !KIT.every((k) => word(side.kit[k]))) return null;
     // A captain the creator would have to change is not a legal one.
@@ -39,6 +47,8 @@
     const gk = index(side.gk, true);
     const out = side.out.map((id) => index(id, false));
     if (gk < 0 || out.includes(-1)) return null;
+    // Under the Rookie rules the captain is a rookie design and all four have a level.
+    if (rookie && !(FS.Legends.isRookie(captain) && obj(side.lv) && ['captain', side.gk].concat(side.out).every((k) => has(side.lv, k) && int(side.lv[k], 1, 10)))) return null;
     out.sort((a, b) => (FS.STARS[a].pos === 'def' ? 0 : 1) - (FS.STARS[b].pos === 'def' ? 0 : 1));
     out.splice(captain.pos === 'def' ? 0 : 1, 0, FS.LEGEND + t);
     return [gk].concat(out);
@@ -68,8 +78,10 @@
     const items = plan.items === null ? FS.ITEM_KEYS.filter((k, i) => FS.ITEMS_ON & (1 << i)) : plan.items;
     if (!Array.isArray(items) || !items.every((k) => has(FS.ITEMS, k))) return null;
     if (!Array.isArray(plan.sides) || plan.sides.length !== 2) return null;
-    const squads = plan.sides.map(squad);
-    return squads.includes(null) ? null : { squads, items: items.slice() };
+    const rules = kind(plan);
+    if (!rules) return null;
+    const squads = plan.sides.map((side, t) => squad(side, t, rules === 'rookie'));
+    return squads.includes(null) ? null : { squads, items: items.slice(), rookie: rules === 'rookie' };
   }
 
   // The fixture's own fight style, with zones as wide as the player likes them.
@@ -89,6 +101,25 @@
         const key = n >= FS.LEGEND ? 'captain' : FS.STARS[n].id;
         if (!has(up, key) || !Array.isArray(up[key]) || !up[key].length) return;
         const grown = FS.CareerGrowth.grow(p.look, up[key]);
+        def.players[s] = p.look = grown;
+        p.perk = grown.perk;
+        p.sig = grown.sig;
+      });
+  }
+
+  // A Rookie match: all eight, picks or none, are their rookie selves at their level.
+  // Stars from js/careerrookie.js, the captain from his design; nothing of FS.STARS plays.
+  function raise(m, side, t, squadOf) {
+    const G = FS.CareerGrowth.under('rookie');
+    const up = obj(side.up) ? side.up : {};
+    const def = m.teams[t].def;
+    m.players
+      .filter((p) => p.team === t)
+      .forEach((p, s) => {
+        const n = squadOf[s];
+        const key = n >= FS.LEGEND ? 'captain' : FS.STARS[n].id;
+        const base = n >= FS.LEGEND ? p.look : FS.CareerRookie.star(key);
+        const grown = G.grow(base, has(up, key) && Array.isArray(up[key]) ? up[key] : [], side.lv[key]);
         def.players[s] = p.look = grown;
         p.perk = grown.perk;
         p.sig = grown.sig;
@@ -143,7 +174,7 @@
         }));
         const kit = t ? FS.CareerChapters.kit(side.kit, plan.sides[0].kit) : side.kit; // an away kit when they are too alike
         for (const k of KIT) def[k] = kit[k];
-        train(m, side, t, r.squads[t]);
+        (r.rookie ? raise : train)(m, side, t, r.squads[t]);
       });
       begin(m, plan.start);
       m.career = plan.attempt; // the rest of the game leaves such a match alone
