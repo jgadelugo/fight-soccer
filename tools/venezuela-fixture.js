@@ -151,7 +151,7 @@
         e, place: e === 'cabina' ? 'MÉRIDA' : 'LAKE MARACAIBO', title: TACTIC[e].name, icon: TACTIC[e].icon, line: e === 'cabina' ? 'The last cable car goes up through the clouds. Bring a jacket.' : 'Lightning with no thunder, most nights of the year. Bring a friend.',
         learn: TACTIC[e].weak, state: !picked ? 'open' : e === pick ? 'picked' : 'taken', tactic: TACTIC[e],
       })),
-      letter: { from: '8', text: picked ? 'You chose. He chose the other one. Funny how that works.' : 'Two postcards, one weekend. Pick the one you would miss.' },
+      letter: { from: '8', text: picked ? 'You chose. They chose the other one. Funny how that works.' : 'Two postcards, one weekend. Pick the one you would miss.' },
       stickers: [
         slot('patio', 'patio', at > 0 ? 'got' : 'empty', 'LA REPETIDA', at > 0 ? MEMORY[0] : ''),
         slot('cabina', '', !picked ? 'empty' : pick === 'cabina' ? 'got' : beaten ? 'flipped' : 'taken', 'ÚLTIMA CABINA', ''),
