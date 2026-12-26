@@ -60,6 +60,19 @@ const STYLES = {
   strong: { base: 'hard' },
   // Finds the free one, again and again.
   passing: { base: 'normal', d: { punch: 0.05, shootR: 300 }, hook: pass(3, 210) },
+  // Passes to get a better shot and takes it: how somebody who likes passing really plays.
+  combine: { base: 'normal', d: { punch: 0.05 }, hook: (m, p, dt) => {
+    if (p.charging || p.trick || p.carryT < 0.25) return false;
+    const g = m.goal(1 - p.team);
+    const far = (q) => Math.hypot(g.x - q.x, g.cy - q.y);
+    const pressed = m.players.some((o) => o.team !== p.team && o.role !== 'gk' && o.state === 'free' && Math.hypot(o.x - p.x, o.y - p.y) < 90);
+    if (Math.random() > (pressed ? 5 : 1.5) * dt) return false;
+    const to = m.bestPass(p);
+    // Forward to somebody closer, or out of trouble: never back just to keep it.
+    if (!to || (far(to) > far(p) - 90 && !(pressed && far(to) < far(p) + 60))) return false;
+    m.pass(p, to);
+    return true;
+  } },
   // Hits first.
   brawling: { base: 'normal', d: { punch: 1.6, tackle: 0.7 } },
   // Stays back, wins it clean, never throws a punch.
