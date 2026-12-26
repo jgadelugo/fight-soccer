@@ -1,0 +1,396 @@
+'use strict';
+// Fight Soccer — Road to Legend, Venezuela: who is who and everything anybody says.
+// docs/legends/venezuela.md. No progress, no matches, no drawing.
+(function () {
+  const FS = window.FS;
+  const L = FS.Legends;
+  const Cast = (FS.VenezuelaCast = {});
+
+  // ---------------------------------------------------------------- the people
+  const kit = (c1, c2, shorts, socks, gk) => ({ c1, c2, shorts, socks, gk });
+  const look = (skin, hair, hc, beard, stache, acc, ac) => ({ skin, hair, hc, beard, stache, acc, ac });
+  const person = (id, n, nick, role, bio, style, icon, short, crew, k, gk, out) => ({ id, n, nick, role, bio, style, icon, short, crew, kit: k, prefer: { gk, out } });
+  Cast.PEOPLE = {
+    // At the fence. No crew: the face is drawn from `look`.
+    kid: {
+      id: 'kid', n: 'Wilito', nick: 'BARAJITA', role: 'Swaps stickers at the fence', icon: '🎴',
+      bio: 'Has 212 doubles and not one keeper. Drives a very hard bargain.', style: 'Wants the sheet full. Then wants it signed',
+      look: look(2, 'curls', '#2b1a0e', '', false, 'none', '#ffd60a'),
+    },
+    chela: person('chela', 'Chela Mango', 'THE PATIO', 'Captain of the patio', 'Has named every crack in the court. Referees from under a mango tree.', 'Talks, passes, talks, scores, talks', '🥭', 'MAT', 'La Mata de Mango',
+      kit('#8fd400', '#ffd23f', '#14421c', '#8fd400', '#ff5d8f'), 'loco', ['juancho', 'josedelu', 'kyky', 'caroloca', 'bicho', 'becks']),
+    valeria: person('valeria', 'Valeria Rojas', 'LA CASCADA', 'Number 8, playmaker', 'Writes short letters and signs them with a number. Never in a hurry.', 'Three calm passes, then the water falls', '🌊', 'CAS', 'La Cascada',
+      kit('#6ee7ff', '#ffffff', '#0b4f8a', '#ffffff', '#ff8a3d'), 'arana', ['zizou', 'rainha', 'diez', 'pulga', 'magic', 'migue']),
+  };
+
+  // ---------------------------------------------------------------- the Legends
+  const power = (act, fx, size, cost, name, shout, color, icon, by) => ({ act, fx, size, cost, name, shout, color, icon, by });
+  const stats = (spd, sho, pas, skl, str) => ({ spd, sho, pas, skl, str });
+  // Written out whole, so each passes L.clean as it is.
+  const LEGENDS = (Cast.RAW = {
+    chela: { n: 'Chela Mango', num: 10, pos: 'def', look: look(3, 'bun', '#2b1a0e', '', false, 'none', '#ffd23f'), stats: stats(83, 87, 92, 82, 88), perk: 'tough', power: power('throw', 'dizzy', 2, 'none', 'MANGO DROP', '¡CUIDADO!', '#ffe94a', '🥭', 'Chela Mango') },
+    valeria: { n: 'Valeria', num: 8, pos: 'fwd', look: look(2, 'long', '#111111', '', false, 'none', '#7fe9ff'), stats: stats(87, 90, 94, 92, 70), perk: 'sweet', power: power('shot', 'push', 2, 'slow', 'LA CASCADA', '¡AHORA!', '#7fe9ff', '🌊', 'Valeria') },
+  });
+  Cast.legend = (id) => (LEGENDS[id] ? L.clean(LEGENDS[id]) : null);
+
+  // ---------------------------------------------------------------- the squads
+  const list = (a) => (Array.isArray(a) ? a : []);
+  const fielded = (you) => [you.gk].concat(list(you.out));
+  const owned = (you) => fielded(you).concat(list(you.bench), list(you.owned));
+  const theirs = (rival) => [rival.gk].concat(list(rival.out), list(rival.signings));
+
+  // Never one of your four. Past that: somebody you have not got, then somebody
+  // the rival has not, then this crew's own sort. No dice, so a reload agrees.
+  Cast.squad = function (id, o) {
+    const you = (o && o.you) || {};
+    const rival = (o && o.rival) || {};
+    const not = fielded(you);
+    const have = owned(you);
+    const them = theirs(rival);
+    const prefer = (Cast.PEOPLE[id] && Cast.PEOPLE[id].prefer) || Cast.PEOPLE.chela.prefer;
+    const pick = (keeper, n, first) => {
+      const rank = (s) => (have.includes(s.id) ? 200 : 0) + (them.includes(s.id) ? 100 : 0) + (first.includes(s.id) ? first.indexOf(s.id) : 50);
+      return FS.STARS.filter((s) => (s.pos === 'gk') === keeper && !not.includes(s.id))
+        .sort((a, b) => rank(a) - rank(b) || a.price - b.price || (a.id < b.id ? -1 : 1))
+        .slice(0, n)
+        .map((s) => s.id);
+    };
+    return { gk: pick(true, 1, [prefer.gk])[0], out: pick(false, 2, prefer.out) };
+  };
+
+  // ---------------------------------------------------------------- what they say
+  // At most four lines a scene and 90 characters a line.
+  const BLANK = {
+    home: '', you: '', crew: '', rival: '', captain: '', rivalCaptain: '', record: { w: 0, l: 0 }, last: null,
+    pick: '', tactic: '', route: 0, done: [], won: false, score: [0, 0], pens: null, replay: false,
+    scorers: [], scorer: '', beaten: 0, clean: false, cut: 0, trio: false, lost: 0, coach: false, stars: 0, max: 0, cleared: false,
+  };
+  const read = (info) => {
+    const v = Object.assign({}, BLANK, info);
+    v.score = v.score || [0, 0];
+    v.record = v.record || BLANK.record;
+    v.done = list(v.done);
+    v.scorers = list(v.scorers);
+    return v;
+  };
+  const say = (who, text) => ({ who, text });
+  const lines = (...a) => a.filter(Boolean).slice(0, 4);
+  const flip = (s) => s[1] + '-' + s[0]; // the way the other side tells it: theirs first
+  const blowout = (s) => Math.abs(s[0] - s[1]) >= 3;
+  const spot = (r) => flip(r.pens || r.score) + (r.pens ? ' on penalties' : '');
+
+  // Your rival is whoever they have been since Rio. cover: on the front of the album.
+  // bag: the sticker you are missing is on their bag. won, lost: you did, tonight.
+  // lastL, lastW: they lost, won, the last one.
+  const RIVAL = {
+    'DJ Mareo': {
+      cover: 'They put me on the cover. I asked for a fold-out. They said no.',
+      bag: 'Your missing sticker? Stuck on my speaker bag. It vibrates. It loves it here.',
+      won: 'Take it. It has been near the bass. It may hum at night.',
+      lost: 'I keep the sticker. I will sample your face when you asked for it.',
+      lastL: (s) => 'Last time was ' + s + '. I remixed it. In my version there is a comeback.',
+      lastW: (s) => 'Last time was ' + s + '. That is track one on the new record.',
+    },
+    'Tía Chancla': {
+      cover: 'Cover girl, at my age. I had my hair done for it. Twice.',
+      bag: 'This sticker on my bag? It was lying around. Nobody in my house lies around.',
+      won: 'Take your sticker. Keep it flat. Between two books. Are you listening?',
+      lost: 'The sticker stays with auntie. Come back when you have eaten something.',
+      lastL: (s) => 'Last time was ' + s + '. I have not spoken of it. I am speaking of it now.',
+      lastW: (s) => 'Last time was ' + s + '. I told everybody at the bakery.',
+    },
+    'Yeti Beto': {
+      cover: 'Beto is on the cover. In the coat. Beto was melting for the photograph.',
+      bag: 'Beto has your sticker on the cool bag. It stays crisp. Everything stays crisp.',
+      won: 'Take it quickly. It is cold. Beto will miss the little rectangle.',
+      lost: 'The sticker lives in the cool bag now. It is very happy. So is Beto.',
+      lastL: (s) => 'Last time was ' + s + '. Beto ate a whole tray of shaved ice about it.',
+      lastW: (s) => 'Last time was ' + s + '. Beto wrote it on the fridge.',
+    },
+    'Don Imán': {
+      cover: 'I did not choose the cover. The cover came to me. They all do.',
+      bag: 'Your sticker is on my bag. I did not put it there. It flew. Draw your conclusions.',
+      won: 'Pull gently. It does not want to leave. Who could blame it?',
+      lost: 'It stays. Attraction cannot be argued with. I have tried.',
+      lastL: (s) => 'Last time was ' + s + '. My spoons have been pointing away from me since.',
+      lastW: (s) => 'Last time was ' + s + '. It stuck in the memory. Mine and yours.',
+    },
+    'Capi Brisa': {
+      cover: 'On the cover, hair in the wind. There was no wind. I brought a fan.',
+      bag: 'That is your sticker on my dry bag. Everything in it stays dry. Including you.',
+      won: 'Fair catch. Take the sticker before the breeze does.',
+      lost: 'The sticker stays aboard. No refunds at sea.',
+      lastL: (s) => 'Last time was ' + s + '. I have changed tack since. Twice.',
+      lastW: (s) => 'Last time was ' + s + '. Smooth sailing. I still think about it.',
+    },
+    'Paco Farol': {
+      cover: 'They put me on the cover. Very bright. That was not the printer. That was me.',
+      bag: 'Your sticker is on my bag, under the little lamp. So everybody can see it.',
+      won: 'Take it. It has had a good light. Do not put it in a drawer.',
+      lost: 'It stays under the lamp. You may look. No touching.',
+      lastL: (s) => 'Last time was ' + s + '. I went out for a while. Then came back on.',
+      lastW: (s) => 'Last time was ' + s + '. I have rarely shone like that.',
+    },
+    'Lupe Cometa': {
+      cover: 'The cover! They caught me standing still. It took four tries.',
+      bag: 'Your sticker is on my bag. My bag does not stop much. Catch it if you can.',
+      won: 'Caught! All yours. People wait years for a double like that.',
+      lost: 'Gone again. The sticker comes round with me. Try the next pass.',
+      lastL: (s) => 'Last time was ' + s + '. I left early so I would not have to hear it.',
+      lastW: (s) => 'Last time was ' + s + '. Blink twice and you can still see it.',
+    },
+    'Big Mags': {
+      cover: 'They needed two stickers to fit me. I am on the cover and the next page.',
+      bag: 'That little square on my bag is yours. I thought it was a stamp.',
+      won: 'There you go. Watch it. It is small. So are you. You will get on.',
+      lost: 'Stays on the big bag. You may visit it. Bring a stool.',
+      lastL: (s) => 'Last time was ' + s + '. I have been practising sulking. It is large work.',
+      lastW: (s) => 'Last time was ' + s + '. I carried it around all week. Weighs nothing.',
+    },
+    'Nico Trueno': {
+      cover: 'THE COVER. I made the printer play a drum roll. He did it beautifully.',
+      bag: 'Your sticker is on my drum bag! Listen. BUM. It did not even fall off.',
+      won: 'Take it, take it. Quietly. No, not quietly. BUM. There. It is yours.',
+      lost: 'It stays with the drums. They have grown attached.',
+      lastL: (s) => 'Last time was ' + s + '. I have not hit a drum softly since.',
+      lastW: (s) => 'Last time was ' + s + '. What a sound. I hear it at breakfast.',
+    },
+    'Maru Turpial': {
+      cover: 'I am on the cover! I sang while they printed it. They printed it faster.',
+      bag: 'Your sticker is on my bag, keeping the songbook shut. Very useful sticker.',
+      won: 'Take it. I will make up a song about losing it. A long one.',
+      lost: 'It stays on the songbook. Second verse tomorrow, same patio.',
+      lastL: (s) => 'Last time was ' + s + '. I have written a sad song. It has nine verses.',
+      lastW: (s) => 'Last time was ' + s + '. The chorus still goes round the block.',
+    },
+    'Sara Nebbia': {
+      cover: 'I am on the cover. Look closely. Closer. There. That grey part is me.',
+      bag: 'Your sticker is on my bag. You did not see it arrive. Nobody did.',
+      won: 'You found it. Nobody finds anything of mine. Take it.',
+      lost: 'It was right in front of you. It will stay there. Somewhere.',
+      lastL: (s) => 'Last time was ' + s + '. I prefer to remember it as unclear.',
+      lastW: (s) => 'Last time was ' + s + '. Perfectly clear. For once.',
+    },
+    'Bruno Arco': {
+      cover: 'They put me on the cover, framed. As one should frame an arch.',
+      bag: 'Your sticker is on my bag. To reach it you must get past me. Few do.',
+      won: 'You got past. Take it. I will be rebuilding my dignity.',
+      lost: 'Closed. The sticker is inside. Opening hours: never.',
+      lastL: (s) => 'Last time was ' + s + '. I have filled in the crack. You will not find it.',
+      lastW: (s) => 'Last time was ' + s + '. Structurally a perfect evening.',
+    },
+    'Gaffer Jo': {
+      cover: 'Cover star. They cropped out my legs. The best part is yours, then.',
+      bag: 'Your sticker is on my kit bag. You could grab it. Mind your knees though.',
+      won: 'Fair do. Have it. It only went through my legs the once.',
+      lost: 'Stays on the bag. That is going on the team sheet.',
+      lastL: (s) => 'Last time was ' + s + '. I have dropped myself from the squad. Twice.',
+      lastW: (s) => 'Last time was ' + s + '. I pinned the score to the dressing room door.',
+    },
+    'Dee Dynamo': {
+      cover: 'On the cover, and they printed me dry. I have complained in writing.',
+      bag: 'Your sticker is on my wet bag. It is waterproof. I checked. Repeatedly.',
+      won: 'Take it before I change my mind. It is only a bit damp.',
+      lost: 'It stays. Gates shut. Splosh.',
+      lastL: (s) => 'Last time was ' + s + '. I let all the water out of something about it.',
+      lastW: (s) => 'Last time was ' + s + '. Full to the top. Lovely.',
+    },
+  };
+  const SPARE = {
+    cover: 'I am on the cover. You are in the pile of doubles.',
+    bag: 'Looking for this? It is on my bag. Come and take it.',
+    won: 'Fine. Take the sticker. It was peeling anyway.',
+    lost: 'The sticker stays on my bag.',
+    lastL: (s) => 'Last time was ' + s + '. I have not forgotten.',
+    lastW: (s) => 'Last time was ' + s + '. I remember it fondly.',
+  };
+  const voice = (v) => (Object.prototype.hasOwnProperty.call(RIVAL, v.rivalCaptain) ? RIVAL[v.rivalCaptain] : SPARE);
+  Cast.VOICES = Object.keys(RIVAL);
+
+  // What your rival says on the map.
+  function rivalLine(v) {
+    const Q = voice(v);
+    if (v.tactic && !v.done.includes('derbi')) return Q.bag;
+    if (v.done.includes('derbi') && v.last) return (v.last.won ? Q.lastL : Q.lastW)(spot(v.last));
+    return Q.cover;
+  }
+  Cast.rivalLine = (info) => rivalLine(read(info));
+
+  // ---- the patio, before. Home decides who is being welcomed.
+  function welcome(v) {
+    const ask = say('kid', 'I have two of you. I’ll trade you for a keeper.');
+    switch (v.home) {
+      case 'venezuela':
+        return lines(
+          say('chela', '¡Épa! You went all the way to Paris and still owe me a ball.'),
+          say('you', 'Chela, it was one ball.'),
+          say('chela', 'It was MY ball. Look who came home, everybody! Put the arepas on.'),
+          ask
+        );
+      case 'colombia':
+        return lines(
+          say('chela', 'La Cuadra! Welcome. Careful with the crack, we call it Uncle Ramón.'),
+          ask,
+          say('chela', 'And your rival is ' + v.rivalCaptain + '. Everybody here knows ' + v.rivalCaptain + '. Sorry, chamo.'),
+          say('you', 'Everybody?')
+        );
+      case 'barcelona':
+        return lines(
+          say('chela', 'From Barcelona? Qué fino. Ours in the east, or the far one?'),
+          say('you', 'The far one.'),
+          say('chela', 'Then you must be tired. Sit. No, play first. Then sit.'),
+          ask
+        );
+      case 'custom':
+        return lines(
+          say('chela', 'New faces! ' + v.you + ', welcome. Our court is your court, vale.'),
+          ask,
+          say('you', 'Which of me is worth more?'),
+          say('chela', 'Whichever one beats us. Mind the tree.')
+        );
+      default:
+        return lines(
+          say('chela', 'Épa, visitors! The court is yours for the afternoon. The tree is mine.'),
+          ask,
+          say('you', 'You have two of me?'),
+          say('chela', 'He has two of everybody. Two of you chase, one of ours is free.')
+        );
+    }
+  }
+
+  const PLACE = { cabina: 'Mérida', rayo: 'the lake', viento: 'El Yaque' };
+  function before(e, v) {
+    if (e === 'patio') {
+      if (v.replay) return lines(say('chela', 'Again? Qué bueno. The mango tree missed you.'), say('kid', 'I still have two of you. The price went up.'));
+      return welcome(v);
+    }
+    if (e === 'derbi') {
+      const Q = voice(v);
+      if (!v.tactic) return lines(say('rival', Q.cover), say('kid', 'Go somewhere first. The sheet will not fill itself.'));
+      if (v.replay) return lines(say('rival', v.last ? (v.last.won ? Q.lastL : Q.lastW)(spot(v.last)) : Q.cover), say('kid', 'Same trick as before. You know this one.'));
+      return lines(
+        say('rival', Q.bag),
+        v.last ? say('rival', (v.last.won ? Q.lastL : Q.lastW)(spot(v.last))) : say('rival', Q.cover),
+        v.home === 'venezuela' ? say('chela', v.rivalCaptain + ', a visitor in our patio. Somebody bring the guest a coffee.')
+          : v.home === 'colombia' ? say('chela', v.rivalCaptain + ' is family here. Today you are the family that visits.')
+            : say('kid', 'That trick came from ' + (PLACE[v.tactic] || 'the road') + '. You did not go.'),
+        say('you', 'Then we learn it here.')
+      );
+    }
+    if (e === 'salto') {
+      if (v.coach) {
+        return lines(
+          say('valeria', 'Count with me this time. One, two. On three, look at the ring.'),
+          say('valeria', 'You can stop the pass or stop the shot. Either one is fine.'),
+          say('you', 'Why are you helping us?'),
+          say('valeria', 'A full sheet is better than a sad one.')
+        );
+      }
+      if (v.replay) return lines(say('valeria', 'Back for the view? Three passes, same as ever.'), say('you', 'And the ring.'));
+      return lines(
+        say('you', 'You are number eight.'),
+        say('valeria', 'You read my letters. Good. I was running out of stamps.'),
+        say('valeria', 'We pass three times and the water falls. Break it, or run into the gap.'),
+        v.home === 'venezuela' ? say('valeria', 'Welcome home. Home teams get no discount here.') : say('valeria', 'Whatever happens, look up once. It is a very good waterfall.')
+      );
+    }
+    return [];
+  }
+
+  // ---- after. Only what really happened.
+  const scorers = (v) => (v.scorers.length > 1 ? v.scorers[0] + ' and ' + v.scorers[1] : v.scorers[0] || '');
+  function after(e, v) {
+    const won = v.won;
+    if (e === 'patio') {
+      return lines(
+        won ? say('chela', v.pens ? 'On penalties. My knees cannot take this. Well played, vale.' : blowout(v.score) ? flip(v.score) + '. In my own patio. Nobody tell the neighbours.' : 'Good one. Take an arepa. You earned the one with cheese.')
+          : say('chela', v.pens ? 'Penalties. Somebody had to miss. Arepa anyway, vale.' : blowout(v.score) ? flip(v.score) + '. Do not worry, the tree has seen worse. Once.' : 'We got you this time. Losers still eat. House rule.'),
+        v.scorers.length > 1 ? say('kid', scorers(v) + ' scored. Both of those go in my good album.')
+          : v.scorers.length === 1 ? say('kid', v.scorers[0] + ' scored. That sticker just went up in value.')
+            : say('kid', won ? 'I am going to need more glue.' : 'Losing stickers are worth more. That is a rule I just made.'),
+        !v.replay && say('kid', 'Also: ' + v.rivalCaptain + ' is on the COVER. You are page two. Just saying.')
+      );
+    }
+    if (e === 'derbi') {
+      const Q = voice(v);
+      return lines(
+        say('rival', won ? Q.won : Q.lost),
+        v.pens ? say('kid', flip(v.pens) + ' on penalties. I did not look. I looked a little.')
+          : blowout(v.score) ? say('kid', won ? 'That was not a match. That was a whole album page.' : 'I will trade that score to nobody.')
+            : say('kid', won ? 'Scorers on top, keeper in the middle. Perfect page.' : 'Close. Close counts half a sticker.'),
+        v.beaten > 0 ? say('chela', 'You got through their trick. I saw ' + v.rivalCaptain + ' see you.')
+          : say('chela', won ? 'Trick or no trick, the score says enough.' : 'Next time, beat their trick once. Pass early.'),
+        won || v.beaten > 0 ? say('kid', 'Their trick goes in upside down. So they know.') : say('kid', 'Their trick goes in upright. For now.')
+      );
+    }
+    if (e === 'salto') {
+      if (won) {
+        return lines(
+          v.pens ? say('valeria', 'Penalties at sunrise. ' + flip(v.pens) + '. I will not forget that sound.') : say('valeria', blowout(v.score) ? 'That was a lot of water for one morning. Beautiful.' : 'There. That is the one I was waiting for.'),
+          v.scorer ? say('kid', v.scorer + ' got the winner. I want that one signed first.') : say('kid', 'Full sheet. Full. Nobody breathe on it.'),
+          v.cut > 0 && say('valeria', 'And you stopped my third pass. Nobody stops the third pass.'),
+          say('valeria', 'Keep the eights. All of them.')
+        );
+      }
+      return lines(
+        say('valeria', v.pens ? flip(v.pens) + ' on penalties. That is nearly yours.' : v.cut > 0 ? 'You stopped the water. Now finish what you started.' : 'One, two, three. You watched the ball. Watch the next one.'),
+        say('valeria', v.lost >= 2 ? 'Same prize tomorrow. I do not raise the price.' : 'Come again. I will count slower.'),
+        say('kid', 'Last space still empty. I can wait. I cannot wait.')
+      );
+    }
+    return [];
+  }
+
+  Cast.scene = function (e, when, info) {
+    const v = read(info);
+    if (when === 'after') return after(e, v);
+    if (when === 'champion') {
+      return lines(
+        say('kid', 'Full sheet. Now sign here, ' + v.captain + '. And turn it over.'),
+        say('you', 'What is on the back?'),
+        say('kid', 'Your score. And space for a keeper. Can the keeper sign too?'),
+        say('valeria', 'Ask nicely. Keepers are very hard to find.')
+      );
+    }
+    return before(e, v);
+  };
+
+  // ---------------------------------------------------------------- the map
+  // The kid, at the fence.
+  Cast.talk = function (info) {
+    const v = read(info);
+    const text = v.cleared ? 'Full sheet. Do not touch me. Do not touch the sheet.'
+      : v.lost ? 'One empty space. It is looking at me. Go again, chamo.'
+        : v.done.includes('derbi') ? 'Another letter with an 8 on it. Who writes an 8 that pretty?'
+          : v.tactic ? 'The bag! Look at the bag! That is the one you are missing.'
+            : v.done.includes('patio') ? v.rivalCaptain + ' is on the cover. You are page two. Just saying.'
+              : 'I have two of you. I’ll trade you for a keeper.';
+    return [say('kid', text)];
+  };
+
+  // Letters from somebody who signs with a number. Never more than one line.
+  Cast.letter = function (info) {
+    const v = read(info);
+    return v.cleared ? 'I only wanted to see the sheet full. Keep it flat.'
+      : v.lost ? 'You counted to two. There were three. Come back in the morning.'
+        : v.done.includes('derbi') ? 'Bring all four to the falls. Come early. The light is kind before seven.'
+          : v.tactic ? 'You chose. Somebody else took the other road. Watch the bag.'
+            : v.done.includes('patio') ? 'Two postcards, one weekend. Pick the one you would miss.'
+              : 'Start in the patio. They are louder than they are dangerous.';
+  };
+
+  const BLURB = {
+    patio: 'A court under the cable cars, with a mango tree for a referee.',
+    cabina: 'A court above the clouds. The last cable car is leaving.',
+    rayo: 'Lightning on the horizon and a crew that runs in pairs.',
+    viento: 'Sand, kites and a wind that gives everything away.',
+    foto: 'Saint Selfie has the rooftop for ninety seconds. Smile.',
+    pase: 'A riverside warm-up. They remember who scored last.',
+    salto: 'Dawn, the falls, and the person who has been writing to you.',
+  };
+  Cast.blurb = function (e, info) {
+    const v = read(info);
+    if (e === 'derbi') return (v.rivalCaptain || 'Your rival') + (v.tactic ? ' came back with a trick and your sticker.' : ' is on the cover. You want the last word.');
+    return BLURB[e] || '';
+  };
+})();
