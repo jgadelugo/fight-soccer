@@ -10,6 +10,9 @@
   const EDGE = 4; // what winning is worth towards player of the match
   // What credit() calls a thing, and the count it adds to.
   const SIMPLE = { save: 'saves', steal: 'steals', block: 'blocks', skill: 'skills', special: 'specials', item: 'items', hurt: 'hurt' };
+  // The moves that are a bicycle kick. Otherwise it is a first-time strike with both feet
+  // off the ground, which is when the game shouts BICICLETA: a volley is not one.
+  const BICI = ['rei.rei', 'rei.solar'];
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
   // Seconds played. A golden goal comes with the clock stopped.
@@ -59,7 +62,7 @@
       s.trailed = Math.max(s.trailed, -diff);
       s.goals.push({
         team: info.team, key: me.key, assist: a ? line(a).key : null, own: !!info.own, clock: played(m), special: !!info.star,
-        green: !!(hit && hit.green), chip: !!(hit && hit.chip), volley: !!(hit && hit.volley), score: m.score.slice(),
+        green: !!(hit && hit.green), chip: !!(hit && hit.chip), volley: !!(hit && hit.volley), bici: !!(hit && hit.bici), score: m.score.slice(),
       });
       holder = feeder = shot = null;
     }
@@ -87,7 +90,7 @@
         if (q.chip) me.chips++;
         if (q.strike) me.volleys++;
         // An ordinary shot is counted before the ball has left, a special after.
-        shot = { p, kick: m.ball.kickId + (q.special ? 0 : 1), green: !!q.sweet, chip: !!q.chip, volley: !!q.strike };
+        shot = { p, kick: m.ball.kickId + (q.special ? 0 : 1), green: !!q.sweet, chip: !!q.chip, volley: !!q.strike, bici: q.special ? BICI.includes(p.mv && p.mv.id) : !!q.strike && !!q.air };
       } else if (what === 'goal') goal(p, info || {});
       else if (what === 'fight') {
         me.fights++;

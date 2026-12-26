@@ -126,6 +126,8 @@
         const grown = G.grow((move && FS.Moves.arm(base, move)) || base, has(up, key) && Array.isArray(up[key]) ? up[key] : [], side.lv[key]);
         p.mv = { id: move || FS.MoveList.first(key), evo: grown.evo.length ? grown.evo[0].id : null };
         if (FS.CareerEmblem.known(side.emblem)) grown.emblem = side.emblem;
+        // Looks only, for js/persona.js: nothing in a match reads it.
+        grown.show = Object.assign({}, obj(side.show) && has(side.show, key) ? side.show[key] : null, { level: side.lv[key] });
         def.players[s] = p.look = grown;
         p.perk = grown.perk;
         p.sig = grown.sig;
@@ -192,6 +194,7 @@
       if (r.rookie) {
         FS.MoveTrack.watch(m);
         FS.RivalTrack.watch(m);
+        if (FS.PersonaFX) FS.PersonaFX.start(m, plan);
         if (obj(plan.tactic)) FS.RivalPlan.apply(m, plan.tactic); // what your rival has prepared
       }
       FS.ChemMatch.apply(m, plan); // after the tally: it listens to the same calls

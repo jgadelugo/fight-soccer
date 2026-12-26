@@ -428,7 +428,7 @@ ok(d.FS.App.state !== 'fuse', 'stuck on the fusion screen');
   g.key('Escape');
   ok(A.state === 'legends' && S.state.view === 'home', 'BACK on the ladder does not return to the creator: ' + A.state);
   A.tap(120, 596); // EDIT
-  A.tap(937, 48); // 3 POWER
+  A.tap(828, 48); // 3 POWER
   A.tap(830, 122); // MY POWERS
   ok(S.state.tab === 'mine', 'no MY POWERS tab');
   A.render();

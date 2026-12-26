@@ -50,6 +50,23 @@ My 3A feedback: [replace with your playtest notes or “Approved as played”]
 
 **Playtest before Wave 4.** Choose a captain personality, earn and equip a nickname, then watch a named star react. Compare a level-10 player who still has a challenge with a player who has earned the legendary move. Try a busy result with a promotion and a trophy, skip the highlight, then find both in the Passport. Check a narrow touch screen, sound off, reduced motion, save reload and a new career. Leave the game unpublished. Wave 4 handles broader balance and multiplayer verification.
 
+**The 3B preview.** Made-up careers only, on an address of its own. It refuses to touch an address where somebody has already played.
+
+```powershell
+node tools/wave3b-preview.js
+```
+
+Run it from a checkout that has Wave 3B and open [the made-up careers](http://localhost:8977/try). Each button starts one step before something worth showing. In a match, the small purple buttons win it, lose it or SHOW THE ENDING of that scene. They are not in the real game. **Ctrl+C** in that terminal stops the preview. If the port is taken, add another one: `node tools/wave3b-preview.js 8978`.
+
+| Check | Buttons on the page |
+| --- | --- |
+| Captain personality | `A ready captain`, then MY CREW, the captain, STYLE. For the creator: LEGENDS, then the fourth step |
+| Earn and wear a nickname | `Becks scores his 50th goal`, then his card and NICKNAME |
+| Watch a star react | `A derby in Buenos Aires`, then play it |
+| Level 10 with and without the legendary move | `Level 10, with the special challenge still open`, then `Level 10 with the challenge done before` |
+| A busy result, skipped, then found again | `The final of the Legend Tour` and `Four new ranks at once`, then PASSPORT |
+| A career from before 3B | `Everything won` |
+
 ## Shared instructions for both leads
 
 **Preflight.** Read global and project instructions, the [master plan's parallel-work checklist](rookie-to-legend.md#parallel-work), [Rookie rules](rookie-interface.md), [Powers](powers-interface.md), [chapter contract](chapter-interface.md), [chemistry](chemistry.md) and [Passport](career-passport.md). Run the checklist including recent main commits, branch, status, worktrees, remotes and open PRs. Report what exists and build only the remainder. Confirm the required stage is in committed main by inspecting behavior and history. If it is still in another session, identify the missing integration and leave its worktree alone.

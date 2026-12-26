@@ -1,6 +1,7 @@
 'use strict';
 // Fight Soccer — Road to Legend: the two screens about one player, the card up
-// close (profile) and the choice of a new level (train). Loads after careerview.js.
+// close (profile) and the choice of a new level (train), and how a Rookie career's captain
+// behaves (voice). Loads after careerview.js.
 (function () {
   const FS = window.FS;
   const C = FS.CareerCards;
@@ -196,6 +197,12 @@
           out.push(item(id, PX, 174 + i * 84, PW, 76, q.name, hold(id, m), { first: back && held === id, draw: (ctx, it, hot) => entry(ctx, q, it.y, hot, true) }));
         });
       }
+    }
+    // Rookie careers: the nickname to wear, and for your captain how he behaves.
+    if (!S.flip && at >= 0 && p.titles) {
+      const cap = p.card.key === 'captain';
+      out.push(item('titles', cap ? 456 : 582, 10, cap ? 196 : 236, 64, '🏅 NICKNAME', () => send({ a: 'go', to: 'titles', key: p.card.key }), { size: 28, fill: '#3d3670' }));
+      if (cap) out.push(item('voice', 660, 10, 160, 64, '🎭 STYLE', () => send({ a: 'go', to: 'voice' }), { size: 28, fill: '#3d3670' }));
     }
     // Rookie careers: every choice again, whenever you like. Asked twice. In the
     // place of TRAIN, so only when nothing waits to be chosen.
@@ -472,7 +479,8 @@
     const master = !!c && c.kind === 'mastery';
     backdrop(ctx, master ? YELLOW : GREEN);
     rays(ctx, 802, 370, 760, master ? 'rgba(255,210,58,0.13)' : 'rgba(109,252,154,0.07)', S.t);
-    C.front(ctx, card, 16, 24, 304, 576, { kit: mine(), hot: true, stats: true, tip: true, quiet: true, edge: master ? YELLOW : GREEN, t: S.t });
+    // Somebody who has just got a new rank is shown with it, until there is a choice to look at.
+    if (S.sel || !S.extra.grown || !V.drawGrown(ctx, S.t, S.extra.grown)) C.front(ctx, card, 16, 24, 304, 576, { kit: mine(), hot: true, stats: true, tip: true, quiet: true, edge: master ? YELLOW : GREEN, t: S.t });
     if (!c) return wrap(ctx, 'Nothing to train right now. Play another match.', 802, 340, 34, '#ffffff', 700, 3);
     // Pops in.
     const pop = 1 + Math.max(0, 1 - S.t / 0.4) * 0.35;
@@ -489,7 +497,24 @@
     if (master) confetti(ctx, S.t);
   }
 
+  // ---------------------------------------------------------------- how your captain behaves
+  // The same picker as in the creator: js/personapick.js. Kept as soon as it is pressed.
+  const VOICE = { x: 392, y: 92, w: 852, h: 530 };
+  const voiceAt = () => ({ voice: S.extra.voice || null, cel: S.extra.cel || null, look: S.extra.card.star, kit: mine(), name: S.extra.card.n, t: S.t, focus: S.focus });
+  function voiceItems() {
+    const set = (patch) => send({ a: 'behave', patch });
+    return [backItem()].concat(FS.PersonaPick.items(VOICE, voiceAt(), set).map((b) => item(b.id, b.x, b.y, b.w, b.h, b.label, b.act, b)), main('done', 984, 632, 260, 76, 'DONE ▶', () => send({ a: 'back' })));
+  }
+  function voiceBg(ctx) {
+    backdrop(ctx);
+    title(ctx, 'HOW YOUR CAPTAIN BEHAVES', 860);
+    C.front(ctx, S.extra.card, 16, 92, 360, 524, { kit: mine(), t: S.t });
+    FS.PersonaPick.draw(ctx, VOICE, voiceAt());
+    say(ctx, 'Only looks and words. The game stays the same.', 670, 670, 22, SOFT, 580, { font: SANS });
+  }
+
   SCREENS.profile = { items: profileItems, bg: profileBg, over: (ctx) => V.kit.keep.over(ctx), fresh: arrive, back: () => (S.sel === 'retrain' ? cancel() : send({ a: 'back' })) };
+  SCREENS.voice = { items: voiceItems, bg: voiceBg };
   // Back first drops what was picked, then leaves it waiting.
   SCREENS.train = { items: trainItems, bg: trainBg, back: () => (S.sel ? cancel() : send({ a: 'later' })) };
 })();

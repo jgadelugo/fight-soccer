@@ -166,12 +166,19 @@
     }
   }
 
+  // How a ready captain behaves is kept beside his name, in a Rookie career only.
+  function mannered(c, rookie) {
+    for (const k of ['voice', 'cel']) if (has(c, k) && !(rookie && FS.Legends.VOICES.includes(c[k]))) delete c[k];
+    return c;
+  }
   function captainOf(c, mine, rookie) {
     if (c === undefined) return { kind: 'ready', id: mine };
     if (!obj(c)) return null;
-    if (c.kind === 'ready') return FS.Career.ready(c.id) ? c : null;
+    if (c.kind === 'ready') return FS.Career.ready(c.id) ? mannered(c, rookie) : null;
     if (c.kind !== 'custom' || !obj(c.legend) || typeof c.legend.n !== 'string' || !obj(c.legend.stats) || !obj(c.legend.power)) return null;
-    const legend = rookie ? FS.Legends.toRookie(c.legend) : FS.Legends.clean(c.legend);
+    const L = FS.Legends;
+    const l = rookie ? L.toRookie(c.legend) : L.clean(c.legend);
+    const legend = l && (rookie ? Object.assign(l, { lid: L.lidOf(l) }) : L.bare(l));
     return legend && Object.assign({}, c, { legend });
   }
 
@@ -332,6 +339,7 @@
     if (rookie) {
       FS.CareerTactic.read(s); // what your rival has planned
       FS.CareerEmblem.read(s);
+      if (FS.CareerTitles) FS.CareerTitles.read(s); // nicknames, once the past is in order
     }
     s.chem = FS.Chemistry.read(s.chem, s); // who gets on with whom: docs/legends/chemistry.md
     return s;

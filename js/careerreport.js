@@ -49,12 +49,17 @@
       say(ctx, 'LEVEL UP!', 0, -13, 24, '#111111', 148);
       say(ctx, 'LEVEL ' + now.level, 0, 14, 28, '#111111', 148);
       ctx.restore();
-    } else say(ctx, 'LEVEL ' + now.level, rx, y + 138, 30, '#ffffff', 164);
+    } else if (!c.rookie) say(ctx, 'LEVEL ' + now.level, rx, y + 138, 30, '#ffffff', 164);
     bar(ctx, x + 14, y + 180, w - 28, 16, now.f, c.next ? YELLOW : GREEN);
+    // A Rookie's rank, under the bar, and what the match really added.
+    if (c.rookie) {
+      FS.CareerRank.chip(ctx, now.level, x + 14, y + 216, { w: w - 28, h: 30, r: 8, size: 22, level: true, align: 'left' });
+      K.row(ctx, K.grown(g), x + w / 2, y + 248, 22, w - 24);
+    }
 
     const badges = (g.badges || []).length;
     const list = feats(g);
-    let top = y + 224;
+    let top = y + (c.rookie ? 280 : 224);
     if (badges) {
       say(ctx, badges > 1 ? 'NEW ACHIEVEMENTS!' : 'NEW ACHIEVEMENT!', x + w / 2, top - 4, 22, '#19e6ff', w - 20);
       top += 34;
