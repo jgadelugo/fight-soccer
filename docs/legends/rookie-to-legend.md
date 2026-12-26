@@ -1,20 +1,14 @@
 # Fight Soccer · Rookie to Legend
 
-Implementation plan and handoff · Wave 1 integrated · Wave 2 built, waiting for the owner's playtest
+Implementation plan and handoff · Waves 1 and 2 integrated · Wave 3 split into two sessions
 
-[Wave 2 design and catalogue](wave-2-powers.md) · [Save protection](#keep-existing-careers-playable) · [Progression](#progression) · [Parallel work](#parallel-work) · [Verification](#verification)
+[Start Wave 3 and copy the prompts](start-wave-3.md) · [3A gameplay](wave-3a-gameplay.md) · [3B presentation](wave-3b-presentation.md) · [Verification](#verification)
 
 ## Start a build session
 
-Open Fight Soccer in a fresh coding session. Paste the prompt below once. The lead coordinates the three workers.
+Use the [two-session run guide](start-wave-3.md). After the Wave 2 playtest, run 3A with three parallel workers. Review its playable build and land any fixes before launching 3B in a fresh session. Use the 3B review to decide what needs attention in Wave 4. Keep this sequence even when worker slots are available.
 
-```text
-Implement Wave 2 of Fight Soccer using docs/legends/wave-2-powers.md, docs/legends/rookie-to-legend.md and docs/legends/rookie-interface.md. Follow applicable project instructions. Check committed main, worktrees, branches and open PRs first. Report what already exists and build only the remaining Wave 2 work.
-
-I authorize three parallel implementation subagents in isolated Git worktrees for collection rules, match mechanics and the Powers screens. Lead integration, saves, verification and review yourself. Pilot Becks, El Loco, a custom Legend and Oscar Alba, then complete all 22 stars and the custom path in this session. Preserve Classic, existing Rookie progress, the shared team meter and automatic keepers. Use synthetic saves and an isolated local preview.
-
-Follow the repository's local Git workflow. Do not push, publish or deploy. Give me a playable preview, how to test it, test results, remaining risks, commits and merge status. Stop for my playtest before Wave 3.
-```
+**Wave 2 is on local main** at `221a629`, including the keeper and move fixes. See the [powers interface](powers-interface.md) for existing challenges, level-10 moves, foils, permanent collection and career-specific records. The 3A and 3B briefs supersede earlier Wave 3 suggestions. Their tuning values are proposals for testing.
 
 **Goal.** Make a rookie fun in the first match. Earn a recognizable specialty, interchangeable powers and a memorable level 10 without forcing anyone to abandon a career. Keep the arcade controls, short matches, offline play and rewards earned through play.
 
@@ -139,16 +133,17 @@ Follow [the full Wave 2 handoff](wave-2-powers.md). The lead pins the data contr
 
 **Review build.** Pilot Becks, El Loco, a custom Legend and Oscar Alba. Then finish all 22 stars. Verify 66 core moves, 22 evolution milestones, 22 playable legendary variants and 110 album entries. Show discovery, equipping, mastery, restart, backup and Classic parity. Stop for playtesting before Wave 3.
 
-### Wave 3 · Campaign and presentation
+### Wave 3A · Campaign, rivals and the Legend Tour
 
-| Owner | Deliverable |
-| --- | --- |
-| A · Difficulty | `js/chapters/` and chapter checks. Tune each city's opponents, boss advantages and challenge feasibility |
-| B · Feedback | `js/careercards.js`, `js/careerview.js` and training screens. Ranks, actual gains, celebrations, accessible navigation and controls |
-| C · Mastery | Extend Wave 2's completed challenges and album memories into the Passport, celebrations and additional cosmetics. Verify old memories and no duplicate awards |
-| Lead | Chemistry, rival growth, cross-chapter rewards, catch-up tuning, story continuity and integration |
+Use the [3A handoff](wave-3a-gameplay.md). A owns automatic rival responses with an announced weakness. B tunes city-specific tactics and help. C creates the five-match post-Paris Legend Tour and measures XP pacing. The lead integrates chemistry, late recruitment, power behavior and safe saves. Aim for regular starters to reach Legend rank shortly after Paris.
 
-**Review build.** Complete all three cities with a favorite starter. Confirm a later signing can participate, a keeper can develop and mastery remains reachable after Paris. Test an aggressive and a passing playstyle. Review before Wave 4.
+**Review build.** Test one rival response, all three city identities, a late recruit, a keeper and a full Tour. Check measured progression and save recovery. Pause for the owner's playtest and record feedback for 3B.
+
+### Wave 3B · Character, celebrations and career memories
+
+Use the [3B handoff](wave-3b-presentation.md). A owns named reactions and custom personalities. B owns evolving cards, true gains and skippable celebrations. C owns the Passport, nicknames and permanent cosmetics. The lead integrates one highlight per result, accessibility, attribution, persistence and visual checks.
+
+**Review build.** Try an earned title, a promotion, a challenge completed on either route, a busy championship result and a new career. Confirm no lost or fabricated memories and no gameplay bonuses. Stop for the owner's review before Wave 4.
 
 ### Wave 4 · Fair play and release checks
 
