@@ -45,7 +45,7 @@ price. Mastery (level 10: `keep`, `wait`, perks) works on whatever is equipped.
 - A switched sig: `{ k: 'move', mv: id, name, tip, when: 'ball'|'def'|'near'|'any'|'auto', time, boost, wait (keepers), shot, air, evoOf?, evoOk?, ...numbers }`.
   Captain moves also have `color` and `shout` from his own power. `c.basic` is `L.basic` of his power, `c.full` his power as it
   was designed, at least medium (both stay `k: 'legend'`, with `mv`).
-- `DEFS[id]`: numbers and hooks. A captain's small copy uses the same code as the star's move, with smaller numbers.
+- `DEFS[id]`: numbers and hooks. `forwards`, `keepers`, `defenders`, `backline` and `tricksters*` hold the stars', `captain` the captain's, `fx*` only draw. A captain's small copy uses the same code as the star's move, with smaller numbers.
 - Everything a move leaves in the match is plain data on `m` or `p`, is over at the whistle, and is safe in a replay.
 - `ready(m, p)` → `''` or a short reason why it cannot go off now, for the screen.
 - One meter: nobody fills it faster or slower. Only `canSignature`/`signature` spend it. Keepers use `cdSig`.

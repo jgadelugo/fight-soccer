@@ -263,6 +263,10 @@ In a **Rookie** career every level also adds one to every rating, and has a ceil
 
 Two players with the same star can end up with quite different ones. All of it counts only in the career. A player on the bench keeps their XP.
 
+**Powers.** In a **Rookie** career everybody learns more than one special. Open a player and tap **POWERS**. The first one is there from the start, new ones open at levels 3 and 7, and you choose which one to take into the next match. Switching is free, as often as you like, and there is a practice for each. The level-5 upgrade belongs to the first special: it sleeps while another one is on, and is back when you go back. From level 9 there is a personal challenge, with an easier way to do it as well, and whoever has done it by level 10 gets a legendary special. Your own captain learns techniques in the colour of the power you gave them: two at level 3 and two at level 7, and four more once the star they come from is in the album. Their own special starts small and is back at full size once they master it. Goalkeepers use theirs by themselves.
+
+**POWER ALBUM**, inside the album, has five cards for each of the 22 stars: 110 in all. A move you have met shows its name, one you have not is a shadow with a clue, and the first time it works for you the card turns to foil. The cards stay over all your careers. The moves themselves are earned again in each one.
+
 **MY CREW** is where you swap players before a match, or ask for a suggested crew. Tap a card for the full profile: ratings, special move, career numbers, and how that player joined. After a signing you choose who makes room.
 
 **Packs** are only ever won by playing. Scout and boss packs come with the story, a Victory Pack with every third win, and a Champion's Pack with every chapter. Training packs give XP instead of a player.
@@ -350,6 +354,14 @@ js/careermatch.js Road to Legend: sets up a career match, with the levels in, an
 js/careergrowth.js Road to Legend: XP, the ten levels and what each one offers
 js/careerrules.js, js/careerrookie.js
                   Road to Legend: the numbers of a Rookie career, and everybody as a rookie
+js/movelist.js, js/movetext.js
+                  Road to Legend: the specials a player can switch to, and every word about them
+js/moves.js, js/moves/, js/movetrack.js
+                  Road to Legend: what a switched special does in a match, how it looks, and what it was worth
+js/careermoves.js, js/careerpowers.js, js/poweralbum.js
+                  Road to Legend: which specials a career has earned, the challenges, and the Power Album
+js/powerview.js, js/poweralbumview.js, js/powerart.js
+                  Road to Legend: the POWERS page, the Power Album, and the pictures on the cards
 js/careerscout.js  Road to Legend: what is in each pack, and a scouting mission for every star
 js/collection.js   Road to Legend: the album, which only ever grows
 js/careerrival.js  Road to Legend: what the rival remembers, says and wants
@@ -398,6 +410,11 @@ tools/careercheck.js  Road to Legend: the rules, the pack's odds, saves and dama
 tools/careerviewcheck.js  Road to Legend: every screen by tap and by keys, with no browser
 tools/careermatchcheck.js  Road to Legend: all five matches, what a level does, and that nothing leaks out
 tools/growthcheck.js  Road to Legend: levels, training, full skills, habits and upgrades
+tools/movecheck.js, tools/powersavecheck.js, tools/powerviewcheck.js
+                  Road to Legend: the rules of the specials, their save and album, and their screens
+tools/movematchcheck.js  Road to Legend: every switched special in a match, what beats it, and that the CPU uses it (1/8, 2/8 and so on for a part)
+tools/movebalance.js  Road to Legend: what each special is worth against the player's own
+tools/powers-preview.js  Road to Legend: made-up careers to try the specials in, away from your own saves
 tools/scoutcheck.js   Road to Legend: packs, and all 22 missions played by the CPU
 tools/collectioncheck.js  Road to Legend: the album, packs, a full bench, over many careers
 tools/rivaltalkcheck.js  Road to Legend: what the rival says, how they grow and what they dare

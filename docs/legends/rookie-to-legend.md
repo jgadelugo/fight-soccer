@@ -1,6 +1,6 @@
 # Fight Soccer · Rookie to Legend
 
-Implementation plan and handoff · Wave 1 integrated · Wave 2 ready to build
+Implementation plan and handoff · Wave 1 integrated · Wave 2 built, waiting for the owner's playtest
 
 [Wave 2 design and catalogue](wave-2-powers.md) · [Save protection](#keep-existing-careers-playable) · [Progression](#progression) · [Parallel work](#parallel-work) · [Verification](#verification)
 
@@ -134,6 +134,8 @@ The lead owns shared state, navigation, loader order, service worker cache, inte
 ### Wave 2 · Switchable powers and Power Album
 
 Follow [the full Wave 2 handoff](wave-2-powers.md). The lead pins the data contract, owns integration, save safety, preview isolation and tests the complete flow. Workers A, B and C own collection rules, match behavior and screens respectively.
+
+**Built.** What the files promise each other is in [the powers interface](powers-interface.md). Try it with `node tools/powers-preview.js`, which uses made-up careers on an address of its own. Wave 3 starts after the owner's playtest.
 
 **Review build.** Pilot Becks, El Loco, a custom Legend and Oscar Alba. Then finish all 22 stars. Verify 66 core moves, 22 evolution milestones, 22 playable legendary variants and 110 album entries. Show discovery, equipping, mastery, restart, backup and Classic parity. Stop for playtesting before Wave 3.
 

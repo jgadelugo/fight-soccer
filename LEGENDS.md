@@ -36,6 +36,8 @@ A design made now also has `rk: 1`: a rookie, with 375 points from 65 to 80 and 
 
 For one without `rk`, ratings plus the power's points may not pass `L.BUDGET`, so a stronger power means weaker ratings. No keepers: they play by themselves.
 
+In a Rookie career your own captain also has techniques: `js/moves/captain.js`, ids `c.<word>`. `c.basic` is `L.basic` of the power, `c.full` the power as it was designed. The design itself and its link never change. See `docs/legends/powers-interface.md`.
+
 ## In a match
 
 `L.star(legend)` gives the same shape as an entry in `FS.STARS`, with `sig.k === 'legend'` and the power in `sig.w`. `FS.Powers.sig(w)` returns the extra `sig` fields the match reads (`time`, `boost`, `shot`, `air`).

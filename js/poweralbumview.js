@@ -57,7 +57,7 @@
   function key(ctx) {
     const [x, y] = tileBox(22);
     panel(ctx, x, y, 412, 124);
-    [['foil', 'FOIL: mastered'], ['got', 'GOT IT'], ['seen', 'SEEN, not yours'], ['hidden', 'NOT FOUND']].forEach(([state, word], i) => {
+    [['foil', 'FOIL: it worked'], ['got', 'GOT IT'], ['seen', 'SEEN, not yours'], ['hidden', 'NOT FOUND']].forEach(([state, word], i) => {
       const cx = x + 28 + (i % 2) * 204;
       const cy = y + 40 + Math.floor(i / 2) * 46;
       pip(ctx, cx, cy, state);
@@ -124,7 +124,7 @@
   function story(e) {
     const out = [];
     const s = e.story || {};
-    [['got', '🏅 Got it: '], ['first', '⚽ First used: '], ['foil', '✨ Mastered: ']].forEach(([k, head]) => {
+    [['got', '🏅 Got it: '], ['first', '⚽ First used: '], ['foil', '✨ It worked: ']].forEach(([k, head]) => {
       const w = where(s[k]);
       if (w) out.push(head + w);
     });
