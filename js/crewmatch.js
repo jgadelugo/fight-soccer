@@ -241,6 +241,12 @@
       const short = twin('short') ? Array.from(side.short).slice(0, 2).join('') + '2' : side.short;
       const def = (team.def = Object.assign({}, team.def, { name: name.toUpperCase(), short, full: second('full', 18), stripes: false }));
       const kit = Object.assign({}, t ? Ch.kit(side.kit, mine.kit) : side.kit);
+      // An away shirt with your colour in it still looks like yours from far off: dark or
+      // white bands and shorts, whichever stands out more.
+      if (t && kit.c1 !== side.kit.c1 && Ch.apart(kit.c2, mine.kit.c1) < 100) {
+        const out = (c) => Math.min(Ch.apart(c, kit.c1), Ch.apart(c, mine.kit.c1));
+        kit.c2 = kit.shorts = out('#14141c') >= out('#ffffff') ? '#14141c' : '#ffffff';
+      }
       if (t && Ch.apart(kit.gk, mine.kit.gk) < 100) {
         const room = (c) => Math.min(Ch.apart(c, mine.kit.gk), Ch.apart(c, mine.kit.c1), Ch.apart(c, kit.c1));
         kit.gk = GLOVES.reduce((a, b) => (room(b) > room(a) ? b : a));

@@ -344,6 +344,7 @@ function matches() {
   const [a, b] = m.teams.map((t) => t.def);
   same([a.name, b.name, a.short, b.short, a.full, b.full], ['BARCELONA', 'BARCELONA 2', 'BCN', 'BC2', 'Rompeolas', 'Rompeolas 2'], 'told apart by name');
   ok(FS.CareerChapters.apart(a.c1, b.c1) >= 150 && FS.CareerChapters.apart(a.gk, b.gk) >= 100, 'told apart by shirt: ' + [a.c1, b.c1, a.gk, b.gk]);
+  ok(FS.CareerChapters.apart(b.c2, a.c1) >= 100 && FS.CareerChapters.apart(b.c2, b.c1) >= 150, 'not your colour in their bands: ' + [a.c1, b.c1, b.c2]);
   same([a.c1, a.gk], [crew('barcelona').kit.c1, crew('barcelona').kit.gk], 'you keep your own shirt');
   same([m.career, m.boss, m.counted, m.crew, m.duration, m.diffKey, m.ending, m.venueKey, m.itemKeys.length], [undefined, '', true, 'f1', 90, 'normal', 'pens', 'bue', 0], 'the friendly');
   CM.end();
