@@ -169,7 +169,7 @@
       a.person(ctx, f, x, 326, 1.2, foe.kit, 'idle', S.t + i, { shade: locked, flip: i > 1 });
       a.say(ctx, locked ? '???' : upper(f.n), x, 348, 20, C().cream, 130);
     });
-    a.person(ctx, cap, 234, 544, 2.2, foe.kit, 'guard', S.t, { shade: locked });
+    a.person(ctx, cap, 234, 546, 1.85, foe.kit, 'guard', S.t, { shade: locked });
     a.say(ctx, locked ? 'WHO IS IT?' : upper(cap && cap.n), 234, 578, 26, '#ffffff', 396, { italic: true });
     // the trick and the way through
     a.box(ctx, 464, 90, 792, 154, C().plate, C().red, 4);
@@ -342,7 +342,7 @@
       a.wrap(ctx, s.text, x, 496, 20, s.got ? '#ffffff' : '#b0a4cc', 236, 2, { mid: true });
     });
     const won = o.rewards || [];
-    a.say(ctx, won.length ? 'YOU GOT: ' + won.map((w) => w.name).join(' + ') : o.replay ? 'A replay: no bonus.' : 'No prize today.', 640, 570, 24, won.length ? C().gold : C().soft, 740, { italic: true });
+    a.say(ctx, won.length ? 'YOU GOT: ' + won.map((w) => w.name).join('  ·  ') : o.replay ? 'A replay: no bonus.' : 'No prize today.', 640, 570, 24, won.length ? C().gold : C().soft, 740, { italic: true });
     ctx.restore();
   };
 

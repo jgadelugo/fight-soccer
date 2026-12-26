@@ -11,7 +11,7 @@ const { isMainThread } = require('worker_threads');
 // Only here: inside a thread that file would answer in our place.
 const careers = isMainThread ? require('./w3careers.js').read() : null;
 
-const THREADS = 4;
+const THREADS = Number(process.env.W3_THREADS) || 4;
 const STOPS = ['rio', 'kings', 'encore', 'revenge', 'final'];
 
 // ================================================================ the stops

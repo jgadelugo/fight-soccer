@@ -491,7 +491,7 @@
     press: ['🚪', 'RUSH THE SHOOTER', (f) => f.n + ' of your ' + f.of + ' shots came from way out.', 'A second one will jump at your long shots.', 'Pass behind whoever rushes out.'],
     distance: ['🧍', 'HANDS OFF', (f) => 'You won ' + f.n + ' fights. Their shins remember.', 'They’ll back off and not punch first.', 'Enjoy the space. Pass and build up.'],
     deep: ['🐢', 'LAST MAN STAYS HOME', (f) => f.n + ' of your ' + f.of + ' goals were fast breaks.', 'Their last man will sit back by the goal.', 'Stop early and shoot from outside.'],
-    move: ['🔧', 'NEW DEFENCE TRICK', (f) => 'You fired ' + f.n + ' specials. They took notes.', 'One of theirs has a new defensive move.', 'Change your timing, or your move.'],
+    move: ['🔧', 'NEW DEFENSE TRICK', (f) => 'You fired ' + f.n + ' specials. They took notes.', 'One of theirs has a new defensive move.', 'Change your timing, or your move.'],
     lane: ['👀', 'SHADOW THE STAR', (f, name) => name + ' scored ' + f.n + ' of your ' + f.of + ' goals.', 'They’ll shadow your top scorer.', 'Find the free teammate.'],
   };
   R.tell = function (p) {

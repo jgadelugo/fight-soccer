@@ -18,7 +18,7 @@ const careers = () => require('./w3careers.js').read();
 // What to try, in the order of the playtest. [save, button, what to look at]
 const PARTS = [
   ['1 · Your rival has a plan', [
-    ['derby', 'Buenos Aires: they have seen all your passes', 'PLAY the third-from-now event, THE UNINVITED. Read the plan, change the crew if you like, use the way through. Lose or leave, play it again: the plan is the same.'],
+    ['derby', 'Buenos Aires: they have seen all your passes', 'PLAY the next event, THE UNINVITED. Read the plan, change the crew if you like, use the way through. Lose or leave, play it again: the plan is the same.'],
     ['revenge', 'Buenos Aires: they have seen you fight', 'THE REVENGE MATCH. Another habit, another plan.'],
     ['guests', 'Paris: they have seen your long shots', 'THE GUEST LIST.'],
   ]],
@@ -41,8 +41,8 @@ const PARTS = [
 ];
 const tag = (f) => '<script src="' + f + '"></script>';
 // Two buttons of this preview only: they end the match that is on, won or lost.
-const HELP = `<style>#w3{position:fixed;left:50%;top:2px;transform:translateX(-50%);z-index:99;display:none;gap:6px}#w3 button{font:14px system-ui;padding:6px 10px;border:0;border-radius:8px;background:#7a3ff2;color:#fff;opacity:.8}</style>
-<div id="w3"><button data-w="0">preview: end it, WON</button><button data-w="1">preview: end it, LOST</button></div>
+const HELP = `<style>#w3{position:fixed;left:4px;top:4px;z-index:99;display:none;flex-direction:column;gap:4px}#w3 button{font:12px system-ui;padding:5px 8px;border:0;border-radius:8px;background:#7a3ff2;color:#fff;opacity:.8}</style>
+<div id="w3"><button data-w="0">preview: win now</button><button data-w="1">preview: lose now</button></div>
 <script>(() => {
   const box = document.getElementById('w3');
   setInterval(() => { const m = FS.App && FS.App.match; box.style.display = m && m.career && FS.App.state === 'match' && m.phase === 'play' ? 'flex' : 'none'; }, 300);
@@ -65,7 +65,7 @@ label{display:block;margin:12px 0}table{border-collapse:collapse;margin:6px 0}td
 <h1>Try Wave 3A</h1>
 <p id="taken" hidden>Somebody has already played the game at this address, so nothing here will touch it. Start the preview on another port: node tools/wave3a-preview.js 8932</p>
 <div id="doors">
-<p>Made-up careers at this address only. Each button replaces the Rookie career that is here and opens the game. In the game: LEGENDS, then the ROOKIE career. During a match two small purple buttons at the top end it, won or lost. They are not in the real game.</p>
+<p>Made-up careers at this address only. Each button replaces the Rookie career that is here and opens the game. In the game: LEGENDS, then the ROOKIE career. During a match two small purple buttons in the corner end it, won or lost. They are not in the real game.</p>
 <h2>What is here now</h2><div id="now"></div>
 <button class="quiet" id="go">Carry on with it</button>
 <label><input type="checkbox" id="both" checked> Put a made-up Classic career next to it (part 4: switch between the two and compare)</label>
