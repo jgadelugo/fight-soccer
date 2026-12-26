@@ -3,7 +3,7 @@
 // has those files open they are put in on the way: tools/crew-preview.js serves them that way
 // and tools/crewgame.js loads them that way. When the files are free:
 //   node tools/crewhooks.js           says what is in and what would change
-//   node tools/crewhooks.js --write   puts it into index.html and js/main.js
+//   node tools/crewhooks.js --write   puts it into index.html, js/main.js and js/careerview.js
 // Every place is looked for by the lines around it and must be there exactly once, so a file
 // that has moved on is an error and never a guess. docs/legends/crew-interface.md
 const fs = require('fs');
@@ -69,6 +69,12 @@ const HOOKS = [
     file: 'js/main.js', name: 'the start', done: /FS\.Crew\.init\(App\);/,
     at: /  FS\.Workshop\.init\(App\);/g,
     put: (m, nl) => m[0] + nl + '  FS.Crew.init(App);',
+  },
+  {
+    // js/crew.js has its button in that corner, and says the same by the bench.
+    file: 'js/careerview.js', name: 'room for the button in My Crew', done: /if \(coming\) say\(ctx, coming\.n \+ ' is coming on/,
+    at: /if \(coming \|\| [^\r\n]*? say\(ctx, coming \? (coming\.n \+ ' is coming on[^']*') : t\.bench\.length \? '[^']*' : '[^']*', 1264, 44, 28, coming \? ('#[0-9a-f]+') : '#[0-9a-f]+', 540,/g,
+    put: (m) => 'if (coming) say(ctx, ' + m[1] + ', 1264, 44, 28, ' + m[2] + ', 540,',
   },
 ];
 const FILES = [...new Set(HOOKS.map((h) => h.file))];

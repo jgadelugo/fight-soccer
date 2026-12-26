@@ -387,7 +387,7 @@
     };
     sc.bg = (ctx) => {
       bg(ctx);
-      if (K.S.vm.team.bench.length && calmNow(items())) C.say(ctx, 'Tap somebody here to swap.', 112, 442, 22, C.SOFT, 400, { align: 'left', font: C.SANS });
+      if (calmNow(items())) C.say(ctx, K.S.vm.team.bench.length ? 'Tap somebody here to swap.' : 'Sign players to fill it.', 112, 442, 22, C.SOFT, 400, { align: 'left', font: C.SANS });
     };
   }
 
