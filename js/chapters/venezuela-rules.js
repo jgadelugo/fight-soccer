@@ -89,6 +89,11 @@
     let said = -9;
     let queued = null;
     const call = (txt, sub, kind) => (queued = { txt, sub, kind, at: now });
+    // What it told you to do is done: the order comes down (the gap still counts).
+    function hush() {
+      if (ven.call && ven.call.kind !== 'good') ven.call = null;
+      if (queued && queued.kind !== 'good') queued = null;
+    }
     function calls(dt) {
       const c = ven.call;
       if (c && (c.t += dt) >= c.of) ven.call = null;
@@ -322,6 +327,7 @@
       }
 
       function beaten() {
+        hush();
         done++;
         seen().escapes++;
         if (sort === 'rayo') {
@@ -574,6 +580,7 @@
         call('¡POR LA BANDA!', 'Go out to the lit side', 'tip');
       }
       function cross() {
+        hush();
         q.stage = 'cross';
         q.t = 0;
         q.of = C.cross;
@@ -583,6 +590,7 @@
       function beat() {
         if (q.beaten) return;
         q.beaten = true;
+        hush();
         hole = C.hole;
         seen().tactic_beaten++;
         got('beat');
@@ -767,6 +775,7 @@
       function won(p) {
         const n = had.size;
         if (!n) return;
+        hush();
         if (q.full) {
           seen().seq.cut++;
           got('cut');
