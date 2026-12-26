@@ -102,6 +102,12 @@
   // Nothing on the pitch is shared with the other side, or with anybody after the match.
   const own = (q) => Object.assign({}, q, { stats: Object.assign({}, q.stats), perk: Object.assign({}, q.perk), sig: q.sig ? Object.assign({}, q.sig) : q.sig });
 
+  // The emblem of his crew, on the shirt he wears here. Looks only.
+  const sewn = (q, side) => {
+    if (side.emblem && FS.CareerEmblem && FS.CareerEmblem.known(side.emblem)) q.emblem = side.emblem;
+    return q;
+  };
+
   // ---------------------------------------------------------------- cards
   function cardOf(side, key) {
     const captain = key === 'captain';
@@ -115,7 +121,7 @@
     const plain = { name: base.sig.name, tip: base.sig.tip, icon: captain ? side.captain.power.icon : '★' };
     const switched = !!move && FS.MoveList.get(move).slot > 1;
     const card = {
-      key, id: captain ? 'custom' : key, n: base.n, num: base.num, pos: base.pos, legend: captain, star: own(q),
+      key, id: captain ? 'custom' : key, n: base.n, num: base.num, pos: base.pos, legend: captain, star: sewn(own(q), side),
       ovr: q.ovr, stats: Object.assign({}, q.stats), base: { ovr: base.ovr, stats: Object.assign({}, base.stats) },
       special: { name: q.sig.name, tip: q.sig.tip || plain.tip, icon: (switched && q.sig.icon) || plain.icon },
       evo: q.evo || [], perk: base.perkT, traits: q.traits || [],
@@ -216,7 +222,7 @@
         const n = numbers[s];
         const key = n >= FS.LEGEND ? 'captain' : FS.STARS[n].id;
         const { move, q } = grown(side, key, n >= FS.LEGEND ? p.look : null);
-        def.players[s] = p.look = own(q);
+        def.players[s] = p.look = sewn(own(q), side);
         p.perk = p.look.perk;
         p.sig = p.look.sig;
         if (side.rules === 'rookie') p.mv = { id: move || FS.MoveList.first(key), evo: p.look.evo.length ? p.look.evo[0].id : null };
@@ -240,7 +246,6 @@
         kit.gk = GLOVES.reduce((a, b) => (room(b) > room(a) ? b : a));
       }
       for (const k of KIT) def[k] = kit[k];
-      if (FS.CareerEmblem && side.emblem) def.emblem = side.emblem;
       return name;
     });
   }

@@ -92,7 +92,10 @@ const where = (w) => (w.FS.App.state === 'crew' ? 'crew/' + w.FS.CrewView.screen
 const at = (w, s, what) => ok(where(w) === s, (what || '') + ' expected ' + s + ', got ' + where(w));
 const st = (w) => w.FS.Crew.peek().state;
 // Everything that is stored on a device. What opening a career writes by itself is there before.
-const shot = (w) => JSON.stringify(sorted(w.mem));
+// How late this screen's taps are (js/core.js) belongs to the device, not to a career: any
+// match may learn it.
+const TAPS = 'fightSoccerTapFix';
+const shot = (w) => JSON.stringify(sorted(Object.assign({}, w.mem, { [TAPS]: 0 })));
 // To My Crew by the usual way, then the button.
 async function myCrew(w, slot) {
   w.FS.Road.open(slot);
@@ -274,7 +277,7 @@ async function main() {
     }
     at(q, 'crew/result', 'a whole match');
     ok(q.FS.Crew.peek().last && [0, 1].includes(q.FS.Crew.peek().last.winner), 'a whole match has a winner');
-    ok(shot(q) === was, 'a whole match wrote something');
+    ok(shot(q) === was, 'a whole match wrote something: ' + Object.keys(q.mem).filter((k) => k !== TAPS && q.mem[k] !== JSON.parse(was)[k]));
   }
   section('3. quitting, rematches, reloads and a whole match');
 
@@ -323,6 +326,19 @@ async function main() {
     const h = device(Object.assign({}, hurt), { hash: '#crew=' + code });
     ok(where(h) === 'crew/received' && !h.has('play'), 'a career that cannot be read: ' + where(h));
     ok(h.mem[kit.FS.CareerSave.ROOKIE] === hurt[kit.FS.CareerSave.ROOKIE], 'it was written over');
+  }
+  // The Legend Tour's emblem goes along, on their shirts and nobody else's.
+  {
+    const crew = Object.assign(plain(cx.crew('madrid')), { emblem: 'tour' });
+    const w = device(cx.store('barcelona'), { hash: '#crew=' + A.FS.CrewCode.encode(Object.assign(plain(cx.challenge('madrid')), { crew })) });
+    for (const format of ['trained', 'level']) {
+      await w.hit('format:' + format);
+      await w.hit('play');
+      same(w.FS.App.match.players.map((p) => p.look.emblem || ''), ['', '', '', '', 'tour', 'tour', 'tour', 'tour'], 'emblems, ' + format);
+      w.FS.App.quitMatch();
+      w.frames(20);
+    }
+    ok(!w.FS.STARS.some((q) => q.emblem), 'an emblem stayed on a star');
   }
   section('4. other line-ups, two careers, mixed rules, no career');
 
@@ -396,6 +412,7 @@ async function main() {
       ok(st(w) && st(w).share === state, what + ': ' + (st(w) && st(w).share));
       at(w, 'crew/poster', what);
       if (o.share === 'yes') ok(/#crew=FS-C1-/.test(w.shared.url) && /Barcelona/.test(w.shared.text) && !/crew=/.test(w.shared.text), 'what is shared: ' + JSON.stringify(w.shared));
+      if (state === 'failed') await w.hit('close'); // the code in a box, to copy by hand
       await w.hit('back');
       at(w, 'career/lineup', what + ', back');
     }

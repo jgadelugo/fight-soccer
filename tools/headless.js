@@ -38,7 +38,7 @@ module.exports = function (o) {
   o = o || {};
   const mem = o.store || {};
   const heard = {};
-  const el = () => ({ style: {}, dataset: {}, width: 1280, height: 720, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, addEventListener() {}, removeEventListener() {}, getContext: () => blank(), getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 720 }), appendChild() {}, removeChild() {}, setAttribute() {}, querySelectorAll: () => [], querySelector: () => null, focus() {}, blur() {}, click() {} });
+  const el = () => ({ style: {}, dataset: {}, width: 1280, height: 720, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, addEventListener() {}, removeEventListener() {}, getContext: () => blank(), getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 720 }), appendChild() {}, removeChild() {}, remove() {}, select() {}, setAttribute() {}, querySelectorAll: () => [], querySelector: () => null, focus() {}, blur() {}, click() {} });
   const w = {
     console: o.console || console,
     innerWidth: 1280,
