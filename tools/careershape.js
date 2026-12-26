@@ -138,6 +138,11 @@ const TONES = ['gold', 'rival', 'crew', 'city', 'plain'];
 const moment = { id: 'word', icon: 'word', title: 'word', text: 'word', tone: TONES, day: 'str', place: 'str', keys: list('word', 0, 4), match: maybe(match), also: list(mark, 0, 3), old: 'bool', q: 'num', 'role?': 'str' };
 const trophy = { id: 'word', icon: 'word', name: 'word', kind: ['title', 'cup', 'boss', 'trophy', 'feat'], text: 'str', how: 'str', chapter: 'str', place: 'str', day: 'str', old: 'bool', who: maybe(who), match: maybe(match) };
 const title = { icon: 'word', label: 'word' };
+// ---- nicknames, docs/legends/wave-3b-interface.md
+const titles = {
+  key: 'word', who: 'word', name: 'word', worn: maybe('word'),
+  list: list({ id: 'word', name: 'word', icon: 'word', text: 'word', n: 'int', need: 'int', state: ['locked', 'open', 'on'], got: 'bool', can: 'bool', since: 'str' }, 0, 8),
+};
 const legacy = {
   here: 'bool', joined: { text: 'word', day: 'str', place: 'str', back: 'str' }, left: maybe({ text: 'word', day: 'str' }), titles: list(Object.assign({ text: 'word' }, title)),
   derby: maybe({ games: 'int', wins: 'int', goals: 'int' }), winners: 'int', bosses: 'int', moments: list(moment),
@@ -155,7 +160,7 @@ const passport = {
   highlights: list({ icon: 'word', label: 'word', value: 'word', text: 'word', match: maybe(match) }, 0, 6),
   stamps: list({ id: 'word', n: 'int', name: 'word', place: 'word', venue: 'word', state: ['won', 'visited', 'ahead'], now: 'bool', first: 'str', won: 'str', old: 'bool', done: 'int', of: 'int', stars: maybe(stars), trophies: list({ icon: 'word', name: 'word' }), match: maybe(match) }, 1),
   timeline: list(moment, 1, 200), trophies: list(trophy, 0, 99), records: list({ id: 'word', icon: 'word', label: 'word', key: 'word', name: 'word', n: 'int', here: 'bool', text: 'word' }),
-  people: list({ key: 'word', name: 'word', card, here: 'bool', captain: 'bool', how: 'word', games: 'int', goals: 'int', assists: 'int', saves: 'int', cups: 'int', joined: 'str', left: 'str', titles: list(title) }, 1),
+  people: list({ key: 'word', name: 'word', card, here: 'bool', captain: 'bool', how: 'word', games: 'int', goals: 'int', assists: 'int', saves: 'int', cups: 'int', joined: 'str', left: 'str', titles: list(title), 'nick?': maybe({ icon: 'word', name: 'word' }) }, 1),
 };
 const profile = {
   card, how: 'word', since: 'str', active: 'bool', picks: list({ level: 'int', name: 'word', icon: 'word', text: 'str' }), st: list({ name: 'word', n: 'int' }), marks: list({ icon: 'word', text: 'word', when: 'str' }),
@@ -169,6 +174,6 @@ const report = {
   fights: list({ team: [0, 1], key: 'word', foe: 'word', clock: 'num' }), cards: list({ team: [0, 1], key: 'word', red: 'bool', clock: 'num' }),
   trailed: 'int', led: 'int', comeback: 'bool', late: 'bool', clean: 'bool', potm: { team: [0, 1], key: 'word' },
 };
-const all = { chem, chemnews, chemdone, chempreview, bond, duo, passport, legacy, moment, trophy, match, milestone, rivalpast, rivalry, album, mission, card, vm, outcome, progress, gain, choice, profile, report, signing, origin };
+const all = { titles, chem, chemnews, chemdone, chempreview, bond, duo, passport, legacy, moment, trophy, match, milestone, rivalpast, rivalry, album, mission, card, vm, outcome, progress, gain, choice, profile, report, signing, origin };
 for (const k of Object.keys(all)) module.exports[k] = (v) => look(v, all[k], k, []);
 module.exports.COUNTS = COUNTS;

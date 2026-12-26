@@ -165,10 +165,16 @@
     photo(ctx, P);
     field(ctx, 'HOME', P.origin.name, 192);
     field(ctx, 'CAPTAIN', P.captain.n, 256);
-    field(ctx, 'PLAYING SINCE', P.since || 'Before the Passport', 320);
+    const nick = P.captain.title;
+    if (nick) {
+      emoji(ctx, nick.icon, 277, 318, 24);
+      say(ctx, nick.name, 296, 319, 24, STAMP_BLUE, 318, { align: 'left', italic: true });
+    }
+    const down = nick ? 24 : 0;
+    field(ctx, 'PLAYING SINCE', P.since || 'Before the Passport', 320 + down);
     // Who wore the armband before, the latest first.
     const before = P.captains.slice(0, -1).map((c) => c.name).reverse();
-    if (before.length) wrap(ctx, 'Armband before: ' + before.slice(0, 2).join(', ') + (before.length > 2 ? ' and ' + (before.length - 2) + ' more' : ''), 264, 394, MIN, INK, 350, 2, { align: 'left' });
+    if (before.length) wrap(ctx, 'Armband before: ' + before.slice(0, 2).join(', ') + (before.length > 2 ? ' and ' + (before.length - 2) + ' more' : ''), 264, 394 + down, MIN, INK, 350, nick ? 1 : 2, { align: 'left' });
 
     const r = P.rival;
     box(ctx, 34, 446, 576, 164, 'rgba(168,35,44,0.08)', STAMP_RED, 2, 12);
@@ -500,31 +506,45 @@
 
   // ---------------------------------------------------------------- the crew
   const CREW = 12;
-  const recordBox = (i) => [28 + (i % 3) * 413, 134 + Math.floor(i / 3) * 72, 398, 64];
-  const personBox = (i) => [28 + (i % 6) * 207, 392 + Math.floor(i / 6) * 127, 197, 119];
+  // Three rows of records, or four when there are more than nine: then everybody
+  // underneath stands a little closer.
+  const RECORDS = 12;
+  const tight = () => data().records.length > 9;
+  const recordBox = (i) => [28 + (i % 3) * 413, (tight() ? 128 : 134) + Math.floor(i / 3) * (tight() ? 68 : 72), 398, tight() ? 60 : 64];
+  const personBox = (i) => [28 + (i % 6) * 207, (tight() ? 430 : 392) + Math.floor(i / 6) * (tight() ? 108 : 127), 197, tight() ? 100 : 119];
   function recordTile(ctx, r, b, hot) {
     slip(ctx, b, hot);
     emoji(ctx, r.icon, b.x + 32, b.y + b.h / 2, 34);
-    say(ctx, r.label, b.x + 60, b.y + 19, MIN, STAMP_RED, 184, { align: 'left' });
-    say(ctx, r.name.toUpperCase(), b.x + b.w - 12, b.y + 20, 26, INK, 138, { align: 'right' });
-    say(ctx, r.text + (r.here ? '' : '  ·  moved on'), b.x + 60, b.y + 46, MIN, FADED, b.w - 72, { align: 'left', font: SANS });
+    // A pair has two names to fit beside its label.
+    const wide = r.id === 'duo' ? 176 : 138;
+    say(ctx, r.label, b.x + 60, b.y + b.h * 0.3, MIN, STAMP_RED, 322 - wide, { align: 'left' });
+    say(ctx, r.name.toUpperCase(), b.x + b.w - 12, b.y + b.h * 0.31, 26, INK, wide, { align: 'right' });
+    say(ctx, r.text + (r.here ? '' : '  ·  moved on'), b.x + 60, b.y + b.h * 0.73, MIN, FADED, b.w - 72, { align: 'left', font: SANS });
   }
   // A player who has left keeps their colours and their numbers, on an older card.
   function personTile(ctx, q, b, hot) {
     slip(ctx, b, hot, q.here ? '' : hot ? '#f0e2c2' : '#e2cfa8');
     if (!q.here) box(ctx, b.x + 6, b.y + 6, b.w - 12, b.h - 12, null, 'rgba(42,28,20,0.45)', 2, 8);
-    person(ctx, q.card, b.x + 38, b.y + 80, 0.74, kit(), 'idle', q.here ? S.t + q.card.num : 0);
+    // A nickname takes a line of its own, and a shorter tile stands them closer still.
+    const short = b.h < 110;
+    const up = q.nick ? 1 : 0;
+    const at = short
+      ? { feet: 54, sc: 0.52, games: 14, size: 26, word: 33, mark: 52, name: up ? 71 : 80 }
+      : { feet: 80 - up * 8, sc: up ? 0.68 : 0.74, games: 21 - up * 6, size: up ? 26 : 32, word: 44 - up * 8, mark: 71 - up * 9, name: b.h - (up ? 35 : 19) };
+    person(ctx, q.card, b.x + 38, b.y + at.feet, at.sc, kit(), 'idle', q.here ? S.t + q.card.num : 0);
     const x = b.x + 70;
-    say(ctx, q.games, x + 58, b.y + 21, 32, INK, 112);
-    say(ctx, q.games === 1 ? 'match' : 'matches', x + 58, b.y + 44, MIN, FADED, 112, { font: SANS });
-    if (q.captain) say(ctx, 'CAPTAIN', x + 58, b.y + 71, MIN, STAMP_BLUE, 112);
-    else if (!q.here) mark(ctx, 'MOVED ON', x + 58, b.y + 72, 112, STAMP_RED, -0.05);
-    else q.titles.slice(0, 4).forEach((t, i) => emoji(ctx, t.icon, x + 58 + (i - (Math.min(4, q.titles.length) - 1) / 2) * 28, b.y + 71, 22));
-    say(ctx, q.name, b.x + b.w / 2, b.y + 100, 24, INK, b.w - 14);
+    say(ctx, q.games, x + 58, b.y + at.games, at.size, INK, 112);
+    say(ctx, q.games === 1 ? 'match' : 'matches', x + 58, b.y + at.word, MIN, FADED, 112, { font: SANS });
+    const y = b.y + at.mark;
+    if (q.captain) say(ctx, 'CAPTAIN', x + 58, y, MIN, STAMP_BLUE, 112);
+    else if (!q.here) mark(ctx, 'MOVED ON', x + 58, y + 1, 112, STAMP_RED, -0.05);
+    else q.titles.slice(0, 4).forEach((t, i) => emoji(ctx, t.icon, x + 58 + (i - (Math.min(4, q.titles.length) - 1) / 2) * 28, y, short ? 20 : 22));
+    say(ctx, q.name, b.x + b.w / 2, b.y + at.name, short ? 22 : 24, INK, b.w - 14);
+    if (q.nick) say(ctx, q.nick.name, b.x + b.w / 2, b.y + b.h - (short ? 11 : 13), MIN, STAMP_BLUE, b.w - 12, { italic: true });
   }
   function crewItems() {
     const P = data();
-    const out = P.records.slice(0, 9).map((r, i) => {
+    const out = P.records.slice(0, RECORDS).map((r, i) => {
       const b = recordBox(i);
       const id = 'rec:' + r.id;
       return item(id, b[0], b[1], b[2], b[3], r.label, visit(id, r.key), { draw: (ctx, it, hot) => recordTile(ctx, r, it, hot) });
@@ -538,11 +558,12 @@
   }
   function crewBg(ctx) {
     const P = data();
-    heading(ctx, 'CREW RECORDS', 28, 106, 1224);
+    heading(ctx, 'CREW RECORDS', 28, tight() ? 103 : 106, 1224);
     if (!P.records.length) wrap(ctx, 'No records yet. The first one is one good match away.', 640, 220, 30, INK, 900, 2);
     const gone = P.people.filter((q) => !q.here).length;
-    heading(ctx, 'EVERYONE WHO PLAYED FOR YOU', 28, 366, 1224);
-    say(ctx, many(P.people.length - gone, 'player') + ' now' + (gone ? '  ·  ' + gone + ' moved on' : ''), 1252, 366, 22, FADED, 500, { align: 'right', font: SANS });
+    const y = tight() ? 406 : 366;
+    heading(ctx, 'EVERYONE WHO PLAYED FOR YOU', 28, y, 1224);
+    say(ctx, many(P.people.length - gone, 'player') + ' now' + (gone ? '  ·  ' + gone + ' moved on' : ''), 1252, y, 22, FADED, 500, { align: 'right', font: SANS });
     say(ctx, 'Tap anybody to see their card.', 36, 677, 24, FADED, 600, { align: 'left', font: SANS });
   }
 
