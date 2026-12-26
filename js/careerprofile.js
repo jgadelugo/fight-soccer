@@ -479,7 +479,8 @@
     const master = !!c && c.kind === 'mastery';
     backdrop(ctx, master ? YELLOW : GREEN);
     rays(ctx, 802, 370, 760, master ? 'rgba(255,210,58,0.13)' : 'rgba(109,252,154,0.07)', S.t);
-    C.front(ctx, card, 16, 24, 304, 576, { kit: mine(), hot: true, stats: true, tip: true, quiet: true, edge: master ? YELLOW : GREEN, t: S.t });
+    // Somebody who has just got a new rank is shown with it, until there is a choice to look at.
+    if (S.sel || !S.extra.grown || !V.drawGrown(ctx, S.t, S.extra.grown)) C.front(ctx, card, 16, 24, 304, 576, { kit: mine(), hot: true, stats: true, tip: true, quiet: true, edge: master ? YELLOW : GREEN, t: S.t });
     if (!c) return wrap(ctx, 'Nothing to train right now. Play another match.', 802, 340, 34, '#ffffff', 700, 3);
     // Pops in.
     const pop = 1 + Math.max(0, 1 - S.t / 0.4) * 0.35;
@@ -494,7 +495,6 @@
     const more = c.left > 0 ? c.left + (c.left > 1 ? ' more choices' : ' more choice') + ' after this' : '';
     say(ctx, sel ? sel.name + (free ? ': sure? You can retrain later.' : ': sure? It is for good.') : more || (free ? 'Tap one. You can retrain later, for free.' : 'Tap one. It is for good.'), 600, 668, 26, sel ? YELLOW : SOFT, 520, { font: SANS });
     if (master) confetti(ctx, S.t);
-    if (S.extra.grown) V.drawGrown(ctx, S.t, S.extra.grown);
   }
 
   // ---------------------------------------------------------------- how your captain behaves

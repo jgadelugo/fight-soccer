@@ -1070,6 +1070,7 @@
         const a = UI.after(App.match); // a boss or career match has its own two buttons
         if (UI.hit('rematch', x, y)) a ? a.buttons[0].go() : rematch();
         else if (UI.hit('menu', x, y)) a ? a.buttons[1].go() : App.toTitle();
+        else if (a) FS.CareerView.skipShow(); // anywhere else: the celebration is over
         break;
       }
     }

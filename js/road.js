@@ -214,6 +214,7 @@
   };
   // What goes around the figures, whichever kind of chapter it was.
   function beside(ctx, t, o) {
+    if (o.show) return V().drawShow(ctx, t, o.show, { won: o.won, replay: o.replay, milestones: o.milestones, powers: o.powers, chem: o.chem, own: !!mine });
     FS.ChemView.drawResult(ctx, t, o.chem);
     V().drawMilestones(ctx, t, o.milestones);
     if (o.powers) FS.PowerView.drawNews(ctx, t, o.powers.news);
