@@ -106,6 +106,40 @@ console.log('a captain in a career');
   ok('the match knows how he behaves, beside the design and not in it', side.show.captain.voice === 'iceman' && !('voice' in side.captain) && !('lid' in side.captain), side.show);
 }
 
+console.log('nicknames in a backup');
+{
+  const q = B.make('title');
+  const KEY = q.FS.TitleBook.KEY;
+  const S = q.FS.Save;
+  const has = (store, who, id) => !!((JSON.parse(store[KEY] || '{}').people || {})[who] || {})[id];
+  ok('earned, and in the book of this device', has(q.store, 'becks', 'goals'), q.store[KEY]);
+  const copy = plain(S.fromText(S.toCode(S.collect(q.w.localStorage))).data);
+  ok('the copy holds it, and says so', !!copy.titles && S.describe(copy).say.some((t) => /nickname/.test(t)), S.describe(copy));
+  // Another device with a nickname of its own.
+  const other = B.open(B.patch(B.start('quiet'), (s) => { s.id = 'other1'; s.people.tarzan.st.fights = 25; }));
+  other.c.behave({ voice: 'joker' });
+  ok('the other device has its own', has(other.store, 'tarzan', 'street'), other.store[KEY]);
+  const was = other.text();
+  ok('the copy goes in', other.FS.Save.restore(other.w.localStorage, copy) === true);
+  ok('both nicknames are there afterwards', has(other.store, 'tarzan', 'street') && has(other.store, 'becks', 'goals'), other.store[KEY]);
+  ok('undo brings the career back and takes no nickname away', other.FS.Save.undo(other.w.localStorage) === true && other.text() === was && has(other.store, 'becks', 'goals'));
+  // A copy from before there were nicknames.
+  const old = plain(copy);
+  delete old.titles;
+  ok('an old copy takes nothing away', other.FS.Save.restore(other.w.localStorage, old) === true && has(other.store, 'tarzan', 'street'));
+  // A fresh career, and a nickname from the one before.
+  const next = B.open(B.patch(B.start('quiet'), (s) => { s.id = 'fresh1'; }), { store: { [KEY]: q.store[KEY] } });
+  ok('a fresh career may wear what an old one earned', !!next.c.title('becks', 'goals') && next.c.view().team.out.find((k) => k.key === 'becks').title.id === 'goals');
+  ok('but has not earned it here', next.c.titles('becks').list.find((t) => t.id === 'goals').got === false);
+  ok('and nobody wears what he never earned', next.c.title('becks', 'maestro') === null && next.c.titles('becks').worn === 'goals');
+  // A browser that will not store.
+  const full = B.open(B.start('title'));
+  B.settle(full);
+  full.w.localStorage.setItem = () => { throw new Error('full'); };
+  const got = B.play(full, B.SCENES.title.want);
+  ok('without storage the match still counts, and is still shown', !!got && got.show.main.k === 'title' && full.c.saved === false, got && got.show.main && got.show.main.k);
+}
+
 console.log('a Classic career');
 {
   const mem = {};

@@ -17,7 +17,12 @@ const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const { FS } = require('./headless.js')();
 const classic = JSON.stringify(require('./rookiefixture.js')(FS).classic());
 const B = require('./w3bfixture.js');
-const careers = () => Object.assign({}, require('./w3careers.js').read(), B.NAMES.reduce((o, n) => ((o[n] = { save: B.start(n) }), o), {}));
+let scenes = null; // each with the training that was due made, so that nothing old gets in the way
+const careers = () => Object.assign({}, require('./w3careers.js').read(), scenes || (scenes = B.NAMES.reduce((o, n) => {
+  const q = B.open(B.start(n));
+  B.settle(q);
+  return Object.assign(o, { [n]: { save: q.text() } });
+}, {})));
 
 // What to try. [scene or career, button, what to look at]
 const PARTS = [
