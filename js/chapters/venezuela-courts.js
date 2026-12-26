@@ -1,5 +1,5 @@
 'use strict';
-// Fight Soccer — World Tour, Venezuela: the six courts, painted once with code, and
+// Fight Soccer — World Tour, Venezuela: the eight courts, painted once with code, and
 // the little that moves behind play. docs/legends/venezuela-interface.md, Courts.
 // Same geometry as js/venues.js: the far line at y 318, the crowd standing at crowdY.
 (function () {
@@ -13,6 +13,8 @@
     mer: { key: 'mer', name: 'MÉRIDA', sub: 'La última estación', blurb: 'A stone court above the clouds, by the cable car', surface: 'Mountain stone: firm, a little slow', friction: 1, bounce: 0.54, grip: 11.5, dust: '#d4dbec', crowdY: 250, wallTop: 250 },
     mar: { key: 'mar', name: 'LAKE MARACAIBO', sub: 'El muelle', blurb: 'A wooden pier at night, with a storm that never arrives', surface: 'Wooden boards: lively bounce', friction: 0.85, bounce: 0.6, grip: 11.5, dust: '#c8a8b0', crowdY: 306, wallTop: 292 },
     yaq: { key: 'yaq', name: 'EL YAQUE', sub: 'La playa', blurb: 'A beach court at noon, with kites for a crowd', surface: 'Wet sand, packed hard: a little slow', friction: 1.12, bounce: 0.5, grip: 11.2, dust: '#f0dcb0', crowdY: 306, wallTop: 292 },
+    azo: { key: 'azo', name: 'CARACAS', sub: 'La azotea', blurb: 'A rooftop under rented lights, the city all round', surface: 'Rubber tiles: quick, with a bit of bounce', friction: 0.88, bounce: 0.6, grip: 11.8, dust: '#9fb4d8', crowdY: 306, wallTop: 292 },
+    can: { key: 'can', name: 'CANAIMA', sub: 'La ribera', blurb: 'A riverside pitch at dusk, with the lanterns lit', surface: 'Short grass: soft and honest', friction: 1.1, bounce: 0.52, grip: 11, dust: '#b8bf9a', crowdY: 306, wallTop: 292 },
     sal: { key: 'sal', name: 'CANAIMA', sub: 'La Cascada', blurb: 'A riverside pitch at dawn, facing the falls', surface: 'Short grass: soft and honest', friction: 1.1, bounce: 0.52, grip: 11, dust: '#cfe0a8', crowdY: 306, wallTop: 292 },
   };
 
@@ -1552,6 +1554,243 @@
     markings(g, '#fffdf2', 3.8);
   }
 
+  // ---------------------------------------------------------------- Caracas, the rooftop
+  const RINGS = [[70, 262, 34], [1212, 256, 38]]; // the photographer's two ring lights
+  const LINE = { a: [150, 196], b: [560, 206], sag: 26, n: 11 };
+  const LINE2 = { a: [560, 206], b: [1120, 190], sag: 30, n: 14 };
+  function azotea(g, R) {
+    box(g, 0, 0, 1280, 330, grad(g, 0, 0, 0, 250, [[0, '#080a24'], [0.4, '#1a1c50'], [0.72, '#4b3478'], [0.92, '#a4567c'], [1, '#e08a70']]));
+    for (let i = 0; i < 110; i++) box(g, R() * 1280, R() * 120, 1.5, 1.5, rgb('255,246,230', (0.2 + R() * 0.6).toFixed(2)));
+    glow(g, 962, 50, 80, '200,212,255', 0.42);
+    ell(g, 962, 50, 17, 17, '#f0f1ff');
+    ell(g, 970, 45, 15, 15, '#20225a');
+    // the mountain, one dark wall, with a few lights along the cable
+    const crest = ridge(R, [[0, 128], [120, 112], [250, 138], [380, 104], [520, 88], [640, 112], [760, 84], [900, 100], [1030, 78], [1160, 104], [1280, 92]], 15);
+    poly(g, crest.concat([[1280, 250], [0, 250]]), grad(g, 0, 80, 0, 230, [[0, '#1b1c46'], [1, '#2b2a5a']]));
+    line(g, crest, 'rgba(176,160,232,0.4)', 1.4);
+    for (let i = 0; i < 9; i++) ell(g, 236 + i * 70, 178 - i * 9.4, 1.8, 1.8, '#ffe2a0');
+    // the city, from above: a far carpet of lights, then towers near enough to have windows
+    for (let i = 0; i < 520; i++) {
+      const y = 176 + R() * R() * 60;
+      box(g, R() * 1280, y, 2, 1.6, R() < 0.72 ? 'rgba(255,212,140,0.6)' : 'rgba(170,216,255,0.55)');
+    }
+    glow(g, 640, 226, 620, '255,158,112', 0.28, 0.16);
+    city(g, R, true, { base: 262, lo: 26, hi: 66, w: 40, walls: ['#262a58', '#30305f', '#222650', '#3a3364'], lit: 0.42, tall: [[404, 56], [430, 74], [838, 70], [866, 50], [1010, 44]] });
+    city(g, R, true, { base: 298, lo: 24, hi: 58, w: 78, walls: ['#1c1d42', '#232350', '#191b3c'], lit: 0.34, roofs: true });
+
+    // string lights between two poles
+    for (const x of [150, 560, 1120]) {
+      box(g, x - 2.5, 186, 5, 118, '#1a1738');
+      box(g, x - 2.5, 186, 1.6, 118, '#5a5690');
+    }
+    for (const s of [LINE, LINE2]) {
+      const b = bulbsOn(s, s.n);
+      line(g, b, '#1a1738', 1.8);
+      for (const q of b) {
+        glow(g, q[0], q[1] + 5, 13, '255,214,140', 0.5);
+        ell(g, q[0], q[1] + 5, 3, 3.8, '#fff0c4');
+      }
+    }
+    // washing, because it is still somebody's roof
+    line(g, [[1120, 214], [1180, 222], [1280, 216]], '#c9c4e4', 1.3);
+    for (const q of [[1142, 218, '#d9484e'], [1166, 220, '#ffd36b'], [1244, 219, '#4fb0a4']]) poly(g, [[q[0] - 9, q[1]], [q[0] + 9, q[1]], [q[0] + 14, q[1] + 6], [q[0] + 9, q[1] + 10], [q[0] + 9, q[1] + 26], [q[0] - 9, q[1] + 26], [q[0] - 9, q[1] + 10], [q[0] - 14, q[1] + 6]], q[2]);
+    // two blue water tanks and an aerial
+    for (const [x, s] of [[224, 1], [282, 0.84]]) {
+      box(g, x - 24 * s, 292 - 58 * s, 48 * s, 52 * s, grad(g, x - 24 * s, 0, x + 24 * s, 0, [[0, '#4b86c4'], [0.45, '#2f5f9c'], [1, '#1b3464']]));
+      ell(g, x, 292 - 58 * s, 24 * s, 6 * s, '#6ba4da');
+      ell(g, x, 292 - 60 * s, 9 * s, 3 * s, '#24487e');
+      for (const d of [-14, 0, 14]) box(g, x - 24 * s, 292 - 44 * s + d * s * 0.9, 48 * s, 1.4, 'rgba(10,14,50,0.35)');
+      box(g, x - 22 * s, 286, 5, 14, '#15132e');
+      box(g, x + 17 * s, 286, 5, 14, '#15132e');
+    }
+    line(g, [[344, 296], [344, 214]], '#15132e', 2.4);
+    for (const [y, w] of [[220, 18], [230, 14], [240, 10]]) line(g, [[344 - w, y], [344 + w, y]], '#15132e', 1.8);
+
+    // the parapet, and a sign in light
+    box(g, 0, 290, 1280, 30, grad(g, 0, 290, 0, 320, [[0, '#4a3f74'], [1, '#2a2450']]));
+    box(g, 0, 288, 1280, 5, '#8a7ab4');
+    box(g, 0, 314, 1280, 5, '#17132e');
+    for (let x = 30; x < 1280; x += 92) box(g, x, 294, 2, 20, 'rgba(12,8,34,0.35)');
+    speckle(g, R, 260, 0, 294, 1280, 20, ['rgba(210,200,255,0.12)', 'rgba(12,6,34,0.25)'], 2.2);
+    g.save();
+    g.font = 'italic bold 40px "Trebuchet MS", "Segoe UI", Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    glow(g, 760, 258, 150, '255,96,170', 0.42, 0.36);
+    box(g, 650, 280, 4, 14, '#15132e');
+    box(g, 868, 280, 4, 14, '#15132e');
+    g.lineWidth = 7;
+    g.strokeStyle = 'rgba(255,72,160,0.5)';
+    g.strokeText('LA AZOTEA', 760, 260);
+    g.fillStyle = '#ffe3f1';
+    g.fillText('LA AZOTEA', 760, 260);
+    g.restore();
+
+    tiles(g, R);
+    studio(g);
+    vignette(g, 0.46);
+  }
+
+  function tiles(g, R) {
+    const W = FS.PITCH.w;
+    const H = FS.PITCH.h;
+    box(g, 0, 317, 1280, 403, grad(g, 0, 317, 0, 720, [[0, '#2c2752'], [1, '#17142f']]));
+    for (let i = -4; i <= 24; i++) {
+      const a = pr((i * W) / 20, -14);
+      const b = pr((i * W) / 20, H + 90);
+      line(g, [[a.x, a.y], [b.x, b.y]], 'rgba(10,6,30,0.3)', 1.5);
+    }
+    speckle(g, R, 700, 0, 320, 1280, 400, ['rgba(190,180,255,0.08)', 'rgba(6,4,24,0.25)'], 3);
+    quad(g, -22, -10, W + 22, H + 12, '#1b1a40');
+    pitchPath(g);
+    g.fillStyle = grad(g, 0, 318, 0, 650, [[0, '#35518e'], [1, '#284078']]);
+    g.fill();
+    g.save();
+    pitchPath(g);
+    g.clip();
+    for (let i = 0; i < 20; i++) for (let j = 0; j < 10; j++) if ((i + j) % 2) quad(g, (i * W) / 20, (j * H) / 10, ((i + 1) * W) / 20, ((j + 1) * H) / 10, 'rgba(214,228,255,0.045)');
+    quad(g, 0, H / 2 - 155, 150, H / 2 + 155, '#6a3f86');
+    quad(g, W - 150, H / 2 - 155, W, H / 2 + 155, '#6a3f86');
+    g.beginPath();
+    arc(g, W / 2, H / 2, 72, 0, TAU);
+    g.fillStyle = 'rgba(255,122,184,0.26)';
+    g.fill();
+    speckle(g, R, 1200, 80, 318, 1120, 334, ['rgba(220,230,255,0.08)', 'rgba(8,8,40,0.16)'], 2.4);
+    // the two ring lights fall across it
+    glow(g, 190, 400, 430, '255,232,214', 0.24, 0.5);
+    glow(g, 1090, 400, 430, '255,232,214', 0.24, 0.5);
+    g.restore();
+    markings(g, '#f6f2ff', 3.5);
+  }
+
+  // Everything he has rented: two ring lights, an umbrella, a chair with a star on it.
+  function studio(g) {
+    const ink = '#15122c';
+    for (const [x, y, r] of RINGS) {
+      ell(g, x, 392, 34, 7, 'rgba(6,4,24,0.45)');
+      line(g, [[x, y + r], [x, 384]], ink, 5);
+      for (const d of [-22, 0, 22]) line(g, [[x, 366], [x + d, 392]], ink, 4);
+      glow(g, x, y, r * 2.6, '255,238,220', 0.5);
+      g.lineWidth = 11;
+      g.strokeStyle = ink;
+      g.beginPath();
+      g.arc(x, y, r, 0, TAU);
+      g.stroke();
+      g.lineWidth = 7;
+      g.strokeStyle = '#fff7ea';
+      g.stroke();
+      // a phone in the middle of it, facing us
+      box(g, x - 7, y - 13, 14, 26, ink);
+      box(g, x - 5, y - 10, 10, 19, '#7fe9ff');
+    }
+    // the umbrella
+    ell(g, 38, 592, 30, 7, 'rgba(6,4,24,0.45)');
+    line(g, [[38, 592], [38, 484]], ink, 4);
+    poly(g, [[-6, 492], [14, 462], [44, 450], [76, 460], [96, 486], [70, 482], [44, 488], [18, 486]], '#f4f0ff');
+    for (const q of [[14, 462], [44, 450], [76, 460]]) line(g, [[44, 488], q], 'rgba(60,50,110,0.4)', 1.5);
+    // his chair
+    ell(g, 1238, 588, 34, 7, 'rgba(6,4,24,0.45)');
+    line(g, [[1218, 586], [1256, 548]], ink, 5);
+    line(g, [[1256, 586], [1218, 548]], ink, 5);
+    box(g, 1210, 542, 54, 9, '#ff5fa8');
+    line(g, [[1213, 542], [1213, 500]], ink, 5);
+    line(g, [[1261, 542], [1261, 500]], ink, 5);
+    box(g, 1210, 498, 54, 22, '#ff5fa8');
+    const s = [];
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const r = i % 2 ? 3.6 : 8.5;
+      s.push([1237 + Math.cos(a) * r, 509 + Math.sin(a) * r]);
+    }
+    poly(g, s, '#ffe37a');
+  }
+
+  // ---------------------------------------------------------------- Canaima, the river at dusk
+  const LANTERNS = [[210, 262], [392, 270], [574, 264], [756, 270], [938, 264], [1108, 268]];
+  function ribera(g, R) {
+    box(g, 0, 0, 1280, 330, grad(g, 0, 0, 0, 220, [[0, '#141a48'], [0.34, '#3b2f76'], [0.6, '#92467f'], [0.82, '#e2705c'], [1, '#ffbe78']]));
+    for (let i = 0; i < 70; i++) box(g, R() * 1280, R() * 84, 1.6, 1.6, rgb('255,246,230', (0.2 + R() * 0.6).toFixed(2)));
+    // the sun has just gone, behind the left one
+    glow(g, 392, 204, 380, '255,190,110', 0.7);
+    glow(g, 392, 206, 130, '255,232,170', 0.6);
+    for (const c of [[210, 66, 200, 6], [560, 92, 220, 6], [900, 58, 180, 5], [1100, 108, 200, 6], [90, 122, 150, 5]]) {
+      ell(g, c[0], c[1], c[2], c[3], 'rgba(70,38,104,0.55)');
+      ell(g, c[0] - 14, c[1] + c[3] * 0.7, c[2] * 0.8, c[3] * 0.42, 'rgba(255,142,110,0.75)');
+    }
+    // three flat-topped mountains standing round the water
+    const far = [[520, 218], [560, 188], [572, 150], [604, 144], [690, 148], [712, 160], [734, 196], [780, 218]];
+    poly(g, far, '#7d4a7e');
+    line(g, far.slice(2, 6), 'rgba(255,176,140,0.8)', 1.6);
+    const west = [[60, 220], [112, 178], [126, 118], [140, 92], [168, 84], [240, 90], [288, 82], [318, 96], [330, 142], [362, 190], [400, 220]];
+    tepui(g, R, west, { top: 84, body: [[0, '#4a2f62'], [0.6, '#3b2c60'], [1, '#2d3558']], lit: 'rgba(255,140,110,0.18)', shade: 'rgba(22,14,54,0.4)', rib: 20, ledges: 26, ledge: 'rgba(22,14,50,0.5)', green: '#26404c', green2: '#324c56', trees: 90, rim: [2, 9], rimColor: 'rgba(255,170,128,0.9)', rimWidth: 2 });
+    const east = [[850, 220], [900, 176], [916, 108], [930, 70], [968, 60], [1050, 66], [1120, 56], [1206, 62], [1238, 80], [1254, 130], [1290, 190], [1290, 220]];
+    tepui(g, R, east, { top: 58, body: [[0, '#3e2c62'], [0.5, '#322a5c'], [1, '#262f50']], lit: 'rgba(255,150,120,0.24)', shade: 'rgba(16,12,46,0.42)', rib: 24, ledges: 44, ledge: 'rgba(16,12,44,0.55)', green: '#20384a', green2: '#2b4654', trees: 150, rim: [2, 10], rimColor: 'rgba(255,178,136,0.95)', rimWidth: 2.4 });
+    mist(g, 202, 20, '255,168,140', 0.42);
+    canopy(g, R, 212, 5, '#2a3252', '#5a4a70', 11);
+    canopy(g, R, 222, 4, '#162a3a', '#2c4854', 12);
+
+    // the water, holding the last of the light
+    box(g, 0, 232, 1280, 74, grad(g, 0, 232, 0, 306, [[0, '#d97a68'], [0.3, '#9c5880'], [0.65, '#4a3f78'], [1, '#1f2a54']]));
+    for (let x = -10; x < 1300; x += 9 + R() * 12) ell(g, x, 232 + R() * 2, 8 + R() * 10, 3 + R() * 3, '#122430');
+    glow(g, 392, 250, 170, '255,214,150', 0.6, 0.3);
+    for (let i = 0; i < 170; i++) {
+      const y = 238 + R() * 56;
+      const x = R() * 1280;
+      line(g, [[x, y], [x + 8 + R() * 34, y]], R() < 0.5 ? 'rgba(255,190,150,0.34)' : 'rgba(18,20,66,0.34)', 1.2);
+    }
+    // curiaras pulled up side by side, the river taxi with its awning
+    const curiara = (x, y, s, body, rim) => {
+      ell(g, x, y + 9 * s, 62 * s, 4 * s, 'rgba(10,10,40,0.45)');
+      poly(g, [[x - 62 * s, y - 6 * s], [x - 38 * s, y + 1 * s], [x + 38 * s, y + 1 * s], [x + 62 * s, y - 6 * s], [x + 46 * s, y + 9 * s], [x - 46 * s, y + 9 * s]], body);
+      line(g, [[x - 62 * s, y - 6 * s], [x - 38 * s, y + 1 * s], [x + 38 * s, y + 1 * s], [x + 62 * s, y - 6 * s]], rim, 2 * s);
+    };
+    curiara(470, 256, 0.8, '#3a2234', '#e08a62');
+    curiara(850, 262, 1.05, '#2c4a66', '#ffb347');
+    for (const d of [-26, 26]) box(g, 850 + d, 232, 3, 30, '#1c1630');
+    poly(g, [[812, 234], [822, 224], [880, 224], [888, 234]], '#ffb347');
+    for (let i = 0; i < 4; i++) poly(g, [[822 + i * 15, 224], [829 + i * 15, 224], [828 + i * 17, 234], [820 + i * 17, 234]], '#f6efe0');
+
+    // a round thatched house on the bank, with the lamp lit
+    glow(g, 96, 268, 120, '255,190,104', 0.5);
+    box(g, 44, 252, 104, 54, '#6e4434');
+    for (let i = 0; i < 9; i++) box(g, 46 + i * 12, 252, 2, 54, 'rgba(30,14,30,0.4)');
+    box(g, 80, 262, 32, 44, '#ffcb7a');
+    ell(g, 96, 290, 7, 14, '#5a3040');
+    ell(g, 96, 274, 5.5, 6, '#5a3040');
+    poly(g, [[22, 258], [96, 184], [170, 258], [160, 266], [32, 266]], '#4b3040');
+    for (let i = 0; i < 46; i++) {
+      const k = R();
+      const x = FS.lerp(28, 164, k);
+      line(g, [[FS.lerp(96, x, 0.12 + R() * 0.3), FS.lerp(186, 262, 0.12 + R() * 0.3)], [x, 262 + R() * 5]], R() < 0.4 ? '#a8705a' : '#33202e', 1.6);
+    }
+    moriche(g, R, 190, 306, 170, 14, '#16283a', '#223c46', '#4a5a58');
+    moriche(g, R, 18, 316, 110, 10, '#101e2e', '#1a323c', '#3e5450');
+    moriche(g, R, 1216, 308, 164, -14, '#16283a', '#223c46', '#4a5a58');
+    moriche(g, R, 1262, 318, 104, 4, '#101e2e', '#1a323c', '#3e5450');
+
+    bank(g, R);
+    box(g, 0, 284, 1280, 36, 'rgba(22,14,62,0.42)');
+    // lanterns on poles along the rail
+    for (const [x, y] of LANTERNS) {
+      line(g, [[x, 312], [x, y - 14], [x + 12, y - 14]], '#1c1630', 3.4);
+      glow(g, x + 12, y, 46, '255,196,110', 0.6);
+      box(g, x + 6, y - 8, 12, 16, '#ffe0a0');
+      box(g, x + 5, y - 10, 14, 3, '#1c1630');
+      box(g, x + 5, y + 7, 14, 3, '#1c1630');
+    }
+    grass(g, R);
+    // the same grass, an hour after the sun
+    box(g, 0, 317, 1280, 403, 'rgba(26,16,74,0.4)');
+    g.save();
+    pitchPath(g);
+    g.clip();
+    for (const [x] of LANTERNS) glow(g, x + 12, 344, 200, '255,196,116', 0.24, 0.4);
+    glow(g, 640, 560, 520, '255,206,150', 0.12, 0.4);
+    g.restore();
+    markings(g, '#fff3da', 3.5);
+    vignette(g, 0.4);
+  }
+
   // ---------------------------------------------------------------- the still picture
   C.draw = function (key, ctx, R) {
     R = R || FS.rng(58);
@@ -1562,6 +1801,8 @@
     else if (key === 'mer') merida(ctx, R);
     else if (key === 'mar') maracaibo(ctx, R);
     else if (key === 'yaq') yaque(ctx, R);
+    else if (key === 'azo') azotea(ctx, R);
+    else if (key === 'can') ribera(ctx, R);
     else caracas(ctx, R, key === 'ccn');
     ctx.restore();
   };
@@ -1771,6 +2012,60 @@
     ctx.globalAlpha = 1;
   }
 
+  // The rooftop: the lights breathe, a cabin far off, and his little drone going round.
+  function liveAzotea(ctx, m) {
+    const t = still() ? 0 : m.time || 0;
+    for (const [x, y, r] of RINGS) puff(ctx, '255,240,224', x, y, r * 4.4, r * 4.4, still() ? 0.35 : 0.32 + 0.06 * Math.sin(t * 1.6 + x));
+    let i = 0;
+    for (const s of [LINE, LINE2]) for (const b of bulbsOn(s, s.n)) puff(ctx, '255,206,130', b[0], b[1] + 6, 30, 30, still() ? 0.3 : 0.26 + 0.14 * Math.sin(t * 2.1 + i++ * 1.7));
+    const at = still() ? 0.4 : (t / 60 + 0.4) % 1;
+    puff(ctx, '255,226,160', 236 + 560 * at, 184 - 75 * at, 14, 14, 0.9);
+    const x = 640 + Math.sin(t * 0.21) * 430;
+    const y = 128 + Math.sin(t * 0.63) * 16;
+    ctx.lineCap = 'round';
+    line(ctx, [[x - 15, y - 3], [x + 15, y - 3]], '#0f0d26', 3);
+    ell(ctx, x, y, 8, 5, '#0f0d26');
+    for (const d of [-15, 15]) ell(ctx, x + d, y - 6, 9, 1.6, 'rgba(214,222,255,0.55)');
+    ell(ctx, x, y + 4, 2.4, 2.4, '#7fe9ff');
+    puff(ctx, '255,96,120', x + 9, y + 1, 12, 12, still() ? 0.5 : 0.35 + 0.3 * Math.sin(t * 2.4));
+  }
+
+  // The river at dusk: lanterns, their light on the water, fireflies, one boat going home.
+  function liveRibera(ctx, m) {
+    const t = still() ? 0 : m.time || 0;
+    const k = still() ? 0.45 : (t / 80 + 0.45) % 1;
+    const bx = -90 + k * 1460;
+    const by = 244 + (still() ? 0 : Math.sin(t * 1.1) * 1.2);
+    puff(ctx, '255,200,120', bx + 22, by + 8, 90, 22, 0.5);
+    poly(ctx, [[bx - 36, by - 3], [bx - 20, by + 1], [bx + 22, by + 1], [bx + 38, by - 4], [bx + 26, by + 6], [bx - 24, by + 6]], '#1a1430');
+    ell(ctx, bx - 8, by - 9, 3.4, 3.8, '#1a1430');
+    poly(ctx, [[bx - 13, by + 1], [bx - 11, by - 6], [bx - 5, by - 6], [bx - 3, by + 1]], '#1a1430');
+    line(ctx, [[bx - 16, by - 10], [bx - 22, by + 8]], '#1a1430', 1.8);
+    puff(ctx, '255,214,140', bx + 26, by - 6, 26, 26, 0.9);
+    LANTERNS.forEach(([x, y], i) => {
+      const a = still() ? 0.4 : 0.36 + 0.09 * Math.sin(t * 2.3 + i * 2.2);
+      puff(ctx, '255,204,120', x + 12, y, 74, 74, a);
+    });
+    ctx.strokeStyle = '#ffdca0';
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < 14; i++) {
+      const x = 180 + ((i * 197) % 1000);
+      const y = 240 + ((i * 29) % 42);
+      const a = still() ? 0.5 : 0.5 + 0.5 * Math.sin(t * 2 + i * 2.1);
+      ctx.globalAlpha = a * 0.65;
+      ctx.beginPath();
+      ctx.moveTo(x - 8 * a, y);
+      ctx.lineTo(x + 8 * a, y);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < 9; i++) {
+      const x = ((i * 151 + Math.sin(t * 0.4 + i) * 40) % 1200) + 40;
+      const y = 292 + Math.sin(t * 0.7 + i * 2.4) * 14;
+      puff(ctx, '220,255,150', x, y, 11, 11, still() ? 0.5 : Math.max(0, Math.sin(t * 1.3 + i * 1.9)) * 0.85);
+    }
+  }
+
   // m: the match, or anything with venueKey and time.
   C.live = function (ctx, m) {
     const key = m && m.venueKey;
@@ -1780,6 +2075,8 @@
     else if (key === 'mer') liveMerida(ctx, m);
     else if (key === 'mar') liveMaracaibo(ctx, m);
     else if (key === 'yaq') liveYaque(ctx, m);
+    else if (key === 'azo') liveAzotea(ctx, m);
+    else if (key === 'can') liveRibera(ctx, m);
     else liveCaracas(ctx, m.time || 0, key === 'ccn');
     ctx.restore();
   };

@@ -283,6 +283,154 @@
     }
   }
 
+  // ---------------------------------------------------------------- the photo
+  // The lane of his shot, as a picture: a pale strip with a corner at each end of it, and
+  // the frame closing in on him while he poses.
+  function photo(ctx, m, q) {
+    if (q.phase === 'look') return;
+    const dx = q.x1 - q.x0;
+    const dy = q.y1 - q.y0;
+    const d = Math.hypot(dx, dy) || 1;
+    const nx = -dy / d;
+    const ny = dx / d;
+    const half = (u) => q.half * (1 + 0.7 * u);
+    const pt = (u, w) => at(q.x0 + dx * u + nx * w * half(u), q.y0 + dy * u + ny * w * half(u));
+    const k = q.phase === 'pose' ? frac(q.t, q.of) : 1;
+    const gone = q.phase === 'flash' ? 1 - frac(q.t, 0.6) : 1;
+    if (gone <= 0) return;
+    ctx.save();
+    ctx.globalAlpha = gone;
+    path(ctx, [pt(0, -1), pt(1, -1), pt(1, 1), pt(0, 1)]);
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.14 + 0.16 * k).toFixed(3) + ')';
+    ctx.fill();
+    ctx.setLineDash([16, 11]);
+    inked(ctx, '#7fe9ff', 2.6);
+    ctx.setLineDash([]);
+    // the corners of the picture
+    for (const [u, w] of [[0.06, -1], [0.06, 1], [0.94, -1], [0.94, 1]]) {
+      const in1 = u < 0.5 ? 0.1 : -0.1;
+      path(ctx, [pt(u + in1, w * 1.25), pt(u, w * 1.25), pt(u, w * 0.45)], true);
+      inked(ctx, '#ffffff', 5);
+    }
+    // the shutter: a bar that runs down the lane to the goal
+    if (q.phase === 'pose') {
+      const e = 0.06 + 0.88 * k;
+      path(ctx, [pt(e, -1), pt(e, 1)], true);
+      inked(ctx, AMBER, 5);
+    }
+    // where to stand
+    const mid = radii(q.x0 + dx * 0.45, q.y0 + dy * 0.45, 26);
+    ring(ctx, mid);
+    inked(ctx, GOOD, 3.5);
+    ctx.restore();
+  }
+  // Over his head: a phone while he poses, the photo itself while he looks at it.
+  function gadget(ctx, m, q) {
+    const p = q.p;
+    if (!p) return;
+    const o = at(p.x, p.y, 96);
+    const s = clamp(o.s, 0.75, 1.1);
+    const bob = still() ? 0 : Math.sin((m.time || 0) * 5) * 3;
+    ctx.save();
+    ctx.translate(o.x, o.y - 20 + bob);
+    ctx.scale(s, s);
+    if (q.phase === 'look') {
+      ctx.rotate(-0.08);
+      ctx.fillStyle = INK;
+      FS.Render.rr(ctx, -21, -25, 42, 48, 5);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      FS.Render.rr(ctx, -18, -22, 36, 42, 3);
+      ctx.fill();
+      ctx.fillStyle = '#7fb8e8';
+      ctx.fillRect(-14, -18, 28, 26);
+      // spoilt: somebody's head in the middle of it
+      ctx.fillStyle = q.show ? '#c86a4a' : '#ffd98a';
+      ctx.beginPath();
+      if (q.show) ctx.ellipse(1, 2, 10, 11, 0, 0, TAU);
+      else ctx.arc(0, -4, 6, 0, TAU);
+      ctx.fill();
+      if (q.show) {
+        path(ctx, [{ x: -13, y: -17 }, { x: 13, y: 7 }], true);
+        inked(ctx, '#ff5a4a', 3);
+      }
+    } else {
+      ctx.fillStyle = INK;
+      FS.Render.rr(ctx, -14, -26, 28, 46, 6);
+      ctx.fill();
+      ctx.fillStyle = '#7fe9ff';
+      FS.Render.rr(ctx, -10, -21, 20, 34, 3);
+      ctx.fill();
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      ctx.arc(0, -4, 6, 0, TAU);
+      ctx.fill();
+      // what is left before he takes it: three lights going out
+      const left = q.phase === 'pose' ? Math.ceil((1 - frac(q.t, q.of)) * 3) : 0;
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.arc(-24 + i * 24, -38, 7, 0, TAU);
+        ctx.fillStyle = i < left ? AMBER : 'rgba(27,16,48,0.55)';
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  // ---------------------------------------------------------------- the last scorer
+  // A ring round whoever they are following, and a string from each one who is.
+  function mark(ctx, m, q) {
+    const p = q.p;
+    const mine = m.ball && (m.ball.owner ? m.ball.owner.team === 0 : m.ball.lastTeam === 0);
+    if (!p || !mine) return;
+    const o = radii(p.x, p.y, 34);
+    ring(ctx, o);
+    ctx.fillStyle = 'rgba(255,176,46,0.22)';
+    ctx.fill();
+    ctx.setLineDash([9, 7]);
+    ring(ctx, o);
+    inked(ctx, AMBER, 3.5);
+    ctx.setLineDash([]);
+    if (q.phase === 'watch') return;
+    for (const f of q.by || []) {
+      const a = at(f.x, f.y);
+      const b = at(p.x, p.y);
+      ctx.setLineDash([5, 9]);
+      path(ctx, [a, b], true);
+      inked(ctx, q.phase === 'open' ? GOOD : AMBER, 3);
+      ctx.setLineDash([]);
+    }
+  }
+  // An eye over the one who is followed.
+  function eye(ctx, m, q) {
+    const p = q.p;
+    const mine = m.ball && (m.ball.owner ? m.ball.owner.team === 0 : m.ball.lastTeam === 0);
+    if (!p || !mine) return;
+    const o = at(p.x, p.y, 104);
+    const s = clamp(o.s, 0.75, 1.1);
+    ctx.save();
+    ctx.translate(o.x, o.y - 10);
+    ctx.scale(s, s);
+    ctx.beginPath();
+    ctx.moveTo(-17, 0);
+    ctx.quadraticCurveTo(0, -17, 17, 0);
+    ctx.quadraticCurveTo(0, 17, -17, 0);
+    ctx.closePath();
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.fillStyle = AMBER;
+    ctx.fill();
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.arc(still() ? 0 : Math.sin((m.time || 0) * 2.4) * 4, 0, 5.5, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
   // ---------------------------------------------------------------- the waterfall's three passes
   function shot(ctx, m, s) {
     const dx = s.x1 - s.x0;
@@ -354,6 +502,8 @@
     ctx.save();
     if (v.lane) lane(ctx, m, v.lane);
     if (v.wind) wind(ctx, m, v.wind);
+    if (v.photo) photo(ctx, m, v.photo);
+    if (v.mark) mark(ctx, m, v.mark);
     if (v.press) press(ctx, m, v.press);
     const s = v.seq;
     if (s) {
@@ -398,6 +548,8 @@
         inked(ctx, BLUE, 4);
       }
     }
+    if (v.photo) gadget(ctx, m, v.photo);
+    if (v.mark) eye(ctx, m, v.mark);
     const p = v.arrow && v.arrow.p;
     if (p) {
       // Just above the head: a fat arrow pointing down at them, low enough to stay

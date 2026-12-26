@@ -1,7 +1,7 @@
 'use strict';
 // Venezuela's match rules and watcher: units with placed players, then seeded matches.
 //   node tools/venezuela-rulescheck.js [part]
-// Parts: patio rayo cabina viento towns salto facts words neutral distinct leak survive rookie.
+// Parts: patio rayo cabina viento foto pase towns salto facts words neutral distinct leak survive rookie.
 const vm = require('vm');
 const { load, match, cpu, play, ok, same, plain, section, done } = require('./venezuela-load.js');
 
@@ -377,6 +377,241 @@ function viento() {
 }
 
 // ------------------------------------------------------------------ the waterfall
+// A shout waits for the one before it: heard, in the end.
+const heard = (s, txt) => s.step(T.call.gap + 0.3, () => !!s.m.ven.call && s.m.ven.call.txt === txt);
+
+// He has the ball where the light is good, and nobody is near.
+function posing(o) {
+  const s = still('foto', o);
+  const { m, P, her: him, at, hold } = s;
+  at(him, P.w * 0.32, P.h * 0.4);
+  hold(him);
+  s.him = him;
+  s.up = s.step(8, () => {
+    s.waited = (s.waited || 0) + DT;
+    return !!m.ven.photo && m.ven.photo.phase === 'pose';
+  });
+  return s;
+}
+function foto() {
+  const C = T.foto;
+  const s = posing();
+  const { m, him, step } = s;
+  ok(s.up && s.waited > C.first - 0.1 && s.waited < C.first + 0.6, 'the first photo after ' + (s.waited || 0).toFixed(1) + ' s');
+  const v = m.ven.photo;
+  ok(v.p === him && v.of === C.slow && v.x1 === m.goal(0).x && v.half === C.half && Math.abs(v.y1 - m.goal(0).cy) > 20, 'the frame runs from him to the side he picked, and the first pose is slow');
+  ok(m.ven.call && m.ven.call.txt === '¡UNA FOTO!' && m.ven.call.kind === 'warn', 'the shout');
+  ok(m.ven.goal && m.ven.goal.id === 'block', 'and the star that goes with it');
+  const x = him.x;
+  let t = 0;
+  step(4, () => {
+    t += DT;
+    return m.ven.photo.phase !== 'pose';
+  });
+  ok(Math.abs(t - C.slow) < 0.1 && him.x === x, 'he holds it for ' + t.toFixed(2) + ' s, without a step');
+  ok(m.isSpecial() && m.ven.photo.phase === 'flash' && facts(m).photo.taken === 1 && facts(m).photo.rushed === 0, 'then it is his special');
+  ok(m.mvSoft === m.ball.kickId, 'and a body can stop it');
+  ok(facts(m).tactic_runs === 1 && facts(m).tactic_beaten === 0, 'counted once');
+  ok(m.aiSignature(him, DT) === false, 'he has no other special to spend');
+
+  // Into the picture.
+  const b = posing();
+  const l = b.m.ven.photo;
+  b.step(C.slow - 0.3);
+  b.at(b.you[0], l.x0 + (l.x1 - l.x0) * 0.4, l.y0 + (l.y1 - l.y0) * 0.4);
+  b.step(1.2, () => b.m.ven.got.block);
+  ok(b.m.ven.got.block && facts(b.m).photo.blocked === 1 && facts(b.m).tactic_beaten === 1 && b.m.score[1] === 0, 'a body in the lane blocks it: the star');
+  b.step(0.05);
+  ok(b.m.ven.photo.phase === 'look' && b.m.ven.photo.show && heard(b, '¡FOTOBOMBA!'), 'and they all go to look');
+  ok(!b.m.ven.goal || b.m.ven.goal.id !== 'block', 'the star chip is not asked for again');
+
+  // The ball taken off him while he poses: no photo, but no star either.
+  const r = posing();
+  r.step(0.5);
+  r.hold(r.you[0]);
+  r.step(0.05);
+  ok(heard(r, '¡SALIÓ MOVIDA!') && facts(r.m).photo.taken === 0 && facts(r.m).tactic_beaten === 1 && !r.m.ven.got.block, 'taken off him: it came out blurred');
+
+  // Crowded, he hurries.
+  const h = posing();
+  h.step(0.5);
+  h.at(h.you[0], h.him.x + 30, h.him.y + 25);
+  h.step(0.1);
+  ok(facts(h.m).photo.taken === 1 && facts(h.m).photo.rushed === 1, 'somebody at his elbow: he hurries it');
+
+  // The keeper has a chance, and so has he.
+  let saved = 0;
+  let goals = 0;
+  for (let i = 0; i < 30; i++) {
+    const q = posing({ seed: 100 + i * 977 });
+    q.m.keeperSignature = () => {};
+    q.m.players[0].eff.star = 0;
+    delete q.m.stepPlayer;
+    q.you.forEach((p) => (p.state = 'bin')); // nobody else to help
+    q.you.forEach((p) => (p.binT = 60));
+    q.step(4, () => facts(q.m).photo.saved + facts(q.m).photo.goals > 0);
+    saved += facts(q.m).photo.saved;
+    goals += facts(q.m).photo.goals;
+  }
+  ok(saved > 0 && goals > 0 && saved + goals <= 30, 'never automatic, never unsavable: of 30, saved ' + saved + ', in ' + goals);
+
+  // Not from anywhere, nor with somebody on him.
+  const not = (lay, why) => {
+    const q = still('foto');
+    lay(q);
+    q.hold(q.her);
+    q.m.aiCarrier = ((real) => function (p, dt) {
+      const at = [p.x, p.y];
+      real.call(this, p, dt);
+      [p.x, p.y] = at;
+    })(q.m.aiCarrier);
+    ok(!q.step(7, () => !!q.m.ven.photo && q.m.ven.photo.phase === 'pose'), why);
+  };
+  not((q) => q.at(q.her, q.P.w * 0.7, q.P.h / 2), 'not from his own half');
+  not((q) => {
+    q.at(q.her, q.P.w * 0.32, q.P.h / 2);
+    q.at(q.you[0], q.her.x - 40, q.her.y);
+  }, 'not with somebody that close');
+
+  // The last fifteen seconds.
+  const e = still('foto');
+  const goal = (q) => {
+    q.at(q.keepers[1], q.P.w - 20, 20);
+    q.at(q.you[0], q.P.w * 0.8, q.P.h / 2);
+    q.hold(q.you[0]);
+    q.m.shoot(q.you[0], 0.75, 0, 0, false);
+    const n = q.m.score[0];
+    q.step(3, () => q.m.score[0] > n);
+  };
+  e.m.clock = 40; // the break first
+  e.step(0.1);
+  e.step(8, () => e.m.phase === 'play');
+  e.park();
+  e.m.clock = 20;
+  goal(e);
+  ok(e.m.score[0] === 1 && !facts(e.m).goals[0].late && !e.m.ven.got.late, 'at 19 seconds it is not late');
+  e.step(6, () => e.m.phase === 'play');
+  e.park();
+  e.m.clock = 15.2;
+  ok(heard(e, '¡LA ÚLTIMA FOTO!') && e.m.ven.goal.id === 'late', 'the last fifteen are called');
+  goal(e);
+  ok(e.m.score[0] === 2 && facts(e.m).goals[1].late && e.m.ven.got.late, 'and a goal in them is the star');
+  ok(e.m.ven.photo === null, 'a goal clears the picture');
+  section('foto: the pose, the frame, the four ways out of it, and the last fifteen seconds');
+}
+
+// Your captain with the ball in the middle, two mates free.
+function followed(o) {
+  const s = still('pase', o);
+  const { m, P, you, them, at, hold } = s;
+  const c = you.find((p) => p.look.legend);
+  const [a, b] = you.filter((p) => p !== c);
+  Object.assign(s, { c, a, b });
+  s.lay = () => {
+    at(c, P.w * 0.45, P.h / 2);
+    at(a, P.w * 0.62, P.h * 0.2);
+    at(b, P.w * 0.55, P.h * 0.85);
+    at(them[0], P.w * 0.55, P.h * 0.45);
+    at(them[1], P.w * 0.58, P.h * 0.6);
+    at(them[2], b.x + 25, b.y);
+  };
+  s.lay();
+  hold(c);
+  s.lured = () => s.step(5, () => m.ven.mark && m.ven.mark.phase === 'lure');
+  return s;
+}
+function pase() {
+  const C = T.pase;
+  const s = followed();
+  const { m, c, a, b, step } = s;
+  step(0.1);
+  ok(m.ven.mark && m.ven.mark.p === c && !m.ven.mark.scored && m.ven.mark.phase === 'watch' && m.ven.mark.by.length === 1, 'before anybody scores one of them watches your captain');
+  ok(s.lured() && m.ven.mark.by.length === 2 && new Set(m.ven.mark.by).size === 2 && m.ven.mark.by.every((p) => p.team === 1 && p.role !== 'gk'), 'give your captain the ball and two come');
+  ok(heard(s, '¡DOS ENCIMA!') && /captain/.test(m.ven.call.sub), 'the shout says who they want');
+  ok(m.ven.arrow && m.ven.arrow.p === a, 'the arrow is on the mate nobody marks');
+  ok(facts(m).tactic_runs === 1 && facts(m).tactic_beaten === 0, 'counted once');
+  m.pass(c, a);
+  ok(step(2, () => m.ven.mark.phase === 'open') && m.ball.owner === a, 'the pass out of it');
+  ok(facts(m).tactic_beaten === 1 && !m.ven.arrow && m.ven.mark.p === c, 'and they are still going after the other one');
+  let t = 0;
+  step(T.call.gap + 0.3, () => {
+    t += DT;
+    return m.ven.call && m.ven.call.txt === '¡ENTRADA!';
+  });
+  ok(m.ven.call && m.ven.call.txt === '¡ENTRADA!', 'said so');
+  step(6, () => {
+    t += DT;
+    return m.ven.mark.phase !== 'open';
+  });
+  ok(Math.abs(t - C.follow) < 0.12, 'for ' + t.toFixed(1) + ' s');
+
+  // Keep it too long and they give up. Lose it and nothing was beaten.
+  const k = followed();
+  k.m.stealFrom = () => {};
+  k.lured();
+  t = 0;
+  k.step(8, () => {
+    t += DT;
+    return k.m.ven.mark.phase !== 'lure';
+  });
+  ok(Math.abs(t - C.lure) < 0.12 && facts(k.m).tactic_beaten === 0, 'held on to it: over after ' + t.toFixed(1) + ' s');
+  const n = followed();
+  n.lured();
+  n.hold(n.them[0]);
+  n.step(0.1);
+  ok(n.m.ven.mark.phase === 'watch' && facts(n.m).tactic_beaten === 0, 'lost it: over');
+  const d = followed();
+  d.at(d.c, d.P.w * C.x0 - 40, d.P.h / 2);
+  ok(!d.lured(), 'not on your own doorstep');
+  const w1 = followed();
+  w1.hold(w1.a);
+  ok(!w1.lured(), 'anybody else may have it in peace');
+
+  // Whoever scores is the next one.
+  const g = followed();
+  const score = (p, from) => {
+    g.step(8, () => g.m.phase === 'play');
+    g.park();
+    g.at(g.keepers[1], g.P.w - 20, 20);
+    if (from) {
+      g.at(from, g.P.w * 0.5, g.P.h / 2);
+      g.hold(from);
+    }
+    g.at(p, g.P.w * 0.8, g.P.h / 2);
+    g.hold(p);
+    g.m.shoot(p, 0.75, 0, 0, false);
+    const was = g.m.score[0];
+    g.step(3, () => g.m.score[0] > was);
+    const all = facts(g.m).goals;
+    return all[all.length - 1];
+  };
+  const one = score(g.a);
+  ok(one && !one.relay, 'the first goal has no last scorer behind it');
+  g.step(8, () => g.m.phase === 'play');
+  g.step(0.2);
+  ok(g.m.ven.mark.p === g.a && g.m.ven.mark.scored, 'they follow the one who scored');
+  const two = score(g.b, g.c);
+  ok(two && two.assist && !two.relay && !g.m.ven.got.relay, 'set up by somebody else: no star');
+  const three = score(g.c, g.b);
+  ok(three && three.relay && g.m.ven.got.relay, 'set up by the last scorer: the star');
+  g.step(8, () => g.m.phase === 'play');
+  g.step(0.2);
+  ok(g.m.ven.mark.p === g.c, 'and now it is the new one');
+  g.m.scoreGoal(0);
+  g.step(8, () => g.m.phase === 'play');
+  g.step(0.2);
+  ok(g.m.ven.mark.p === g.c, 'their goal changes nothing');
+
+  // A save.
+  const q = followed();
+  ok(facts(q.m).saves === 0 && !q.m.ven.got.save, 'no save yet');
+  q.m.credit(q.keepers[1], 'save');
+  ok(facts(q.m).saves === 0 && !q.m.ven.got.save, 'theirs is not yours');
+  q.m.credit(q.keepers[0], 'save');
+  ok(facts(q.m).saves === 1 && q.m.ven.got.save, 'your keeper’s is the star');
+  section('pase: who is followed, the two who come, the way out, the scorer’s turn, the save');
+}
+
 function falls(o) {
   const s = still('salto', o);
   const { P, them, you, at, hold, her } = s;
@@ -573,8 +808,8 @@ function factsPart() {
   ok(!two.trio, 'two of you is not three');
   const line = q.m.tally.goals[0];
   same(two.assist, line.assist || '', 'the assist is the tally\'s');
-  same(Object.keys(facts(q.m)), ['v', 'attempt', 'score', 'pens', 'winner', 'conceded', 'kind', 'tactic', 'coach', 'goals', 'escapes', 'tactic_runs', 'tactic_beaten', 'kept', 'seq'], 'the shape of Facts');
-  same(Object.keys(two).sort(), ['assist', 'by', 'chip', 'clock', 'cross', 'def', 'green', 'own', 'quick', 'special', 'switch', 'tactic', 'team', 'trio'], 'the shape of a goal');
+  same(Object.keys(facts(q.m)), ['v', 'attempt', 'score', 'pens', 'winner', 'conceded', 'kind', 'tactic', 'coach', 'goals', 'escapes', 'tactic_runs', 'tactic_beaten', 'kept', 'saves', 'photo', 'seq'], 'the shape of Facts');
+  same(Object.keys(two).sort(), ['assist', 'by', 'chip', 'clock', 'cross', 'def', 'green', 'late', 'own', 'quick', 'relay', 'special', 'switch', 'tactic', 'team', 'trio'], 'the shape of a goal');
   same(facts(q.m).seq, { runs: 0, full: 0, cut: 0, shots: 0, saved: 0, goals: 0 }, 'the shape of seq');
   ok(two.green && !two.chip && two.clock > 0, 'how it was struck');
   const x = facts(q.m);
@@ -593,7 +828,7 @@ function factsPart() {
 }
 
 // ------------------------------------------------------------------ whole matches
-const CASES = [['patio'], ['cabina'], ['rayo'], ['viento'], ['derbi', 'rayo'], ['derbi', 'cabina'], ['derbi', 'viento'], ['salto'], ['salto', null, true]];
+const CASES = [['patio'], ['cabina'], ['rayo'], ['viento'], ['foto'], ['pase'], ['derbi', 'rayo'], ['derbi', 'cabina'], ['derbi', 'viento'], ['salto'], ['salto', null, true]];
 function start(c, n, o) {
   o = o || {};
   seed(w, n);
@@ -657,6 +892,47 @@ function neutral() {
   section('the watcher changes nothing');
 }
 
+// The rooftop and the river in whole matches: what they say happens, happens.
+function shown() {
+  let from = 0;
+  let near = 0;
+  let n = 0;
+  let still = 0;
+  let poses = 0;
+  let taken = 0;
+  for (let k = 1; k <= 12; k++) {
+    let m = cpu(FS, start(['pase'], k));
+    play(m, (q, i) => {
+      const v = m.ven.mark;
+      const o = m.ball.owner;
+      if (i % 6 || !v || v.phase !== 'open' || v.t < 0.8 || m.phase !== 'play' || m.fight || !o || o.team !== 0 || o === v.p) return;
+      for (const p of v.by) {
+        if (p.state !== 'free') continue;
+        near += Math.hypot(p.x - v.p.x, p.y - v.p.y);
+        from += Math.hypot(p.x - o.x, p.y - o.y);
+        n++;
+      }
+    });
+    FS.CareerMatch.end();
+    m = cpu(FS, start(['foto'], k));
+    let was = '';
+    play(m, () => {
+      const v = m.ven.photo;
+      if (v && v.phase === 'pose' && was !== 'pose') poses++;
+      if (v && v.phase === 'pose' && m.phase === 'play' && !m.fight && v.t > 0.3) still = Math.max(still, Math.hypot(v.p.vx, v.p.vy));
+      was = v ? v.phase : '';
+    });
+    taken += facts(m).photo.taken;
+    FS.CareerMatch.end();
+  }
+  near /= n;
+  from /= n;
+  ok(n > 40 && near < from * 0.6, 'pase: they stay by the player, ' + near.toFixed(0) + ', and not by the ball, ' + from.toFixed(0));
+  ok(poses >= 18 && taken >= 12 && taken <= poses, 'foto: he poses ' + poses + ' times in twelve matches and shoots ' + taken);
+  ok(still < 25, 'and stands still for it: ' + still.toFixed(0));
+  section('foto and pase in whole matches: followers ' + near.toFixed(0) + ' from the player, ' + from.toFixed(0) + ' from the ball; ' + poses + ' poses, ' + taken + ' photos');
+}
+
 // The three derby tactics, told apart from the numbers.
 function distinct() {
   // While you have it in their half of things. second: the second defender to the
@@ -694,6 +970,7 @@ function distinct() {
   const gust = measure('viento', (m) => !!m.ven.wind && m.ven.wind.phase === 'crowd' && m.ven.wind.t > 0.4);
   ok(gust.lean > Math.max(press.lean, block.lean) * 1.25, 'viento: all three on one wing, ' + gust.lean.toFixed(0) + ' against ' + press.lean.toFixed(0) + ' and ' + block.lean.toFixed(0));
   section('all three lean ' + gust.lean.toFixed(0) + ' to one side in viento, ' + press.lean.toFixed(0) + ' in rayo, ' + block.lean.toFixed(0) + ' in cabina (' + gust.n + ' looks)');
+  shown();
   section('the other two differ: the second man is ' + press.second.toFixed(0) + ' away in a rayo press, ' + block.second.toFixed(0) + ' against cabina; off the middle ' + block.off.toFixed(0) + ' in cabina, ' + other.off.toFixed(0) + ' otherwise');
 }
 
@@ -945,7 +1222,7 @@ function towns() {
   section('towns: kept, quick, across, set up from the back, and their edges');
 }
 
-const PARTS = { patio, rayo, cabina, viento, towns, salto, facts: factsPart, words, neutral, distinct, leak, survive, rookie };
+const PARTS = { patio, rayo, cabina, viento, foto, pase, towns, salto, facts: factsPart, words, neutral, distinct, leak, survive, rookie };
 const only = process.argv[2];
 if (only && !PARTS[only]) throw new Error('no such part: ' + only);
 for (const [name, part] of Object.entries(PARTS)) if (!only || only === name) part();

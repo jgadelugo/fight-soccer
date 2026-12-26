@@ -3,8 +3,7 @@
 // the two regional stops, the road your rival takes, the stars and what is earned.
 // docs/legends/venezuela.md, docs/legends/venezuela-interface.md.
 // Pure functions on a small JSON state. Nothing is stored, drawn, awarded or added to
-// the game here. FS.Venezuela is the full trip; FS.Venezuela.trip makes a shorter one
-// out of the same rules (tools/venezuela-short.js).
+// the game here.
 (function () {
   const FS = window.FS;
   const L = FS.Legends;
@@ -12,39 +11,38 @@
   // ---------------------------------------------------------------- the events
   const star = (id, text) => ({ id, text });
   const win = () => star('win', 'Win the match');
-  const event = (e, place, title, icon, foe, kind, o) => Object.assign({ e, place, title, icon, foe, kind, venue: 'ccs', difficulty: 'normal', duration: 120, items: null, twist: '', reward: '', built: false }, o);
-  // built: there is a match for it. The others wait: plan gives null for them.
+  const event = (e, place, title, icon, foe, kind, o) => Object.assign({ e, place, title, icon, foe, kind, venue: 'ccs', difficulty: 'normal', duration: 120, items: null, twist: '', reward: '' }, o);
   const EVENTS = [
     event('patio', 'CARACAS', 'LA REPETIDA', '🎴', 'chela', 'local', {
-      built: true, difficulty: 'easy', duration: 90, twist: 'Two chase the ball. One of yours is free',
+      difficulty: 'easy', duration: 90, twist: 'Two chase the ball. One of yours is free',
       stars: [win(), star('assist', 'Score from an assist'), star('two', 'Score with two players')],
     }),
     event('cabina', 'MÉRIDA', 'ÚLTIMA CABINA', '🚡', 'merida', 'local', {
-      built: true, venue: 'mer', twist: 'The middle is shut. A wing is open',
+      venue: 'mer', twist: 'The middle is shut. A wing is open',
       stars: [win(), star('cross', 'Score from a cross-field pass'), star('def', 'Get a defender assist')],
     }),
     event('rayo', 'LAKE MARACAIBO', 'RELÁMPAGO', '⚡', 'lago', 'local', {
-      built: true, venue: 'mar', twist: 'Three marks, then two of them press',
+      venue: 'mar', twist: 'Three marks, then two of them press',
       stars: [win(), star('keep', 'Keep the ball through three presses'), star('quick', 'Beat a press, score within 5 seconds')],
     }),
     event('viento', 'EL YAQUE', 'A FAVOR DEL VIENTO', '🪁', 'yaque', 'local', {
-      built: true, venue: 'yaq', twist: 'The kites give their wing away',
+      venue: 'yaq', twist: 'The kites give their wing away',
       stars: [win(), star('switch', 'Switch wings before a goal'), star('chip', 'Score a chip')],
     }),
     event('foto', 'CARACAS', '¡UNA FOTO!', '📸', 'selfie', 'local', {
-      duration: 90, twist: 'He frames his shot before he takes it',
+      venue: 'azo', duration: 90, twist: 'He frames his shot before he takes it',
       stars: [win(), star('block', 'Save or block his special'), star('late', 'Score in the final 15 seconds')],
     }),
     event('derbi', 'CARACAS', 'LA QUE FALTA', '🃏', 'rival', 'derby', {
-      built: true, venue: 'ccn', twist: 'A trick from the town you skipped',
+      venue: 'ccn', twist: 'A trick from the town you skipped',
       stars: [win(), star('beat', 'Beat their tactic once'), star('clean', 'Keep a clean sheet')],
     }),
     event('pase', 'CANAIMA', 'PASE DE ENTRADA', '🛶', 'ribera', 'local', {
-      twist: 'They mark whoever scored last',
+      venue: 'can', twist: 'They mark whoever scored last',
       stars: [win(), star('relay', 'Assist with the last scorer'), star('save', 'Your keeper makes a save')],
     }),
     event('salto', 'CANAIMA', 'LA CASCADA', '🌊', 'valeria', 'boss', {
-      built: true, venue: 'sal', items: [], twist: 'Three passes, then the waterfall', reward: 'The last sticker',
+      venue: 'sal', items: [], twist: 'Three passes, then the waterfall', reward: 'The last sticker',
       stars: [win(), star('cut', 'Break a full sequence before the shot'), star('trio', 'Score after all three outfielders touch it')],
     }),
   ];
@@ -112,9 +110,6 @@
     return { gk: isKeeper(gk) && gk !== ctx.you.gk ? gk : keepers.find((id) => !owned.includes(id)) || keepers[0], out: pick };
   }
 
-  // Who is really there for an id: the stops not built yet have nobody of their own.
-  const hostOf = (foe) => (has(FS.VenezuelaCast.PEOPLE, foe) && FS.VenezuelaCast.legend(foe) ? foe : 'chela');
-
   // Everything about the other side of one match.
   function opponent(ctx, foe) {
     if (foe === 'rival') {
@@ -122,7 +117,7 @@
       const t = legal(ctx, ctx.rival.gk, ctx.rival.out);
       return { name: O.name, short: O.short, full: O.crew, kit: kit(O.kit), captain: L.clean(ctx.rival.captain), gk: t.gk, out: t.out };
     }
-    const id = hostOf(foe);
+    const id = foe;
     const p = FS.VenezuelaCast.PEOPLE[id];
     const asked = FS.VenezuelaCast.squad(id, { you: ctx.you, rival: ctx.rival });
     const t = legal(ctx, asked.gk, asked.out);
@@ -145,7 +140,6 @@
   };
 
   function foeCard(ctx, foe, kind, n) {
-    if (foe !== 'rival' && hostOf(foe) !== foe) return null; // nobody to show yet
     const o = opponent(ctx, foe);
     const p = foe === 'rival' ? { n: o.name, nick: 'YOUR RIVAL', bio: 'On the cover of the album. Has not stopped mentioning it.', style: 'Trained in the town you skipped' } : FS.VenezuelaCast.PEOPLE[foe];
     const at = foe === 'rival' ? 'rival' : { kind, n };
@@ -206,19 +200,22 @@
       trio: () => goals.some((g) => g.trio === true),
       switch: () => goals.some((g) => g.switch === true),
       chip: () => goals.some((g) => g.chip === true),
+      block: () => (facts.photo || {}).saved + (facts.photo || {}).blocked >= 1,
+      late: () => goals.some((g) => g.late === true),
+      relay: () => goals.some((g) => g.relay === true),
+      save: () => facts.saves >= 1,
     };
-    // The stops not built yet: their watcher will have to say which.
-    return BY[e].stars.map((t) => !!(test[t.id] ? test[t.id]() : facts.got && facts.got[t.id] === true));
+    return BY[e].stars.map((t) => !!test[t.id]());
   }
 
   // ---------------------------------------------------------------- one trip
-  // T: { short, ids, key, fresh, readKey(o), needs(s, e, done), tactic(s), next(s, done), stage(s, done), act }
+  // T: { ids, key, fresh, readKey(o), needs(s, e, done), tactic(s), next(s, done), stage(s, done), act }
   function trip(T) {
     const IDS = T.ids;
     const MAX = 3 * IDS.length;
     const numberOf = (e) => IDS.indexOf(e) + 1;
 
-    const fresh = () => Object.assign({ v: 1 }, T.short ? { short: true } : null, { last: '', played: 0, events: {}, [T.key]: T.fresh(), meeting: null, lost: 0, photo: null, claimed: [] });
+    const fresh = () => ({ v: 1, last: '', played: 0, events: {}, [T.key]: T.fresh(), meeting: null, lost: 0, photo: null, claimed: [] });
     const STATE = Object.keys(fresh());
 
     // Behind you. The final only counts once it is won.
@@ -255,7 +252,7 @@
 
     // A good state back as a fresh object, or null.
     function read(o) {
-      if (!shaped(o, STATE) || o.v !== 1 || (T.short && o.short !== true)) return null;
+      if (!shaped(o, STATE) || o.v !== 1) return null;
       if (typeof o.last !== 'string' || o.last.length > 60 || !int(o.played, 0, 1e9) || !int(o.lost, 0, 1e6)) return null;
       const events = readEvents(o);
       if (!events || o.played !== sum(Object.keys(events).map((e) => events[e].played))) return null;
@@ -377,7 +374,7 @@
       }
       const played = Object.keys(s.events).length;
       return {
-        id: 'ven', name: 'FALTA UNA', short: T.short, saved: ctx.saved !== false, stage, at: IDS.filter((e) => done(s, e)).length,
+        id: 'ven', name: 'FALTA UNA', saved: ctx.saved !== false, stage, at: IDS.filter((e) => done(s, e)).length,
         you: { origin: Object.assign({}, ctx.origin, { kit: kit(ctx.origin.kit) }), captain: you, team: [starFace(ctx, 'you')(ctx.you.gk), you].concat(ctx.you.out.map(starFace(ctx, 'you'))) },
         rival: {
           origin: Object.assign({}, ctx.rivalOrigin, { kit: kit(ctx.rivalOrigin.kit) }), captain: legendFace(ctx, 'rival', 'rival', ctx.rival.captain, 'YOUR RIVAL'),
@@ -392,8 +389,8 @@
     }
 
     // ---- a match
-    // o: { e }. Without it, the next one. Does not ask whether the match is built.
-    function planFor(state, ctx, attempt, o) {
+    // o: { e }. Without it, the next one.
+    function plan(state, ctx, attempt, o) {
       const s = read(state);
       if (!s || typeof attempt !== 'string' || !attempt) return null;
       const e = o && o.e !== undefined ? o.e : T.next(s, done);
@@ -417,11 +414,6 @@
       // The rival's training comes with them. Yours is the engine's to add.
       if (q.foe === 'rival' && ctx.rival.up) out.sides[1].up = JSON.parse(JSON.stringify(ctx.rival.up));
       return out;
-    }
-
-    function plan(state, ctx, attempt, o) {
-      const p = planFor(state, ctx, attempt, o);
-      return p && BY[p.e].built ? p : null;
     }
 
     // ---- full time
@@ -488,6 +480,8 @@
         beaten: facts.tactic_beaten || 0, clean: facts.conceded === 0, cut: (facts.seq && facts.seq.cut) || 0,
         trio: mine(facts).some((g) => g.trio === true), cross: mine(facts).some((g) => g.cross === true),
         kept: facts.kept || 0, quick: mine(facts).some((g) => g.quick === true),
+        photos: facts.photo ? facts.photo.saved + facts.photo.blocked : 0, late: mine(facts).some((g) => g.late === true),
+        relay: mine(facts).some((g) => g.relay === true), saves: facts.saves || 0,
         switched: mine(facts).some((g) => g.switch === true), chip: mine(facts).some((g) => g.chip === true),
       });
       const moved = !replay && done(s, e);
@@ -521,7 +515,6 @@
       read,
       view,
       plan,
-      planFor,
       dress(m, p) {
         // Watching first, so the watcher sees what the rules do.
         if (FS.VenezuelaTrack) FS.VenezuelaTrack.watch(m, p);
@@ -559,13 +552,12 @@
     };
   }
 
-  // ---------------------------------------------------------------- the full trip
+  // ---------------------------------------------------------------- the road
   // route: the first two regional stops finished, in order. The third is your rival's.
   const NEEDS = { foto: null, derbi: 'foto', pase: 'derbi', salto: 'pase' };
-  const FULL = {
-    short: false,
+  const ROAD = {
     ids: EVENTS.map((q) => q.e),
-    screens: [],
+    screens: ['post', 'reveal'],
     acts: [],
     key: 'route',
     fresh: () => [],
@@ -582,19 +574,18 @@
     next(s, done) {
       if (done(s, 'salto')) return '';
       if (!done(s, 'patio')) return 'patio';
-      if (s.route.length < 2) return REGIONS.find((e) => !done(s, e));
+      if (s.route.length < 2) return ''; // the postcards
       return ['foto', 'derbi', 'pase', 'salto'].find((e) => !done(s, e));
     },
     stage: (s, done) => (done(s, 'salto') ? 'cleared' : done(s, 'patio') && s.route.length < 2 ? 'post' : 'match'),
     after(s, e) {
       if (REGIONS.includes(e) && s.route.length < 2 && !s.route.includes(e)) s.route.push(e);
     },
-    to: (s, e) => (e === 'salto' ? 'champion' : 'map'),
+    // The rival shows what they took once the photo is out of the way.
+    to: (s, e) => (e === 'salto' ? 'champion' : e === 'patio' || (s.route.length === 1 && s.route[0] === e) ? 'post' : e === 'foto' ? 'reveal' : 'map'),
   };
 
-  const V = trip(FULL);
-  V.trip = trip;
-  V.FULL = FULL;
+  const V = trip(ROAD);
   V.TACTICS = TACTICS;
   V.REGIONS = REGIONS.slice();
   FS.Venezuela = V;

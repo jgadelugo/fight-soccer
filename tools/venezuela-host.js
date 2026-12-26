@@ -1,6 +1,6 @@
 'use strict';
 // The Venezuela preview's helper, on the preview page only (tools/venezuela-preview.js).
-// It makes a career that has cleared Paris by the career's own rules, adds the short trip
+// It makes a career that has cleared Paris by the career's own rules, adds Venezuela
 // to this page's list of chapters, and hands both to the real engine. The game never loads
 // this file. What may go in the address: docs/legends/venezuela-interface.md, The bench.
 (function () {
@@ -98,12 +98,11 @@
   }
 
   // ---------------------------------------------------------------- a career
-  if (!FS.VenezuelaShort || !V) return console.error('the short trip or its screens are not there yet: try ?match= or ?show=');
   const kit = window.VenezuelaCareer(FS, { par: window.ParisFixture, bue: window.BueFixture });
   const slot = on('rookie') ? 'rookie' : 'classic';
   // Paris is cleared first, without Venezuela on the map: this is an old save.
   const c = kit.cleared({ slot, home, custom: on('custom'), losing: on('losing') });
-  if (!FS.CareerChapters.add(FS.VenezuelaShort.chapter())) throw new Error('the chapter was turned down');
+  if (!FS.CareerChapters.add(FS.Venezuela)) throw new Error('the chapter was turned down');
   if (!c.travel('ven')) throw new Error('no way to Venezuela from a cleared Paris');
   const view = () => c.own.view('ven');
   // Settles the next match off the pitch, for ?at and ?lost only.
@@ -117,7 +116,7 @@
     kit.box((done || {}).rewards);
     kit.train(c);
   }
-  for (let i = 0; i < 20 && view().at < Math.min(5, Number(arg('at') || 0)); i++) skip(false);
+  for (let i = 0; i < 20 && view().at < Math.min(7, Number(arg('at') || 0)); i++) skip(false);
   for (let i = 0; i < Math.min(9, Number(arg('lost') || 0)); i++) skip(true);
   kit.unpack(c);
 

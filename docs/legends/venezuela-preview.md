@@ -1,8 +1,8 @@
-# Venezuela: the short preview
+# Venezuela: the preview
 
 [Tour plan](world-tour.md) · [Eight-event design](venezuela.md) · [Contracts](venezuela-interface.md)
 
-Six real matches on the real engine: the Caracas patio, the towns of Mérida, Lake Maracaibo and El Yaque, the derby at night, and La Cascada in Canaima. You play two of the three towns, your rival brings home the trick of the third, and that town opens after the derby. One trip is five matches; the sixth is there to go back for. It is on the branch `claude/venezuela-world-tour-b1b1bc` only. The game does not load any of it.
+All eight stops, on the real engine: the Caracas patio, two of the three towns (Mérida, Lake Maracaibo, El Yaque), a rooftop with Saint Selfie, the derby at night, the river at Canaima, and La Cascada. Your rival brings home the trick of the town you left, and that town opens after the derby. One trip is seven matches; the eighth is there to go back for. It is on the branch `claude/venezuela-world-tour-b1b1bc` only. The game does not load any of it.
 
 ## Play it
 
@@ -20,13 +20,15 @@ Every career on this page is made up and lives in memory. **Reloading the page s
 | `?rookie&home=colombia` | a Rookie career that has cleared Paris (opens in a few seconds) |
 | `?at=1` | the three postcards |
 | `?at=2` | one town played, one trip left |
-| `?at=3&skip=viento` | you left El Yaque: the derby is A FAVOR DEL VIENTO, the crowded wing |
-| `?at=3&skip=rayo` | you left Maracaibo: the derby is RELÁMPAGO, the double press |
-| `?at=3&skip=cabina` | you left Mérida: the derby is ÚLTIMA CABINA, the shut middle |
-| `?at=4` | Canaima, and the town you left is open |
-| `?at=4&lost=1` | Canaima again, with Valeria's slower lesson |
-| `?at=5` | Canaima won, one sticker still upside down |
-| `?match=patio`, `cabina`, `rayo`, `viento`, `derbi:rayo`, `derbi:cabina`, `derbi:viento`, `salto`, `salto&coach` | straight into one match |
+| `?at=3` | home again: the rooftop, ¡UNA FOTO! |
+| `?at=4&skip=viento` | you left El Yaque: the derby is A FAVOR DEL VIENTO, the crowded wing |
+| `?at=4&skip=rayo` | you left Maracaibo: the derby is RELÁMPAGO, the double press |
+| `?at=4&skip=cabina` | you left Mérida: the derby is ÚLTIMA CABINA, the shut middle |
+| `?at=5` | the river, PASE DE ENTRADA, and the town you left is open |
+| `?at=6` | La Cascada |
+| `?at=6&lost=1` | La Cascada again, with Valeria's slower lesson |
+| `?at=7` | Canaima won, one sticker still upside down |
+| `?match=patio`, `cabina`, `rayo`, `viento`, `foto`, `pase`, `derbi:rayo`, `derbi:cabina`, `derbi:viento`, `salto`, `salto&coach` | straight into one match |
 
 ## What to look for
 
@@ -34,13 +36,16 @@ Every career on this page is made up and lives in memory. **Reloading the page s
 - **Mérida, ÚLTIMA CABINA.** They crowd the middle. Go out to the lit side, then come back in. Stars: score from a pass across the pitch, and a goal set up by your defender.
 - **Lake Maracaibo, RELÁMPAGO.** Three amber marks go out, then two press hard. Pass before that. Stars: keep the ball through three presses, and score within five seconds of beating one.
 - **El Yaque, A FAVOR DEL VIENTO.** The kites lean over your wing, then all three of them run there and the other side is empty. Take the ball across. Do you see the kites in time, and does the switch feel like your idea? Stars: use both wings before a goal, and score a chip (a short tap on shoot).
+- **¡UNA FOTO!** Saint Selfie stops and poses before his special, and a white frame shows where it will go. Step into the frame, save it, or take the ball off him. Then he checks the photo and his crew runs over to look: that is your moment. Crowd him early and he shoots in a hurry. Do you go for the block, or does it feel safer to stay back? Stars: save or block his special, and score in the final 15 seconds.
+- **PASE DE ENTRADA.** An eye floats over whoever scored your last goal (your captain, until somebody scores). Give that player the ball and two come; the arrow shows the free one. Pass, and they keep following the wrong player. Does it feel like a trick you are playing on them? Stars: an assist by your last scorer, and a save.
 - **The derby.** Does the trick feel familiar if you played that town, and new if you did not?
 - **La Cascada.** One pass, two, then Valeria, then the blue lane to your goal. Win the ball after two passes and their side is open.
+- Seven matches in one trip: is it too long in one sitting? Nothing is lost by stopping between matches.
 - Do two postcards of three feel like a choice that matters, and do you go back for the town you left?
 
 ## Measured
 
-Computer on both sides, normal level, 500 matches a line for the towns and the derby, 300 for the patio, 200 for the rest. A line of 500 is good to about 4 points either way. A person plays differently, so read the differences more than the numbers.
+Computer on both sides, normal level, 500 matches a line for the towns, the rooftop, the river and the derby, 300 for the patio, 200 for the rest. A line of 500 is good to about 4 points either way. A person plays differently, so read the differences more than the numbers.
 
 | Match | You win, with the rules | Without | Worth knowing |
 |---|---|---|---|
@@ -48,6 +53,8 @@ Computer on both sides, normal level, 500 matches a line for the towns and the d
 | Mérida | 56% | 51% | cross-field star 40%, defender star 41% |
 | Lake Maracaibo | 55% | 44% | three presses 47%, quick goal 47% |
 | El Yaque | 54% | 46% | both-wings star 26%, chip star 5% |
+| ¡UNA FOTO! | 52% | 43% | 3 photos a match; his photo goes in about 1 time in 5; block star 98%, late goal 30% |
+| PASE DE ENTRADA | 49% | 42% | two come 7 times a match, and you get out of it 2.7 times; assist star 26%, save star 100% |
 | Derby, RELÁMPAGO | 60% | 51% | was 65% |
 | Derby, ÚLTIMA CABINA | 54% | 51% | was 43% |
 | Derby, A FAVOR DEL VIENTO | 56% | 48% | 37% of switches lead to a goal within 6 seconds, against 10% of other balls won |
@@ -58,51 +65,48 @@ Computer on both sides, normal level, 500 matches a line for the towns and the d
 
 The two derby tactics were 22 points apart and are now 6. In Mérida's trick the block slides across later, so the way back in stays open longer. In the lake's trick there are fewer presses, and the beaten pair recover sooner. They still play differently: their second man is more than 20% closer to the ball in a press. The wind is told apart by where all three of them are: on average about twice as far to one side as in the other two.
 
+On the rooftop the first version did not work: your computer team-mates always ran at Saint Selfie, so every photo was hurried and spoiling one led nowhere. Now they step politely out of the picture unless one of them gets the idea, the keeper leans a little towards the frame, and his whole crew goes to look at a spoilt photo.
+
 In the first version of the wind their three only drifted. Now the two without the ball go right out to that wing, and it only blows when you are out on one yourself.
 
 ## Checked
 
 On 26 December 2026, with `main` at `f2f615a` (Challenge a Friend) merged in:
 
-- `node tools/venezuela-verify.js ven`: **20 of 20 passed in 149 s**.
-- `node tools/venezuela-verify.js game`, the game's own: **91 of 92 passed**. `familycheck` failed once and then passed six times out of six; it throws unseeded dice, and no file of the game differs from `main` here. The list now has the four Challenge a Friend checks too.
+- `node tools/venezuela-verify.js ven`: **22 of 22 passed in 218 s**.
+- `node tools/venezuela-verify.js game`, the game's own: **91 of 92 passed**, with both lists running at once. The one that failed, `roomcheck match`, measures real time, and passed when run alone. No file of the game differs from `main` here.
 
-What the checks play for real: three whole trips with the keyboard only, so that each town is left once and each trick is met in the derby, and one by finger on an 844 × 390 phone, from the sheet to the last photo, with the computer playing the matches to the end; losing everything up to the final, the coached try and the same prize; the town you left, played after the final; a replayed derby that is not counted again; walking out of a match, and out of Mérida with all three towns still open; a made-up home and captain; a Rookie final; and that the browser's own storage stays empty. Without a screen: every home in both kinds of career from a save that had cleared Paris, a reload after each step, tampered saves, all six orders of the three towns, in the short trip and the full one, matching shirts, and nothing left behind in an ordinary match.
+What the checks play for real: three whole trips of seven matches with the keyboard only, so that each town is left once and each trick is met in the derby, and one by finger on an 844 × 390 phone, from the sheet to the last photo, with the computer playing the matches to the end; losing everything up to the final, the coached try and the same prize; the town you left, played after the final; a replayed derby that is not counted again; walking out of a match, and out of Mérida with all three towns still open; a made-up home and captain; a Rookie final; and that the browser's own storage stays empty. Without a screen: every home in both kinds of career from a save that had cleared Paris, a reload after each step, tampered saves, all six orders of the three towns, matching shirts, and nothing left behind in an ordinary match.
 
 The lightning over the lake is checked too: at most one every four seconds, it swells and fades over a second and a half, and it never lights the whole screen. With reduced motion it holds still.
 
-`node tools/venezuela-viewcheck.js --gallery <folder>` leaves 50 pictures, and measured no words off the screen, too small or on each other.
+`node tools/venezuela-viewcheck.js --gallery <folder>` leaves 66 pictures, and measured no words off the screen, too small or on each other.
 
 ## Not there, or not proven
 
 - No person has played it yet: not the difficulty, the feel or the sound.
 - No real controller, phone or tablet: a pretend pad, and Chrome dressed as a phone.
-- The two other matches, ¡UNA FOTO! and PASE DE ENTRADA, their courts and their crews. The full chapter knows their order, stars and words, and refuses to start them.
-- The sheet shows the six stops of the short trip. Eight need a new layout.
 - Two people on one screen, and the family room.
 - Music borrows the songs of Rio, Buenos Aires and Paris.
 - The chip star may be hard: the computer gets it in about 1 match in 20. A person who knows the short tap should do better.
-- The star for beating the tactic is close to free: the computer gets it in 98% of derbies. The clean sheet is about 11%.
+- Three stars are close to free: beating the tactic (98% of derbies), blocking or saving a photo (98% of rooftop matches), and a save at the river (every match). The clean sheet is about 11%.
 - The towns come out about as hard as the derby. A first stop should perhaps be kinder. That is for a person to say.
 
 ## Still to join to the game
 
-Nothing here was changed. When the short trip is approved, one session should do these together, after Wave 3B and Bring Your Crew:
+Nothing here was changed. When the preview is approved, one session should do these together:
 
 1. `index.html`: the eight `js/chapters/venezuela*.js` after Paris, with the new script version, and the same list in `sw.js` for offline play.
-2. `js/venues.js`: `ccs`, `ccn`, `mer`, `mar`, `yaq` and `sal` in the registry with their drawings (`FS.VenezuelaCourts`), not in the list anybody can pick from until that is wanted. It replaces `tools/venezuela-adapter.js`.
+2. `js/venues.js`: `ccs`, `ccn`, `mer`, `mar`, `yaq`, `azo`, `can` and `sal` in the registry with their drawings (`FS.VenezuelaCourts`), not in the list anybody can pick from until that is wanted. It replaces `tools/venezuela-adapter.js`.
 3. `js/audio.js`: songs of their own.
-4. `js/careerchapters.js`: add `FS.Venezuela`, the full trip, after Paris (`n: 5`; the Legend Tour is 4). Not `tools/venezuela-short.js`.
+4. `js/careerchapters.js`: add `FS.Venezuela` after Paris (`n: 5`; the Legend Tour is 4).
 5. `js/roadchapter.js` looks for a screen's name before an action's. No action of ours may be called `post` or `reveal`.
 6. Wave 3A gives a plan to any event with `who: 'rival'`. Ours say `foe`, so the town you left is the only tactic. Keep it that way.
 7. The trophy, the foil sticker for all 24 stars and the kit trim, in the collection.
 
-## From six matches to eight
+## Next
 
-1. **Playtest this first.** All three towns, then the derby after each. Change them while there are six.
-2. **The derby star.** Ask for the tactic beaten three times, or a goal straight after beating it, so it is earned.
-3. **¡UNA FOTO! and PASE DE ENTRADA next.** Each is one idea long. The rooftop can keep the night skyline over a new floor, and the river match can be Canaima at dusk.
-4. **Then the eight-stop sheet** and the foil for 24 stars.
-5. **Join it to the game once,** at the end, with the list above.
-
-The choice and the saved `route` are now the full trip's own. A short save is still marked `short` and the full chapter does not read it, so this preview should not be released as it is.
+1. **Playtest it**, all three towns and the derby after each, before anything else is built.
+2. **The easy stars.** Ask for the tactic beaten three times, or a goal straight after beating it; three photos spoilt instead of one; a clean second half at the river.
+3. **The foil** for 24 stars, the trophy and the kit trim.
+4. **Join it to the game once,** at the end, with the list above.

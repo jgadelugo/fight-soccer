@@ -74,9 +74,9 @@
   const still = () => A().still();
 
   // The stickers of the sheet, in the order of the trip.
-  const NAMES = { patio: 'LA REPETIDA', cabina: 'ÚLTIMA CABINA', rayo: 'RELÁMPAGO', viento: 'A FAVOR DEL VIENTO', derbi: 'LA QUE FALTA', salto: 'LA CASCADA' };
-  const NUMS = { patio: '1', cabina: '2', rayo: '3', viento: '4', derbi: '6', salto: '8' };
-  const PLACES = { patio: 'CARACAS', cabina: 'MÉRIDA', rayo: 'LAKE MARACAIBO', viento: 'EL YAQUE', derbi: 'CARACAS, BY NIGHT', salto: 'CANAIMA' };
+  const NAMES = { patio: 'LA REPETIDA', cabina: 'ÚLTIMA CABINA', rayo: 'RELÁMPAGO', viento: 'A FAVOR DEL VIENTO', foto: '¡UNA FOTO!', derbi: 'LA QUE FALTA', pase: 'PASE DE ENTRADA', salto: 'LA CASCADA' };
+  const NUMS = { patio: '1', cabina: '2', rayo: '3', viento: '4', foto: '5', derbi: '6', pase: '7', salto: '8' };
+  const PLACES = { patio: 'CARACAS', cabina: 'MÉRIDA', rayo: 'LAKE MARACAIBO', viento: 'EL YAQUE', foto: 'CARACAS, THE ROOF', derbi: 'CARACAS, BY NIGHT', pase: 'CANAIMA, AT DUSK', salto: 'CANAIMA, AT DAWN' };
 
   const isPost = (id) => ['cabina', 'rayo', 'viento'].includes(id);
 
@@ -208,8 +208,9 @@
   }
 
   // ---------------------------------------------------------------- map: the sheet
-  const SLOT = { patio: [44, 170, 168, 232], cabina: [236, 184, 150, 206], rayo: [398, 184, 150, 206], viento: [560, 184, 150, 206], derbi: [734, 170, 168, 232], salto: [926, 172, 312, 228] };
-  const HOME = ['patio', 'cabina', 'rayo', 'viento', 'derbi', 'salto'];
+  // Two rows of four, each with its caption on the right. The last one is wide.
+  const SLOT = { patio: [48, 150, 146, 172], cabina: [350, 150, 146, 172], rayo: [652, 150, 146, 172], viento: [954, 150, 146, 172], foto: [48, 350, 146, 172], derbi: [334, 350, 146, 172], pase: [620, 350, 146, 172], salto: [906, 350, 202, 172] };
+  const HOME = ['patio', 'cabina', 'rayo', 'viento', 'foto', 'derbi', 'pase', 'salto'];
   const stageNow = () => (S.vm && S.vm.stage) || 'match';
   function slotItem(id) {
     const [x, y, w, h] = SLOT[id];
@@ -249,7 +250,7 @@
       const pulse = still() ? 0.6 : 0.5 + 0.5 * Math.sin(S.t * 4);
       a.box(ctx, x - 9, y - 9, w + 18, h + 18, 'rgba(240,165,44,' + (0.3 + 0.3 * pulse).toFixed(2) + ')', 14);
     }
-    const tilt = { patio: -0.035, cabina: -0.025, rayo: 0.03, viento: -0.02, derbi: 0.02, salto: -0.012 }[id];
+    const tilt = { patio: -0.035, cabina: -0.025, rayo: 0.03, viento: -0.02, foto: 0.025, derbi: 0.02, pase: -0.025, salto: -0.012 }[id];
     const o = { name: s.title || NAMES[id], num: NUMS[id], rot: tilt, kits: [myKit(), rivalKit()] };
     if (s.state === 'got') a.sticker(ctx, id, x, y, w, h, o);
     else if (s.state === 'flipped') {
@@ -268,48 +269,37 @@
       a.say(ctx, NAMES[id], x + w / 2, y + h * 0.68, 19, c.soft, w - 18);
       if (choosing) a.say(ctx, 'in the post', x + w / 2, y + h * 0.8, 17, c.red, w - 18, { font: a.BODY, italic: true });
     }
-    if (next || free) a.stamp(ctx, next ? 'NEXT' : choosing ? 'PICK ONE' : 'STILL OPEN', x + w / 2, y - 6, 18, c.red, -0.06, w - 30);
+    if (next || free) a.stamp(ctx, next ? 'NEXT' : choosing ? 'PICK ONE' : 'STILL OPEN', x + w / 2, y + (next || choosing ? 4 : h * 0.72), 18, c.red, -0.06, w - 30);
   }
   function mapBg(ctx) {
     const a = A();
     const c = C();
     const vm = S.vm;
     a.table(ctx);
-    banner(ctx, upper(vm.name || 'FALTA UNA'), vm.short ? 'SHORT PREVIEW · six of the eight stops' : '', 340, 600);
+    banner(ctx, upper(vm.name || 'FALTA UNA'), '', 340, 600);
     // the foldout sheet
-    a.paper(ctx, 24, 98, 1232, 438, { folds: [392, 722] });
+    a.paper(ctx, 24, 98, 1232, 438, { folds: [334, 638, 940] });
     a.tape(ctx, 34, 106, 96, -0.7);
     a.tape(ctx, 1246, 106, 96, 0.7);
     a.tape(ctx, 34, 528, 96, 0.7);
     a.tape(ctx, 1246, 528, 96, -0.7);
-    a.say(ctx, 'THE ROAD TO THE LAST STICKER', 52, 124, 23, c.wine, 500, { align: 'left' });
-    a.say(ctx, vm.status || '', 1228, 124, 21, c.ink, 600, { align: 'right', font: a.BODY });
+    const left = stars().max - stars().got;
+    a.say(ctx, stageNow() !== 'cleared' ? 'THE ROAD TO THE LAST STICKER' : left ? 'FULL SHEET · ' + left + (left > 1 ? ' STARS' : ' STAR') + ' STILL TO FIND' : 'EVERY STAR IS IN. THE SHEET IS PERFECT', 52, 119, 23, c.wine, 560, { align: 'left' });
+    a.say(ctx, vm.status || '', 1228, 119, 21, c.ink, 600, { align: 'right', font: a.BODY });
     // the route: a dotted line from stop to stop
     ctx.setLineDash([3, 11]);
-    a.line(ctx, [[212, 288], [236, 288]], c.red, 5);
-    a.line(ctx, [[710, 288], [734, 288]], c.red, 5);
-    a.line(ctx, [[902, 288], [926, 288]], c.red, 5);
+    a.line(ctx, [[1236, 300], [1236, 336], [44, 336], [44, 346]], c.red, 5);
     ctx.setLineDash([]);
-    if (stageNow() !== 'post' && !events().some((q) => q.state === 'open')) a.say(ctx, 'THE POSTCARDS', 473, 160, 18, c.soft, 320);
     for (const id of HOME) {
-      const [x, y, w, h] = SLOT[id];
-      const mid = x + w / 2;
+      const [x, y, w] = SLOT[id];
+      const mid = x + w + 70;
       const ev = eventOf(id);
-      if (!ev) slot(ctx, { x, y, w, h }, id);
-      a.say(ctx, PLACES[id], mid, 438, 19, c.ink, w + 8);
+      a.wrap(ctx, PLACES[id], mid, y + 38, 19, c.ink, 122, 2, { mid: true });
       if (ev) {
-        starRow(ctx, list(ev.stars), mid, 468, 12);
+        starRow(ctx, list(ev.stars), mid, y + 86, 13);
         const word = ev.state === 'done' && ev.best ? (ev.won ? 'WON ' : 'LOST ') + scoreOf(ev.best) : ev.state === 'next' ? 'your next match' : ev.state === 'open' ? (stageNow() === 'post' ? 'this one?' : 'go, if you like') : stickerOf(id).state === 'taken' ? 'they went here' : 'not yet';
-        a.say(ctx, word, mid, 501, 18, ev.state === 'next' || ev.state === 'open' ? c.red : c.soft, w + 6, { font: a.BODY });
+        a.wrap(ctx, word, mid, y + 130, 18, ev.state === 'next' || ev.state === 'open' ? c.red : c.soft, 122, 3, { mid: true, font: a.BODY });
       }
-    }
-    // what is left to win once it is over, or the latest letter
-    if (stageNow() === 'cleared') {
-      const left = events()
-        .map((e) => [3 - list(e.stars).filter((s) => s.got).length, NAMES[e.e] || e.title])
-        .filter((q) => q[0] > 0)
-        .map((q) => q[0] + ' at ' + q[1]);
-      a.say(ctx, left.length ? 'Stars still missing: ' + left.join(' · ') : 'Every star is in. The sheet is perfect.', 640, 524, 18, c.wine, 1150, { font: a.BODY });
     }
     letter(ctx, 652, 552, 328, 150);
   }

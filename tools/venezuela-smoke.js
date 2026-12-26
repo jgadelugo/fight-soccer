@@ -1,8 +1,8 @@
 'use strict';
-// The short trip in a real browser, on the preview page: nothing is faked, the matches are
+// The trip in a real browser, on the preview page: nothing is faked, the matches are
 // played to the end by the computer on both sides, and the screens are worked with real key
 // presses and real touches.
-//   node tools/venezuela-smoke.js keys [folder]    either town, with ENTER only
+//   node tools/venezuela-smoke.js keys [folder]    three of the six routes, with ENTER only
 //   node tools/venezuela-smoke.js touch [folder]   the same on a phone, with a finger, and the real match buttons
 //   node tools/venezuela-smoke.js saves [folder]   homes, Rookie, a made-up captain, losing, coaching, replay, quitting
 //   folder: leaves a picture of every step there. Development only.
@@ -48,7 +48,7 @@ async function trip(b, query, how, name, route) {
   let last = '';
   let still = 0;
   const from = await record(p);
-  const end = Date.now() + 240000;
+  const end = Date.now() + 300000;
   while (Date.now() < end) {
     const at = await screen(p);
     if (at !== last) {
@@ -92,7 +92,7 @@ async function trip(b, query, how, name, route) {
   const other = TOWNS.find((e) => !route.includes(e));
   ok(route.every((e) => s.posts.includes(e + ':picked')) && s.open === other, name + ' played two towns, and the third is open now', s);
   ok(s.tactic === other, name + ': they learnt the trick of the third', s.tactic);
-  ok(way.filter((q) => q === 'match').length >= 5 && seen.post === 2 && way.includes('reveal'), name + ' plays both towns as matches of their own', way.join(' > '));
+  ok(way.filter((q) => q === 'match').length >= 7 && seen.post === 2 && seen.reveal === 1, name + ' plays seven matches, and is shown what the rival took', way.join(' > '));
   return { p, way, s };
 }
 
@@ -132,7 +132,7 @@ async function hands(b) {
 
 async function saves(b) {
   const jobs = [
-    // Losing the first four still leads to the final. Losing that brings the coached try, and the same prize.
+    // Losing the first six still leads to the final. Losing that brings the coached try, and the same prize.
     async () => {
       const p = await b.page('?new&losing');
       const before = await record(p);
@@ -151,13 +151,17 @@ async function saves(b) {
       await lose('[', 'rayo');
       ok((await screen(p)) === 'post' && (await state(p)).at === 2, 'one town lost, one trip left', await state(p));
       await lose('[', 'viento');
-      ok((await screen(p)) === 'reveal', 'the other sticker is turned over', await screen(p));
+      ok((await screen(p)) === 'map' && (await state(p)).at === 3, 'two towns lost, and home', await state(p));
+      await lose('[');
+      ok((await screen(p)) === 'reveal' && (await state(p)).at === 4, 'the rooftop lost: the other sticker is turned over', await screen(p));
       ok((await state(p)).tactic === 'cabina', 'their tactic is the one you left', await state(p));
       await lose('[');
-      ok((await state(p)).at === 4, 'losing the derby still opens Canaima', await state(p));
+      ok((await state(p)).at === 5, 'losing the derby still opens Canaima', await state(p));
+      await lose('[');
+      ok((await state(p)).at === 6, 'and losing at the river, the falls', await state(p));
       await lose('[');
       let s = await state(p);
-      ok(s.at === 4 && s.coach === true, 'losing the final: again, with help', s);
+      ok(s.at === 6 && s.coach === true, 'losing the final: again, with help', s);
       await picture(p, 'saves-coached-map');
       await lose(']');
       s = await state(p);
@@ -175,7 +179,7 @@ async function saves(b) {
       await p.run(H + ".go({ a: 'map' })");
       await lose(']', 'cabina');
       s = await state(p);
-      ok(s.at === 6 && s.stickers.includes('cabina:got') && s.stage === 'cleared' && s.tactic === 'cabina', 'the town you left, at last: six stickers', s);
+      ok(s.at === 8 && s.stickers.includes('cabina:got') && s.stage === 'cleared' && s.tactic === 'cabina', 'the town you left, at last: eight stickers', s);
       ok(p.errors.length === 0, 'losing: a clean console', p.errors.slice(0, 3));
       await p.close();
     },
@@ -200,7 +204,7 @@ async function saves(b) {
     },
     // A Rookie career.
     async () => {
-      const p = await b.page('?rookie&at=4&home=colombia');
+      const p = await b.page('?rookie&at=6&home=colombia');
       ok(await p.until(H + ' && ' + H + ".screen === 'map'", 40), 'a Rookie career opens the sheet', await screen(p).catch(() => ''));
       await p.run(H + ".go({ a: 'play', e: 'salto' })");
       ok(await p.until("FS.App.match && FS.App.match.phase === 'play' && FS.App.match.ven", 10), 'the final starts under Rookie rules');

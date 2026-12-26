@@ -59,6 +59,18 @@ const LONG = `(() => {
   return 1;
 })()`;
 
+// Plays the match on by itself and stops it at the moment asked for.
+const FREEZE = `(async () => {
+  for (let n = 0; n < 200 && !(FS.App.match && FS.App.match.phase === 'play'); n++) await new Promise((r) => setTimeout(r, 50));
+  const m = FS.App.match, u = m.update;
+  for (let i = 0; i < 20000 && !m.done; i++) {
+    u.call(m, 1 / 60);
+    const v = m.ven;
+    if (m.phase === 'play' && !m.fight && v && (WHEN)) { m.update = () => {}; return 1; }
+  }
+  return 0;
+})()`;
+
 async function gallery(folder) {
   const { browser, wait } = require('./venezuela-shot.js');
   const b = await browser();
@@ -67,7 +79,10 @@ async function gallery(folder) {
   const screen = (name, show, o) => shots.push(Object.assign({ name, q: '?show=' + show }, o));
   screen('map-new', 'map:new');
   screen('map-post', 'map:post');
+  screen('map-foto', 'map:foto');
   screen('map-derbi', 'map:derbi');
+  screen('map-pase', 'map:pase');
+  screen('map-salto', 'map:salto');
   screen('map-cleared', 'map:cleared');
   screen('map-half', 'map:half');
   screen('post', 'post:post');
@@ -79,6 +94,10 @@ async function gallery(folder) {
   screen('event-rayo', 'event:post::rayo');
   screen('event-viento', 'event:post::viento');
   screen('event-viento-taken', 'event:derbi::viento');
+  screen('event-foto', 'event:foto::foto');
+  screen('event-pase', 'event:pase::pase');
+  screen('paper-foto', 'paper:foto::foto', { secs: 3 });
+  screen('paper-pase', 'paper:pase::pase', { secs: 3 });
   screen('paper-viento', 'paper:viento::viento', { secs: 3 });
   screen('map-all', 'map:all');
   screen('paper-cabina', 'paper:cabina::cabina', { secs: 3 });
@@ -90,17 +109,23 @@ async function gallery(folder) {
   screen('champion-photo', 'champion:cleared');
   screen('champion-back', 'champion:cleared', { js: 'setTimeout(()=>FS.VenezuelaView.tap(640,660),600)' });
   screen('fulltime-box', 'map:derbi', { js: "FS.Road.draw=(c)=>{FS.VenezuelaView.draw(c);FS.VenezuelaView.drawResult(c,3,window.VenezuelaHost.fx.outcome('salto',true))}" });
-  for (const [s, n] of [['map', 'derbi'], ['map', 'cleared'], ['event', 'derbi'], ['paper', 'salto'], ['reveal', 'derbi'], ['champion', 'cleared'], ['post', 'post']]) {
+  for (const [s, n] of [['map', 'derbi'], ['map', 'pase'], ['map', 'cleared'], ['event', 'derbi'], ['paper', 'salto'], ['reveal', 'derbi'], ['champion', 'cleared'], ['post', 'post']]) {
     screen('long-' + s + '-' + n, s + ':' + n, { js: LONG.replace('NAME', "'" + n + "'").replace(/SCREEN/g, "'" + s + "'"), secs: 2.5 });
   }
   for (const s of ['map-derbi:map:derbi', 'post:post:post', 'event-salto:event:salto', 'paper-patio:paper:patio::patio']) {
     const i = s.indexOf(':');
     screen('phone-' + s.slice(0, i), s.slice(i + 1), { phone: true, secs: 3 });
   }
-  for (const [name, q] of [['court-ccs', 'patio'], ['court-mer', 'cabina'], ['court-mar', 'rayo'], ['court-yaq', 'viento'], ['court-ccn', 'derbi:viento'], ['court-sal', 'salto']]) {
+  for (const [name, q] of [['court-ccs', 'patio'], ['court-mer', 'cabina'], ['court-mar', 'rayo'], ['court-yaq', 'viento'], ['court-azo', 'foto'], ['court-can', 'pase'], ['court-ccn', 'derbi:viento'], ['court-sal', 'salto']]) {
     shots.push({ name, q: '?match=' + q + '&auto', secs: 5 });
     shots.push({ name: 'phone-' + name, q: '?match=' + q, secs: 5, phone: true });
   }
+  for (const [name, e, when] of [
+    ['foto-pose', 'foto', "v.photo && v.photo.phase === 'pose' && v.photo.t > 0.6"],
+    ['foto-look', 'foto', "v.photo && v.photo.phase === 'look' && v.photo.show && v.photo.t < 2.6"],
+    ['pase-lure', 'pase', "v.mark && v.mark.phase === 'lure' && v.mark.t > 0.25 && v.arrow"],
+    ['pase-open', 'pase', "v.mark && v.mark.phase === 'open' && v.mark.t > 0.3"],
+  ]) shots.push({ name, q: '?match=' + e + '&auto', js: FREEZE.replace('WHEN', when), secs: 0.5 });
   const problems = [];
   const todo = shots.slice();
   // Chrome does not always answer (a page that closes under its own reply): never wait for ever.
@@ -113,7 +138,7 @@ async function gallery(folder) {
     for (let s = todo.shift(); s; s = todo.shift()) {
       try {
         const p = await within(40, 'open', b.page(s.q, s.phone ? { w: 844, h: 390, scale: 2, phone: true } : {}));
-        if (s.js) await within(10, 'script', p.run(s.js));
+        if (s.js && (await within(20, 'script', p.run(s.js))) === 0) problems.push(s.name + ': the moment never came');
         await wait(s.secs || 2);
         await within(20, 'picture', p.shot(out(s.name)));
         if (s.q.startsWith('?show') && !s.name.startsWith('fulltime')) for (const bad of await within(20, 'measure', p.run(MEASURE))) problems.push(s.name + ': ' + bad);
@@ -133,9 +158,10 @@ async function gallery(folder) {
     const g = c.getContext('2d');
     const time = (f) => { f(); g.getImageData(0, 0, 1, 1); const a = performance.now(); for (let i = 0; i < 120; i++) { m.time += 1 / 60; f(); } g.getImageData(0, 0, 1, 1); return +((performance.now() - a) / 120).toFixed(3); };
     const p = m.players, out = {};
-    for (const k of ['ccs', 'ccn', 'mer', 'mar', 'yaq', 'sal']) out['live ' + k] = time(() => C.live(g, { venueKey: k, time: m.time }));
+    for (const k of ['ccs', 'ccn', 'mer', 'mar', 'yaq', 'azo', 'can', 'sal']) out['live ' + k] = time(() => C.live(g, { venueKey: k, time: m.time }));
     m.ven = { kind: 'salto', stars: [], got: {}, arrow: { p: p[1] }, press: { phase: 'on', marks: 3, t: 0.4, of: 1, on: [p[5], p[6]], r: 115 },
       lane: { side: 'far', x0: 360, x1: 940, y0: 10, y1: 150, t: 1, of: 4, stage: 'wide' }, seq: { n: 2, next: p[6], ring: 0.6, shot: { p: p[5], x0: 560, y0: 330, x1: 20, y1: 290, k: 0.5 }, gap: { x0: 500, x1: 1000, y0: 330, y1: 540, t: 1, of: 3 } },
+      photo: { phase: 'pose', p: p[5], t: 0.8, of: 1.6, show: false, x0: 400, y0: 200, x1: 0, y1: 260, half: 24 }, mark: { p: p[2], scored: true, phase: 'lure', by: [p[5], p[6]], t: 1, of: 4 },
       call: { txt: '¡PÁSALA!', sub: 'Find the free one before they arrive', kind: 'warn', t: 1, of: 2.5 }, goal: { id: 'win', text: 'Win the match', got: false } };
     const own = m.venueKey;
     m.venueKey = 'none';
@@ -165,7 +191,7 @@ function checks() {
   const H = FS.VenezuelaHud;
   const Courts = FS.VenezuelaCourts;
   const fx = w.fx;
-  const SAMPLES = ['new', 'post', 'half', 'derbi', 'retry', 'salto', 'cleared', 'all'];
+  const SAMPLES = ['new', 'post', 'half', 'foto', 'derbi', 'pase', 'retry', 'salto', 'cleared', 'all'];
   const HOMES = fx.HOMES.concat('mine');
   const clone = (v) => JSON.parse(JSON.stringify(v === undefined ? null : v));
 
@@ -306,7 +332,7 @@ function checks() {
         const vm = fx.vm(name, home, { skip });
         const label = name + '/' + home + '/' + skip;
         screenOk(label + ' map', 'map', vm);
-        if (['post', 'half', 'derbi'].includes(name)) screenOk(label + ' post', 'post', vm);
+        if (['post', 'half', 'foto', 'derbi'].includes(name)) screenOk(label + ' post', 'post', vm);
         if (name === 'derbi') screenOk(label + ' reveal', 'reveal', vm);
         for (const e of fx.IDS) screenOk(label + ' event ' + e, 'event', vm, { e });
         if (name === 'cleared' || name === 'all') screenOk(label + ' champion', 'champion', vm);
@@ -376,7 +402,11 @@ function checks() {
   wait();
   ok(!said().length && focus().id !== 'take', 'post: a town you have been to is not picked up again');
   same(enter('post', fx.vm('half')), [{ a: 'open', e: 'rayo' }], 'post: the second trip starts from the first card left');
-  same(enter('post', fx.vm('derbi')), [{ a: 'map' }], 'post: once chosen it only leads back');
+  same(enter('post', fx.vm('foto')), [{ a: 'map' }], 'post: once chosen it only leads back');
+  same(enter('map', fx.vm('foto')), [{ a: 'open', e: 'foto' }], 'map: ENTER opens the rooftop');
+  same(enter('event', fx.vm('foto'), { e: 'foto' }), [{ a: 'play', e: 'foto', leg: '' }], 'event: ENTER plays the rooftop');
+  same(enter('map', fx.vm('pase')), [{ a: 'open', e: 'pase' }], 'map: ENTER opens the river');
+  same(enter('event', fx.vm('pase'), { e: 'pase' }), [{ a: 'play', e: 'pase', leg: '' }], 'event: ENTER plays the river');
   same(enter('reveal', fx.vm('derbi')), [{ a: 'open', e: 'derbi' }], 'reveal: ENTER leads to the derby');
   same(enter('map', fx.vm('derbi')), [{ a: 'open', e: 'derbi' }], 'map: ENTER opens the derby');
   same(enter('event', fx.vm('salto'), { e: 'salto' }), [{ a: 'play', e: 'salto', leg: '' }], 'event: ENTER plays the final');
@@ -454,6 +484,19 @@ function checks() {
   m.ven.press.on = [null, null];
   m.ven.seq = { n: 0, next: null, ring: 0, shot: null, gap: null };
   draws(m, 'nobody chasing, nothing next');
+  for (const phase of ['pose', 'flash', 'look']) {
+    for (const t of [0, 0.5, 3.4]) {
+      m.ven.photo = { phase, p: p[5], t, of: 1.6, show: t > 0, x0: 400, y0: 200, x1: 0, y1: 260, half: 24 };
+      draws(m, 'photo ' + phase + ' at ' + t);
+    }
+  }
+  for (const phase of ['watch', 'lure', 'open']) {
+    for (const by of [[], [p[5]], [p[5], p[6]]]) {
+      m.ven.mark = { p: p[2], scored: by.length > 1, phase, by, t: 1, of: 4 };
+      draws(m, 'mark ' + phase + ' with ' + by.length);
+    }
+  }
+  m.ven.photo = m.ven.mark = null;
   m.stars = true;
   m.banner = { txt: 'GOAL' };
   ok(!draws(m, 'with a banner').includes(stars[2].text), 'the goal chip leaves the banner its place');
@@ -470,7 +513,7 @@ function checks() {
   for (let i = 0; i < 60 * 60; i++) lit.push(Courts.stormAt(i / 60).a);
   const ups = lit.filter((a, i) => i && a > 0.02 && lit[i - 1] <= 0.02).length;
   ok(ups <= 60 / 4 + 1 && Math.max(...lit) <= 0.5 && lit.every((a, i) => !i || Math.abs(a - lit[i - 1]) < 0.035), 'mar: at most one light every four seconds, slowly', ups);
-  for (const key of ['ccs', 'ccn', 'mer', 'mar', 'yaq', 'sal']) {
+  for (const key of ['ccs', 'ccn', 'mer', 'mar', 'yaq', 'azo', 'can', 'sal']) {
     const v = Courts.VENUES[key];
     ok(v && v.name && v.sub && v.blurb && v.surface, key + ': named');
     ok(v.friction >= 0.8 && v.friction <= 1.2 && v.bounce >= 0.5 && v.bounce <= 0.62 && v.grip >= 11 && v.grip <= 12, key + ': the ball stays familiar');

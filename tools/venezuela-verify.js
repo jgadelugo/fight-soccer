@@ -11,7 +11,7 @@ const os = require('os');
 const path = require('path');
 
 // The parts of the rules check stand on their own, too. Together they are all of it.
-const RULES = ['survive', 'distinct', 'leak', 'neutral', 'words', 'rookie', 'facts', 'salto', 'towns', 'viento', 'cabina', 'rayo', 'patio'].map((n) => ['venezuela-rulescheck', n]);
+const RULES = ['survive', 'distinct', 'leak', 'neutral', 'words', 'rookie', 'facts', 'salto', 'towns', 'viento', 'foto', 'pase', 'cabina', 'rayo', 'patio'].map((n) => ['venezuela-rulescheck', n]);
 const VEN = [['venezuela-smoke', 'keys'], ['venezuela-smoke', 'touch'], ['venezuela-smoke', 'saves'], ['venezuela-check', 'career'], ...RULES, ['venezuela-viewcheck'], ['venezuela-check', 'state'], ['venezuela-check', 'words']];
 // The long one, in eighths: the same moves and matches as in one go.
 const MOVES = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => ['movematchcheck', '8', i + '/8']);

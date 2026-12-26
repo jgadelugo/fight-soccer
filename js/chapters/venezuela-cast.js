@@ -28,6 +28,12 @@
     // The island. Everybody there has lost a hat, and nobody is cross about it.
     yaque: person('yaque', 'Lía Papagayo', 'THE KITES', 'Flies the biggest kite on the beach', 'Has lost nineteen hats to the wind. Believes it is wearing them.', 'Goes where the wind goes, and takes everybody along', '🪁', 'PAP', 'Los Papagayos',
       kit('#4bff78', '#ff5a36', '#0d3b4a', '#ff5a36', '#ffd447'), 'dibu', ['dinho', 'chipi', 'josedelu', 'caroloca', 'tarzan', 'becks']),
+    // The one from the Weekly Boss ladder, on tour. The match is ninety seconds because the lights are rented.
+    selfie: person('selfie', 'Saint Selfie', 'THE PHOTO', 'Has rented the rooftop', 'Has four thousand photos of this sunset. He is in front of it in all of them.', 'Stops, poses, shoots, checks the photo', '📸', 'LUZ', 'La Buena Luz',
+      kit('#d2c379', '#ffffff', '#1b1a33', '#ffffff', '#ff7ac8'), 'arana', ['becks', 'bicho', 'magic', 'chipi', 'dinho', 'oscar']),
+    // The river crew. They remember every face, and the last scorer's best of all.
+    ribera: person('ribera', 'Inés Moriche', 'THE RIVER', 'Drives the river taxi', 'Remembers everyone she has ever rowed across, and what they scored that day.', 'Keeps the last scorer company. All match', '🛶', 'MOR', 'Los Morichales',
+      kit('#7896d2', '#ffb347', '#23304f', '#ffb347', '#f04fd0'), 'loco', ['migue', 'tarzan', 'oscar', 'capitano', 'juancho', 'rainha']),
     valeria: person('valeria', 'Valeria Rojas', 'LA CASCADA', 'Number 8, playmaker', 'Writes short letters and signs them with a number. Never in a hurry.', 'Three calm passes, then the water falls', '🌊', 'CAS', 'La Cascada',
       kit('#6ee7ff', '#ffffff', '#0b4f8a', '#ffffff', '#ff8a3d'), 'arana', ['zizou', 'rainha', 'diez', 'pulga', 'magic', 'migue']),
   };
@@ -41,6 +47,11 @@
     merida: { n: 'Nela Páramo', num: 5, pos: 'def', look: look(1, 'long', '#3a2412', '', false, 'none', '#c23b3b'), stats: stats(80, 84, 91, 84, 91), perk: 'lungs', power: power('blast', 'freeze', 2, 'none', 'COLD SNAP', '¡QUÉ FRÍO!', '#bfe3ff', '❄️', 'Nela Páramo') },
     lago: { n: 'Ada Centella', num: 11, pos: 'fwd', look: look(4, 'dreads', '#17100a', '', false, 'none', '#ffd60a'), stats: stats(93, 88, 86, 87, 76), perk: 'speed', power: power('dash', 'knock', 2, 'none', 'CENTELLA', '¡ZAS!', '#ffe14a', '⚡', 'Ada Centella') },
     yaque: { n: 'Lía Papagayo', num: 7, pos: 'fwd', look: look(3, 'pony', '#6b3f1d', '', false, 'none', '#ff5a36'), stats: stats(90, 86, 90, 90, 74), perk: 'sweet', power: power('blast', 'push', 2, 'none', 'RÁFAGA', '¡SOPLA!', '#8ff0d0', '🪁', 'Lía Papagayo') },
+    ribera: { n: 'Inés Moriche', num: 6, pos: 'def', look: look(4, 'long', '#17100a', '', false, 'none', '#ffb347'), stats: stats(86, 82, 90, 85, 89), perk: 'lungs', power: power('pull', 'push', 2, 'none', 'LA CORRIENTE', '¡TODOS A BORDO!', '#8fb4ff', '🛶', 'Inés Moriche') },
+    // Exactly the one everybody knows from the ladder.
+    get selfie() {
+      return FS.Ladder.BOSSES.find((b) => b.id === 'angel').legend;
+    },
     valeria: { n: 'Valeria', num: 8, pos: 'fwd', look: look(2, 'long', '#111111', '', false, 'none', '#7fe9ff'), stats: stats(87, 90, 94, 92, 70), perk: 'sweet', power: power('shot', 'push', 2, 'slow', 'LA CASCADA', '¡AHORA!', '#7fe9ff', '🌊', 'Valeria') },
   });
   Cast.legend = (id) => (LEGENDS[id] ? L.clean(LEGENDS[id]) : null);
@@ -75,7 +86,7 @@
   const BLANK = {
     home: '', you: '', crew: '', rival: '', captain: '', rivalCaptain: '', record: { w: 0, l: 0 }, last: null,
     tactic: '', route: 0, done: [], won: false, score: [0, 0], pens: null, replay: false,
-    scorers: [], scorer: '', beaten: 0, clean: false, cut: 0, trio: false, cross: false, kept: 0, quick: false, switched: false, chip: false, lost: 0, coach: false, stars: 0, max: 0, cleared: false,
+    scorers: [], scorer: '', beaten: 0, clean: false, cut: 0, trio: false, cross: false, kept: 0, quick: false, switched: false, chip: false, photos: 0, late: false, relay: false, saves: 0, lost: 0, coach: false, stars: 0, max: 0, cleared: false,
   };
   const read = (info) => {
     const v = Object.assign({}, BLANK, info);
@@ -310,6 +321,24 @@
         say('yaque', 'The kites lean before we run. I would keep it secret, but look at them.')
       );
     }
+    if (e === 'foto') {
+      if (v.replay) return lines(say('selfie', 'A reshoot? Fine. I have two good sides and you may stand on neither.'), say('you', 'We know where the camera points.'));
+      return lines(
+        say('selfie', 'Ninety seconds, one rooftop, one me. Try to look out of focus.'),
+        say('kid', 'He always stops to pose before he shoots. So get in the picture.'),
+        say('selfie', 'Nobody gets in my picture.'),
+        say('you', v.home === 'venezuela' ? 'In this city everybody gets in the picture.' : 'Say cheese.')
+      );
+    }
+    if (e === 'pase') {
+      if (v.replay) return lines(say('ribera', 'Back so soon? The boat has not even dried.'), say('you', 'You follow the scorer. We pass. I remember.'));
+      return lines(
+        say('ribera', 'Welcome to the river! Boats on the left, dinner on the right, football first.'),
+        v.home === 'venezuela' ? say('ribera', 'And you are home! Sit in the front of the boat. The front is for family.') : say('ribera', 'Somebody upriver asked us to warm you up. Signed it with a number.'),
+        say('ribera', 'Whoever scores, we look after. Everywhere they go. It is only polite.'),
+        say('you', 'And everybody else?')
+      );
+    }
     if (e === 'derbi') {
       const Q = voice(v);
       if (!v.tactic) return lines(say('rival', Q.cover), say('kid', 'Two trips first. The sheet will not fill itself.'));
@@ -384,6 +413,23 @@
         postcard(v)
       );
     }
+    if (e === 'foto') {
+      return lines(
+        won ? say('selfie', v.pens ? 'Penalties are very hard to pose for. I want that noted.' : blowout(v.score) ? flip(v.score) + '. I will crop the score out.' : 'Fine. You won. I looked better.')
+          : say('selfie', v.pens ? 'On penalties! Did anybody film that? I filmed that.' : blowout(v.score) ? flip(v.score) + '. That one goes in a frame. A large one.' : 'I win, and in this light. Thank you, everybody.'),
+        v.photos > 0 ? say('selfie', 'And your elbow is in my photo. It is a good elbow. I am keeping it.') : say('kid', 'When he stops to pose, stand in front of him. Easy. Rude. Easy.'),
+        v.late ? say('kid', 'You scored right at the end! That is the only photo I wanted.') : false,
+        !v.replay && !v.done.includes('derbi') && say('kid', v.rivalCaptain + ' is downstairs. With a bag. With a sticker on the bag.')
+      );
+    }
+    if (e === 'pase') {
+      return lines(
+        won ? say('ribera', v.pens ? 'Penalties, by the water, in the last light. We should charge for this.' : blowout(v.score) ? flip(v.score) + '. The river has carried worse. Not often.' : 'Well played. Dinner is ready, and you sit with us.')
+          : say('ribera', v.pens ? 'On penalties, and ours. Even the frogs went quiet.' : blowout(v.score) ? flip(v.score) + '. Eat something. Tomorrow you need your legs.' : 'Ours tonight. It was a warm-up. You look warm.'),
+        v.relay ? say('ribera', 'We followed the scorer, and the scorer passed. All of us fell for it.') : v.saves > 0 ? say('ribera', 'Good hands on that keeper. We could use them on the boat.') : say('ribera', 'We go where your scorer goes. Send us somewhere silly next time.'),
+        !v.replay && say('kid', 'The river goes up to the falls. Somebody is waiting there with a pen.')
+      );
+    }
     if (e === 'derbi') {
       const Q = voice(v);
       return lines(
@@ -436,7 +482,9 @@
     const text = v.cleared && v.tactic && !v.done.includes(v.tactic) ? 'Full sheet. One is upside down. ' + (v.tactic === 'cabina' ? 'The mountain' : v.tactic === 'rayo' ? 'The lake' : 'The beach') + ' is still there, you know.'
       : v.cleared ? 'Full sheet. Do not touch me. Do not touch the sheet.'
       : v.lost ? 'One empty space. It is looking at me. Go again, chamo.'
+        : v.done.includes('pase') ? 'One space left. I brought the good glue. I have been saving the good glue.'
         : v.done.includes('derbi') ? 'Another letter with an 8 on it. Who writes an 8 that pretty?'
+          : v.tactic && !v.done.includes('foto') ? 'Somebody has rented the rooftop. With lights. Go and stand in front of them.'
           : v.tactic ? 'The bag! Look at the bag! That is the one you are missing.'
             : towns(v) ? 'One more postcard. Whoever you leave out goes on a certain somebody’s bag.'
             : v.done.includes('patio') ? v.rivalCaptain + ' is on the cover. You are page two. Just saying.'
@@ -449,6 +497,7 @@
     const v = read(info);
     return v.cleared ? 'I only wanted to see the sheet full. Keep it flat.'
       : v.lost ? 'You counted to two. There were three. Come back in the morning.'
+        : v.done.includes('pase') ? 'Tomorrow, before the sun. Follow the noise of the water.'
         : v.done.includes('derbi') ? 'Bring all four to the falls. Come early. The light is kind before seven.'
           : v.tactic ? 'You chose. Somebody else took the other road. Watch the bag.'
             : towns(v) ? 'One card left to play. The last one never stays in the post for long.'

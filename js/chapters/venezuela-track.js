@@ -14,6 +14,8 @@
   T.KEEPS = 3;
   // How much of the pitch from a touchline is that wing.
   T.WING = 0.3;
+  // The rooftop's last seconds on the clock.
+  T.LATE = 15;
 
   // Who a player is, the way Facts names them.
   const idOf = (p) => (!p ? '' : p.look.legend ? 'captain' : p.look.id);
@@ -35,6 +37,9 @@
       // the pass on its way, and the last one that arrived
       pass: null, feed: null,
       // written by js/chapters/venezuela-rules.js
+      photo: { taken: 0, rushed: 0, saved: 0, blocked: 0, goals: 0 },
+      // saves by your keeper, and who of yours scored last
+      saves: 0, scorer: '',
       through: false, quick: false, kept: 0, escapes: 0, tactic_runs: 0, tactic_beaten: 0,
       seq: { runs: 0, full: 0, cut: 0, shots: 0, saved: 0, goals: 0 },
     });
@@ -89,6 +94,7 @@
     // A tackle, a block or a save by the other side ends a possession too.
     wrap(m, 'credit', (real) => function (p, what) {
       if (p && !this.pens && (what === 'steal' || what === 'block' || what === 'save')) theirs(p);
+      if (p && !this.pens && what === 'save' && p.team === 0) seen.saves++;
       return real.apply(this, arguments);
     });
 
@@ -137,10 +143,14 @@
       // The tally has heard of it by now.
       const line = this.tally && this.tally.goals[this.tally.goals.length - 1];
       const passer = !own && line && line.assist ? this.players.find((p) => p.team === team && idOf(p) === line.assist) : null;
+      const assist = !own && line && line.assist ? line.assist : '';
+      // Set up by whoever had scored your last one.
+      const relay = team === 0 && !!assist && assist === seen.scorer;
+      if (team === 0 && !own) seen.scorer = idOf(k);
       seen.goals.push({
-        team, own, by: idOf(k), assist: !own && line && line.assist ? line.assist : '', clock,
+        team, own, by: idOf(k), assist, clock,
         special: !own && !!this.goalInfo.star, chip: !!kick && kick.chip, green: !!kick && kick.green,
-        trio, tactic: through, quick, switch: both,
+        trio, tactic: through, quick, switch: both, relay, late: team === 0 && !own && this.clock <= T.LATE,
         cross: !!passer && !!feed && feed.from === passer && feed.across >= T.ACROSS,
         // The one who plays at the back, or anybody who is a defender by trade.
         def: !!passer && (passer.role === 'def' || (passer.role !== 'gk' && passer.look.pos === 'def')),
@@ -167,6 +177,8 @@
       tactic_runs: s.tactic_runs,
       tactic_beaten: s.tactic_beaten,
       kept: s.kept,
+      saves: s.saves,
+      photo: Object.assign({}, s.photo),
       seq: Object.assign({}, s.seq),
     };
   };

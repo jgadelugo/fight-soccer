@@ -50,6 +50,31 @@
       tackle: 1.2, // on the wing they crowd, tackles count this much more often
       hole: 4, // a goal this soon after the switch went round them
     },
+    foto: {
+      first: 5, rest: 9, // seconds before the first photo, and between two
+      slow: 2.1, pose: 1.6, // how long he stands still: the first time, and after
+      range: 470, near: 170, // from this far out, and no nearer than this
+      spot: 330, // where he waits for the ball, from the goal
+      room: 74, // with one of yours this close he does not even start
+      calm: 0.3, close: 46, // and once posing, this close makes him hurry
+      power: 0.76, err: 14, aim: 0.6, low: 14, // struck as Valeria strikes hers, not so near the post
+      lean: 0.35, // your keeper can see the frame too, and leans this far towards it
+      hurry: 0.5, wild: 90, // a hurried one
+      polite: 95, // yours stand this far out of the picture when nobody has the idea
+      half: 24, // half the width of the frame at his feet
+      look: 2.2, // how long he looks at the photo
+      show: 3.4, // and at a spoilt one, with the other two come to see it
+      hole: 7, // a goal this soon after spoiling it came from that
+    },
+    pase: {
+      first: 2, hold: 0.15, rest: 1.5,
+      x0: 0.24, // from here up the pitch they start coming
+      lure: 4.5, // how long two of them stay on the scorer
+      follow: 3.4, // and how long they go on following once the ball has gone
+      tight: 40, // how close the marker stands
+      tackle: 0.3, // the second one tackles this much as often as usual
+      hole: 5,
+    },
     salto: {
       pace: 0.85, coachPace: 1.55, // on the ball before the pass: the ring
       wind: 0.9, coachWind: 1.65,
@@ -69,6 +94,7 @@
     // How often a computer player on your side knows the answer.
     wise: 0.6,
     wiseSalto: 0.2, // and in the final, where the answer should be yours
+    wiseFoto: 0.25, // and whether one of them steps into the photo
   };
 
   const outfield = (p) => p.role !== 'gk' && p.state !== 'bin';
@@ -96,11 +122,11 @@
     const T = R.TUNING;
     const ven = (m.ven = {
       kind: rule.kind, tactic: rule.tactic || null, coach: !!rule.coach, stars: (rule.stars || []).map((s) => ({ id: s.id, text: s.text })),
-      arrow: null, press: null, lane: null, wind: null, seq: null, call: null, goal: null, got: {},
+      arrow: null, press: null, lane: null, wind: null, photo: null, mark: null, seq: null, call: null, goal: null, got: {},
     });
     let now = 0; // seconds of play so far
     // What the tracker counts. A match nobody watches counts into thin air.
-    const spare = { escapes: 0, kept: 0, quick: false, tactic_runs: 0, tactic_beaten: 0, through: false, seq: { runs: 0, full: 0, cut: 0, shots: 0, saved: 0, goals: 0 } };
+    const spare = { escapes: 0, kept: 0, quick: false, tactic_runs: 0, tactic_beaten: 0, through: false, seq: { runs: 0, full: 0, cut: 0, shots: 0, saved: 0, goals: 0 }, photo: { taken: 0, rushed: 0, saved: 0, blocked: 0, goals: 0 } };
     const seen = () => m.venSeen || spare;
 
     // ---- shouts
@@ -131,11 +157,11 @@
     // A computer player of yours, who is nobody's to move.
     const helper = (p) => p.team === 0 && !m.seatOf(p);
     // Whether a computer player of yours has the answer this time: once per `q`.
-    const knows = (q) => (q.knows === undefined ? (q.knows = Math.random() < (ven.kind === 'salto' ? T.wiseSalto : T.wise)) : q.knows);
+    const knows = (q) => (q.knows === undefined ? (q.knows = Math.random() < (ven.kind === 'salto' ? T.wiseSalto : ven.kind === 'foto' ? T.wiseFoto : T.wise)) : q.knows);
 
     // The town plays its own trick. In the derby your rival has brought one along.
     const trick = ven.kind === 'derbi' ? ven.tactic : ven.kind;
-    const rulebook = ven.kind === 'patio' ? press('patio') : ven.kind === 'salto' ? salto() : trick === 'cabina' ? cabina() : trick === 'rayo' ? press('rayo') : trick === 'viento' ? viento() : null;
+    const rulebook = ven.kind === 'patio' ? press('patio') : ven.kind === 'salto' ? salto() : trick === 'cabina' ? cabina() : trick === 'rayo' ? press('rayo') : trick === 'viento' ? viento() : trick === 'foto' ? foto() : trick === 'pase' ? pase() : null;
     if (!rulebook) return m;
 
     // ---- the one star that matters now
@@ -152,7 +178,7 @@
     // ---- wiring
     function wipe() {
       rulebook.reset();
-      ven.arrow = ven.press = ven.lane = ven.wind = ven.seq = null;
+      ven.arrow = ven.press = ven.lane = ven.wind = ven.photo = ven.mark = ven.seq = null;
       ven.goal = null;
       queued = null;
       seen().through = seen().quick = false;
@@ -163,7 +189,7 @@
       const step = this.slow > 0 ? dt * 0.35 : dt;
       update.call(this, dt);
       if (this.pens || this.phase === 'fulltime' || this.phase === 'break') {
-        if (ven.press || ven.lane || ven.wind || ven.seq || ven.arrow || ven.call || ven.goal) {
+        if (ven.press || ven.lane || ven.wind || ven.photo || ven.mark || ven.seq || ven.arrow || ven.call || ven.goal) {
           wipe();
           ven.call = null;
         }
@@ -226,8 +252,11 @@
       const team = 1 - side;
       seen().through = team === 0 && rulebook.through();
       seen().quick = team === 0 && !!rulebook.quick && rulebook.quick();
+      // As scoreGoal has it: straight in from a tackle is the tackler's.
+      const b = this.ball;
+      const by = b.lastKicker && b.lastKicker.team !== team && b.lastTeam === team && b.robber ? b.robber : b.lastKicker;
       const out = scoreGoal.call(this, side);
-      rulebook.scored(team);
+      rulebook.scored(team, by);
       if (team === 0 && mine.size > 2) got('trio');
       mine.clear();
       const g = this.tally && this.tally.goals[this.tally.goals.length - 1];
@@ -237,7 +266,7 @@
         if (scorers.size > 1) got('two');
         // Where it came from is the watcher's to say.
         const w = m.venSeen && m.venSeen.goals[m.venSeen.goals.length - 1];
-        for (const id of ['cross', 'def', 'quick', 'switch', 'chip']) if (w && w[id]) got(id);
+        for (const id of ['cross', 'def', 'quick', 'switch', 'chip', 'late', 'relay']) if (w && w[id]) got(id);
       }
       wipe();
       return out;
@@ -945,6 +974,405 @@
           if ((q || hole > 0) && !ven.got.switch) return 'switch';
           const o = m.ball.owner;
           return o && o.team === 0 && o.x > W * 0.6 ? 'chip' : '';
+        },
+      };
+    }
+
+    // ============================================================ the photo
+    // Saint Selfie stands still to line his shot up, and a frame shows where it goes.
+    // Get into the picture, or get so close that he hurries. Then he looks at the photo.
+    function foto() {
+      const C = T.foto;
+      const him = m.players.find((p) => p.team === 1 && p.look.legend) || null;
+      let q = null; // the pose: { t, of, aim }
+      let look = 0; // seconds he goes on looking at his screen
+      let show = 0; // and the other two with him
+      let shot = null; // his photo on its way
+      let rest = C.first;
+      let hole = 0;
+      let poses = 0;
+      let late = false;
+
+      // His special is the photo, and only the photo.
+      const aiSignature = m.aiSignature;
+      if (aiSignature) m.aiSignature = function (p, dt) {
+        return p === him ? false : aiSignature.call(this, p, dt);
+      };
+
+      const aiKeeper = m.aiKeeper;
+      m.aiKeeper = function (p, dt) {
+        aiKeeper.call(this, p, dt);
+        const g = this.goal(0);
+        if (q && p.team === 0 && quiet(this) && p.state === 'free') this.moveTo(p, g.x + 26, g.cy + (this.aimY(him, q.aim) - g.cy) * C.lean, false);
+      };
+
+      function reset() {
+        q = null;
+        shot = null;
+        look = show = hole = 0;
+        rest = Math.max(rest, 1.5);
+        ven.photo = null;
+      }
+      const range = () => {
+        const g = m.goal(0);
+        return hyp(him.x - g.x, him.y - g.cy);
+      };
+      const pressure = () => {
+        const e = nearest(squad(m, 0), him.x, him.y);
+        return e ? dist(e, him) : 1e9;
+      };
+
+      function pose() {
+        const k = m.players.find((c) => c.team === 0 && c.role === 'gk');
+        poses++;
+        q = { t: 0, of: poses === 1 ? C.slow : C.pose, aim: (k && k.y > m.goal(0).cy ? -1 : 1) * C.aim };
+        seen().tactic_runs++;
+        call('¡UNA FOTO!', 'Get into the picture', 'warn');
+      }
+      // Good for you: he is out of it, and there is one fewer of them.
+      function spoil(txt, sub) {
+        hush();
+        hole = C.hole;
+        look = show = C.show;
+        seen().tactic_beaten++;
+        call(txt, sub, 'good');
+      }
+      function fire(rushed) {
+        const b = m.ball;
+        const at = q.aim;
+        q = null;
+        m.shoot(him, rushed ? C.hurry : C.power, at, rushed ? C.wild : C.err, false);
+        m.markSpecial(him);
+        m.mvSoft = b.kickId; // a body stops this one too
+        if (!b.fire && b.lob !== b.kickId) {
+          const t = clamp(him.x / (hyp(b.vx, b.vy) || 1), 0.08, 0.85);
+          b.vz = clamp((C.low - b.z + 0.5 * m.ballG() * t * t) / t, -250, 640);
+        }
+        const s = seen().photo;
+        if (s) {
+          s.taken++;
+          if (rushed) s.rushed++;
+        }
+        m.banner = { txt: '🤳 ' + him.name.toUpperCase() + ': ' + him.sig.name + ' 🤳', color: '#7fe9ff', t: 0, dur: 1.4, team: 1 };
+        shot = { kick: b.kickId, t: 0, aim: at };
+        look = C.look;
+        rest = C.rest;
+      }
+
+      function tick(dt) {
+        const o = has();
+        if (rest > 0) rest -= dt;
+        if (hole > 0) hole -= dt;
+        if (look > 0) look -= dt;
+        if (show > 0) show -= dt;
+        if (o && o.team === 1) hole = 0;
+        if (shot && ((shot.t += dt) > 1.6 || m.ball.kickId !== shot.kick)) shot = null;
+        if (!late && m.clock <= FS.VenezuelaTrack.LATE) {
+          late = true;
+          call('¡LA ÚLTIMA FOTO!', 'Final 15 seconds. Score now', 'tip');
+        }
+        if (q) {
+          if (o !== him || him.state !== 'free') {
+            // Taken off him in the middle of it: no photo at all.
+            const lost = !!o && o.team === 0;
+            q = null;
+            rest = C.rest;
+            if (lost) spoil('¡SALIÓ MOVIDA!', 'He is checking the photo. Go!');
+          } else {
+            q.t += dt;
+            if (q.t >= q.of) fire(false);
+            else if (q.t > C.calm && pressure() < C.close) fire(true);
+          }
+        }
+        const g = m.goal(0);
+        const from = q || shot;
+        ven.photo = him && (from || look > 0) ? {
+          phase: q ? 'pose' : shot ? 'flash' : 'look', p: him,
+          t: q ? q.t : shot ? shot.t : look, of: q ? q.of : shot ? 1.6 : C.show, show: show > 0,
+          x0: q ? him.x : shot ? shot.x : 0, y0: q ? him.y : shot ? shot.y : 0, x1: g.x, y1: from ? m.aimY(him, from.aim) : 0, half: C.half,
+        } : null;
+        if (shot && shot.x === undefined) Object.assign(shot, { x: him.x, y: him.y });
+        if (ven.photo && shot) Object.assign(ven.photo, { x0: shot.x, y0: shot.y });
+      }
+
+      // Yours: when one of them has the idea, into the picture. Otherwise, out of it.
+      function guard(p) {
+        const two = squad(m, 0).filter(helper);
+        if (!two.length) return false;
+        const g = m.goal(0);
+        const y1 = m.aimY(him, q.aim);
+        const dx = g.x - him.x;
+        const dy = y1 - him.y;
+        const spot = (c) => clamp(((c.x - him.x) * dx + (c.y - him.y) * dy) / (dx * dx + dy * dy || 1), 0.18, 0.7);
+        const far = (c) => hyp(him.x + dx * spot(c) - c.x, him.y + dy * spot(c) - c.y);
+        const inside = two.reduce((a, c) => (far(c) < far(a) ? c : a));
+        const k = spot(p);
+        const x = him.x + dx * k;
+        const y = him.y + dy * k;
+        if (p === inside && knows(q)) run(p, x, y, true);
+        else {
+          // Very politely, one step to the side.
+          const up = p.y < y || (p.y === y && p.y > FS.PITCH.h / 2);
+          run(p, p.x, y + (up ? -C.polite : C.polite), false);
+        }
+        return true;
+      }
+
+      return {
+        tick,
+        reset,
+        control: nothing,
+        heard(p, what) {
+          if (p.team !== 0 || !shot || m.ball.kickId !== shot.kick || (what !== 'save' && what !== 'block' && what !== 'steal')) return;
+          const save = what === 'save';
+          const s = seen().photo;
+          if (s) s[save ? 'saved' : 'blocked']++;
+          shot = null;
+          got('block');
+          if (save) spoil('¡ATAJADA!', 'He is checking the photo. Go!');
+          else spoil('¡FOTOBOMBA!', 'Right in the picture. Go!');
+        },
+        passed: nothing,
+        through: () => hole > 0 && m.ball.lastTeam === 0,
+        scored(team) {
+          const s = seen().photo;
+          if (team === 1 && shot && m.ball.kickId === shot.kick && s) s.goals++;
+        },
+        steer(p, dt) {
+          const b = m.ball;
+          if (!him || b.owner === p) return false;
+          if (p === him) {
+            if (look > 0) {
+              p.ix = p.iy = 0; // admiring it
+              return true;
+            }
+            // They have it and he is ready: to where the light is good.
+            const o = has();
+            if (rest > 0 || b.passTo === p || !o || o.team !== 1) return false;
+            const y = p.y < FS.PITCH.h / 2 ? FS.PITCH.h * 0.32 : FS.PITCH.h * 0.68;
+            run(p, C.spot, y, true);
+            return true;
+          }
+          if (p.team === 1) {
+            // Everybody wants to see it.
+            if (show <= 0 || dist(p, him) < 60) return show > 0;
+            run(p, him.x, him.y, true);
+            return true;
+          }
+          return !!q && b.owner === him && helper(p) && guard(p);
+        },
+        carry(p, dt) {
+          if (p.team !== 1 || !him) return false;
+          if (p === him) {
+            if (q) {
+              p.ix = p.iy = 0;
+              p.dir = p.faceX = -1;
+              p.faceY = 0;
+              return true;
+            }
+            const d = range();
+            if (rest > 0 || d > C.range || d < C.near || pressure() < C.room) return false;
+            pose();
+            return true;
+          }
+          // They look for him: it is his ninety seconds.
+          if (rest > 0 || look > 0 || !fit(him) || him.x > C.range + 60) return false;
+          p.venThink = (p.venThink || 0) - dt;
+          if (p.venThink > 0) return false;
+          p.venThink = 0.45;
+          if (!clear(m, p, him) || pressure() < C.room) return false;
+          m.pass(p, him);
+          return true;
+        },
+        pace: () => 1,
+        star() {
+          if (m.clock <= FS.VenezuelaTrack.LATE && !ven.got.late) return 'late';
+          return q || shot ? 'block' : '';
+        },
+      };
+    }
+
+    // ============================================================ the last scorer
+    // One of them goes wherever your last scorer goes. Give that one the ball and a
+    // second comes too, and they keep following the player when the ball has gone.
+    function pase() {
+      const C = T.pase;
+      const W = FS.PITCH.w;
+      const H = FS.PITCH.h;
+      // Before anybody has scored: whoever is on the poster.
+      let who = m.players.find((p) => p.team === 0 && p.look.legend) || m.players.find((p) => p.team === 0 && p.role !== 'gk') || null;
+      let scored = false;
+      let q = null; // { phase: 'lure' | 'open', t, of, two }
+      let glue = null;
+      let rest = C.first;
+      let held = 0;
+      let hole = 0;
+      let to = null; // your pass out of it
+
+      function stop(wait) {
+        q = null;
+        to = null;
+        held = 0;
+        rest = wait;
+        ven.arrow = null;
+      }
+      function reset() {
+        stop(Math.max(rest, 1));
+        glue = null;
+        hole = 0;
+        ven.mark = null;
+      }
+      const free = (c) => c !== who && unmarked(m, c);
+      function arrow() {
+        let best = null;
+        let bs = -1e9;
+        for (const c of squad(m, 0)) {
+          if (!free(c) || !clear(m, who, c)) continue;
+          const s = c.x - Math.abs(c.y - H / 2) * 0.3;
+          if (s > bs) {
+            bs = s;
+            best = c;
+          }
+        }
+        return best;
+      }
+
+      function tick(dt) {
+        const o = has();
+        const b = m.ball;
+        if (rest > 0) rest -= dt;
+        if (hole > 0) hole -= dt;
+        if ((o && o.team === 1) || b.lastTeam === 1) {
+          hole = 0;
+          glue = null;
+          if (q) stop(C.rest);
+        }
+        const on = who && fit(who);
+        const them = squad(m, 1);
+        if (!on || !them.length) glue = null;
+        else if (!glue || !fit(glue)) glue = nearest(them, who.x, who.y);
+        if (!q) {
+          held = on && o === who && who.x > W * C.x0 ? held + dt : 0;
+          if (held >= C.hold && rest <= 0 && them.length > 1) {
+            const two = them.sort((a, c) => dist(a, who) - dist(c, who)).slice(0, 2);
+            glue = two[0];
+            q = { phase: 'lure', t: 0, of: C.lure, two };
+            seen().tactic_runs++;
+            call('¡DOS ENCIMA!', scored ? 'Two want the scorer. Pass it' : 'Two want your captain. Pass it', 'tip');
+          }
+        } else {
+          q.t += dt;
+          if (q.phase === 'lure') {
+            ven.arrow = null;
+            if (o === who) {
+              const c = arrow();
+              if (c) ven.arrow = { p: c };
+            }
+            if (to && o === to) {
+              // It got there, and the two of them are still going after the other one.
+              hush();
+              ven.arrow = null;
+              q.phase = 'open';
+              q.t = 0;
+              q.of = C.follow;
+              hole = C.hole;
+              seen().tactic_beaten++;
+              call('¡ENTRADA!', 'They followed the wrong one. Go!', 'good');
+            } else if (q.t >= q.of || (o && o !== who)) stop(C.rest);
+          } else if (q.t >= q.of) stop(C.rest);
+        }
+        ven.mark = on ? { p: who, scored, phase: q ? q.phase : 'watch', by: q ? q.two.slice() : glue ? [glue] : [], t: q ? q.t : 0, of: q ? q.of : 0 } : null;
+      }
+
+      // Their three, while you have it.
+      function follow(p, dt) {
+        const o = has();
+        const g = m.goal(1);
+        const side = () => {
+          const d = hyp(g.x - who.x, g.cy - who.y) || 1;
+          return { x: who.x + ((g.x - who.x) / d) * C.tight, y: who.y + ((g.cy - who.y) / d) * C.tight };
+        };
+        if (q && q.two.includes(p)) {
+          if (q.phase === 'lure' && o === who) {
+            if (p === q.two[0]) return false; // their ordinary chaser
+            run(p, who.x + who.vx * 0.2, who.y + who.vy * 0.2, dist(p, who) > 60);
+            tackle(p, who, dt, C.tackle);
+            return true;
+          }
+          const s = side(); // the ball has gone. They have not noticed
+          run(p, s.x, s.y + (p === q.two[0] ? -18 : 18), true);
+          return true;
+        }
+        if (p === glue && o !== who) {
+          const s = side();
+          run(p, s.x, s.y, dist(p, who) > 90);
+          return true;
+        }
+        // The ball still needs somebody, when the one it would be is busy.
+        if (glue && m.teams[1].chaser === glue && o && o !== who) {
+          const rest = squad(m, 1).filter((c) => c !== glue && !(q && q.two.includes(c)));
+          if (p !== nearest(rest, o.x, o.y)) return false;
+          run(p, o.x + o.vx * 0.2, o.y + o.vy * 0.2, dist(p, o) > 60);
+          tackle(p, o, dt, 1);
+          return true;
+        }
+        return false;
+      }
+
+      // Yours: somewhere to pass to while the two are busy.
+      function support(p) {
+        const mates = squad(m, 0).filter((c) => c !== who && helper(c)).sort((a, c) => c.x - a.x);
+        const i = mates.indexOf(p);
+        if (i < 0) return false;
+        const up = who.y < H / 2;
+        if (i === 0) run(p, clamp(who.x + 190, W * 0.45, W * 0.84), up ? H * 0.72 : H * 0.28, true);
+        else run(p, clamp(who.x + 20, W * 0.3, W * 0.7), up ? H * 0.8 : H * 0.2, true);
+        return true;
+      }
+
+      return {
+        tick,
+        reset,
+        control: nothing,
+        heard(p, what) {
+          if (p.team === 1 && (what === 'steal' || what === 'block' || what === 'save')) hole = 0;
+          if (p.team === 0 && what === 'save') got('save');
+        },
+        passed(p, c) {
+          to = q && q.phase === 'lure' && p === who && c && c.team === 0 && c.role !== 'gk' ? c : null;
+        },
+        through: () => hole > 0 && m.ball.lastTeam === 0,
+        scored(team, k) {
+          if (team !== 0 || !k || k.team !== 0 || k.role === 'gk') return;
+          const changed = !scored || k !== who;
+          who = k;
+          scored = true;
+          rest = Math.max(rest, 1);
+          if (changed) call('¡A TI TE VIERON!', 'They will follow ' + k.name + ' now', 'tip');
+        },
+        steer(p, dt) {
+          const b = m.ball;
+          if (!who || !fit(who) || b.owner === p || b.passTo === p) return false;
+          const o = has();
+          const ours = (o && o.team === 0) || (!b.owner && b.passTo && b.passTo.team === 0);
+          if (!ours) return false;
+          if (p.team === 1) return follow(p, dt);
+          return !!q && q.phase === 'lure' && o === who && helper(p) && support(p);
+        },
+        carry(p, dt) {
+          if (!q || q.phase !== 'lure' || p !== who || !helper(p) || !knows(q)) return false;
+          if (q.react === undefined) q.react = 0.35 + Math.random() * 1.1;
+          if ((q.react -= dt) > 0) return false;
+          const c = ven.arrow && ven.arrow.p;
+          if (!c) return false;
+          m.pass(p, c);
+          return true;
+        },
+        pace: () => 1,
+        star() {
+          const o = m.ball.owner;
+          if (scored && !ven.got.relay && (q || o === who)) return 'relay';
+          return o && o.team === 1 && o.x < W * 0.42 ? 'save' : '';
         },
       };
     }

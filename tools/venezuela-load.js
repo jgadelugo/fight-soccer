@@ -11,18 +11,15 @@ const paris = require('./paris-load.js');
 
 const root = path.join(__dirname, '..');
 const CHAPTER = ['cast', 'track', 'rules', 'courts', 'hud', 'art', 'view', ''].map((n) => 'js/chapters/venezuela' + (n && '-' + n) + '.js');
-const PREVIEW = ['tools/venezuela-adapter.js', 'tools/venezuela-short.js'];
+const PREVIEW = ['tools/venezuela-adapter.js'];
 const { GAME, cpu, play, ok, same, plain, section, done } = paris;
 const there = (f) => fs.existsSync(path.join(root, f));
 
 // What the preview adds to the game, in order, those that exist.
 const extra = () => CHAPTER.concat(PREVIEW).filter((f) => !GAME.includes(f) && there(f));
 
-// Adds the short trip to the list of chapters of this page. false when it is not written yet.
-function register(FS) {
-  if (!FS.VenezuelaShort) return false;
-  return FS.CareerChapters.add(FS.VenezuelaShort.chapter());
-}
+// Adds the chapter to the list of this page. The game itself does not.
+const register = (FS) => FS.CareerChapters.add(FS.Venezuela);
 
 const made = {};
 const compiled = (f) => (made[f] = made[f] || new vm.Script(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f }));

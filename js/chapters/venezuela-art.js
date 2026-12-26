@@ -298,7 +298,7 @@
     return kept('court:' + key, 1280, 720, (g) => {
       const C3 = FS.VenezuelaCourts;
       if (!C3) return;
-      C3.draw(key, g, FS.rng(key === 'sal' ? 8 : 58));
+      C3.draw(key, g, FS.rng(key === 'sal' || key === 'can' ? 8 : 58));
       C3.live(g, { venueKey: key, time: 3 });
     });
   }
@@ -567,7 +567,21 @@
       const [a, b] = kits || [];
       shirt(ctx, x + w / 2 - 33 * s, y + h * 0.74, s * 1.1, a || FS.TEAMS[0], -0.14);
       shirt(ctx, x + w / 2 + 33 * s, y + h * 0.74, s * 1.1, b || FS.TEAMS[1], 0.14);
-    } else A.court(ctx, 'ccs', x, y, w, h, 8, 38, 330, 340);
+    } else if (id === 'foto') {
+      // the rooftop, in his viewfinder
+      A.court(ctx, 'azo', x, y, w, h, 330, 66, 330, 250);
+      const e = Math.min(w, h) * 0.1;
+      const c = Math.min(w, h) * 0.2;
+      for (const [px, py, sx, sy] of [[x + e, y + e, 1, 1], [x + w - e, y + e, -1, 1], [x + e, y + h - e, 1, -1], [x + w - e, y + h - e, -1, -1]]) line(ctx, [[px + c * sx, py], [px, py], [px, py + c * sy]], '#ffffff', Math.max(2, w / 48));
+      const s = Math.min(w / 170, h / 170);
+      box(ctx, x + w / 2 - 34 * s, y + h * 0.7 - 20 * s, 68 * s, 46 * s, '#1b1030', 8 * s);
+      box(ctx, x + w / 2 - 14 * s, y + h * 0.7 - 28 * s, 28 * s, 12 * s, '#1b1030', 4 * s);
+      ell(ctx, x + w / 2, y + h * 0.7 + 3 * s, 17 * s, 17 * s, '#f6f2ff');
+      ell(ctx, x + w / 2, y + h * 0.7 + 3 * s, 12 * s, 12 * s, '#2b8fc8');
+      ell(ctx, x + w / 2 - 4 * s, y + h * 0.7 - 2 * s, 4 * s, 4 * s, '#d9f6ff');
+      ell(ctx, x + w / 2 + 25 * s, y + h * 0.7 - 12 * s, 4 * s, 4 * s, C.gold);
+    } else if (id === 'pase') A.court(ctx, 'can', x, y, w, h, 720, 40, 300, 268);
+    else A.court(ctx, 'ccs', x, y, w, h, 8, 38, 330, 340);
     ctx.restore();
   };
   function shirt(ctx, x, y, s, kit, rot) {

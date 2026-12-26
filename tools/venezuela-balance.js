@@ -9,7 +9,7 @@ const os = require('os');
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 
 // name, event, tactic, coach
-const CASES = [['patio', 'patio'], ['town:cabina', 'cabina'], ['town:rayo', 'rayo'], ['town:viento', 'viento'], ['derbi:rayo', 'derbi', 'rayo'], ['derbi:cabina', 'derbi', 'cabina'], ['derbi:viento', 'derbi', 'viento'], ['salto', 'salto'], ['salto coach', 'salto', null, true]];
+const CASES = [['patio', 'patio'], ['town:cabina', 'cabina'], ['town:rayo', 'rayo'], ['town:viento', 'viento'], ['foto', 'foto'], ['pase', 'pase'], ['derbi:rayo', 'derbi', 'rayo'], ['derbi:cabina', 'derbi', 'cabina'], ['derbi:viento', 'derbi', 'viento'], ['salto', 'salto'], ['salto coach', 'salto', null, true]];
 const CHUNK = 20;
 
 // Math.random of the game's own world, from a number.
@@ -60,6 +60,8 @@ function one(w, job, i) {
     cabina: [mine.some((g) => g.cross), mine.some((g) => g.def)],
     rayo: [f.kept >= w.FS.VenezuelaTrack.KEEPS, mine.some((g) => g.quick)],
     viento: [mine.some((g) => g.switch), mine.some((g) => g.chip)],
+    foto: [f.photo.saved + f.photo.blocked > 0, mine.some((g) => g.late)],
+    pase: [mine.some((g) => g.relay), f.saves > 0],
     derbi: [f.tactic_beaten > 0, f.conceded === 0],
     salto: [f.seq.cut > 0, mine.some((g) => g.trio)],
   }[e];
@@ -69,6 +71,7 @@ function one(w, job, i) {
     s2: stars[0] ? 1 : 0, s3: stars[1] ? 1 : 0,
     kept: f.kept, esc: f.escapes, runs: f.tactic_runs, beat: f.tactic_beaten, hole: f.goals.filter((g) => g.tactic).length,
     sq: f.seq.runs, full: f.seq.full, cut: f.seq.cut, shots: f.seq.shots, saved: f.seq.saved, sgoals: f.seq.goals,
+    ptaken: f.photo.taken, prush: f.photo.rushed, psaved: f.photo.saved, pblock: f.photo.blocked, pgoals: f.photo.goals, saves: f.saves,
     beats: pay[0], paid: pay[1], others: pay[2], otherPaid: pay[3],
   };
 }
@@ -126,7 +129,7 @@ if (!isMainThread) {
 }
 
 function report(n, total, secs) {
-  console.log(n + ' matches a line, seeds 1 to ' + n + ', your side a normal CPU. Stars 2 and 3: patio assist / two scorers, Mérida cross / defender assist, lake keep / quick, El Yaque switch / chip, derbi beat / clean, salto cut / trio. ' + secs.toFixed(0) + ' s');
+  console.log(n + ' matches a line, seeds 1 to ' + n + ', your side a normal CPU. Stars 2 and 3: patio assist / two scorers, Mérida cross / defender assist, lake keep / quick, El Yaque switch / chip, rooftop block / late, river relay / save, derbi beat / clean, salto cut / trio. ' + secs.toFixed(0) + ' s');
   console.log('case          rules  win%   for against pens%  star2%  star3%');
   const col = (v, k) => String(v).padStart(k);
   const lines = [];
@@ -145,6 +148,7 @@ function report(n, total, secs) {
       let what = '';
       if (e === 'salto') what = 'a match: sequences ' + per(t.sq) + ', full ' + per(t.full) + ', cut ' + per(t.cut) + ', her shots ' + per(t.shots) + ', saved ' + per(t.saved) + ', scored ' + per(t.sgoals) + '; goals through the open side ' + per(t.hole);
       else if (name === 'patio') what = 'a match: presses broken ' + per(t.esc) + ', goals through the gap ' + per(t.hole);
+      else if (e === 'foto') what = 'a match: photos ' + per(t.ptaken) + ', hurried ' + per(t.prush) + ', saved ' + per(t.psaved) + ', blocked ' + per(t.pblock) + ', scored ' + per(t.pgoals) + '; beaten ' + per(t.beat) + ', goals after it ' + per(t.hole);
       else what = 'a match: tried ' + per(t.runs) + ', beaten ' + per(t.beat) + ', kept ' + per(t.kept) + ', goals through the hole ' + per(t.hole);
       lines.push(name.padEnd(14) + what + '\n' + ' '.repeat(14) + pays);
     }
