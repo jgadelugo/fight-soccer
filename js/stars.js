@@ -1044,7 +1044,7 @@
       if (this.meter[p.team] < 1 || Math.random() > (p.sig.k === 'move' ? 20 : 2.5) * dt || !this.canSignature(p)) return false;
       if (p.sig.k === 'move') return FS.Moves.ai(this, p);
       // Somebody's chosen move comes first: the rest mostly leave him the meter.
-      if (this.players.some((q) => q.team === p.team && q.sig && q.sig.k === 'move' && q.state !== 'bin') && Math.random() > 0.1) return false;
+      if (this.players.some((q) => q.team === p.team && q.role !== 'gk' && q.sig && q.sig.k === 'move' && q.state !== 'bin') && Math.random() > 0.1) return false;
       if (p.sig.k === 'legend') return FS.Powers.ai(this, p) && this.signature(p, 0, 0);
       const g = this.goal(1 - p.team);
       const dG = hyp(g.x - p.x, g.cy - p.y);

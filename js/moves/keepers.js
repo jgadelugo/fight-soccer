@@ -145,7 +145,7 @@
   // CORNER THREAD: swings right across to the far post. What he cannot hold drops
   // in the middle, for whoever gets there.
   Mv.DEFS['arana.thread'] = {
-    sig: { when: 'auto', time: 1.6, wait: 55, grip: 2, dive: 2.3 },
+    sig: { when: 'auto', time: 1.6, wait: 45, grip: 2, dive: 2.3 },
     arm(m, p) {
       const g = m.goal(p.team);
       const y = heading(m, p) < g.cy ? g.y0 + 6 : g.y1 - 6;
@@ -155,7 +155,8 @@
     save(m, p) {
       const b = m.ball;
       const g = m.goal(p.team);
-      const x = g.x + K.dir(p) * 180;
+      if (Math.abs(b.y - g.cy) < 42) return hold(m, p, 'GOT IT!', '#e8f4ff'); // no need to swing for this one
+      const x = g.x + K.dir(p) * 260;
       const y = g.cy;
       const T = 0.9;
       b.z = Math.max(b.z, 30);
@@ -221,12 +222,12 @@
 
   // FAKE DIVE: a hop the wrong way with short arms, then back like a spring.
   Mv.DEFS['dibu.fake'] = {
-    sig: { when: 'auto', time: 1.8, wait: 50, grip: 1.9, dive: 1.5 },
+    sig: { when: 'auto', time: 1.8, wait: 42, grip: 2.2, dive: 1.6 },
     arm(m, p) {
       const way = heading(m, p) > p.y ? -1 : 1;
       K.cry(m, p, 'THIS WAY!', '#ffd24a');
       p.mvGrip = 0.8;
-      K.add(m, p, 'fake', { dur: p.sig.time, way, fake: 0.28, x: p.x, y: p.y });
+      K.add(m, p, 'fake', { dur: p.sig.time, way, fake: 0.2, x: p.x, y: p.y });
     },
     save(m, p) {
       if (p.mvGrip < 1) return false; // the first one is only an ordinary save
