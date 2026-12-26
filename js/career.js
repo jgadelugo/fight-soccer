@@ -217,7 +217,7 @@ window.FS.CareerEngine = function (rules) {
   const passedOn = (s) => (s.passed && star(s.passed) ? star(s.passed).n : null);
   function words(s, ch, fx) {
     const r = record(s);
-    return { you: me(s).name, rival: them(s).name, signed: passedOn(s), won: r.w, lost: r.l, chapter: ch.id, tries: fx ? (fxOf(s, ch.id, fx.id) || {}).lost || 0 : 0 };
+    return { you: me(s).name, rival: them(s).name, signed: passedOn(s), won: r.w, lost: r.l, chapter: ch.id, tries: fx ? (fxOf(s, ch.id, fx.id) || {}).lost || 0 : 0, rookie };
   }
 
   // How far a chapter of either kind has come, in one shape for every shared screen:
