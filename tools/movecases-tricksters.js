@@ -536,7 +536,7 @@ module.exports = function (t) {
   }
   CASES['josedelu.crash'] = () => {
     const id = 'josedelu.crash';
-    const setup = crossed(id, 'crash', 'feat:firsttime');
+    const setup = crossed(id, 'crash', 'feat:first');
     const s = setup();
     fire(s, 0, 0, id);
     const e = effect(s.m, 'crash');
@@ -548,7 +548,7 @@ module.exports = function (t) {
   };
   CASES['josedelu.thunder'] = () => {
     const id = 'josedelu.thunder';
-    const setup = crossed(id, 'thunder', 'feat:firsttime');
+    const setup = crossed(id, 'thunder', 'feat:first');
     const s = setup();
     const notes = listen(s);
     fire(s, 0, 0, id);
@@ -749,14 +749,14 @@ module.exports = function (t) {
     run(s.m, 0.2);
     check(s.foes[0].state === 'free', id + ': a moment before it goes');
     run(s.m, 0.25);
-    check(s.foes[0].state === 'down' && s.foes[1].state === 'down' && notes.includes('feat:zap2'), id + ': it jumps from one to the next');
+    check(s.foes[0].state === 'down' && s.foes[1].state === 'down' && notes.filter((n) => n === 'feat:zap').length === 2, id + ': it jumps from one to the next');
     check(s.foes[0].st !== undefined && s.m.ball.owner === s.p, id + ': and he keeps the ball');
     s = setup();
     place(s.foes[1], 1100, 300);
     fire(s, 0, 0, id);
     const n2 = listen(s);
     run(s.m, 0.5);
-    check(s.foes[1].state === 'free' && !n2.includes('feat:zap2'), id + ': spread out and it stops at one');
+    check(s.foes[1].state === 'free' && n2.filter((n) => n === 'feat:zap').length < 2, id + ': spread out and it stops at one');
     s = setup();
     place(s.foes[0], 1100, 300);
     place(s.foes[1], 1100, 400);

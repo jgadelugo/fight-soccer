@@ -3,10 +3,12 @@
 // Zizou. tricksters-b.js: Kyky, A Rainha, Josedelu. tricksters-c.js: Magic Juan,
 // Chipi, Migueldinho. Drawings: fx-a.js.
 //
-// Notes for js/movetrack.js, sent with m.mvNote:
-//   'feat:air' { kick }        El Bicho met this kick in the air: count it if it scores.
-//   'feat:firsttime' { kick }  Josedelu hit a team mate's cross first time: count it if it scores.
-//   'feat:zap2'                Migueldinho's chain lightning zapped two or more.
+// Notes for js/movetrack.js (the names it lists), all sent with m.mvNote:
+//   'feat:air'    El Bicho meets this ball in the air; before the shot
+//   'feat:first'  Josedelu strikes a team mate's pass first time; before the shot
+//   'feat:zap'    once for each man Migueldinho's chain lightning zaps
+//   'feat:skill'  A Rainha's SAMBA CIRCLE counts as a skill move
+//   'feat:fight'  Zizou's COUNTERATTACK won him a fight the match did not count
 (function () {
   const FS = window.FS;
   const Mv = FS.Moves;
@@ -114,8 +116,8 @@
       b.vx = (plan.sx - b.x) / t;
       b.vy = (plan.sy - b.y) / t;
       b.vz = (0.5 * m.ballG() * t * t - b.z) / t;
+      m.mvNote(p, 'feat:air');
       K.shot(m, p, true);
-      m.mvNote(p, 'feat:air', { kick: b.kickId });
       K.add(m, p, 'meteor', { dur: t + 0.8, fall: t, x: plan.sx, y: plan.sy, kick: b.kickId, hit: false, my: plan.my || 0 });
     },
     ai(m, p) {
@@ -190,8 +192,8 @@
       p.noBallT = 0;
       if (range(m, p) < 560 || !mate) {
         const to = T.corner(m, p, m.seatOf(p) ? m.seatOf(p).inp.my : 0);
+        m.mvNote(p, 'feat:air');
         T.strike(m, p, to.x, to.y, 30, 1180, true);
-        m.mvNote(p, 'feat:air', { kick: m.ball.kickId });
         m.say('NODDED!', p.x, p.y, 190, '#ffe94a', 34);
       } else {
         K.release(m, p, mate);
@@ -285,8 +287,8 @@
       }
       p.noBallT = 0;
       const to = T.corner(m, p, 0);
+      m.mvNote(p, 'feat:air');
       T.strike(m, p, to.x, to.y, 22, 1350, false);
-      m.mvNote(p, 'feat:air', { kick: b.kickId });
       m.say('ORBITAL! ☄️', p.x, p.y, 220, '#7fe9ff', 42);
       m.puff('fire', b.x, b.y, b.z, 22, '#7fe9ff');
       m.shake = 14;
@@ -468,6 +470,7 @@
     m.puff('star', a.x, a.y, 60, 10, '#ffe94a');
     m.shake = Math.max(m.shake, 9);
     m.mvNote(o, 'good');
+    m.mvNote(o, 'feat:fight');
     FS.Audio.sfx('punch');
     return true;
   };

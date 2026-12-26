@@ -334,11 +334,11 @@
         pts.push({ x: o.x, y: o.y });
         if (!K.knock(m, p, o, 0.75, ((o.x - from.x) / l) * 110, ((o.y - from.y) / l) * 110)) continue;
         n++;
+        m.mvNote(p, 'feat:zap');
         m.puff('spark', o.x, o.y, 50, 14, '#7fe9ff');
       }
       K.add(m, p, 'bolt', { dur: 0.6, pts });
       if (n) m.mvNote(p, 'good');
-      if (n > 1) m.mvNote(p, 'feat:zap2');
       m.shake = Math.max(m.shake, 10);
       FS.Audio.sfx('freeze');
     },

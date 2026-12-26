@@ -144,6 +144,7 @@
     can: (m, p) => (nearest(m, p) > 240 ? 'Nobody near to lure' : ''),
     fire(m, p) {
       K.add(m, p, 'circle', { own: true, dur: p.sig.time, x: p.x - K.dir(p) * 25, y: p.y, r: 235, open: K.dir(p) > 0 ? 0 : Math.PI });
+      m.mvNote(p, 'feat:skill');
       FS.Audio.sfx('whoosh');
     },
     ai(m, p) {
@@ -320,8 +321,8 @@
     const mine = m.ball.lastTeam === p.team && m.ball.lastKicker !== p;
     p.noBallT = 0;
     const to = T.corner(m, p, m.seatOf(p) ? m.seatOf(p).inp.my : 0);
+    if (mine) m.mvNote(p, 'feat:first');
     T.strike(m, p, to.x, to.y, h, sp, soft);
-    if (mine) m.mvNote(p, 'feat:firsttime', { kick: m.ball.kickId });
   }
   Mv.KINDS.crash = {
     step(m, e, p) {
