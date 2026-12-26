@@ -32,7 +32,7 @@ const place = (p, id) =>
   p.run(`(() => {
     const on = ${H}.screen.startsWith('shared/') ? FS.CareerView : FS.VenezuelaView;
     const list = on.items();
-    const b = ${JSON.stringify(id)} ? list.find((q) => q.id === ${JSON.stringify(id)}) : list.find((q) => q.first) || list[list.length - 1];
+    const b = ${JSON.stringify(id)} ? list.find((q) => q.id === ${JSON.stringify(id)}) : list.find((q) => q.on) || list.find((q) => q.first) || list[list.length - 1];
     if (!b) return null;
     const r = document.querySelector('canvas').getBoundingClientRect();
     return { id: b.id, x: r.left + ((b.x + b.w / 2) * r.width) / 1280, y: r.top + ((b.y + b.h / 2) * r.height) / 720, h: (b.h * r.height) / 720 };
@@ -138,7 +138,7 @@ async function saves(b) {
       };
       await lose('[');
       ok((await state(p)).stage === 'post', 'losing the patio still brings the postcards', await state(p));
-      await p.run(H + ".go({ a: 'post', e: 'rayo', to: 'reveal' })");
+      await p.run(H + ".go({ a: 'pick', e: 'rayo', to: 'reveal' })");
       ok((await screen(p)) === 'reveal', 'the other sticker is turned over', await screen(p));
       ok((await state(p)).tactic === 'cabina', 'their tactic is the one you left', await state(p));
       await lose('[');

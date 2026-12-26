@@ -348,7 +348,7 @@
       out.push(item('card:' + p.e, 58 + i * 608, 104, 556, 504, p.place, choose, { draw: (ctx, b) => postcard(ctx, b, p, i) }));
     });
     const p = posts().find((q) => q.e === picked());
-    if (open && p) out.push(main('take', 370, 624, 540, TALL, 'TAKE ' + p.place + ' ▶', () => send({ a: 'post', e: p.e, to: 'reveal' }), { size: 29 }));
+    if (open && p) out.push(main('take', 370, 624, 540, TALL, 'TAKE ' + p.place + ' ▶', () => send({ a: 'pick', e: p.e, to: 'reveal' }), { size: 29 }));
     else out.push(main('done', 370, 624, 540, TALL, 'BACK TO THE SHEET ▶', () => send({ a: 'map' })));
     return out;
   }

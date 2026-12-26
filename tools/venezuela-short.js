@@ -13,7 +13,7 @@
     ids: ['patio', 'derbi', 'salto'],
     stops: STOPS,
     screens: ['post', 'reveal'],
-    acts: ['post'],
+    acts: ['pick'],
     key: 'pick',
     fresh: () => '',
     readKey: (v) => (v === '' || STOPS.includes(v) ? v : null),
@@ -31,7 +31,7 @@
     to: (s, e) => (e === 'patio' ? 'post' : e === 'salto' ? 'champion' : 'map'),
     // The choice is final once made.
     act(s, a, done) {
-      if (a.a !== 'post' || s.pick || !done(s, 'patio') || !STOPS.includes(a.e)) return false;
+      if (a.a !== 'pick' || s.pick || !done(s, 'patio') || !STOPS.includes(a.e)) return false;
       s.pick = a.e;
       return true;
     },

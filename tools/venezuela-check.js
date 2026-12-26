@@ -88,7 +88,7 @@ function play(ch, state, ctx, e, how) {
   const got = ch.finish(state, ctx, p, r, facts);
   return got && Object.assign({ plan: p }, got);
 }
-const pick = (state, ctx, e) => short.act(state, ctx, { a: 'post', e, to: 'reveal' });
+const pick = (state, ctx, e) => short.act(state, ctx, { a: 'pick', e, to: 'reveal' });
 // The short trip up to a sample of the fixture's: 'new' 'post' 'derbi' 'retry' 'salto' 'cleared'
 function at(name, ctx, o) {
   o = o || {};
@@ -478,7 +478,7 @@ function checkCareer() {
     kit.box(a.got.rewards);
     kit.train(c);
     kit.unpack(c);
-    ok(c.own.act('ven', { a: 'post', e: 'rayo' }) && !c.own.act('ven', { a: 'post', e: 'cabina' }), label + 'postcard, once');
+    ok(c.own.act('ven', { a: 'pick', e: 'rayo' }) && !c.own.act('ven', { a: 'pick', e: 'cabina' }), label + 'postcard, once');
     // Leaving halfway.
     const quit = c.own.begin('ven');
     const was = JSON.stringify(c.own.view('ven').events.map((e) => e.state));
@@ -531,7 +531,7 @@ function checkCareer() {
     if (!c.travel('ven')) return ok(false, label + 'travel');
     const bad = [];
     for (const e of ['patio', 'derbi', 'salto']) {
-      if (e === 'derbi') c.own.act('ven', { a: 'post', e: 'cabina' });
+      if (e === 'derbi') c.own.act('ven', { a: 'pick', e: 'cabina' });
       const p = c.own.begin('ven');
       const m = p && match(q.FS, p);
       if (!m) {

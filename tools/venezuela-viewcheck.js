@@ -226,7 +226,7 @@ function checks() {
     said();
   }
 
-  const ACTIONS = ['play', 'map', 'open', 'next', 'crew', 'packs', 'train', 'rivalry', 'back', 'travel', 'post', 'champion'];
+  const ACTIONS = ['play', 'map', 'open', 'next', 'crew', 'packs', 'train', 'rivalry', 'back', 'travel', 'post', 'pick', 'champion'];
   const waiting = { packs: 2, training: 1, challenge: { kind: 'x', title: 'Again' }, next: { id: 'bue', place: 'Buenos Aires' } };
 
   // Every item on the screen, big enough, apart, reachable, and saying something known.
@@ -353,14 +353,14 @@ function checks() {
   same(enter('event', fx.vm('new'), { e: 'patio' }), [{ a: 'play', e: 'patio', leg: '' }], 'event: ENTER plays it');
   same(enter('paper', fx.vm('post'), { outcome: fx.outcome('patio', true) }), [{ a: 'next' }], 'paper: ENTER goes on');
   same(enter('map', fx.vm('post')), [{ a: 'post' }], 'map: ENTER goes to the postcards');
-  same(enter('post', fx.vm('post')), [{ a: 'post', e: 'cabina', to: 'reveal' }], 'post: ENTER takes the card in hand');
+  same(enter('post', fx.vm('post')), [{ a: 'pick', e: 'cabina', to: 'reveal' }], 'post: ENTER takes the card in hand');
   open('post', fx.vm('post'));
   tap('card:rayo');
   ok(!said().length, 'post: a card is only taken in hand');
   wait();
   ok(focus().id === 'take', 'post: then the button leads on');
   press('ok');
-  same(said(), [{ a: 'post', e: 'rayo', to: 'reveal' }], 'post: and takes it');
+  same(said(), [{ a: 'pick', e: 'rayo', to: 'reveal' }], 'post: and takes it');
   same(enter('post', fx.vm('derbi')), [{ a: 'map' }], 'post: once chosen it only leads back');
   same(enter('reveal', fx.vm('derbi')), [{ a: 'open', e: 'derbi' }], 'reveal: ENTER leads to the derby');
   same(enter('map', fx.vm('derbi')), [{ a: 'open', e: 'derbi' }], 'map: ENTER opens the derby');

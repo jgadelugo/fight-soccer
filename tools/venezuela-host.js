@@ -49,24 +49,19 @@
       for (const q of m.seats) q.ctrl = null;
       m.seats.length = 0;
     }
-    const fast = Number(arg('fast')) || 1;
-    if (fast > 1) {
-      // On the outside, whatever a chapter wraps round it later.
-      let real = m.update;
-      let busy = false;
-      Object.defineProperty(m, 'update', {
-        configurable: true,
-        get: () =>
-          function (dt) {
-            if (busy) return real.call(m, dt);
-            busy = true;
-            for (let i = 0; i < fast && !m.done; i++) real.call(m, dt);
-            busy = false;
-          },
-        set: (fn) => (real = fn),
-      });
-    }
     return m;
+  };
+  // Several steps a frame, wrapped on last, once the chapter has dressed the match.
+  const fast = Number(arg('fast')) || 1;
+  const enter = App.enter;
+  App.enter = function (m) {
+    if (m && m.career && fast > 1) {
+      const real = m.update;
+      m.update = function (dt) {
+        for (let i = 0; i < fast && !this.done; i++) real.call(this, dt);
+      };
+    }
+    return enter.apply(this, arguments);
   };
   // Testers only: ] wins the match on the pitch, [ loses it.
   window.addEventListener('keydown', (e) => {
@@ -113,7 +108,7 @@
   // Settles the next match off the pitch, for ?at and ?lost only.
   function skip(lose) {
     kit.unpack(c);
-    if (view().stage === 'post') c.own.act('ven', { a: 'post', e: pick });
+    if (view().stage === 'post') c.own.act('ven', { a: 'pick', e: pick });
     const p = c.own.begin('ven');
     if (!p) return console.error('nothing to play at ' + view().at);
     const r = (lose ? kit.lost : kit.won)(p);
@@ -124,7 +119,7 @@
   }
   for (let i = 0; i < 20 && view().at < Math.min(3, Number(arg('at') || 0)); i++) skip(false);
   for (let i = 0; i < Math.min(9, Number(arg('lost') || 0)); i++) skip(true);
-  if (on('pick') && view().stage === 'post') c.own.act('ven', { a: 'post', e: pick });
+  if (on('pick') && view().stage === 'post') c.own.act('ven', { a: 'pick', e: pick });
   kit.unpack(c);
 
   const finished = FS.RoadChapter.finished;
@@ -134,13 +129,11 @@
     return got;
   };
   Object.assign(host, {
-    career: c, view, live: () => FS.Career.live,
+    career: c, view: () => (FS.Career.live || c).own.view('ven'), live: () => FS.Career.live,
     go: (a) => V.on(a),
     save: () => JSON.parse(window.localStorage.getItem(FS.CareerSave.keyOf(slot))),
-    get screen() {
-      return App.state !== 'career' ? App.state : FS.RoadChapter.on ? V.screen : 'shared/' + FS.CareerView.screen;
-    },
   });
+  Object.defineProperty(host, 'screen', { get: () => (App.state !== 'career' ? App.state : FS.RoadChapter.on ? V.screen : 'shared/' + FS.CareerView.screen) });
   Road.open(slot); // the career's hub: PLAY goes to the sticker sheet
   FS.CareerView.on({ a: 'play' });
 })();

@@ -141,7 +141,7 @@ outcome = { attempt, e, n, replay, won, score, pens, stars: [{ id, text, had, go
             sticker: { id, e, state, title, text }, memory, tactic: null | { id, name, beaten }, coach }
 ```
 
-Screens: `map event paper champion` and `SCREENS: ['post', 'reveal']`. `ACTS: ['post']`: `{ a: 'post', e, to: 'reveal' }`. `reveal` shows the sticker your rival took, its tactic and the way through, and leads on to `event` `derbi`. `outcome.next` is one of `map post reveal champion`. The button in focus always leads on.
+Screens: `map event paper champion` and `SCREENS: ['post', 'reveal']`. `ACTS: ['pick']`: `{ a: 'pick', e, to: 'reveal' }` (never a screen's own name: `js/roadchapter.js` looks for screens first). `reveal` shows the sticker your rival took, its tactic and the way through, and leads on to `event` `derbi`. `outcome.next` is one of `map post reveal champion`. The button in focus always leads on.
 
 People: `kid` (at the fence, swaps stickers), `valeria`, the captain of the Caracas patio crew, `rival`, `you`. A names them in `FS.VenezuelaCast.PEOPLE` in the shape of `FS.ParisCast.PEOPLE`; `FS.VenezuelaCast.legend(id)` gives a Legend for a face. Anybody without a legend draws from `look`.
 
