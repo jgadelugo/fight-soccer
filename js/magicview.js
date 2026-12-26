@@ -287,7 +287,7 @@
     if (q.phase === 'intro') {
       const s = FS.easeOutBack(clamp(q.t / 0.35, 0, 1));
       txt(ctx, 'HOCUS POCUS!', 640, 270, 110 * s, '#ffe94a', { italic: true, lw: 16 });
-      txt(ctx, W.me ? 'GET BOTH RIGHT AND IT IS A GOAL' : W.name + ' IS SHOOTING', 640, 350, 34, '#ffffff', { italic: true, lw: 7 });
+      txt(ctx, W.me ? (q.p.sig.mv ? 'GRAND FINALE: TIGHTER, AND HE CAN SAVE IT' : 'GET BOTH RIGHT AND IT IS A GOAL') : W.name + ' IS SHOOTING', 640, 350, 34, '#ffffff', { italic: true, lw: 7 });
       return;
     }
     if (q.phase === 'outro') {

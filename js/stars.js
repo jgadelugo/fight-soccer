@@ -1024,7 +1024,7 @@
       b.z = 0;
       if (q.ag && q.pg) {
         this.launch(p, g.cy + face * q.tu * (hw - 10), 66, 1200);
-        b.sure = b.kickId;
+        if (!p.sig.mv) b.sure = b.kickId; // magic.finale can be saved
         this.say('ABRACADABRA!', p.x, p.y, 130, '#c79bff', 44);
         this.puff('star', p.x, p.y, 60, 14, '#c79bff');
       } else if (q.ag || q.pg) {
@@ -1034,6 +1034,7 @@
         this.launch(p, g.cy + face * Math.sign(q.u || q.tu) * (hw + rand(30, 80)), g.h + 40, 900);
         this.say('THE TRICK WENT WRONG!', p.x, p.y, 120, '#ff8a7a', 30);
       }
+      if (p.sig.mv) FS.Moves.def(p).trick(this, p, q);
     },
 
     // The CPU spends its meter when the moment suits the move.
