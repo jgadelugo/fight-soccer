@@ -41,7 +41,11 @@
   }
 
   // ---------------------------------------------------------------- the careers here
-  const careers = () => FS.CrewCareer.list();
+  // Each as a friend would get it: the same check for what goes out as for what comes in.
+  const careers = () => FS.CrewCareer.list().map((q) => {
+    const crew = q.crew && FS.CrewCode.check(q.crew).crew;
+    return Object.assign(q, q.crew && !crew ? { state: 'broken', crew: null } : { crew });
+  });
   // slot: which one, or the one played last. rules: rather one that plays by these.
   function pick(slot, rules) {
     const all = careers();
