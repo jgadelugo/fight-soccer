@@ -201,8 +201,8 @@
     // Rookie careers: the nickname to wear, and for your captain how he behaves.
     if (!S.flip && at >= 0 && p.titles) {
       const cap = p.card.key === 'captain';
-      out.push(item('titles', 634, y, cap ? 176 : 356, 80, '🏅 NICKNAME', () => send({ a: 'go', to: 'titles', key: p.card.key }), { size: cap ? 24 : 32, fill: '#3d3670' }));
-      if (cap) out.push(item('voice', 818, y, 172, 80, '🎭 STYLE', () => send({ a: 'go', to: 'voice' }), { size: 28, fill: '#3d3670' }));
+      out.push(item('titles', cap ? 456 : 582, 10, cap ? 196 : 236, 64, '🏅 NICKNAME', () => send({ a: 'go', to: 'titles', key: p.card.key }), { size: 28, fill: '#3d3670' }));
+      if (cap) out.push(item('voice', 660, 10, 160, 64, '🎭 STYLE', () => send({ a: 'go', to: 'voice' }), { size: 28, fill: '#3d3670' }));
     }
     // Rookie careers: every choice again, whenever you like. Asked twice. In the
     // place of TRAIN, so only when nothing waits to be chosen.
@@ -500,7 +500,7 @@
   // ---------------------------------------------------------------- how your captain behaves
   // The same picker as in the creator: js/personapick.js. Kept as soon as it is pressed.
   const VOICE = { x: 392, y: 92, w: 852, h: 530 };
-  const voiceAt = () => ({ voice: S.extra.voice || null, cel: S.extra.cel || null, look: S.extra.card.star.look, kit: mine(), name: S.extra.card.n, t: S.t, focus: S.focus });
+  const voiceAt = () => ({ voice: S.extra.voice || null, cel: S.extra.cel || null, look: S.extra.card.star, kit: mine(), name: S.extra.card.n, t: S.t, focus: S.focus });
   function voiceItems() {
     const set = (patch) => send({ a: 'behave', patch });
     return [backItem()].concat(FS.PersonaPick.items(VOICE, voiceAt(), set).map((b) => item(b.id, b.x, b.y, b.w, b.h, b.label, b.act, b)), main('done', 984, 632, 260, 76, 'DONE ▶', () => send({ a: 'back' })));
@@ -510,7 +510,7 @@
     title(ctx, 'HOW YOUR CAPTAIN BEHAVES', 860);
     C.front(ctx, S.extra.card, 16, 92, 360, 524, { kit: mine(), t: S.t });
     FS.PersonaPick.draw(ctx, VOICE, voiceAt());
-    say(ctx, 'Only looks and words. He plays just the same.', 670, 670, 22, SOFT, 580, { font: SANS });
+    say(ctx, 'Only looks and words. The game stays the same.', 670, 670, 22, SOFT, 580, { font: SANS });
   }
 
   SCREENS.profile = { items: profileItems, bg: profileBg, over: (ctx) => V.kit.keep.over(ctx), fresh: arrive, back: () => (S.sel === 'retrain' ? cancel() : send({ a: 'back' })) };
