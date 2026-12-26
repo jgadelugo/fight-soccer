@@ -88,7 +88,8 @@ Draws and says what was asked for. It decides nothing, keeps no crew and never t
 
 - `slots`: `[{ id: 'rookie' | 'classic', name, captain, on }]`, empty unless this device has two careers.
 - `reply`: null, or `{ to, message }`: a return. The four are those of the kickoff, format and street are settled, and there is only `share`, `copy` and `back`.
-- `share`: `{ can: bool, state: '' | 'busy' | 'copied' | 'shared' | 'failed', code, message }`. `failed`: the code in a box to copy by hand.
+- `share`: `{ can: bool, state: '' | 'busy' | 'copied' | 'shared' | 'failed', code, message? }`. `can`: there is a code to give. `message`: other words than the screen's own for that state. `failed`: the code in a box to copy by hand.
+- Every act but `share` and `copy` must be answered with `open` or `refresh`: until then the screen takes no other.
 - `you: null` in `received`: no career here. Their four, `copy`, `road` (start or go on with Road to Legend) and that the game must be opened in the browser or app that has the career.
 - `said`: what the sender claims, a sentence, or `''`. It is shown as something they say.
 - kinds of trouble: `empty big broken old new rules` from `decode`, `save` (a career that cannot be read), `match` (it would not start), `none` (no career and nothing to look at).

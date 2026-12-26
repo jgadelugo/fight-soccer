@@ -79,7 +79,7 @@
     return 'Your ' + claim.name + ' beat me ' + score(claim.them, claim.you) + (claim.pens ? ', ' + score(claim.pens[1], claim.pens[0]) + ' on penalties' : '') + '. Now try my ' + mine + '!';
   }
   const message = () => (st.claim ? boast(st.claim, st.you.name) : 'Can you beat my ' + st.you.name + '? Bring your crew!');
-  const shareVm = () => ({ can: !!(window.navigator && window.navigator.share), state: st.share, code: st.code, message: st.mode === 'send' && st.you ? message() : '' });
+  const shareVm = () => ({ can: !!st.code, state: st.share, code: st.code });
 
   function posterVm() {
     st.code = FS.CrewCode.encode(challenge()) || '';
@@ -299,14 +299,12 @@
     copy: () => send('copy'),
     format(q) {
       const all = FS.CrewMatch.formats(st.you, st.mode === 'got' ? st.them : st.you);
-      if (!all.some((o) => o.id === q.id && !o.off)) return;
-      st.format = q.id;
+      if (all.some((o) => o.id === q.id && !o.off)) st.format = q.id;
       st.share = '';
       again();
     },
     venue(q) {
-      if (st.mode !== 'send' || st.claim || !FS.VENUE_ORDER.includes(q.id)) return;
-      st.venue = q.id;
+      if (st.mode === 'send' && !st.claim && FS.VENUE_ORDER.includes(q.id)) st.venue = q.id;
       st.share = '';
       again();
     },
