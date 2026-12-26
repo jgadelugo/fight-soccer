@@ -193,6 +193,27 @@
     b.vy = wall === undefined ? (y - b.y) / T : (wall - b.y + (wall - y) / 0.7) / T;
     b.vz = (0.5 * m.ballG() * T * T - b.z) / T;
   };
+  // Straight at (x, y), there at height hT. soft: a body on the way can block it.
+  K.launch = function (m, p, x, y, sp, hT, soft) {
+    const b = m.ball;
+    const t = clamp(hyp(x - b.x, y - b.y) / (sp * (p.sig.speed || 1)), 0.14, 1.6);
+    b.vx = (x - b.x) / t;
+    b.vy = (y - b.y) / t;
+    b.vz = clamp((hT - b.z + 0.5 * m.ballG() * t * t) / t, -600, 900);
+    K.shot(m, p, soft);
+    return t;
+  };
+  // What he shouts, one at a time: the next takes the place of the last.
+  K.cry = function (m, p, txt, color, size, z) {
+    const i = m.players.indexOf(p);
+    const was = m.mvCry && m.mvCry[i];
+    if (was) {
+      const n = m.texts.indexOf(was);
+      if (n >= 0) m.texts.splice(n, 1);
+    }
+    m.say(txt, p.x, p.y, z || (p.role === 'gk' ? 185 : 140), color, size || 32);
+    (m.mvCry || (m.mvCry = {}))[i] = m.texts[m.texts.length - 1];
+  };
   // The marked spot, until somebody has the ball. damp: how much speed it keeps landing.
   K.drop = function (m, p, o) {
     return K.add(m, p, 'drop', Object.assign({ dur: o.T + 1.2, kick: m.ball.kickId, landed: false, damp: 0.3 }, o));
@@ -256,7 +277,7 @@
         }
       }
     }
-    if (m.mvs) for (const e of m.mvs) if (e.k === 'bridge') Mv.KINDS.bridge.ball(m, e, dt);
+    if (m.mvs) for (const e of m.mvs) if (Mv.KINDS[e.k].ball) Mv.KINDS[e.k].ball(m, e, dt);
   };
 
   // ---------------------------------------------------------------- going off
@@ -318,6 +339,7 @@
     const d = def(p);
     p.mvAt = m.time;
     if (d && d.arm) d.arm(m, p);
+    else K.cry(m, p, p.sig.name, '#7fe9ff');
   };
   // He has a hand to it. True when the move dealt with the ball.
   Mv.keeperSave = function (m, p) {
@@ -334,6 +356,8 @@
     p.mvDo = null;
     p.mvK = 0;
     p.mvNap = 0;
+    p.mvGrip = 0;
+    p.mvTrail = null;
   }
   Mv.step = function (m, dt) {
     if (m.phase !== 'play') return Mv.reset(m);
@@ -355,6 +379,7 @@
     if (m.mvs) m.mvs.length = 0;
     m.mvBall = null;
     m.mvSoft = -1;
+    m.mvCry = null;
     for (const p of m.players) {
       if (p.sig && p.sig.k === 'move' && p.trick === Match.TRICK.SPECIAL) p.trick = 0;
       clear(p);
@@ -407,6 +432,29 @@
   // A passing lane somebody is sitting on, that the passer has noticed.
   Mv.covered = function (m, from, to) {
     return m.mvs.some((e) => e.k === 'guard' && m.players[e.pi].team !== from.team && K.seg(e.x, e.y, from.x, from.y, to.x, to.y).d < e.r && K.heeds(m, e, from));
+  };
+
+  // Every step for a player whose move must remember where she has been.
+  Mv.trail = function (m, p, dt) {
+    const t = p.mvTrail;
+    const last = t && t[t.length - 1];
+    if (last && m.time - last.t < 0.1) return;
+    // A new list each time: a replay keeps the old one as it was.
+    p.mvTrail = (t || []).concat([{ x: p.x, y: p.y, t: m.time }]).slice(-15);
+  };
+  // What a move does to somebody's aim: how far his shot strays.
+  Mv.aimErr = function (m, p) {
+    const e = m.mvs.find((q) => q.k === 'mirror' && m.players[q.pi].team !== p.team);
+    return e ? FS.rand(-70, 70) : 0;
+  };
+  // What a move does to a keeper's eyes: how much longer before he moves.
+  Mv.fog = function (m, k) {
+    let fog = 0;
+    for (const e of m.mvs) {
+      if (e.k === 'midnight' && m.players[e.pi].team !== k.team) fog = Math.max(fog, 0.2);
+      if (e.k === 'ghost' && m.players[e.pi].team !== k.team && e.t < 0.3) fog = Math.max(fog, 0.16);
+    }
+    return fog;
   };
 
   // The computer spends its meter when the moment suits the move.
