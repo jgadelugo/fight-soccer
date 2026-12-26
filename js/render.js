@@ -354,6 +354,7 @@
     ctx.stroke();
     if (acc === 'chain') chain(ctx, ac);
     else if (acc === 'cape') clasp(ctx, ac);
+    if (f.look.emblem) FS.CareerEmblem.draw(ctx, f.look.emblem, 3.6, -50.4, 5.4);
 
     // head (practice has a big-heads switch: it grows from the chin)
     if (f.big) {

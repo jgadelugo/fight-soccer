@@ -47,7 +47,11 @@
   R.resume = () => show(at[0], at[1]);
   R.leave = () => (R.on = false);
 
+  // A derby they have prepared for is told first, with a way to change the crew.
+  // q.told: it has been.
   R.play = function (q) {
+    const tactic = !q.told && c.own.tactic(ch.id, q.e);
+    if (tactic) return road.tactic(tactic, () => R.play(Object.assign({}, q, { told: true })));
     const plan = c.own.begin(ch.id, { e: q.e, leg: q.leg });
     if (!plan) return road.told() || show('map');
     last = null;
@@ -94,7 +98,7 @@
   R.finished = function (m, result) {
     const r = c.own.finish(result, ch.report(m));
     if (!r) return null; // told twice, or another tab got there first
-    last = Object.assign({}, r.outcome, { replay: r.replay, gains: r.gains, rewards: r.rewards, rivalry: r.rivalry, record: r.record, challenge: r.challenge, cleared: r.cleared, chem: r.chem || null, milestones: r.milestones || [], powers: r.powers || null });
+    last = Object.assign({}, r.outcome, { replay: r.replay, gains: r.gains, rewards: r.rewards, rivalry: r.rivalry, record: r.record, challenge: r.challenge, cleared: r.cleared, chem: r.chem || null, milestones: r.milestones || [], powers: r.powers || null, tactic: r.tactic || null });
     road.powers(r.rewards);
     return last;
   };

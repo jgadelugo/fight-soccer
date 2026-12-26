@@ -117,6 +117,7 @@
     const news = [];
     if (f.signed) news.push(['✍ ' + f.signed.n.toUpperCase() + ' JOINS YOU!', GREEN]);
     if (f.theirs) news.push(['THEY SIGNED ' + f.theirs.n.toUpperCase() + '!', PINK]);
+    if (!news.length && o.tactic) news.push(o.won ? ['🧠 YOU BEAT THEIR PLAN!', GREEN] : ['🧠 THIS TIME THEIR PLAN WORKED', PINK]);
     if (!news.length) news.push(o.challenge ? ['⚔ ' + o.challenge.title, '#ffa23a'] : ['Win or lose, they will remember it.', SOFT]);
     news.forEach((n, i) => say(ctx, n[0], 34 + (756 / news.length) * (i + 0.5), 595, 28, n[1], 756 / news.length - 20, { italic: true }));
   }

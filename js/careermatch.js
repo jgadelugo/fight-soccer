@@ -125,6 +125,7 @@
         const move = side.mv && has(side.mv, key) ? side.mv[key] : null;
         const grown = G.grow((move && FS.Moves.arm(base, move)) || base, has(up, key) && Array.isArray(up[key]) ? up[key] : [], side.lv[key]);
         p.mv = { id: move || FS.MoveList.first(key), evo: grown.evo.length ? grown.evo[0].id : null };
+        if (FS.CareerEmblem.known(side.emblem)) grown.emblem = side.emblem;
         def.players[s] = p.look = grown;
         p.perk = grown.perk;
         p.sig = grown.sig;

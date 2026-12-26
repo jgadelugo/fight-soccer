@@ -116,6 +116,7 @@ window.FS.CareerEngine = function (rules) {
   // In a Rookie career the card shows the special he has switched to. first: his own.
   function mine(s, key) {
     const c = plain(s, key);
+    if (rookie && s.emblem) c.star.emblem = s.emblem; // sewn on everybody's shirt
     const m = moves && s.powers && moves.card(s, key, ctxOf());
     if (!m) return c;
     c.first = c.special;
@@ -666,6 +667,7 @@ window.FS.CareerEngine = function (rules) {
         offers: (s.captains || []).map((c) => legendCard(c.id, L.clean(c.legend), rookie ? G.reconcile(s.people.captain, legendStar(L.clean(c.legend))) : s.people.captain)),
       },
       training: training(s), badges: s.badges.map((b) => ({ id: b.id, name: b.name, icon: b.icon })), summary,
+      tactic: tactics ? tactics.next(s, ch) : null,
     };
   }
 
@@ -688,6 +690,7 @@ window.FS.CareerEngine = function (rules) {
       name: my.name, short: my.short, full: my.crew, kit: my.kit,
       captain: captainLegend(s), gk: s.team.gk, out: s.team.out.slice(), up: upFor(s, playing(s)), duos: chem.yours(s),
     };
+    if (rookie && s.emblem) mySide.emblem = s.emblem;
     const legend = C.ready(o.captain, ch);
     const up = {};
     for (const k of ['captain', o.gk].concat(o.out)) {
@@ -1118,6 +1121,7 @@ window.FS.CareerEngine = function (rules) {
     // Writes the next state and makes it the current one. false when another tab got there first.
     // match: what was played, when that is what moved it. It gets the milestones, match.news.
     function commit(next, match) {
+      if (rookie) FS.CareerEmblem.first(next);
       if (moves) moves.sync(next, match ? match.at || null : moves.here(next));
       if (tactics) tactics.pin(next);
       remember(next, match);
@@ -1339,6 +1343,20 @@ window.FS.CareerEngine = function (rules) {
         return true;
       });
     c.album = () => album.view(E.albumCard);
+    // What may be sewn on the shirts: won once on this device, theirs in every Rookie
+    // career after that. [{ id, name, text, worn }]. Empty in a Classic one.
+    c.emblems = () => {
+      if (!rookie || !s) return [];
+      const cups = album.cups().concat(s.badges.map((b) => b.id));
+      return FS.CareerEmblem.LIST.filter((q) => cups.includes(q.cup)).map((q) => ({ id: q.id, name: q.name, text: q.text, worn: s.emblem === q.id }));
+    };
+    // null: a plain shirt.
+    c.wear = (id) =>
+      !!change((n) => {
+        if (!rookie || (id !== null && !c.emblems().some((q) => q.id === id))) return null;
+        n.emblem = id;
+        return true;
+      });
     c.origins = E.origins;
     c.cards = E.cards;
     c.albumSeen = () => album.see();
@@ -1479,7 +1497,7 @@ window.FS.CareerEngine = function (rules) {
       open = null;
       return true;
     };
-    c.view = () => (s ? Object.assign({ saved: c.saved, rules }, view(s, album.summary(), looked), { chem: chem.view(s), powers: book ? book.summary() : null }) : null);
+    c.view = () => (s ? Object.assign({ saved: c.saved, rules }, view(s, album.summary(), looked), { emblems: c.emblems(), chem: chem.view(s), powers: book ? book.summary() : null }) : null);
 
     // The switchable moves. null in a Classic career. docs/legends/powers-interface.md
     c.powers = (key) => (moves && s && members(s).includes(key) ? moves.view(s, key, ctxOf(), book.view()) : null);
@@ -1536,6 +1554,7 @@ window.FS.CareerEngine = function (rules) {
         const keys = [side.gk, 'captain'].concat(side.out).filter((k) => members(n).includes(k));
         side.up = upFor(n, keys);
         chem.dress(n, got);
+        if (rookie && n.emblem) side.emblem = n.emblem;
         got = dress(n, got, rookie && castOf(n, ch).foe(got));
         if (tactics && got) tactics.dress(n, ch, got);
         if (!got || !commit(n)) return null;
@@ -1598,6 +1617,13 @@ window.FS.CareerEngine = function (rules) {
           keep(n, ch, done.state, random, ownRewards);
           return true;
         });
+      },
+      // What your rival has prepared for an event of this chapter, or for the next one.
+      tactic(id, e) {
+        const ch = s && tactics && runner(s, id);
+        if (!ch) return null;
+        const i = (ch.EVENTS || []).findIndex((q) => q.e === e);
+        return i < 0 ? tactics.next(s, ch) : tactics.view(s, ch, e, i < standing(s, ch).done);
       },
       // What the last act gave, a new power among it.
       rewards: () => ownRewards,

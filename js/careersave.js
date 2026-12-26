@@ -329,7 +329,10 @@
     s.badges = list(s.badges).filter((b) => obj(b) && word(b.id) && word(b.name) && word(b.icon));
     s.past = FS.CareerHistory.read(s); // after everything it may have to be drawn from
     s.captains = list(s.captains).filter((c) => obj(c) && word(c.id) && FS.Legends.clean(c.legend));
-    if (rookie) FS.CareerTactic.read(s); // what your rival has planned
+    if (rookie) {
+      FS.CareerTactic.read(s); // what your rival has planned
+      FS.CareerEmblem.read(s);
+    }
     s.chem = FS.Chemistry.read(s.chem, s); // who gets on with whom: docs/legends/chemistry.md
     return s;
   }
