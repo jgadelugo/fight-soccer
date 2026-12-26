@@ -25,7 +25,7 @@
     }),
     event('rayo', 'LAKE MARACAIBO', 'RELÁMPAGO', '⚡', 'lago', 'local', {
       built: true, venue: 'mar', twist: 'Three marks, then two of them press',
-      stars: [win(), star('keep', 'Keep the ball through three presses'), star('quick', 'Score within 5 seconds of beating one')],
+      stars: [win(), star('keep', 'Keep the ball through three presses'), star('quick', 'Beat a press, score within 5 seconds')],
     }),
     event('viento', 'EL YAQUE', 'A FAVOR DEL VIENTO', '🪁', 'yaque', 'local', {
       twist: 'The kites give their wing away',

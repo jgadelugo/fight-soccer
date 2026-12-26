@@ -21,7 +21,7 @@
       // patio: hold before it starts, how long it chases, how long before the next
       patio: { hold: 0.5, on: 4.6, rest: 3.5, first: 1.5, gap: 2.4, slow: 0.8, teach: 2, grace: 1.3, tackle: 0.5, later: { on: 4.2, rest: 3.5, gap: 2.1, grace: 0.45, tackle: 0.9 } },
       // rayo: three marks of `mark` seconds, then the hard press
-      rayo: { hold: 0.45, mark: 0.7, on: 2.6, rest: 14, first: 2, gap: 1.1, wait: 92, grace: 0, tackle: 2.6, hobble: 0.75, carry: 0.3, cover: 0.15 },
+      rayo: { hold: 0.45, mark: 0.7, on: 2.6, rest: 16, first: 2, gap: 1.6, wait: 92, grace: 0, tackle: 2.6, hobble: 0.75, carry: 0.3, cover: 0.15 },
       quick: 5, // a goal this soon after beating one was a quick one
       // for the patio; the lake's own are above
       hobble: 0.5, // a beaten chaser's pace while out of place

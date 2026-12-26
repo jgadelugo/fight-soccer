@@ -10,10 +10,14 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const VEN = [['venezuela-smoke', 'keys'], ['venezuela-smoke', 'touch'], ['venezuela-smoke', 'saves'], ['venezuela-check', 'career'], ['venezuela-rulescheck'], ['venezuela-viewcheck'], ['venezuela-check', 'state'], ['venezuela-check', 'words']];
+// The parts of the rules check stand on their own, too. Together they are all of it.
+const RULES = ['survive', 'distinct', 'leak', 'neutral', 'words', 'rookie', 'facts', 'salto', 'towns', 'cabina', 'rayo', 'patio'].map((n) => ['venezuela-rulescheck', n]);
+const VEN = [['venezuela-smoke', 'keys'], ['venezuela-smoke', 'touch'], ['venezuela-smoke', 'saves'], ['venezuela-check', 'career'], ...RULES, ['venezuela-viewcheck'], ['venezuela-check', 'state'], ['venezuela-check', 'words']];
 // The long one, in eighths: the same moves and matches as in one go.
 const MOVES = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => ['movematchcheck', '8', i + '/8']);
-const GAME = ['careercheck'].map((n) => [n]).concat(MOVES, ['citycheck', 'tacticcheck', 'tacticroadcheck', 'tourcheck', 'tourroadcheck', 'tourviewcheck', 'rivaltalkcheck', 'rookierostercheck', 'rookieslotcheck', 'legendcheck', 'movecheck', 'itemcheck', 'powercheck', 'collectioncheck', 'chemmatchcheck', 'laddercheck', 'buenosaires-check', 'careermatchcheck', 'paris-check', 'legend21check', 'passportcheck', 'roadcheck', 'paris-viewcheck', 'careersavecheck', 'tallycheck', 'rookieroadcheck', 'paris-matchcheck', 'paris-rulescheck', 'passportroadcheck', 'rookiecareercheck', 'paris-chemcheck',
+// Every part has a server of its own.
+const ROOM = [['match'], ['load'], ['program'], ['web', 'room alone', 'places', 'games'], ['lists', 'small parts', 'hostile sockets', 'crowd', 'cloud', 'codes']].map((q) => ['roomcheck'].concat(q));
+const GAME = ['careercheck', 'rookiekeepercheck'].map((n) => [n]).concat(ROOM, MOVES, ['citycheck', 'tacticcheck', 'tacticroadcheck', 'tourcheck', 'tourroadcheck', 'tourviewcheck', 'rivaltalkcheck', 'rookierostercheck', 'rookieslotcheck', 'legendcheck', 'movecheck', 'itemcheck', 'powercheck', 'collectioncheck', 'chemmatchcheck', 'laddercheck', 'buenosaires-check', 'careermatchcheck', 'paris-check', 'legend21check', 'passportcheck', 'roadcheck', 'paris-viewcheck', 'careersavecheck', 'poweralbumcheck', 'legenddraftcheck', 'lagcheck', 'shotcheck', 'starcheck', 'seatcheck', 'powerviewcheck', 'forgecheck', 'workshopcheck', 'familycheck', 'draftcheck', 'chemviewcheck', 'specialcheck', 'practicecheck', 'cardcheck', 'careershowcheck', 'personacheck', 'titlecheck', 'titleviewcheck', 'rookiecreatorcheck', 'tallycheck', 'rookieroadcheck', 'paris-matchcheck', 'paris-rulescheck', 'passportroadcheck', 'rookiecareercheck', 'paris-chemcheck',
   'powersavecheck', 'growthcheck', 'rookiegrowthcheck', 'rivalcheck', 'scoutcheck', 'passportviewcheck', 'legacyviewcheck', 'careerviewcheck', 'pitchcheck', 'smoke', 'buenosaires-viewcheck', 'buenosaires-rulescheck', 'buenosaires-matchcheck', 'paris-castcheck', 'chemistrycheck', 'chaptercheck', 'savecheck', 'replaycheck', 'passcheck', 'keepercheck', 'endcheck', 'netcheck'].map((n) => [n]));
 const what = process.argv[2] || '';
 const list = (what === 'game' ? [] : VEN).concat(what === 'ven' ? [] : GAME).filter(([f]) => fs.existsSync(path.join(__dirname, f + '.js')));

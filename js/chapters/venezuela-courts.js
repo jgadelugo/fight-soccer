@@ -1,5 +1,5 @@
 'use strict';
-// Fight Soccer — World Tour, Venezuela: the three courts, painted once with code, and
+// Fight Soccer — World Tour, Venezuela: the five courts, painted once with code, and
 // the little that moves behind play. docs/legends/venezuela-interface.md, Courts.
 // Same geometry as js/venues.js: the far line at y 318, the crowd standing at crowdY.
 (function () {
@@ -10,6 +10,8 @@
   C.VENUES = {
     ccs: { key: 'ccs', name: 'CARACAS', sub: 'El patio', blurb: 'A patio court under the Ávila at sunset', surface: 'Painted concrete: quick and true', friction: 0.9, bounce: 0.58, grip: 11.5, dust: '#e8c9a8', crowdY: 250, wallTop: 250 },
     ccn: { key: 'ccn', name: 'CARACAS', sub: 'El patio, de noche', blurb: 'The same patio, every light on', surface: 'Painted concrete: quick and true', friction: 0.9, bounce: 0.58, grip: 11.5, dust: '#c9b4b8', crowdY: 250, wallTop: 250 },
+    mer: { key: 'mer', name: 'MÉRIDA', sub: 'La última estación', blurb: 'A stone court above the clouds, by the cable car', surface: 'Mountain stone: firm, a little slow', friction: 1, bounce: 0.54, grip: 11.5, dust: '#d4dbec', crowdY: 250, wallTop: 250 },
+    mar: { key: 'mar', name: 'LAKE MARACAIBO', sub: 'El muelle', blurb: 'A wooden pier at night, with a storm that never arrives', surface: 'Wooden boards: lively bounce', friction: 0.85, bounce: 0.6, grip: 11.5, dust: '#c8a8b0', crowdY: 306, wallTop: 292 },
     sal: { key: 'sal', name: 'CANAIMA', sub: 'La Cascada', blurb: 'A riverside pitch at dawn, facing the falls', surface: 'Short grass: soft and honest', friction: 1.1, bounce: 0.52, grip: 11, dust: '#cfe0a8', crowdY: 306, wallTop: 292 },
   };
 
@@ -934,6 +936,427 @@
     }
   }
 
+  // ---------------------------------------------------------------- Mérida, the last station
+  // The line up the mountain: out of the station, over the pylon, into the cloud.
+  const LIFT = [[150, 196], [520, 128], [930, 52]];
+  const liftAt = (x) => heightAt(LIFT, x) + Math.sin(((x - 150) / (x < 520 ? 370 : 410)) * Math.PI) * (x < 520 ? 7 : -5);
+
+  // A snowy range: the tops catch the last light on their left. pts: [x, y], high ones are peaks
+  function range(g, R, pts, body, snow, shade, deep) {
+    const crest = ridge(R, pts, 13, 3);
+    poly(g, crest.concat([[1300, 320], [-20, 320]]), body);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const [x, y] = pts[i];
+      const a = pts[i - 1];
+      const b = pts[i + 1];
+      if (y > a[1] || y > b[1]) continue;
+      const lx = x + (a[0] - x) * 0.42;
+      const rx = x + (b[0] - x) * 0.42;
+      const ly = y + (a[1] - y) * 0.42;
+      const ry = y + (b[1] - y) * 0.42;
+      poly(g, [[x, y], [b[0], b[1]], [x + (b[0] - x) * 0.5, 320], [x + 6, 320]], deep);
+      // snow, with a torn lower edge
+      const left = [];
+      const right = [];
+      for (let k = 0; k <= 5; k++) {
+        left.push([FS.lerp(lx, x + 2, k / 5), FS.lerp(ly, y + (ly - y) * 0.9, k / 5) + (k % 2 ? 9 : -3) + R() * 5]);
+        right.push([FS.lerp(x + 2, rx, k / 5), FS.lerp(y + (ry - y) * 0.9, ry, k / 5) + (k % 2 ? 9 : -3) + R() * 5]);
+      }
+      poly(g, [[x, y]].concat(left, [[x + 3, y + 8]]), snow);
+      poly(g, [[x, y]].concat(right.slice().reverse(), [[x + 3, y + 8]]), shade);
+    }
+  }
+  // A bank of cloud lying in the valley.
+  function clouds(g, R, x, y, w, h, n, a) {
+    for (let i = 0; i < n; i++) {
+      const k = R();
+      const tone = 206 + Math.floor(R() * 40);
+      ell(g, x + k * w, y + (R() - 0.5) * h - Math.sin(k * Math.PI) * h * 0.3, 26 + R() * 58, 8 + R() * 13, 'rgba(' + Math.min(255, tone + 14) + ',' + tone + ',' + Math.min(255, tone + 10) + ',' + a + ')');
+    }
+  }
+  // A frailejón: a thick shaggy trunk, a rosette of pale furry leaves, yellow flowers.
+  function frailejon(g, R, x, y, s) {
+    ell(g, x, y + 2, 20 * s, 5 * s, 'rgba(18,16,44,0.4)');
+    poly(g, [[x - 7 * s, y], [x - 9 * s, y - 30 * s], [x + 9 * s, y - 30 * s], [x + 7 * s, y]], '#54434c');
+    for (let i = 0; i < 9; i++) line(g, [[x - 8 * s + i * 2 * s, y - 28 * s + R() * 8 * s], [x - 9 * s + i * 2.2 * s, y - 12 * s + R() * 8 * s]], i % 2 ? '#7a6560' : '#3c3140', 1.6 * s);
+    for (let i = 0; i < 15; i++) {
+      const a = -Math.PI - 0.35 + (i / 14) * (Math.PI + 0.7);
+      ell(g, x + Math.cos(a) * 15 * s, y - 34 * s + Math.sin(a) * 15 * s, 14 * s, 3.8 * s, i % 3 === 0 ? '#7f9484' : i % 3 === 1 ? '#a9baa0' : '#c9d3b6', a);
+    }
+    ell(g, x, y - 35 * s, 7 * s, 5 * s, '#dbe2c4');
+    for (const q of [[-9, -56], [3, -62], [12, -54]]) {
+      line(g, [[x, y - 38 * s], [x + q[0] * s, y + q[1] * s]], '#8ea07e', 1.6 * s);
+      ell(g, x + q[0] * s, y + q[1] * s, 4.4 * s, 3.8 * s, '#f0bb35');
+      ell(g, x + q[0] * s, y + q[1] * s, 1.8 * s, 1.6 * s, '#8a4f22');
+    }
+  }
+
+  function merida(g, R) {
+    box(g, 0, 0, 1280, 330, grad(g, 0, 0, 0, 236, [[0, '#1a2858'], [0.4, '#40659f'], [0.72, '#c996ab'], [0.9, '#f6b9a0'], [1, '#ffdcb2']]));
+    for (let i = 0; i < 90; i++) box(g, R() * 1280, R() * 96, 1.5, 1.5, 'rgba(255,248,235,' + (0.25 + R() * 0.55).toFixed(2) + ')');
+    // a thin moon
+    glow(g, 236, 52, 60, '255,240,215', 0.35);
+    ell(g, 236, 52, 17, 17, '#fff3d8');
+    ell(g, 244, 47, 15, 15, '#2c447e');
+    range(g, R, [[-20, 176], [90, 118], [190, 158], [316, 92], [430, 152], [560, 120], [668, 158], [800, 96], [930, 150], [1080, 104], [1190, 146], [1300, 120]], '#7576a6', '#f3dfe2', '#bcb3d6', 'rgba(40,36,96,0.16)');
+    mist(g, 176, 30, '250,206,200', 0.4);
+    range(g, R, [[-20, 214], [120, 176], [260, 206], [420, 150], [560, 208], [740, 168], [860, 190], [1010, 34], [1130, 142], [1186, 118], [1300, 196]], '#3a4874', '#fff7ef', '#aebee2', 'rgba(20,20,64,0.26)');
+    // the cloud the whole place floats on
+    clouds(g, R, -40, 226, 1360, 34, 120, 0.42);
+    mist(g, 236, 34, '255,226,214', 0.55);
+
+    // the pylon and its two cables
+    for (const d of [0, 8]) {
+      const pts = [];
+      for (let x = 150; x <= 930; x += 20) pts.push([x, liftAt(x) + d]);
+      line(g, pts, '#2a2140', 1.7);
+    }
+    for (const x of [-15, 15]) line(g, [[520 + x, 252], [520 + x * 0.3, 122]], '#2a2140', 4);
+    for (let y = 146; y < 244; y += 20) {
+      const k = (y - 122) / 130;
+      line(g, [[520 - 4.5 - 10.5 * k, y], [520 + 4.5 + 10.5 * k, y + 14]], '#2a2140', 1.7);
+      line(g, [[520 + 4.5 + 10.5 * k, y], [520 - 4.5 - 10.5 * k, y + 14]], '#2a2140', 1.7);
+    }
+    box(g, 500, 121, 40, 7, '#2a2140');
+    // where it goes in: cloud round the summit
+    clouds(g, R, 850, 66, 150, 24, 14, 0.4);
+
+    // the station: stone below, timber above, a tin roof, light in every window
+    box(g, 0, 150, 168, 104, grad(g, 0, 150, 0, 254, [[0, '#7a5148'], [1, '#573a42']]));
+    for (let y = 160; y < 200; y += 9) line(g, [[0, y], [168, y]], 'rgba(30,14,34,0.35)', 1.3);
+    poly(g, [[-10, 154], [-10, 122], [120, 116], [196, 150], [190, 158]], '#a83c3a');
+    for (let x = 0; x < 180; x += 15) line(g, [[x * 0.72, 119], [x, 153]], 'rgba(60,10,30,0.35)', 1.6);
+    line(g, [[-10, 122], [120, 116], [196, 150]], '#f0dfe0', 4.5);
+    glow(g, 84, 188, 130, '255,205,120', 0.42);
+    for (const x of [12, 52, 92]) {
+      box(g, x - 2, 170, 32, 32, '#2f2038');
+      box(g, x, 172, 28, 28, '#ffdc90');
+      line(g, [[x + 14, 172], [x + 14, 200]], '#2f2038', 2);
+      line(g, [[x, 186], [x + 28, 186]], '#2f2038', 2);
+    }
+    box(g, 134, 164, 34, 90, '#2a1c36'); // the mouth the cabins leave by
+    box(g, 138, 168, 30, 40, '#ffcf83');
+    box(g, 4, 208, 122, 24, '#f0e3cc');
+    g.fillStyle = '#8e2f35';
+    g.font = 'bold 17px "Trebuchet MS", "Segoe UI", Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('LA ESTACIÓN', 65, 221);
+
+    stoneWall(g, R);
+    slabs(g, R);
+
+    // round the court
+    const drift = (x, y, w) => {
+      ell(g, x, y + 3, w, w * 0.2, 'rgba(24,24,60,0.3)');
+      ell(g, x, y, w, w * 0.18, '#c4d0ea');
+      ell(g, x - w * 0.12, y - w * 0.04, w * 0.74, w * 0.11, '#f3f1f4');
+    };
+    drift(26, 402, 46);
+    drift(1252, 520, 48);
+    drift(18, 690, 74);
+    drift(1226, 700, 90);
+    frailejon(g, R, 1206, 366, 0.72);
+    frailejon(g, R, 1248, 398, 0.98);
+    frailejon(g, R, 1262, 470, 0.8);
+    frailejon(g, R, 34, 566, 1.05);
+    frailejon(g, R, 76, 634, 0.7);
+    // the chocolate cart, steaming
+    ell(g, 76, 372, 66, 9, 'rgba(18,14,40,0.42)');
+    for (const x of [44, 108]) {
+      ell(g, x, 362, 12, 12, '#2a1c36');
+      ell(g, x, 362, 5, 5, '#b98a5c');
+    }
+    box(g, 26, 316, 100, 40, '#8e2f35');
+    box(g, 26, 316, 100, 7, '#d8b98a');
+    box(g, 32, 330, 88, 3, 'rgba(255,220,190,0.35)');
+    for (const x of [28, 121]) box(g, x, 270, 4, 48, '#3a2540');
+    for (let i = 0; i < 7; i++) poly(g, [[22 + i * 15.6, 260], [37.6 + i * 15.6, 260], [38.8 + i * 16, 276], [20 + i * 16.4, 276]], i % 2 ? '#f0e3cc' : '#c23b3b');
+    glow(g, 76, 296, 70, '255,206,130', 0.5);
+    ell(g, 60, 304, 17, 13, '#5c6484');
+    box(g, 43, 292, 34, 5, '#8b95b8');
+    for (let i = 0; i < 4; i++) box(g, 86 + i * 9, 307, 7, 9, ['#f0e3cc', '#e9a23c', '#f0e3cc', '#7fb0c8'][i]);
+    vignette(g, 0.36);
+  }
+
+  // The terrace wall: mountain stone, a line of snow on top, flags along it.
+  function stoneWall(g, R) {
+    box(g, 0, 250, 1280, 70, '#3c3a56');
+    for (let row = 0; row < 5; row++) {
+      for (let x = -30 + (row % 2) * 22; x < 1290; ) {
+        const w = 32 + R() * 34;
+        const y = 257 + row * 12.4;
+        const c = ['#6d6a86', '#7c7891', '#605e7c', '#868199', '#74687e'][Math.floor(R() * 5)];
+        g.fillStyle = c;
+        g.beginPath();
+        g.ellipse(x + w / 2, y + 5.6, w / 2 - 1.2, 5.8, 0, 0, TAU);
+        g.fill();
+        box(g, x + 5, y + 1, w - 10, 9.6, c);
+        box(g, x + 6, y + 1, w - 14, 1.8, 'rgba(255,224,212,0.24)');
+        x += w;
+      }
+    }
+    box(g, 0, 248, 1280, 8, '#cfd8ee');
+    for (let x = 0; x < 1290; x += 16) ell(g, x + R() * 8, 254 + R() * 2, 12, 4.4, '#cfd8ee');
+    box(g, 0, 247, 1280, 3, '#fbf4f2');
+    // the name of the place, painted on boards
+    box(g, 478, 266, 286, 40, '#2e2238');
+    box(g, 481, 269, 280, 34, '#7d4f42');
+    for (const y of [280, 291]) line(g, [[481, y], [761, y]], 'rgba(40,16,30,0.4)', 1.3);
+    g.font = 'italic bold 25px "Trebuchet MS", "Segoe UI", Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = '#ffe6bd';
+    g.fillText('ÚLTIMA CABINA', 621, 287);
+    // little flags on a string
+    for (const [x0, x1] of [[176, 470], [772, 1240]]) {
+      const pts = [];
+      const n = Math.round((x1 - x0) / 21);
+      for (let i = 0; i <= n; i++) pts.push([FS.lerp(x0, x1, i / n), 262 + Math.sin((i / n) * Math.PI) * 15]);
+      line(g, pts, '#2a2140', 1.3);
+      for (let i = 0; i < n; i++) poly(g, [[pts[i][0] + 3, pts[i][1]], [pts[i][0] + 17, pts[i + 1][1]], [pts[i][0] + 10, pts[i][1] + 17]], ['#c23b3b', '#ffd98a', '#7fb0c8', '#e9a07c'][i % 4]);
+    }
+    box(g, 0, 313, 1280, 6, '#25233c');
+  }
+
+  function slabs(g, R) {
+    const W = FS.PITCH.w;
+    const H = FS.PITCH.h;
+    box(g, 0, 317, 1280, 403, grad(g, 0, 317, 0, 720, [[0, '#5a5c78'], [1, '#34344f']]));
+    speckle(g, R, 1100, 0, 320, 1280, 400, ['rgba(220,226,246,0.12)', 'rgba(18,16,44,0.24)'], 3.4);
+    quad(g, -22, -10, W + 22, H + 12, '#40405e');
+    pitchPath(g);
+    g.fillStyle = grad(g, 0, 318, 0, 650, [[0, '#7d87a0'], [1, '#667089']]);
+    g.fill();
+    g.save();
+    pitchPath(g);
+    g.clip();
+    // big flat stones, none quite the same grey
+    const rows = 8;
+    const cols = 14;
+    for (let r = 0; r < rows; r++) {
+      for (let c = -1; c < cols; c++) {
+        const x = ((c + (r % 2) * 0.5) * W) / cols;
+        const k = R();
+        quad(g, x + 2, (r * H) / rows + 2, x + W / cols - 2, ((r + 1) * H) / rows - 2, k < 0.5 ? 'rgba(240,238,255,' + (k * 0.1).toFixed(3) + ')' : 'rgba(26,28,66,' + ((k - 0.5) * 0.16).toFixed(3) + ')');
+      }
+    }
+    const area = 'rgba(150,62,72,0.42)';
+    quad(g, 0, H / 2 - 155, 150, H / 2 + 155, area);
+    quad(g, W - 150, H / 2 - 155, W, H / 2 + 155, area);
+    g.beginPath();
+    arc(g, W / 2, H / 2, 72, 0, TAU);
+    g.fillStyle = 'rgba(240,226,236,0.13)';
+    g.fill();
+    speckle(g, R, 1300, 80, 318, 1120, 334, ['rgba(246,244,255,0.12)', 'rgba(20,18,50,0.15)'], 2.4);
+    // the last light from the right, lamps from the left
+    glow(g, 1080, 340, 560, '255,186,160', 0.17, 0.5);
+    glow(g, 150, 340, 360, '255,206,130', 0.2, 0.5);
+    box(g, 0, 318, 1280, 40, grad(g, 0, 318, 0, 358, [[0, 'rgba(18,16,48,0.22)'], [1, 'rgba(18,16,48,0)']]));
+    g.restore();
+    markings(g, '#fbf3e4', 3.5);
+  }
+
+  // ---------------------------------------------------------------- Lake Maracaibo, the pier
+  const SHORE = 204;
+  const HUTS = [[128, 252, 1.25, '#5a3050'], [330, 236, 0.8, '#33265c'], [1010, 238, 0.86, '#3a2a60'], [1176, 254, 1.3, '#4a2c58']];
+  // Where the storm lights up: x, y, size, and the shape of its two bolts.
+  const STORM = [
+    { x: 566, y: 92, r: 230, bolts: [[[540, 118], [526, 142], [540, 147], [520, 172], [527, 176], [512, 203]], [[604, 116], [616, 140], [604, 146], [624, 172], [616, 177], [632, 203]]] },
+    { x: 846, y: 84, r: 200, bolts: [[[826, 108], [838, 134], [824, 141], [842, 170], [834, 175], [846, 203]], [[884, 112], [872, 138], [886, 144], [868, 174], [877, 178], [866, 203]]] },
+  ];
+
+  function heap(g, R, x, y, r, body, lit) {
+    for (let i = 0; i < 20; i++) {
+      const a = R() * TAU;
+      const d = R();
+      const cx = x + Math.cos(a) * r * 1.7 * d;
+      const cy = y + Math.sin(a) * r * 0.55 * d;
+      const s = r * (0.28 + R() * 0.34);
+      ell(g, cx, cy - 3, s, s * 0.74, lit);
+      ell(g, cx, cy, s, s * 0.74, body);
+    }
+  }
+  // A house on stilts, lights on, and itself upside down in the water.
+  function hut(g, x, y, s, wall) {
+    g.save();
+    g.translate(x, y);
+    g.scale(s, s);
+    for (const px of [-34, -14, 8, 30]) {
+      line(g, [[px, 0], [px + 1, 26]], '#120d2a', 4);
+      line(g, [[px, 28], [px - 2, 40]], 'rgba(13,10,34,0.5)', 4);
+    }
+    line(g, [[-34, 4], [-14, 22], [8, 4], [30, 22]], '#120d2a', 2);
+    box(g, -44, -3, 90, 6, '#120d2a');
+    box(g, -32, -34, 62, 32, wall);
+    for (let i = 0; i < 7; i++) line(g, [[-28 + i * 9, -34], [-28 + i * 9, -3]], 'rgba(10,6,30,0.3)', 1.2);
+    poly(g, [[-44, -31], [-20, -56], [22, -56], [42, -31]], '#1c1438');
+    line(g, [[-20, -56], [22, -56]], 'rgba(190,170,240,0.5)', 2);
+    glow(g, 0, -18, 58, '255,196,104', 0.35);
+    for (const wx of [-24, 10]) {
+      box(g, wx, -25, 13, 14, '#ffc766');
+      line(g, [[wx + 6.5, -25], [wx + 6.5, -11]], '#1c1438', 1.6);
+      line(g, [[wx + 2, 30], [wx + 12, 30]], 'rgba(255,199,102,0.55)', 2.6);
+      line(g, [[wx + 4, 36], [wx + 9, 36]], 'rgba(255,199,102,0.35)', 2.6);
+    }
+    box(g, -7, -20, 11, 17, '#120d2a');
+    // a hammock on the porch
+    g.restore();
+  }
+
+  function maracaibo(g, R) {
+    box(g, 0, 0, 1280, 330, grad(g, 0, 0, 0, SHORE, [[0, '#0f0c2c'], [0.5, '#2c2560'], [0.85, '#6d4a80'], [1, '#a06a86']]));
+    for (let i = 0; i < 60; i++) box(g, R() < 0.5 ? R() * 300 : 1000 + R() * 280, R() * 110, 1.4, 1.4, 'rgba(236,230,255,' + (0.2 + R() * 0.5).toFixed(2) + ')');
+    // the storm that comes back every night, lit from inside
+    glow(g, 700, 96, 360, '206,180,255', 0.42, 0.6);
+    heap(g, R, 690, 40, 150, '#2b2356', '#55488e');
+    heap(g, R, 560, 84, 104, '#372c68', '#8a76c2');
+    heap(g, R, 850, 78, 98, '#332964', '#7c69b4');
+    heap(g, R, 706, 108, 76, '#2a2158', '#66559f');
+    heap(g, R, 1160, 60, 66, '#1d173f', '#41366f');
+    heap(g, R, 120, 74, 62, '#1c163c', '#3c3268');
+    glow(g, 700, 190, 420, '236,160,170', 0.3, 0.16);
+    // the far shore, awake
+    poly(g, ridge(R, [[-10, 200], [200, 192], [420, 199], [640, 194], [860, 200], [1080, 191], [1290, 198]], 5, 3).concat([[1290, 208], [-10, 208]]), '#1a1338');
+    for (let i = 0; i < 110; i++) box(g, R() * 1280, 197 + R() * 7, 2, 2, R() < 0.8 ? '#ffca72' : '#bfe6ff');
+    // water
+    box(g, 0, SHORE, 1280, 116, grad(g, 0, SHORE, 0, 306, [[0, '#6b5690'], [0.35, '#352c66'], [1, '#141032']]));
+    for (let i = 0; i < 230; i++) {
+      const y = SHORE + 2 + R() * R() * 96;
+      const x = R() * 1280;
+      line(g, [[x, y], [x + 8 + R() * 36, y]], R() < 0.6 ? 'rgba(186,166,232,0.24)' : 'rgba(12,8,36,0.35)', 1.2);
+    }
+    for (let i = 0; i < 40; i++) {
+      const x = R() * 1280;
+      line(g, [[x, 207], [x + R() * 2, 212 + R() * 16]], 'rgba(255,202,114,0.22)', 2);
+    }
+    for (const q of HUTS) hut(g, q[0], q[1], q[2], q[3]);
+    // walkway from house to house, on posts
+    line(g, [[184, 254], [300, 240]], '#120d2a', 4);
+    for (const x of [206, 234, 262, 290]) line(g, [[x, 256 - (x - 184) * 0.12], [x, 266 - (x - 184) * 0.1]], '#120d2a', 2.5);
+    // a boat with a lamp
+    ell(g, 470, 270, 52, 4, 'rgba(8,6,26,0.5)');
+    poly(g, [[418, 254], [522, 254], [506, 269], [436, 269]], '#2a1c44');
+    line(g, [[418, 254], [522, 254]], '#e08a5c', 2.4);
+    line(g, [[500, 254], [500, 232]], '#120d2a', 2.4);
+    glow(g, 500, 230, 34, '255,206,120', 0.7);
+    ell(g, 500, 230, 3.6, 4.6, '#fff0c0');
+
+    planks(g, R);
+
+    // round the pier: lamp posts, crates, the only fan, a coil of rope, a ring
+    for (const x of [38, 1242]) {
+      box(g, x - 4, 226, 8, 134, '#1b1434');
+      box(g, x - 4, 226, 2.5, 134, '#6a5a94');
+      box(g, x - 12, 218, 24, 9, '#1b1434');
+      glow(g, x, 236, 96, '255,206,128', 0.6);
+      ell(g, x, 233, 8, 9, '#fff0c4');
+      ell(g, x, 362, 26, 6, 'rgba(8,6,26,0.5)');
+    }
+    const crate = (x, y, w, h, c) => {
+      ell(g, x + w / 2, y + h, w * 0.62, 6, 'rgba(8,6,26,0.45)');
+      box(g, x, y, w, h, c);
+      box(g, x, y, w, 3, 'rgba(255,220,180,0.35)');
+      box(g, x + w * 0.76, y, w * 0.24, h, 'rgba(8,4,26,0.28)');
+      for (let i = 1; i < 3; i++) line(g, [[x, y + (h * i) / 3], [x + w, y + (h * i) / 3]], 'rgba(14,8,32,0.5)', 1.6);
+    };
+    crate(1196, 392, 46, 34, '#7a4c4a');
+    crate(1228, 414, 48, 36, '#8c5a4c');
+    for (let i = 0; i < 8; i++) ell(g, 1234 + (i % 4) * 11 + (i > 3 ? 5 : 0), 413 - (i > 3 ? 7 : 0), 6, 6, i % 3 ? '#e8b23a' : '#7fae4c');
+    // the fan
+    ell(g, 40, 452, 26, 6, 'rgba(8,6,26,0.5)');
+    box(g, 37, 412, 6, 38, '#54486e');
+    ell(g, 40, 450, 18, 5, '#54486e');
+    ell(g, 40, 396, 24, 24, '#2a2148');
+    for (let i = 0; i < 3; i++) ell(g, 40 + Math.cos(i * 2.09) * 10, 396 + Math.sin(i * 2.09) * 10, 11, 6, '#8fb8c8', i * 2.09);
+    g.strokeStyle = '#a99cc8';
+    g.lineWidth = 2.4;
+    for (const r of [23, 13]) {
+      g.beginPath();
+      g.arc(40, 396, r, 0, TAU);
+      g.stroke();
+    }
+    ell(g, 40, 396, 4, 4, '#e8e0f4');
+    g.lineWidth = 5;
+    for (let i = 0; i < 3; i++) {
+      g.strokeStyle = i % 2 ? '#a8845c' : '#c8a478';
+      g.beginPath();
+      g.ellipse(48, 636 - i * 5, 32 - i * 5, 10 - i, 0, 0, TAU);
+      g.stroke();
+    }
+    g.lineWidth = 11;
+    g.strokeStyle = '#e4573e';
+    g.beginPath();
+    g.ellipse(1236, 616, 28, 25, 0, 0, TAU);
+    g.stroke();
+    g.strokeStyle = '#f7ecd8';
+    for (let i = 0; i < 4; i++) {
+      g.beginPath();
+      g.ellipse(1236, 616, 28, 25, 0, i * 1.571 + 0.2, i * 1.571 + 0.75);
+      g.stroke();
+    }
+    vignette(g, 0.42);
+  }
+
+  // The deck: boards running away from you, the court painted on top, a rail to lean on.
+  function planks(g, R) {
+    const W = FS.PITCH.w;
+    const H = FS.PITCH.h;
+    // the rail at the back, with its lanterns
+    box(g, 0, 302, 1280, 18, '#3c2a4a');
+    for (let x = 10; x < 1280; x += 63) {
+      box(g, x, 276, 8, 42, '#5e4058');
+      box(g, x, 276, 2.5, 42, '#a87a80');
+    }
+    for (const y of [280, 294]) {
+      box(g, 0, y, 1280, 5, '#75506a');
+      box(g, 0, y, 1280, 1.6, '#c08e8c');
+    }
+    box(g, 0, 311, 1280, 8, '#1d1534');
+    box(g, 0, 318, 1280, 402, grad(g, 0, 318, 0, 720, [[0, '#57405c'], [1, '#33264a']]));
+    // boards, all across: wider the nearer they are
+    const boards = (x0, x1, y0, y1, n) => {
+      for (let i = 0; i < n; i++) {
+        const a = FS.lerp(x0, x1, i / n);
+        const b = FS.lerp(x0, x1, (i + 1) / n);
+        const k = R();
+        quad(g, a, y0, b, y1, k < 0.55 ? 'rgba(255,214,180,' + (k * 0.15).toFixed(3) + ')' : 'rgba(16,8,38,' + ((k - 0.55) * 0.34).toFixed(3) + ')');
+        const p = pr(a, y0);
+        const q = pr(a, y1);
+        line(g, [[p.x, p.y], [q.x, q.y]], 'rgba(16,8,34,0.42)', 1.3);
+        // where one board ends and the next begins
+        const cut = y0 + R() * (y1 - y0);
+        const c = pr(a, cut);
+        const d = pr(b, cut);
+        line(g, [[c.x, c.y], [d.x, d.y]], 'rgba(16,8,34,0.5)', 1.4);
+        const m = pr((a + b) / 2, cut + 9);
+        ell(g, m.x - 3, m.y, 1.1, 0.9, 'rgba(12,6,28,0.6)');
+        ell(g, m.x + 3, m.y, 1.1, 0.9, 'rgba(12,6,28,0.6)');
+      }
+    };
+    boards(-260, W + 260, 0, H + 130, 78);
+    quad(g, -22, -10, W + 22, H + 12, 'rgba(20,10,40,0.34)');
+    pitchPath(g);
+    g.fillStyle = grad(g, 0, 318, 0, 650, [[0, '#a06e60'], [1, '#855656']]);
+    g.fill();
+    g.save();
+    pitchPath(g);
+    g.clip();
+    boards(0, W, 0, H, 50);
+    const area = 'rgba(38,112,128,0.46)';
+    quad(g, 0, H / 2 - 155, 150, H / 2 + 155, area);
+    quad(g, W - 150, H / 2 - 155, W, H / 2 + 155, area);
+    g.beginPath();
+    arc(g, W / 2, H / 2, 72, 0, TAU);
+    g.fillStyle = 'rgba(255,214,90,0.2)';
+    g.fill();
+    speckle(g, R, 900, 80, 318, 1120, 334, ['rgba(255,226,196,0.1)', 'rgba(24,8,34,0.18)'], 2.4);
+    for (const x of [120, 1160]) glow(g, x, 372, 380, '255,204,128', 0.24, 0.5);
+    glow(g, 640, 330, 520, '190,170,255', 0.13, 0.35);
+    g.restore();
+    markings(g, '#fff0cf', 3.5);
+  }
+
   // ---------------------------------------------------------------- the still picture
   C.draw = function (key, ctx, R) {
     R = R || FS.rng(58);
@@ -941,6 +1364,8 @@
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     if (key === 'sal') canaima(ctx, R);
+    else if (key === 'mer') merida(ctx, R);
+    else if (key === 'mar') maracaibo(ctx, R);
     else caracas(ctx, R, key === 'ccn');
     ctx.restore();
   };
@@ -1048,12 +1473,81 @@
     pair(ctx, t, 21, 15, 70, -1, 1.05);
   }
 
+  function liveMerida(ctx, m) {
+    const t = still() ? 0 : m.time || 0;
+    // One goes up as the other comes down; they pass at the pylon.
+    const go = (at, dy, s, color) => {
+      const x = FS.lerp(170, 918, at);
+      ctx.globalAlpha = Math.min(1, at * 14, (1 - at) * 9); // out of the station, into the cloud
+      const y = liftAt(x) + dy;
+      puff(ctx, '255,214,120', x, y + 18, 70 * s, 54 * s, 0.5 * ctx.globalAlpha);
+      ctx.globalAlpha = Math.min(1, at * 14, (1 - at) * 9);
+      cabin(ctx, x, y, s, true, color);
+      ctx.globalAlpha = 1;
+    };
+    const at = still() ? 0.36 : (t / 40 + 0.3) % 1;
+    go(1 - at, 8, 0.9 - (1 - at) * 0.4, '#2f7c98');
+    go(at, 0, 1.35 - at * 0.7, '#cf4438');
+    // cloud on the move, low down
+    for (let i = 0; i < 5; i++) puff(ctx, '255,232,226', ((i * 330 + t * (9 + i * 3)) % 1700) - 210, 222 + (i % 3) * 9, 420, 46, 0.42);
+    // the chocolate is hot
+    for (let i = 0; i < 3; i++) {
+      const k = still() ? 0.3 + i * 0.2 : (t * 0.4 + i / 3) % 1;
+      puff(ctx, '255,246,240', 60 + Math.sin(k * 5 + i) * 5, 290 - k * 36, 16 + k * 20, 16 + k * 18, 0.42 * Math.sin(Math.PI * k));
+    }
+  }
+
+  // The lightning with no thunder: far off, and slow on purpose. A light that swells inside the
+  // cloud and goes, about a second and a half long, at most one every four seconds. Never the
+  // whole screen, and never a blink.
+  C.STORM = { every: 4.2, lasts: 1.6, most: 0.5 };
+  C.stormAt = function (t) {
+    const n = Math.floor(t / C.STORM.every);
+    const k = (t - n * C.STORM.every) / C.STORM.lasts;
+    return { n, a: k < 1 ? C.STORM.most * Math.sin(Math.PI * k) * Math.sin(Math.PI * k) : 0 };
+  };
+  function liveMaracaibo(ctx, m) {
+    const t = still() ? 0 : m.time || 0;
+    const now = still() ? { n: 0, a: 0.3 } : C.stormAt(t);
+    const s = STORM[now.n % 2];
+    if (now.a > 0.01) {
+      puff(ctx, '222,204,255', s.x, s.y, s.r * 2, s.r * 1.1, now.a);
+      puff(ctx, '222,204,255', s.x, 222, s.r * 1.7, 34, now.a * 0.8);
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      for (const b of s.bolts) {
+        ctx.globalAlpha = now.a * 0.5;
+        line(ctx, b, '#c4a8ff', 6);
+        ctx.globalAlpha = Math.min(1, now.a * 1.7);
+        line(ctx, b, '#fbf6ff', 1.9);
+      }
+      ctx.globalAlpha = 1;
+    }
+    // light on the water, and the lamps
+    ctx.lineWidth = 1.7;
+    ctx.strokeStyle = '#ffd992';
+    for (let i = 0; i < 14; i++) {
+      const x = 60 + ((i * 211) % 1180);
+      const y = 214 + ((i * 23) % 52);
+      const a = still() ? 0.5 : 0.5 + 0.5 * Math.sin(t * 1.9 + i * 2.1);
+      ctx.globalAlpha = 0.55 * a;
+      ctx.beginPath();
+      ctx.moveTo(x - 9 * a, y);
+      ctx.lineTo(x + 9 * a, y);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    for (const x of [38, 1242]) puff(ctx, '255,210,130', x, 234, 96, 96, still() ? 0.35 : 0.33 + 0.05 * Math.sin(t * 1.7 + x));
+  }
+
   // m: the match, or anything with venueKey and time.
   C.live = function (ctx, m) {
     const key = m && m.venueKey;
     if (!C.VENUES[key]) return;
     ctx.save();
     if (key === 'sal') liveCanaima(ctx, m.time || 0);
+    else if (key === 'mer') liveMerida(ctx, m);
+    else if (key === 'mar') liveMaracaibo(ctx, m);
     else liveCaracas(ctx, m.time || 0, key === 'ccn');
     ctx.restore();
   };

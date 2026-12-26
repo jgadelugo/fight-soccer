@@ -844,5 +844,6 @@ function towns() {
 
 const PARTS = { patio, rayo, cabina, towns, salto, facts: factsPart, words, neutral, distinct, leak, survive, rookie };
 const only = process.argv[2];
+if (only && !PARTS[only]) throw new Error('no such part: ' + only);
 for (const [name, part] of Object.entries(PARTS)) if (!only || only === name) part();
 done('venezuela rules: all good');

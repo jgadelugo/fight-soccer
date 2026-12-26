@@ -34,15 +34,15 @@ They load in this order: cast, track, rules, courts, hud, art, view, `venezuela.
 
 ## Ids that never change
 
-Chapter `ven`. Events in order of the full trip: `patio cabina rayo viento foto derbi pase salto`. Reward keys `ven:<event>:<what>`, trophy ids `ven-<what>`. Courts: `ccs` (Caracas patio at sunset), `ccn` (the same patio at night, for the derby), `sal` (Canaima at dawn). Tactics carry the id of the stop they were learnt at: `cabina`, `rayo`, `viento`.
+Chapter `ven`. Events in order of the full trip: `patio cabina rayo viento foto derbi pase salto`. Reward keys `ven:<event>:<what>`, trophy ids `ven-<what>`. Courts: `ccs` (Caracas patio at sunset), `ccn` (the same patio at night, for the derby), `mer` (Mérida above the clouds), `mar` (the pier on Lake Maracaibo at night), `sal` (Canaima at dawn). Tactics carry the id of the stop they were learnt at: `cabina`, `rayo`, `viento`.
 
 **Never call the opponent field of an event `who`.** Wave 3A gives any event with `who: 'rival'` an automatic plan in `plan.tactic`. Ours is `foe: 'rival'` in the event list, and the tactic is `plan.rules.ven.tactic`. One plan per match, never two.
 
 ## The short trip
 
-`patio` → pick a postcard (`cabina` or `rayo`) → `derbi`, where the rival plays the tactic of the **other** one → `salto`. The postcards stand in for the two regional matches and the screens say so: SHORT PREVIEW. Losing `patio` or `derbi` still moves on. `salto` has to be won. A loss there makes the next try a coached one, same prize.
+`patio` → `cabina` or `rayo` → `derbi`, where the rival plays the tactic of the **other** one → `salto`. Finishing the first town, won or lost, writes it in `pick` for good; setting off and walking out writes nothing. The other town opens after the derby, with its own sticker and stars, and changes nothing else. The screens say SHORT PREVIEW. Losing anything before `salto` still moves on. `salto` has to be won. A loss there makes the next try a coached one, same prize.
 
-Three events, nine stars. The full `FS.Venezuela` has eight events, 24 stars, two regional stops of three in any order (all six ordered pairs), the third open after the derby. A stop that is not built yet has `built: false` and `plan` gives `null` for it.
+Five events, fifteen stars. The full `FS.Venezuela` has eight events, 24 stars, two regional stops of three in any order (all six ordered pairs), the third open after the derby. A stop that is not built yet has `built: false` and `plan` gives `null` for it.
 
 ## Ctx
 
@@ -50,7 +50,7 @@ What the career hands every chapter: see `ctx()` in `tools/paris-fixture.js` and
 
 ## Plan (A gives, B reads)
 
-A Plan as Paris makes one, with `chapter: 'ven'`, `e`, `leg: ''`, `foe: 'rival' | cast id`, `venue: 'ccs' | 'ccn' | 'sal'`, `ending: 'pens'`, and
+A Plan as Paris makes one, with `chapter: 'ven'`, `e`, `leg: ''`, `foe: 'rival' | cast id`, `venue: 'ccs' | 'ccn' | 'mer' | 'mar' | 'sal'`, `ending: 'pens'`, and
 
 ```js
 rules: { ven: {
@@ -101,9 +101,13 @@ Plain JSON, fresh every time, `null` when the match was not watched. The shootou
 { v: 1, attempt, score: [2, 1], pens: null | [3, 2], winner: 0 | 1, conceded: 1, kind, tactic, coach,
   goals: [{ team, own, by: 'captain' | starId, assist: '' | 'captain' | starId, clock, special, chip, green,
             trio,            // all three outfielders touched it in the possession that scored
-            tactic }],       // scored through the hole in their tactic
+            tactic,          // scored through the hole in their tactic
+            quick,           // within 5 s of beating a press, the ball never theirs in between
+            cross,           // straight from a pass that went at least 170 across the pitch
+            def }],          // set up by the one at the back, or by a defender by trade
   escapes: 0,                // passes received by a free team-mate outside a double press
-  tactic_runs: 0, tactic_beaten: 0,   // derbi: how often they tried it, how often you got through
+  tactic_runs: 0, tactic_beaten: 0,   // the towns and derbi: how often they tried it, how often you got through
+  kept: 0,                   // presses you came out of with the ball still yours when they were back in place
   seq: { runs: 0, full: 0, cut: 0, shots: 0, saved: 0, goals: 0 } }   // salto. cut: full, and you had it before the shot
 ```
 
@@ -112,6 +116,8 @@ Plain JSON, fresh every time, `null` when the match was not watched. The shootou
 | Event | 1 | 2 | 3 |
 | --- | --- | --- | --- |
 | `patio` | `win` Win the match | `assist` Score from an assist | `two` Score with two players |
+| `cabina` | `win` | `cross` Score from a cross-field pass | `def` Get a defender assist |
+| `rayo` | `win` | `keep` Keep the ball through three presses | `quick` Beat a press, score within 5 seconds |
 | `derbi` | `win` | `beat` Beat that tactic once | `clean` Keep a clean sheet |
 | `salto` | `win` | `cut` Interrupt a full sequence before the shot | `trio` Score after all three outfielders touch the ball in one possession |
 
@@ -123,11 +129,12 @@ Plain JSON, fresh every time, `null` when the match was not watched. The shootou
 vm = {
   id: 'ven', name: 'FALTA UNA', short: true, saved, stage: 'post' | 'match' | 'cleared', at,
   you, rival,                                     // as Paris: rival.record, rival.last, rival.line
-  status: '2/3 events played · 4/9 stars',        // 'Champion · ' first once cleared
+  status: '2/5 events played · 4/15 stars',       // 'Champion · ' first once cleared
   talk: [{ who, text }],                          // the kid at the fence, on the map
-  events: [{ e, n, place, title, icon, court, state: 'done' | 'next' | 'locked', won, best: null | { score, pens },
+  events: [{ e, n, place, title, icon, court, state: 'done' | 'next' | 'open' | 'locked', won, best: null | { score, pens },
              stars: [{ id, text, got }], foe: Foe, blurb, twist, reward, retry, coach, help, scene: [{ who, text }],
              tactic: null | Tactic, memory: '' | 'one true line' }],
+  //  next: the story's next match, never a town. open: a town you may play now, to choose it or to come back for it
   posts: [{ e, place, title, icon, line, learn, state: 'open' | 'picked' | 'taken', tactic: Tactic }],
   letter: { from: '8', text },                    // she signs with the number only
   stickers: [{ id, e, state: 'empty' | 'got' | 'taken' | 'flipped', title, text }],
@@ -141,7 +148,7 @@ outcome = { attempt, e, n, replay, won, score, pens, stars: [{ id, text, had, go
             sticker: { id, e, state, title, text }, memory, tactic: null | { id, name, beaten }, coach }
 ```
 
-Screens: `map event paper champion` and `SCREENS: ['post', 'reveal']`. `ACTS: ['pick']`: `{ a: 'pick', e, to: 'reveal' }` (never a screen's own name: `js/roadchapter.js` looks for screens first). `reveal` shows the sticker your rival took, its tactic and the way through, and leads on to `event` `derbi`. `outcome.next` is one of `map post reveal champion`. The button in focus always leads on.
+Screens: `map event paper champion` and `SCREENS: ['post', 'reveal']`. No `ACTS`: a postcard is `{ a: 'open', e }`, and playing the match makes the choice. `reveal` shows the sticker your rival took, its tactic and the way through, and leads on to `event` `derbi`. `outcome.next` is one of `map post reveal champion`. The button in focus always leads on.
 
 People: `kid` (at the fence, swaps stickers), `valeria`, the captain of the Caracas patio crew, `rival`, `you`. A names them in `FS.VenezuelaCast.PEOPLE` in the shape of `FS.ParisCast.PEOPLE`; `FS.VenezuelaCast.legend(id)` gives a Legend for a face. Anybody without a legend draws from `look`.
 
@@ -149,13 +156,13 @@ People: `kid` (at the fence, swaps stickers), `valeria`, the captain of the Cara
 
 ```js
 FS.VenezuelaCourts = {
-  VENUES: { ccs: {...}, ccn: {...}, sal: {...} },  // same fields as FS.VENUES in js/data.js
+  VENUES: { ccs, ccn, mer, mar, sal },             // same fields as FS.VENUES in js/data.js
   draw(key, ctx, rng),                             // the still picture, 1280 by 720, onto a canvas scaled by the caller
   live(ctx, m),                                    // what moves behind play: a cable car, falling water. HUD.under calls it first
 }
 ```
 
-Same geometry as `js/venues.js`: `FS.project`, the pitch from `FS.PITCH`, far line at y 318, the wall band the crowd stands on at `crowdY`, goals and markings where the engine expects them. Ball physics stay familiar: `friction` 0.8 to 1.2, `bounce` 0.5 to 0.62, `grip` 11 to 12. Reduced motion: `live` holds still.
+Same geometry as `js/venues.js`: `FS.project`, the pitch from `FS.PITCH`, far line at y 318, the wall band the crowd stands on at `crowdY`, goals and markings where the engine expects them. Ball physics stay familiar: `friction` 0.8 to 1.2, `bounce` 0.5 to 0.62, `grip` 11 to 12. Reduced motion: `live` holds still. `stormAt(t)` is how bright the lightning is: never more than half, one every 4.2 s, 1.6 s from dark to dark.
 
 ## The bench
 
@@ -163,9 +170,9 @@ Same geometry as `js/venues.js`: `FS.project`, the pitch from `FS.PITCH`, far li
 node tools/venezuela-preview.js            http://localhost:8941
   /?new                                    the short trip from the start
   /?home=venezuela|colombia|barcelona|mine  /?custom  /?rookie
-  /?at=0..3                                skip that many events (won)      /?pick=cabina|rayo   the postcard
+  /?at=0..4                                skip that many events (won)      /?pick=cabina|rayo   the town played
   /?lost=1                                 then lose the next one that often
-  /?match=patio | derbi:rayo | derbi:cabina | salto  [&coach]   straight into the match, from the fixture
+  /?match=patio | cabina | rayo | derbi:rayo | derbi:cabina | salto  [&coach]   straight into the match, from the fixture
   /?show=<screen>:<sample>[:<home>][:<event>][&lost]            one screen, from the fixture
   &auto  the CPU plays your side      &fast=8  eight times as fast
 ```

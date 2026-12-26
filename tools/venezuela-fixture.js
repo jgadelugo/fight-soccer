@@ -60,7 +60,7 @@
   const STARS = {
     patio: [['win', 'Win the match'], ['assist', 'Score from an assist'], ['two', 'Score with two players']],
     cabina: [['win', 'Win the match'], ['cross', 'Score from a cross-field pass'], ['def', 'Get a defender assist']],
-    rayo: [['win', 'Win the match'], ['keep', 'Keep the ball through three presses'], ['quick', 'Score within 5 seconds of beating one']],
+    rayo: [['win', 'Win the match'], ['keep', 'Keep the ball through three presses'], ['quick', 'Beat a press, score within 5 seconds']],
     derbi: [['win', 'Win the match'], ['beat', 'Beat their tactic once'], ['clean', 'Keep a clean sheet']],
     salto: [['win', 'Win the match'], ['cut', 'Break a full sequence before the shot'], ['trio', 'Score after all three outfielders touch it']],
   };

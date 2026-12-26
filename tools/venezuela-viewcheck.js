@@ -73,6 +73,12 @@ async function gallery(folder) {
   screen('reveal', 'reveal:derbi');
   screen('event-patio', 'event:new');
   screen('event-derbi', 'event:derbi');
+  screen('event-cabina', 'event:post::cabina');
+  screen('event-rayo', 'event:post::rayo');
+  screen('event-rayo-taken', 'event:derbi::rayo');
+  screen('map-all', 'map:all');
+  screen('paper-cabina', 'paper:cabina::cabina', { secs: 3 });
+  screen('paper-rayo-lost', 'paper:rayo::rayo&lost', { secs: 3 });
   screen('event-salto-retry', 'event:retry');
   screen('paper-patio', 'paper:patio::patio', { secs: 3 });
   screen('paper-derbi-lost', 'paper:derbi::derbi&lost', { secs: 3 });
@@ -87,7 +93,7 @@ async function gallery(folder) {
     const i = s.indexOf(':');
     screen('phone-' + s.slice(0, i), s.slice(i + 1), { phone: true, secs: 3 });
   }
-  for (const [name, q] of [['court-ccs', 'patio'], ['court-ccn', 'derbi:rayo'], ['court-sal', 'salto']]) {
+  for (const [name, q] of [['court-ccs', 'patio'], ['court-mer', 'cabina'], ['court-mar', 'rayo'], ['court-ccn', 'derbi:rayo'], ['court-sal', 'salto']]) {
     shots.push({ name, q: '?match=' + q + '&auto', secs: 5 });
     shots.push({ name: 'phone-' + name, q: '?match=' + q, secs: 5, phone: true });
   }
@@ -114,7 +120,7 @@ async function gallery(folder) {
       }
     }
   };
-  await Promise.all([work(), work(), work(), work(), work(), work()]);
+  await Promise.all(Array.from({ length: 12 }, work));
   // What a frame of ours costs, drawn for real (a pixel is read back so that it is done).
   const p = await within(40, 'open', b.page('?match=salto'));
   const cost = await within(60, 'cost', p.run(`(async () => {
@@ -123,7 +129,7 @@ async function gallery(folder) {
     const g = c.getContext('2d');
     const time = (f) => { f(); g.getImageData(0, 0, 1, 1); const a = performance.now(); for (let i = 0; i < 120; i++) { m.time += 1 / 60; f(); } g.getImageData(0, 0, 1, 1); return +((performance.now() - a) / 120).toFixed(3); };
     const p = m.players, out = {};
-    for (const k of ['ccs', 'ccn', 'sal']) out['live ' + k] = time(() => C.live(g, { venueKey: k, time: m.time }));
+    for (const k of ['ccs', 'ccn', 'mer', 'mar', 'sal']) out['live ' + k] = time(() => C.live(g, { venueKey: k, time: m.time }));
     m.ven = { kind: 'salto', stars: [], got: {}, arrow: { p: p[1] }, press: { phase: 'on', marks: 3, t: 0.4, of: 1, on: [p[5], p[6]], r: 115 },
       lane: { side: 'far', x0: 360, x1: 940, y0: 10, y1: 150, t: 1, of: 4, stage: 'wide' }, seq: { n: 2, next: p[6], ring: 0.6, shot: { p: p[5], x0: 560, y0: 330, x1: 20, y1: 290, k: 0.5 }, gap: { x0: 500, x1: 1000, y0: 330, y1: 540, t: 1, of: 3 } },
       call: { txt: '¡PÁSALA!', sub: 'Find the free one before they arrive', kind: 'warn', t: 1, of: 2.5 }, goal: { id: 'win', text: 'Win the match', got: false } };
@@ -226,7 +232,7 @@ function checks() {
     said();
   }
 
-  const ACTIONS = ['play', 'map', 'open', 'next', 'crew', 'packs', 'train', 'rivalry', 'back', 'travel', 'post', 'pick', 'champion'];
+  const ACTIONS = ['play', 'map', 'open', 'next', 'crew', 'packs', 'train', 'rivalry', 'back', 'travel', 'post', 'champion'];
   const waiting = { packs: 2, training: 1, challenge: { kind: 'x', title: 'Again' }, next: { id: 'bue', place: 'Buenos Aires' } };
 
   // Every item on the screen, big enough, apart, reachable, and saying something known.
@@ -353,14 +359,14 @@ function checks() {
   same(enter('event', fx.vm('new'), { e: 'patio' }), [{ a: 'play', e: 'patio', leg: '' }], 'event: ENTER plays it');
   same(enter('paper', fx.vm('post'), { outcome: fx.outcome('patio', true) }), [{ a: 'next' }], 'paper: ENTER goes on');
   same(enter('map', fx.vm('post')), [{ a: 'post' }], 'map: ENTER goes to the postcards');
-  same(enter('post', fx.vm('post')), [{ a: 'pick', e: 'cabina', to: 'reveal' }], 'post: ENTER takes the card in hand');
+  same(enter('post', fx.vm('post')), [{ a: 'open', e: 'cabina' }], 'post: ENTER goes where the card in hand says');
   open('post', fx.vm('post'));
   tap('card:rayo');
   ok(!said().length, 'post: a card is only taken in hand');
   wait();
   ok(focus().id === 'take', 'post: then the button leads on');
   press('ok');
-  same(said(), [{ a: 'pick', e: 'rayo', to: 'reveal' }], 'post: and takes it');
+  same(said(), [{ a: 'open', e: 'rayo' }], 'post: and goes there');
   same(enter('post', fx.vm('derbi')), [{ a: 'map' }], 'post: once chosen it only leads back');
   same(enter('reveal', fx.vm('derbi')), [{ a: 'open', e: 'derbi' }], 'reveal: ENTER leads to the derby');
   same(enter('map', fx.vm('derbi')), [{ a: 'open', e: 'derbi' }], 'map: ENTER opens the derby');
@@ -450,7 +456,12 @@ function checks() {
   ok(!draws(m, 'penalties').includes('¡PÁSALA!'), 'nothing of ours over the shootout');
 
   section('the courts');
-  for (const key of ['ccs', 'ccn', 'sal']) {
+  // The storm is a light that swells and goes. Never a blink, however long you watch.
+  const lit = [];
+  for (let i = 0; i < 60 * 60; i++) lit.push(Courts.stormAt(i / 60).a);
+  const ups = lit.filter((a, i) => i && a > 0.02 && lit[i - 1] <= 0.02).length;
+  ok(ups <= 60 / 4 + 1 && Math.max(...lit) <= 0.5 && lit.every((a, i) => !i || Math.abs(a - lit[i - 1]) < 0.035), 'mar: at most one light every four seconds, slowly', ups);
+  for (const key of ['ccs', 'ccn', 'mer', 'mar', 'sal']) {
     const v = Courts.VENUES[key];
     ok(v && v.name && v.sub && v.blurb && v.surface, key + ': named');
     ok(v.friction >= 0.8 && v.friction <= 1.2 && v.bounce >= 0.5 && v.bounce <= 0.62 && v.grip >= 11 && v.grip <= 12, key + ': the ball stays familiar');

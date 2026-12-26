@@ -21,7 +21,7 @@
       kit('#8fd400', '#ffd23f', '#14421c', '#8fd400', '#ff5d8f'), 'loco', ['juancho', 'josedelu', 'kyky', 'caroloca', 'bicho', 'becks']),
     // Works the last car of the day. Polite, warm, never rushed.
     merida: person('merida', 'Nela Páramo', 'THE LAST CAR', 'Runs the last cable car', 'Has never once left without a passenger. Has waited for some of them until Tuesday.', 'Everybody in the middle, close together, for warmth', '🚡', 'FRA', 'Los Frailejones',
-      kit('#968769', '#c23b3b', '#3a3226', '#c23b3b', '#ff8a3d'), 'dibu', ['capitano', 'oscar', 'becks', 'zizou', 'juancho', 'magic']),
+      kit('#968769', '#c23b3b', '#3a3226', '#c23b3b', '#20d0ff'), 'dibu', ['capitano', 'oscar', 'becks', 'zizou', 'juancho', 'magic']),
     // The lightning. Her twin is the thunder, and is always late.
     lago: person('lago', 'Ada Centella', 'THE LIGHTNING', 'One half of the twins', 'Her twin sister Eva is the thunder. Eva has never once been on time.', 'Counts to three, then arrives with company', '⚡', 'PAL', 'Los Palafitos',
       kit('#e12bff', '#ffe14a', '#2a1745', '#ffe14a', '#5af0c8'), 'loco', ['kyky', 'bala', 'rainha', 'migue', 'bicho', 'josedelu']),

@@ -290,7 +290,7 @@
     a.line(ctx, [[622, 290], [662, 290]], c.red, 5);
     a.line(ctx, [[850, 290], [884, 290]], c.red, 5);
     ctx.setLineDash([]);
-    a.say(ctx, 'THE POSTCARDS', 449, 160, 18, c.soft, 320);
+    if (stageNow() !== 'post' && !events().some((q) => q.state === 'open')) a.say(ctx, 'THE POSTCARDS', 449, 160, 18, c.soft, 320);
     for (const id of HOME) {
       const [x, y, w, h] = SLOT[id];
       const mid = x + w / 2;
