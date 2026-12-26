@@ -18,7 +18,7 @@ const careers = () => require('./w3careers.js').read();
 // What to try, in the order of the playtest. [save, button, what to look at]
 const PARTS = [
   ['1 · Your rival has a plan', [
-    ['derby', 'Buenos Aires: they have seen all your passes', 'PLAY the next event, THE UNINVITED. Read the plan, change the crew if you like, use the way through. Lose or leave, play it again: the plan is the same.'],
+    ['derby', 'Buenos Aires: they have seen all your passes', 'PLAY the next event, THE UNINVITED. Read the plan, change the crew if you like, use the way through. Leave the match or reload, or play it again from the map: the plan is the same. After two lost derbies in a row they stop planning, on purpose.'],
     ['revenge', 'Buenos Aires: they have seen you fight', 'THE REVENGE MATCH. Another habit, another plan.'],
     ['guests', 'Paris: they have seen your long shots', 'THE GUEST LIST.'],
   ]],

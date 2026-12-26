@@ -75,12 +75,12 @@ careers that have won Paris, 102 matches a cell, step 60. Win rates:
 
 | stop | easy | normal | strong |
 |---|---|---|---|
-| rio | 29% | 69% | 88% |
-| kings | 38% | 67% | 93% |
-| encore | 25% | 55% | 81% |
-| revenge | 23% | 47% | 72% |
-| final | 14% | 45% | 73% |
-| final, helped | 35% | 80% | 94% |
+| rio | 26% | 73% | 86% |
+| kings | 34% | 66% | 84% |
+| encore | 25% | 51% | 79% |
+| revenge | 26% | 52% | 81% |
+| final | 12% | 37% | 71% |
+| final, helped | 46% | 75% | 94% |
 
 `node tools/pacing.js tricks 150`: a normal player against the same stop with the
 trick and without it, and one who does what the screen says (win rate with / without):
@@ -94,3 +94,5 @@ trick and without it, and one who does what the screen says (win rate with / wit
 At Rio the wrong-footing also happens to somebody who switches play without
 meaning to, so the wall makes the stop easier than no wall, and doing it on purpose
 adds nothing the computer can show. A person should try it.
+
+How fast XP comes in over a whole career: [measured pacing](wave-3a-gameplay.md#measured-pacing).

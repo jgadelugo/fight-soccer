@@ -5,8 +5,8 @@ What the four parts of [Wave 3A](wave-3a-gameplay.md) agree on. The lead owns th
 ## The test bench
 
 - `tools/w3kit.js` plays whole Rookie careers through the real engine, with real CPU matches: `open`, `career`, `until`, `log`, `spread`, `pool`, `serve`. One road through Paris takes about 15 s in one thread. Read its header first. Styles are in `STYLES`; add one when a question needs it.
-- `tools/w3careers.json` holds 14 made-up careers, each stopped where something can be tried (`rematch salsa dirt derby short revenge moo paris guests night pigeon champion struggler explorer`). `require('./w3careers.js').read().derby.save` is the text of the save. Put it under `FS.CareerSave.ROOKIE` in the store that `open` gets.
-- Those saves are from before meetings had habits, so every one of them is also an old save.
+- `tools/w3careers.json` holds 18 made-up careers, each stopped where something can be tried (`rematch salsa dirt derby short revenge moo paris guests night pigeon champion struggler explorer latecomer revengetour final toured`). `require('./w3careers.js').read().derby.save` is the text of the save. Put it under `FS.CareerSave.ROOKIE` in the store that `open` gets.
+- `node tools/w3careers.js` makes them again from the recipes in that file. Same recipe, same career.
 
 ## A · The rival's plan
 
@@ -48,4 +48,19 @@ A chapter that runs itself ([contract](chapter-interface.md)): `id: 'tour'`, `n:
 
 ## Facts for 3B
 
-`c.finish` and `c.own.finish` say `attempt`, `gains[].before`, `after`, `parts` (from the match) and `gained` (all of it), `rewards`, `milestones`, `powers`, `rivalry`, `tactic`. Reward keys are in `s.claimed`. Star keys are the ids of `js/stars.js`, and `captain`. The career's own id is `s.id`.
+What a later stage can read, and where. None of it needs a new save format.
+
+| Fact | Where |
+| --- | --- |
+| Career | `s.id`. Classic and Rookie are separate saves with their own ids. |
+| Attempt | `attempt` on what `c.finish` and `c.own.finish` return. A second finish with the same attempt gives `null`. |
+| Player | the key in `s.people`: a star's id out of `js/stars.js`, or `captain` |
+| Reward | the key in `s.claimed`, such as `tour:final:xp`. Never given twice in a career. |
+| XP before and after | `gains[]`: `before` and `after` are cards with `level`, `rank` and `ovr`; `gained` is all of it |
+| From the match or not | `gains[].parts`. The part called `Reward` did not come from the match. A training pack comes later, in the hub, and has no attempt. |
+| Challenge route | `c.powers(key).challenge`, and `powers` on the result. See [powers](powers-interface.md). |
+| Tour | `s.chapters.tour` in the save; `c.own.view('tour')` for the screens. Trophies `tour-rio` and `tour-cup`. |
+| Emblem | `s.emblem` is `'tour'` or absent. `FS.CareerEmblem.draw(ctx, id, x, y, r, dim)`. The cup is in the shared album, so a new career may wear it too. |
+| The rival's plan | `tactic` (an id) on the meeting, `s.tactics` for the fixtures. The habits behind it are on `meeting.habits`. |
+
+Synthetic histories: `toured` and `explorer` are rich, `rematch` and `salsa` are sparse, `struggler` lost a lot, `latecomer` has a signing from the middle of the Tour.

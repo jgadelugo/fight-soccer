@@ -1,6 +1,6 @@
 # Fight Soccer · Rookie to Legend
 
-Implementation plan and handoff · Waves 1 and 2 integrated · Wave 3 split into two sessions
+Implementation plan and handoff · Waves 1, 2 and 3A integrated · 3A waits for the owner's playtest before 3B
 
 [Start Wave 3 and copy the prompts](start-wave-3.md) · [3A gameplay](wave-3a-gameplay.md) · [3B presentation](wave-3b-presentation.md) · [Verification](#verification)
 
@@ -9,6 +9,8 @@ Implementation plan and handoff · Waves 1 and 2 integrated · Wave 3 split into
 Use the [two-session run guide](start-wave-3.md). After the Wave 2 playtest, run 3A with three parallel workers. Review its playable build and land any fixes before launching 3B in a fresh session. Use the 3B review to decide what needs attention in Wave 4. Keep this sequence even when worker slots are available.
 
 **Wave 2 is on local main** at `221a629`, including the keeper and move fixes. See the [powers interface](powers-interface.md) for existing challenges, level-10 moves, foils, permanent collection and career-specific records. The 3A and 3B briefs supersede earlier Wave 3 suggestions. Their tuning values are proposals for testing.
+
+**Wave 3A is on local main.** See [what was built and measured](wave-3a-gameplay.md#what-was-built) and [how to playtest it](start-wave-3.md#session-1--gameplay). One decision is open: starters reach levels 9 and 10 earlier than planned.
 
 **Goal.** Make a rookie fun in the first match. Earn a recognizable specialty, interchangeable powers and a memorable level 10 without forcing anyone to abandon a career. Keep the arcade controls, short matches, offline play and rewards earned through play.
 
