@@ -267,6 +267,10 @@ Two players with the same star can end up with quite different ones. All of it c
 
 **POWER ALBUM**, inside the album, has five cards for each of the 22 stars: 110 in all. A move you have met shows its name, one you have not is a shadow with a clue, and the first time it works for you the card turns to foil. The cards stay over all your careers. The moves themselves are earned again in each one.
 
+**They have a plan.** In a **Rookie** career your rival watches how you beat them. After Rio, before a match against them, you are told what they saw, what they will do about it and how to get past it, in time to change your crew. The plan is made once: losing, leaving or loading again does not change it. Lose to them twice in a row and they stop planning. Lose twice to Capt. Salsa and you are offered a **coached try**: the same match and the same prize, with an easier Salsa.
+
+**The Legend Tour** opens in a Rookie career once Paris is won: five more matches, against old friends, two new crews and your rival, for a cup and an **emblem** to wear on the shirt. The first four move on even if you lose. The final has to be won. Each stop tells you before kick-off what the first time gives, and that it gives it once. The emblem stays on this device: put it on or take it off in **MY CREW**, in any later Rookie career too.
+
 **MY CREW** is where you swap players before a match, or ask for a suggested crew. Tap a card for the full profile: ratings, special move, career numbers, and how that player joined. After a signing you choose who makes room.
 
 **Packs** are only ever won by playing. Scout and boss packs come with the story, a Victory Pack with every third win, and a Champion's Pack with every chapter. Training packs give XP instead of a player.
@@ -360,6 +364,10 @@ js/moves.js, js/moves/, js/movetrack.js
                   Road to Legend: what a switched special does in a match, how it looks, and what it was worth
 js/careermoves.js, js/careerpowers.js, js/poweralbum.js
                   Road to Legend: which specials a career has earned, the challenges, and the Power Album
+js/rivaltrack.js, js/rivalplan.js, js/careertactic.js, js/careertacticview.js
+                  Road to Legend: how you beat your rival, what they do about it, the save of it, and the screen that tells you
+js/careeremblem.js  Road to Legend: the emblems a crew can wear
+js/chapters/tour*.js  Road to Legend: the Legend Tour
 js/powerview.js, js/poweralbumview.js, js/powerart.js
                   Road to Legend: the POWERS page, the Power Album, and the pictures on the cards
 js/careerscout.js  Road to Legend: what is in each pack, and a scouting mission for every star
@@ -415,6 +423,16 @@ tools/movecheck.js, tools/powersavecheck.js, tools/powerviewcheck.js
 tools/movematchcheck.js  Road to Legend: every switched special in a match, what beats it, and that the CPU uses it (1/8, 2/8 and so on for a part)
 tools/movebalance.js  Road to Legend: what each special is worth against the player's own
 tools/powers-preview.js  Road to Legend: made-up careers to try the specials in, away from your own saves
+tools/tacticcheck.js, tools/tacticroadcheck.js
+                  Road to Legend: what your rival learns and does about it, and the same through the real screens and saves
+tools/tourcheck.js, tools/tourviewcheck.js, tools/tourroadcheck.js
+                  Road to Legend: the Legend Tour, its screens, and its prizes in a real career
+tools/citycheck.js  Road to Legend: what a Rookie career changes in the three cities, and that Classic is as it was
+tools/tacticbalance.js, tools/citybalance.js, tools/pacing.js
+                  Road to Legend: what a plan costs, how hard each match is, and how fast a career gets to level 10
+tools/w3kit.js, tools/w3careers.js
+                  Road to Legend: whole careers played by the computer, and the made-up ones the checks and the preview use
+tools/wave3a-preview.js  Road to Legend: a place to try the plans, the cities and the Tour, away from your own saves
 tools/scoutcheck.js   Road to Legend: packs, and all 22 missions played by the CPU
 tools/collectioncheck.js  Road to Legend: the album, packs, a full bench, over many careers
 tools/rivaltalkcheck.js  Road to Legend: what the rival says, how they grow and what they dare

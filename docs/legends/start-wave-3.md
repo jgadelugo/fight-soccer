@@ -18,6 +18,21 @@ Implement Wave 3A only in Fight Soccer. Read docs/legends/start-wave-3.md and do
 
 **Playtest before 3B.** Use the preview link and made-up scenarios the lead supplies. The short route should let you check these without playing an entire season.
 
+**The 3A preview.** Made-up careers only, on an address of its own. It refuses to touch an address where somebody has already played.
+
+```powershell
+node tools/wave3a-preview.js
+```
+
+Run it from a checkout that has Wave 3A and open [the made-up careers](http://localhost:8931/try). Each button on that page replaces the Rookie career at that address, says what to do, and opens the game. The page shows the levels, plans and Tour prizes the save holds, so go back to it after a reload to compare. Two small purple buttons in a match end it, won or lost. They are not in the real game. **Ctrl+C** in that terminal stops the preview. If the port is taken, add another one: `node tools/wave3a-preview.js 8932`.
+
+| Check | Buttons on the page |
+| --- | --- |
+| 1 | `they have seen all your passes`, then `they have seen you fight` and `they have seen your long shots` |
+| 2 | `Capt. Salsa has beaten you twice`, `a player down`, `Big Moo`, `the first night`, `the three shows` |
+| 3 | `Paris is won`, `In the middle of the Tour`, `Tour, stop 4`, `Tour, stop 5`, `The Tour is won` |
+| 4 | Leave the box about the Classic career on. In the game, LEGENDS shows both careers. |
+
 1. Try a derby with a passing-heavy history. Can you see the rival's plan, exploit the gap and retry without the plan changing?
 2. Try a struggling Rio team, a no-punch win in Buenos Aires and a defensive or passing performance in Paris. Record any moment that feels unfair.
 3. Open a completed Paris career. Play the Tour with a favorite starter, a keeper and a late signing. Check level progress, the last opponent, and the Tour prize after reload.

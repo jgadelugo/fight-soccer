@@ -125,6 +125,7 @@
         const move = side.mv && has(side.mv, key) ? side.mv[key] : null;
         const grown = G.grow((move && FS.Moves.arm(base, move)) || base, has(up, key) && Array.isArray(up[key]) ? up[key] : [], side.lv[key]);
         p.mv = { id: move || FS.MoveList.first(key), evo: grown.evo.length ? grown.evo[0].id : null };
+        if (FS.CareerEmblem.known(side.emblem)) grown.emblem = side.emblem;
         def.players[s] = p.look = grown;
         p.perk = grown.perk;
         p.sig = grown.sig;
@@ -188,7 +189,11 @@
       m.career = plan.attempt; // the rest of the game leaves such a match alone
       m.boss = '';
       FS.Tally.watch(m);
-      if (r.rookie) FS.MoveTrack.watch(m);
+      if (r.rookie) {
+        FS.MoveTrack.watch(m);
+        FS.RivalTrack.watch(m);
+        if (obj(plan.tactic)) FS.RivalPlan.apply(m, plan.tactic); // what your rival has prepared
+      }
       FS.ChemMatch.apply(m, plan); // after the tally: it listens to the same calls
       FS.Input.solo = true;
       return m;
@@ -208,7 +213,8 @@
   // ask after that and the match still counts. Left any earlier, it never does.
   C.result = function (m) {
     if (!m || !m.career || !m.done || (m.winner !== 0 && m.winner !== 1)) return null;
-    return { attempt: m.career, score: m.score.slice(), pens: m.pens ? m.pens.n.slice() : null, winner: m.winner, report: FS.Tally.report(m), chem: FS.ChemMatch.report(m), moves: FS.MoveTrack.report(m) };
+    const habits = FS.RivalTrack.report(m);
+    return Object.assign({ attempt: m.career, score: m.score.slice(), pens: m.pens ? m.pens.n.slice() : null, winner: m.winner, report: FS.Tally.report(m), chem: FS.ChemMatch.report(m), moves: FS.MoveTrack.report(m) }, habits ? { habits } : null);
   };
 
   C.end = function () {

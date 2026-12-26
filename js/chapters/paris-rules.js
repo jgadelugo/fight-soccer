@@ -13,6 +13,7 @@
     want: 'THE CROWD WANTS something. Give it: it counts double!',
     stale: 'DÉJÀ VU: the same move again is worth less. Mix it up!',
     rank: 'YOU MOVED UP! Flair never drops. 100 is an OVATION.',
+    guard: 'SAVES and CLEAN TACKLES are flair too. Defend with style!',
   };
   R.TIPS = TIPS;
 
@@ -27,6 +28,7 @@
   const BOSS = { every: 13, warn: 1.8, r: 100, peck: 1.5, mob: 3, last: 30, first: 7, call: 0.9, lag: 0.7, again: 9, sulk: 10, chicken: 8 };
   const CRITIC = { card: 3.2, faint: 8, dizzy: 3 };
   const RUSH = { every: 20, warn: 2, secs: 4.5, down: 1.2 };
+  const PUFFED = 0.8; // how fast a courier out of breath still is
   R.SPOT = SPOT;
   R.WALL = WALL;
   R.BOSS = BOSS;
@@ -65,6 +67,7 @@
       say(m, TIPS[key], '#19e6c8', 3.6);
     };
     tip('flair');
+    if (m.par.rule.rookie) tip('guard');
     FS.ParisFlair.on(m, 'want', () => tip('want'));
     FS.ParisFlair.on(m, 'stale', () => tip('stale'));
     FS.ParisFlair.on(m, 'rank', (team) => team === 0 && tip('rank'));
@@ -136,17 +139,31 @@
     };
     const clear = () => {
       if (q.run > 0) for (const p of m.players) if (p.team === 1 && p.eff.turbo <= q.run + 0.05) p.eff.turbo = 0;
-      q.warn = q.run = 0;
+      q.warn = q.run = q.puffed = 0;
       q.missed = [];
     };
+    // Rookie (rule.tired seconds): a rush takes it out of them. Time to hit back.
+    q.puffed = 0;
+    if (rule.tired) {
+      const speedOf = m.speedOf;
+      m.speedOf = function (p, dt) {
+        const sp = speedOf.call(this, p, dt);
+        return q.puffed > 0 && p.team === 1 && p.role !== 'gk' ? sp * PUFFED : sp;
+      };
+    }
     after(m, 'kickoff', clear);
     return function (dt) {
       if (m.pens || m.phase === 'fulltime' || m.phase === 'break') return clear();
       if (!quiet(m)) return;
       if (q.run > 0) {
         q.run = Math.max(0, q.run - dt);
+        if (!q.run && rule.tired) {
+          q.puffed = rule.tired;
+          banner(m, '😮‍💨 THE COURIERS ARE PUFFED OUT! GO!', '#19e6c8', 2.4, 0);
+        }
         return;
       }
+      q.puffed = Math.max(0, q.puffed - dt);
       if (q.warn > 0) {
         q.warn -= dt;
         m.shake = Math.max(m.shake, 2.2);

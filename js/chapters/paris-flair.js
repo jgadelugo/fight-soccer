@@ -35,7 +35,11 @@
     combo: move('THREE PASSES', 'heart', 9), duo: move('DUO', 'heart', 10),
     goal: move('GOAL', '', 15), 'goal:assist': move('TEAM GOAL', 'heart', 10), 'goal:trick': move('TRICK GOAL', 'feet', 15),
     'goal:chip': move('CHIPPED GOAL', 'boot', 10), 'goal:volley': move('VOLLEY GOAL', 'boot', 15), 'goal:bicycle': move('BICYCLE GOAL', 'boot', 25), 'goal:special': move('SPECIAL GOAL', 'boot', 10),
+    // Rookie only, and only yours: defending is style too. No look makes these dearer.
+    save: move('SAVE', 'guard', 9), block: move('BLOCK', 'guard', 8), steal: move('CLEAN TACKLE', 'guard', 7),
   };
+  const ROOKIE = { fresh: 4, assist: 1.5 }; // the first of each move in a match, and a team goal
+  F.ROOKIE = ROOKIE;
   const FEET = ['roulette', 'rainbow', 'elastico', 'flip', 'olay'];
   // level: the lowest `rules.flair.wants` that asks for it.
   F.WANTS = {
@@ -127,7 +131,12 @@
     }
     if (o && o.lit !== undefined ? o.lit : inSpot(m, p)) mult *= 2;
     if (rule.duo && (id === 'combo' || id === 'goal:assist')) mult *= 2;
-    const val = base * mult;
+    let val = base * mult;
+    // Rookie: something new tonight is worth a bit more, and so is finishing a pass.
+    if (rule.rookie && own && !plain) {
+      if (id === 'goal:assist') val *= ROOKIE.assist;
+      if (!has(S.moves, id)) val += ROOKIE.fresh;
+    }
     S.total += val;
     if (!plain) {
       S.recent.push(id);
@@ -143,7 +152,7 @@
     if (p && !plain && s.shown !== m.time + ':' + id) {
       s.shown = m.time + ':' + id;
       // The game has already called out a trick or a shot by name: only the points.
-      const called = def.family !== 'heart' && !id.startsWith('goal:');
+      const called = def.family !== 'heart' && def.family !== 'guard' && !id.startsWith('goal:');
       if (val > 0) m.say((called ? '' : def.name + ' ') + '+' + shown, p.x, p.y, 172, f < 1 ? '#c9bfe8' : '#ff3d9a', called ? 28 : 24);
       else if (own) m.say('DÉJÀ VU', p.x, p.y, 172, '#9a93b8', 26);
     }
@@ -318,6 +327,7 @@
     } else if (what === 'special') F.add(m, t, 'special', p);
     else if (what === 'goal') goal(m, p, info || {});
     else if (what === 'steal' || what === 'fight') unchain(m);
+    if (s.rule.rookie && t === 0 && (what === 'save' || what === 'block' || what === 'steal')) F.add(m, t, what, p);
   }
 
   // A flip that sails over a slide or a punch meant for him.
@@ -382,6 +392,7 @@
       wants: r.wants || 1,
       stale: Array.isArray(r.stale) && r.stale.length ? r.stale.slice() : [1, 0.5, 0.25, 0],
       pairs: (Array.isArray(r.pairs) ? r.pairs : []).map((q) => q.slice()),
+      rookie: !!r.rookie,
       spot: null, // put in by the rules of the event
       duo: false,
     };

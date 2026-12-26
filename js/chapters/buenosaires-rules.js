@@ -17,6 +17,10 @@
   R.HOT = HOT;
   const TURBO = 5; // how long you are furious when you get out of the bin
   const TIP_GAP = 6; // seconds between two tips
+  // Rookie: seconds of turbo for getting away and for finding space, how near a rival
+  // may stand to somebody who is in space, and the least time between two shouts.
+  const DASH = { slip: 2.5, space: 1.2, counter: 3, room: 110, gap: 4 };
+  R.DASH = DASH;
 
   const TIPS = {
     pass: 'DIRT: the ball dies fast here. Pass harder than you think.',
@@ -24,6 +28,9 @@
     shot: 'TIP: let go in the GREEN. A sweet shot beats the drag.',
     card: 'YELLOW: win a fight, get booked. Two and you sit out.',
     out: 'TIP: the bin is not forever. Keep the ball till he is back.',
+    // Rookie only.
+    space: 'SPACE: stand apart! Pass to a free friend and they zoom off.',
+    slip: 'THEY HIT HARD: do a skill move past the tackle, then RUN!',
   };
 
   // Calls what was there first, then the addition.
@@ -83,6 +90,54 @@
     before(m, 'startPunch', sorry);
     before(m, 'startSlide', sorry);
     after(m, 'decideFight', () => !m.fight.free && tip(m, 'card'));
+  }
+
+  // ---------------------------------------------------------------- Rookie: beat the big crews
+  // Do not stand and take it: slip the tackle or find the free one, and go.
+  function lessons(m) {
+    let shout = -9;
+    const dash = (p, secs, txt) => {
+      p.eff.turbo = Math.max(p.eff.turbo, secs);
+      if (m.time - shout < DASH.gap) return;
+      shout = m.time;
+      m.say(txt, p.x, p.y, 120, '#7cff6b', 28);
+    };
+    const slip = (tackler, who) => {
+      if (tackler.team === 1 && who.team === 0) dash(who, DASH.slip, 'SLIP AWAY!');
+    };
+    // A skill move leaves whoever it beats dizzy: that is how it shows.
+    const startTrick = m.startTrick;
+    m.startTrick = function (p, mx, my) {
+      const was = this.players.map((o) => o.dizzy);
+      const out = startTrick.call(this, p, mx, my);
+      this.players.forEach((o, i) => o.dizzy > was[i] && slip(o, p));
+      return out;
+    };
+    const slideCheck = m.slideCheck;
+    m.slideCheck = function (p) {
+      const was = p.dizzy;
+      const o = this.ball.owner;
+      const out = slideCheck.call(this, p);
+      if (p.dizzy > was && o) slip(p, o);
+      return out;
+    };
+    // A pass that arrives to somebody with nobody near.
+    before(m, 'give', (p) => {
+      const b = m.ball;
+      const from = b.lastKicker;
+      if (m.phase !== 'play' || m.pens || p.team !== 0 || p.role === 'gk' || !from || from === p || from.team !== 0 || b.passKick !== b.kickId || b.shot) return;
+      if (m.players.every((o) => o.team === 0 || o.state === 'bin' || hyp(o.x - p.x, o.y - p.y) > DASH.room)) dash(p, DASH.space, 'IN SPACE!');
+    });
+    tip(m, 'space');
+    tip(m, 'slip');
+    // Big Moo in the wall: that is the moment. Everybody forward.
+    let hit = 0;
+    after(m, 'update', () => {
+      if (m.bue.wall <= hit) return;
+      hit = m.bue.wall;
+      for (const p of m.players) if (p.team === 0 && p.role !== 'gk' && p.state !== 'bin') p.eff.turbo = Math.max(p.eff.turbo, DASH.counter);
+      banner(m, '⚡ COUNTER-ATTACK! GO, GO, GO!', '#7cff6b', 2.4, 0);
+    });
   }
 
   // ---------------------------------------------------------------- short-handed
@@ -321,6 +376,7 @@
       FS.Audio.crowd(1);
     }
     if (rules.boss) boss(m, rules.boss);
+    if (plan && plan.ruleset === 'rookie') lessons(m);
     after(m, 'update', (dt) => {
       if (rules.heat && m.excite < 0.5 && !m.done) m.excite = 0.5;
       shortStep(m, dt);

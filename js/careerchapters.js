@@ -21,6 +21,9 @@
   Ch.KINDS = ['rival', 'local', 'twist', 'derby', 'boss', 'side', 'challenge'];
   Ch.PACKS = ['scout', 'victory', 'training', 'rivalry', 'poach', 'boss', 'champion'];
   Ch.ENDINGS = ['pens', 'extra', 'golden'];
+  // A chapter for one kind of career only names it: ruleset: 'rookie'. side: true is one that
+  // is not part of the road: nobody has to play it, and it is no championship.
+  Ch.fits = (ch, rules) => !rules || !ch.ruleset || ch.ruleset === rules;
 
   // The captain an id stands for: this chapter's own, a street captain or a ladder
   // boss. Raw, so clean it. null when nobody has that id. The bosses load late.
@@ -52,6 +55,8 @@
     const bad = [];
     const need = (yes, what) => yes || bad.push(what);
     if (!obj(ch)) return ['not an object'];
+    need(ch.ruleset === undefined || ch.ruleset === 'classic' || ch.ruleset === 'rookie', "ruleset: 'classic', 'rookie' or left out");
+    need(ch.side === undefined || typeof ch.side === 'boolean', 'side: true or false');
     if (Ch.runsItself(ch)) return own(ch, need, late), bad;
     need(ID.test(ch.id), 'id: a short lower-case word');
     need(Number.isInteger(ch.order) && ch.order > 0, 'order: 1, 2, 3...');
@@ -86,6 +91,7 @@
       say(f.must === undefined || typeof f.must === 'boolean', 'must: true or false');
       foe(f.opponent, ch, say, late);
       rules(f.rules || {}, say);
+      coach(f, say);
       start(f.start, say);
       talk(f.talk, say);
       const s = f.scene;
@@ -120,7 +126,7 @@
     need(has(FS.VENUES, ch.venue), 'venue: one of ' + Object.keys(FS.VENUES));
     need(ch.after === null || (ID.test(ch.after) && ch.after !== ch.id), "after: null or the id of the chapter before, like 'rio'");
     for (const k of JOBS) need(typeof ch[k] === 'function', k + ': a function');
-    for (const k of ['dress', 'summary']) need(ch[k] === undefined || typeof ch[k] === 'function', k + ': a function');
+    for (const k of ['dress', 'summary', 'level']) need(ch[k] === undefined || typeof ch[k] === 'function', k + ': a function');
     need(typeof ch.ui === 'function', 'ui: () => the object that draws its screens');
     if (!late || lacks(ch)) return;
     const ui = ch.ui();
@@ -164,6 +170,18 @@
     say(r.ending === undefined || Ch.ENDINGS.includes(r.ending), 'rules.ending: one of ' + Ch.ENDINGS);
     say(r.fight === undefined || r.fight === null || r.fight === 'timing' || r.fight === 'moves', "rules.fight: null, 'timing' or 'moves'");
   }
+  // A must-win fixture may offer an easier try after some losses, in a Rookie career:
+  // { after, hint, rules }. The rules go on top of the fixture's own. The prize is the same.
+  function coach(f, say) {
+    const q = f.coach;
+    if (q === undefined) return;
+    if (!obj(q)) return say(false, 'coach: an object');
+    say(f.must === true, 'coach: only for a match that has to be won');
+    say(Object.keys(q).every((k) => ['after', 'hint', 'rules'].includes(k)), 'coach: only after, hint, rules');
+    say(Number.isInteger(q.after) && q.after > 0, 'coach.after: how many losses');
+    say(text(q.hint), 'coach.hint: words');
+    rules(q.rules || {}, say);
+  }
   function start(s, say) {
     if (s === undefined || s === null) return;
     if (!obj(s)) return say(false, 'start: an object');
@@ -198,8 +216,8 @@
   // The few things the career needs to know about either kind.
   Ch.info = (ch) =>
     Ch.runsItself(ch)
-      ? { id: ch.id, order: ch.n, name: ch.name, place: ch.city, venue: ch.venue, after: ch.after, own: true }
-      : { id: ch.id, order: ch.order, name: ch.name, place: ch.place, venue: ch.venue, after: ch.unlock ? ch.unlock.after : null, own: false };
+      ? { id: ch.id, order: ch.n, name: ch.name, place: ch.city, venue: ch.venue, after: ch.after, own: true, side: ch.side === true }
+      : { id: ch.id, order: ch.order, name: ch.name, place: ch.place, venue: ch.venue, after: ch.unlock ? ch.unlock.after : null, own: false, side: ch.side === true };
 
   // Adds a chapter. false, and why on the console, when it cannot be used: the game
   // then goes on without it.
@@ -231,7 +249,8 @@
     if (far(away) >= APART) return away;
     return Object.assign({}, ((FS.Career && FS.Career.KITS) || [theirs]).reduce((a, b) => (far(b) > far(a) ? b : a)));
   };
-  Ch.list = () => all.slice();
+  // rules: only those a career of that kind has. Without it, every one there is.
+  Ch.list = (rules) => all.filter((ch) => Ch.fits(ch, rules));
   Ch.get = (id) => all.find((c) => c.id === id) || null;
   Ch.fixture = (id, fx) => ((Ch.get(id) || {}).fixtures || []).find((f) => f.id === fx) || null;
   // Takes one out again. Only for the checks.

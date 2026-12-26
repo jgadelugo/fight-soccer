@@ -232,7 +232,9 @@
     const on = { label: 'CONTINUE', go: quiet(() => grew(next)) };
     const side = !!o.scouting;
     const retry = side ? !o.scouting.met : !o.won && o.next === 'match' && c.view().fixture.id === o.fixture;
-    const again = { label: 'TRY AGAIN', go: () => { FS.Audio.sfx('ok'); kick(side ? { scout: true } : o.replay ? { fx: o.fixture } : undefined); } };
+    // Somebody who has lost it often enough is asked whether he wants a hand.
+    const coach = retry && !side && !o.replay && !!c.view().fixture.coach;
+    const again = coach ? { label: 'TRY AGAIN', go: quiet(() => show('hub', { coach: true })) } : { label: 'TRY AGAIN', go: () => { FS.Audio.sfx('ok'); kick(side ? { scout: true } : o.replay ? { fx: o.fixture } : undefined); } };
     return { buttons: retry ? [again, on] : [on, { label: 'CAREER', go: quiet(hub) }], draw: (ctx, t) => (V().drawResult(ctx, t, o), beside(ctx, t, o)) };
   };
   // Where the story goes once the match has been talked about.
@@ -394,6 +396,15 @@
       onward = go;
     },
     report,
+    // What your rival has prepared, before anybody picks a crew. go: on to the match.
+    tactic(tactic, go) {
+      const again = () => {
+        show('tactic', { tactic });
+        camp = again;
+        onward = go;
+      };
+      again();
+    },
     home: hub,
     // Its saved state is damaged. The rest of the career goes on without it.
     unreadable() {
@@ -440,7 +451,7 @@
       }
       hub();
     },
-    play: () => (isOwn() ? front() : kick()),
+    play: (q) => (isOwn() ? front() : kick(q.coached ? { coached: true } : undefined)),
     // A told chapter's match goes by fx, one of a chapter that runs itself by e and leg.
     replay: (q) => {
       if (!isOwn()) return kick({ fx: q.fx });
@@ -493,6 +504,15 @@
     },
     drop: (q) => {
       c.drop(q.id);
+      V().refresh(c.view());
+    },
+    // Not this match after all: back to the chapter's own screen.
+    leave: () => {
+      camp = own().resume;
+      rest();
+    },
+    wear: (q) => {
+      c.wear(q.id);
       V().refresh(c.view());
     },
     target: (q) => {
