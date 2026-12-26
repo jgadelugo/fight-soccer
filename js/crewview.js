@@ -299,7 +299,15 @@
   function powerStrip(ctx, t) {
     const w = powerOf(t);
     const y = 664;
-    if (w) {
+    const plays = captainOf(t).special;
+    if (w && plays && up(plays.name) !== up(w.name)) {
+      // He switched to another special: that is what a cousin will meet.
+      box(ctx, 8, y, 566, 52, 'rgba(10,8,24,0.94)', YELLOW, 3, 10);
+      R().emoji(ctx, plays.icon || '★', 34, y + 27, 30);
+      say(ctx, 'CAPTAIN’S SPECIAL · ' + up(plays.name), 62, y + 14, 20, YELLOW, 500, { align: 'left' });
+      const l = lines(ctx, plays.tip || '', 20, 500, 1);
+      say(ctx, l.out[0] || '', 62, y + 38, l.size, '#ffffff', 500, { align: 'left', font: SANS });
+    } else if (w) {
       box(ctx, 8, y, 566, 52, 'rgba(10,8,24,0.94)', w.color || YELLOW, 3, 10);
       R().emoji(ctx, w.icon || '⭐', 34, y + 27, 30);
       say(ctx, w.by ? 'CAPTAIN’S POWER · MADE BY ' + up(w.by) : 'CAPTAIN’S POWER', 62, y + 14, 20, SOFT, 500, { align: 'left' });
@@ -308,10 +316,14 @@
     }
     box(ctx, 582, y, 374, 52, 'rgba(10,8,24,0.94)', 'rgba(255,255,255,0.22)', 2, 10);
     if (!t.duos.length) return say(ctx, 'NO DUOS SWITCHED ON', 769, y + 27, 22, SOFT, 350);
-    t.duos.slice(0, 2).forEach((d, i) => {
-      const at = t.duos.length === 1 ? y + 27 : y + 14 + i * 24;
-      R().emoji(ctx, d.icon, 600, at, 20);
-      say(ctx, d.name + ' · ' + d.who.join(' + '), 618, at, 20, d.color, 330, { align: 'left' });
+    // Three at most: then two of them share a line, by name only.
+    const three = t.duos.length > 2;
+    t.duos.slice(0, 3).forEach((d, i) => {
+      const row = three ? (i < 2 ? 0 : 1) : i;
+      const x = three && i === 1 ? 184 : 0;
+      const at = t.duos.length === 1 ? y + 27 : y + 14 + row * 24;
+      R().emoji(ctx, d.icon, 600 + x, at, 20);
+      say(ctx, three && !row ? d.name : d.name + ' · ' + d.who.join(' + '), 618 + x, at, 20, d.color, three && !row ? 156 : 330, { align: 'left' });
     });
   }
 
@@ -362,10 +374,10 @@
     say(ctx, up(team.full), x, 140, 22, A.accent(team.kit), 380, { stroke: '#111111', lw: 5 });
   }
   function duoWords(ctx, team, x, align) {
-    const d = team.duos.slice(0, 2);
+    const d = team.duos.slice(0, 3);
     box(ctx, align === 'left' ? 10 : 646, 564, 624, 30, 'rgba(14,12,28,0.9)', null, 0, 8);
     if (!d.length) return say(ctx, S.vm.format === 'level' ? 'NO DUOS ON LEVEL FIELD' : 'NO DUOS', x, 580, 20, SOFT, 600, { align });
-    say(ctx, d.map((q) => q.icon + ' ' + q.name).join('     '), x, 580, 22, d[0].color, 600, { align });
+    say(ctx, d.map((q) => q.icon + ' ' + q.name).join('    '), x, 580, d.length > 2 ? 20 : 22, d[0].color, 600, { align });
   }
   function receivedBg(ctx) {
     const vm = S.vm;
@@ -391,7 +403,7 @@
     if (vm.said) {
       A.poly(ctx, [[876, 366], [912, 340], [896, 374]], '#ffffff');
       box(ctx, 372, 360, 536, 62, '#ffffff', '#111111', 3, 14);
-      say(ctx, 'THEY SAY', 640, 376, 20, '#a3282f', 500);
+      say(ctx, up(vm.them.name) + ' SAYS', 640, 376, 20, '#a3282f', 500);
       say(ctx, '“' + vm.said + '”', 640, 404, 21, '#111111', 514, { font: SANS });
     }
     table(ctx, you, them, vm.said ? 428 : 402);
@@ -447,7 +459,7 @@
     A.rating(ctx, t.ovr, 1118, 82, 58, accent, 'TEAM');
     if (vm.said) {
       box(ctx, 970, 156, 296, 156, '#ffffff', '#111111', 3, 16);
-      say(ctx, 'THEY SAY', 1118, 180, 20, '#a3282f', 270);
+      say(ctx, up(t.name) + ' SAYS', 1118, 180, 20, '#a3282f', 270);
       wrap(ctx, '“' + vm.said + '”', 1118, 212, 22, '#111111', 272, 4);
     }
     panel(ctx, 970, 324, 296, 292, YELLOW);
@@ -552,7 +564,9 @@
     A.sash(ctx, them.kit, 1110, 250, -240, 0.3);
     A.rays(ctx, won ? 190 : 1090, 280, 560, A.accent(hero.kit), S.t, 0.2);
 
-    shout(ctx, won ? 'YOU WIN!' : 'SO CLOSE!', 640, 62, 92, 600, { color: won ? YELLOW : '#ffffff' });
+    // Penalties or one goal: that was close. More: there is a rematch for that.
+    const close = !!vm.pens || Math.abs(vm.score[0] - vm.score[1]) < 2;
+    shout(ctx, won ? 'YOU WIN!' : close ? 'SO CLOSE!' : 'NEXT TIME!', 640, 62, 92, 600, { color: won ? YELLOW : '#ffffff' });
     [you, them].forEach((t, i) => {
       const x = i ? 1090 : 190;
       const win = winner === i;

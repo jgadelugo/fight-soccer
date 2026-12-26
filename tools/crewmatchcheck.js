@@ -177,7 +177,11 @@ function parity() {
       if (was && now) {
         const bare = Object.assign({}, now);
         delete bare.highlights;
-        same(bare, was, what + ' ' + n + ': the same result');
+        // Only a story match tells the rival how somebody plays (js/rivaltrack.js).
+        ok(!('habits' in now), what + ' ' + n + ': a friendly teaches the rival nothing');
+        const story = Object.assign({}, was);
+        delete story.habits;
+        same(bare, story, what + ' ' + n + ': the same result');
       }
       CM.end();
     }

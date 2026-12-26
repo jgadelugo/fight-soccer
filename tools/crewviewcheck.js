@@ -372,7 +372,15 @@ for (const n of ['poster-busy', 'poster-cannot']) {
 screen('poster-reply')();
 ok('a return challenge has only back, share and copy', V.items().map((b) => b.id).join() === 'back,share,copy', V.items().map((b) => b.id));
 ok('and shows its message and what is settled', /SAME RULES/.test(words()) && /I beat/.test(words()) && /BUENOS AIRES/.test(words()));
+// A captain who switched to another special shows that one, not the power that stays home.
 screen('poster-long')();
+ok('the poster names the special the captain plays with', /CAPTAIN’S SPECIAL · GUARD DOG/.test(words()) && !words().includes('¡ÑÁÉÍÓÚÜÇÃÕÑÁÉ!'), words());
+{
+  const vm = fx.cases['poster-long']()[1];
+  vm.you.cards[1].special = Object.assign({}, vm.you.cards[1].special, { name: vm.you.captain.power.name, icon: vm.you.captain.power.icon });
+  V.open('poster', vm);
+  wait(1);
+}
 ok('the shared words are all on the poster', ['ÑÁÉÍÓÚÜÇÃÕÑÁÉÍÓÚÜÇ', '“¡ÑÁÉÍÓÚÜÇÃÕÑÁÉ!”', 'MADE BY ÑANDÚÇÃÕÉÍÓÚ', 'ÑANDÚÇÃÕÉÍÓÚ'].every((s) => words().includes(s)), words());
 for (const n of ['received', 'received-twins', 'received-long']) {
   screen(n)();

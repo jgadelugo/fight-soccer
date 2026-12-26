@@ -95,7 +95,7 @@
     return {
       you: team(st.you, st.format), them: team(st.them, st.format), format: st.format, formats, suggest: FS.CrewMatch.suggest(st.you, st.them),
       changes: { you: st.you ? FS.CrewMatch.changes(st.you) : [], them: FS.CrewMatch.changes(st.them) },
-      venue: venues().find((q) => q.id === st.venue), said: st.claim ? st.them.name + ' says: “' + boast(st.claim, st.them.name) + '”' : '',
+      venue: venues().find((q) => q.id === st.venue), said: st.claim ? boast(st.claim, st.them.name) : '',
       slots: st.slots, share: shareVm(),
     };
   }
