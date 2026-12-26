@@ -71,6 +71,7 @@ module.exports = function (o) {
     atob,
   };
   w.window = w;
+  if (o.browser) o.browser(w); // more of a browser, for a check that needs it
   vm.createContext(w);
   for (const f of o.scripts || listed()) (o.source ? changed(f, o.source) : script(f)).runInContext(w);
   return w;

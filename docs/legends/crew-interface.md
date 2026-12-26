@@ -81,13 +81,13 @@ Draws and says what was asked for. It decides nothing, keeps no crew and never t
 | Screen | vm | acts |
 | --- | --- | --- |
 | `poster` | `{ you: TeamVM, format, formats, venue, venues: [{ id, name }], slots, reply, share }` | `share` `copy` `format {id}` `venue {id}` `slot {id}` `lineup` `paste` `back` |
-| `received` | `{ you: TeamVM or null, them: TeamVM, format, formats, suggest, changes: { you, them }, venue: { id, name }, said, slots, back }` | `play` `format {id}` `slot {id}` `lineup` `road` `copy` `back` |
-| `paste` | `{ error }` | `code {text}` `back` |
+| `received` | `{ you: TeamVM or null, them: TeamVM, format, formats, suggest, changes: { you, them }, venue: { id, name }, said, slots, share }` | `play` `format {id}` `slot {id}` `lineup` `road` `copy` `back` |
+| `paste` | `{ error }`: `''` or a kind of trouble | `code {text}` `back` |
 | `result` | `{ you, them, format, venue, score, pens, winner, highlights, duos: [{ team, name, icon, color, n }] }` | `rematch` `return` `done` |
-| `trouble` | `{ kind, them: TeamVM or null, acts: [ids] }` | those in `acts`: `paste` `road` `copy` `level` `back` |
+| `trouble` | `{ kind, them: TeamVM or null, acts: [ids], share }` | those in `acts`: `paste` `road` `copy` `back` |
 
 - `slots`: `[{ id: 'rookie' | 'classic', name, captain, on }]`, empty unless this device has two careers.
-- `reply`: null, or `{ to, message }`: a return. Then format and street are settled and only shown.
+- `reply`: null, or `{ to, message }`: a return. The four are those of the kickoff, format and street are settled, and there is only `share`, `copy` and `back`.
 - `share`: `{ can: bool, state: '' | 'busy' | 'copied' | 'shared' | 'failed', code, message }`. `failed`: the code in a box to copy by hand.
 - `you: null` in `received`: no career here. Their four, `copy`, `road` (start or go on with Road to Legend) and that the game must be opened in the browser or app that has the career.
 - `said`: what the sender claims, a sentence, or `''`. It is shown as something they say.
