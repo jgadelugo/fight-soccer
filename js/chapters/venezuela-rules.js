@@ -36,21 +36,24 @@
       hole: 4, // a goal this soon after beating it went through it
     },
     salto: {
-      pace: 0.95, coachPace: 1.55, // on the ball before the pass: the ring
-      wind: 1.05, coachWind: 1.65,
-      back: 0.6, // the return to her takes this long to set up
-      range: 430, // she winds up from inside this
-      near: 340, coachNear: 240, // closer than this their side may just shoot
+      pace: 0.85, coachPace: 1.55, // on the ball before the pass: the ring
+      wind: 0.9, coachWind: 1.65,
+      back: 0.45, // the return to her takes this long to set up
+      range: 540, // she winds up from inside this
+      near: 320, coachNear: 240, // closer than this their side may just shoot
       lost: 4, // a sequence nobody touches for this long is over
       gap: 3, coachGap: 4.5, // how long their runner stays forward
       coachErr: 40, // and how far her coached shot strays
       power: 0.76, // a well struck shot, kept low
+      last: 400, // how much she would rather be the third touch
+      aim: 0.95, // how far to the side the keeper is not on: 1 is the post
       low: 14, // how high it is aimed
       err: 14,
-      rest: 7, coachRest: 3, // then they play their ordinary game for a while
+      rest: 5, coachRest: 3, // then they play their ordinary game for a while
     },
     // How often a computer player on your side knows the answer.
     wise: 0.6,
+    wiseSalto: 0.2, // and in the final, where the answer should be yours
   };
 
   const outfield = (p) => p.role !== 'gk' && p.state !== 'bin';
@@ -113,7 +116,7 @@
     // A computer player of yours, who is nobody's to move.
     const helper = (p) => p.team === 0 && !m.seatOf(p);
     // Whether a computer player of yours has the answer this time: once per `q`.
-    const knows = (q) => (q.knows === undefined ? (q.knows = Math.random() < T.wise) : q.knows);
+    const knows = (q) => (q.knows === undefined ? (q.knows = Math.random() < (ven.kind === 'salto' ? T.wiseSalto : T.wise)) : q.knows);
 
     const rulebook = ven.kind === 'patio' ? press('patio') : ven.kind === 'salto' ? salto() : ven.tactic === 'cabina' ? cabina() : ven.tactic === 'rayo' ? press('rayo') : null;
     if (!rulebook) return m;
@@ -805,7 +808,8 @@
           if (c === o || had.has(c)) continue;
           let room = 1e9;
           for (const e of squad(m, 0)) room = Math.min(room, dist(e, c));
-          const s = Math.min(room, 200) + (clear(m, o, c) ? 80 : 0) - dist(o, c) * 0.1;
+          // She comes last when she can: one, two, Valeria.
+          const s = Math.min(room, 200) + (clear(m, o, c) ? 80 : 0) - dist(o, c) * 0.1 - (c === her && had.size < 2 ? C.last : 0);
           if (s > bs) {
             bs = s;
             best = c;
@@ -907,7 +911,7 @@
         if (q.full && (p === her || !her || !fit(her))) {
           if (dG < C.range) {
             const k = m.players.find((c) => c.team === 0 && c.role === 'gk');
-            q.aim = (k && k.y > g.cy ? -1 : 1) * 0.8;
+            q.aim = (k && k.y > g.cy ? -1 : 1) * C.aim;
             q.wind = 0;
             p.ix = p.iy = 0;
             call('¡TAPA EL TIRO!', 'Block the shot', 'warn');

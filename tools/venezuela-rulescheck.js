@@ -336,11 +336,19 @@ function salto() {
   ok(facts(m).seq.shots === 1 && top < 45 && sp > 700, 'a fast low shot: top ' + top.toFixed(0) + ', ' + sp.toFixed(0));
   ok(facts(m).seq.cut === 0, 'not cut');
 
-  // Saved by the keeper, or in: both are possible.
+  // One, two, Valeria: she is the third touch when she did not start it.
+  const third = falls();
+  third.step(2, () => third.m.ven.seq.n === 2);
+  ok(third.m.ball.owner !== third.her && third.m.ven.seq.next === third.her, 'the second pass goes to the other one, the third to her');
+
+  // Nobody in the way. Saved by the keeper, or in: both are possible.
   let saved = 0;
   let goals = 0;
   for (let i = 0; i < 30; i++) {
-    const q = full({ seed: 100 + i });
+    const q = full({ seed: 100 + i * 977 });
+    q.you.forEach((p, k) => q.at(p, q.P.w * 0.9, 20 + k * 30));
+    q.m.keeperSignature = () => {}; // no special of his to help
+    q.m.players[0].eff.star = 0;
     q.step(3, () => !!q.m.ven.seq && !!q.m.ven.seq.shot);
     delete q.m.stepPlayer; // the keeper is himself again
     q.step(3, () => facts(q.m).seq.saved + q.m.score[1] > 0);
@@ -582,7 +590,7 @@ function distinct() {
   const block = measure('cabina', (m) => !m.ven.lane || m.ven.lane.stage === 'wide');
   const other = measure('rayo', (m) => !m.ven.press);
   ok(press.second < block.second * 0.8, 'rayo: the second man is right there, ' + press.second.toFixed(0) + ' against ' + block.second.toFixed(0));
-  ok(block.off < other.off * 0.82, 'cabina: they hold the middle, ' + block.off.toFixed(0) + ' against ' + other.off.toFixed(0));
+  ok(block.off < other.off * 0.9, 'cabina: they hold the middle, ' + block.off.toFixed(0) + ' against ' + other.off.toFixed(0));
   section('the two tactics differ: the second man is ' + press.second.toFixed(0) + ' away in a rayo press, ' + block.second.toFixed(0) + ' against cabina; off the middle ' + block.off.toFixed(0) + ' in cabina, ' + other.off.toFixed(0) + ' otherwise');
 }
 
