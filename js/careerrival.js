@@ -384,4 +384,121 @@
     }
     return { level: R.level(ctx.heat), record: { w: won, l: meetings.length - won }, streak: streak(meetings), counts, moments, line: R.talk('hub', ctx) };
   };
+
+  // ---------------------------------------------------------------- what they prepare
+  // docs/legends/wave-3a-interface.md, docs/legends/rival-plans.md. Counts from the last
+  // two meetings, older first, and one clear answer or none. No dice but the seed.
+  // need: how much of it, both games together, is a habit. share: of how much it has to
+  // be, so that it is what you do and not just part of a big score. alone: how much when
+  // only one of the two games shows it.
+  const HABITS = [
+    { id: 'receiver', of: 'goals', n: (h) => h.assisted, need: 3, share: 0.6, alone: 4 },
+    { id: 'press', of: 'shots', n: (h) => h.long, need: 8, share: 0.35, alone: 9 },
+    { id: 'distance', n: (h) => h.fights, need: 6, alone: 6 },
+    { id: 'deep', of: 'goals', n: (h) => h.breaks, need: 2, share: 0.4, alone: 3 },
+    { id: 'move', n: (h) => h.specials, need: 5, alone: 5 },
+    { id: 'lane', of: 'goals', n: (h) => Math.max(0, ...Object.keys(h.by).map((k) => h.by[k])), need: 4, share: 0.65, alone: 4 },
+  ];
+  R.HABITS = HABITS;
+  const CLEAR = 1.2; // the strongest has to beat the next one by this much
+  const IDS = HABITS.map((q) => q.id);
+  // Moves of theirs that stop yours: ones made for when they are without the ball.
+  const DEFEND = ['capitano.lockdown', 'capitano.sweep', 'capitano.rampart', 'tarzan.leap', 'tarzan.call', 'tarzan.king', 'oscar.drawbridge', 'juancho.boo', 'c.lane', 'c.leap'];
+  R.DEFEND = DEFEND;
+
+  const hash = (s) => {
+    let h = 2166136261;
+    for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+    h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
+    return (h ^ (h >>> 13)) >>> 0;
+  };
+  // One of their three out on the pitch gets one of those moves, or nobody can.
+  function swapFor(q) {
+    const team = obj(q.team) ? q.team : {};
+    const levels = obj(q.levels) ? q.levels : {};
+    const keys = ['captain'].concat(list(team.out)).filter((k) => has(levels, k) && Number.isInteger(levels[k]));
+    const can = [];
+    for (const key of keys) for (const id of DEFEND) if (FS.MoveList.fits(key, id, levels[key])) can.push({ key, id });
+    return can.length ? can[hash(q.seed) % can.length] : null;
+  }
+
+  // The meetings that can be learned from, and what each sign adds up to over them.
+  function read(meetings) {
+    const games = list(meetings).slice(-2).map((m) => (obj(m) ? m.habits : null)).filter((h) => FS.RivalTrack.sound(h));
+    return HABITS.map((sign) => {
+      const each = games.map((h) => sign.n(h));
+      let n = each.reduce((a, b) => a + b, 0);
+      let target = null;
+      if (sign.id === 'lane') {
+        const by = {};
+        for (const h of games) for (const k of Object.keys(h.by)) by[k] = (by[k] || 0) + h.by[k];
+        // The same one in both games, not one star and then another.
+        const top = Object.keys(by).sort((a, b) => by[b] - by[a] || (a < b ? -1 : 1));
+        target = top.length && by[top[0]] > (by[top[1]] || 0) ? top[0] : null;
+        n = target ? by[target] : 0;
+        each.length = 0;
+        each.push(...games.map((h) => (target && has(h.by, target) ? h.by[target] : 0)));
+      }
+      const of = sign.of ? games.reduce((a, h) => a + h[sign.of], 0) : 0;
+      const both = each.length === 2 && each[0] > 0 && each[1] > 0;
+      const enough = n >= (both ? sign.need : sign.alone) && (!sign.of || n >= sign.share * of);
+      return { id: sign.id, strength: n / sign.need, enough, both, target, facts: { games: games.length, n, of } };
+    });
+  }
+
+  R.plan = function (q) {
+    try {
+      if (!obj(q)) return null;
+      const all = read(q.meetings);
+      // What both games show comes first.
+      const ranked = all.filter((s) => s.enough).sort((a, b) => b.strength * (b.both ? 1.25 : 1) - a.strength * (a.both ? 1.25 : 1));
+      const best = ranked[0];
+      if (!best) return null;
+      const next = ranked[1];
+      if (next && best.strength * (best.both ? 1.25 : 1) < next.strength * (next.both ? 1.25 : 1) * CLEAR) return null; // mixed
+      const swap = best.id === 'move' ? swapFor(q) : null;
+      if (best.id === 'move' && !swap) return null;
+      return { v: 1, id: best.id, facts: best.facts, swap, target: best.id === 'lane' ? best.target : null };
+    } catch (e) {
+      console.error(e);
+      return null;
+    }
+  };
+
+  const whole = (v) => Number.isInteger(v) && v >= 0 && v <= 999;
+  const fields = (o, keys) => obj(o) && Object.keys(o).length === keys.length && keys.every((k) => has(o, k));
+  const isStar = (k) => k === 'captain' || (typeof k === 'string' && !!star(k) && star(k).pos !== 'gk');
+  // From a save: exactly what R.plan makes, and nothing that could not happen.
+  R.planOk = function (p) {
+    try {
+      if (!fields(p, ['v', 'id', 'facts', 'swap', 'target']) || p.v !== 1 || !IDS.includes(p.id)) return false;
+      const f = p.facts;
+      if (!fields(f, ['games', 'n', 'of']) || !(f.games === 1 || f.games === 2) || !whole(f.n) || !whole(f.of) || f.n < 1) return false;
+      if (HABITS.find((s) => s.id === p.id).of ? f.n > f.of : f.of !== 0) return false;
+      if (p.id === 'lane' ? !isStar(p.target) : p.target !== null) return false;
+      if (p.id !== 'move') return p.swap === null;
+      const w = p.swap;
+      return fields(w, ['key', 'id']) && DEFEND.includes(w.id) && !!FS.MoveList.get(w.id) && FS.MoveList.get(w.id).star === w.key;
+    } catch (e) {
+      return false;
+    }
+  };
+
+  // The words for the screen before the match. n and of are your numbers. They have to
+  // hold when the star they speak of is on your bench.
+  const TELL = {
+    receiver: ['📬', 'COVER THE PASS', (f) => f.n + ' of your ' + f.of + ' goals had an assist.', 'They’re marking your receiver.', 'Carry it yourself, up the middle.'],
+    press: ['🚪', 'RUSH THE SHOOTER', (f) => f.n + ' of your ' + f.of + ' shots came from way out.', 'A second one will jump at your long shots.', 'Pass behind whoever rushes out.'],
+    distance: ['🧍', 'HANDS OFF', (f) => 'You won ' + f.n + ' fights. Their shins remember.', 'They’ll back off and not punch first.', 'Enjoy the space. Pass and build up.'],
+    deep: ['🐢', 'LAST MAN STAYS HOME', (f) => f.n + ' of your ' + f.of + ' goals were fast breaks.', 'Their last man will sit back by the goal.', 'Stop early and shoot from outside.'],
+    move: ['🔧', 'NEW DEFENSE TRICK', (f) => 'You fired ' + f.n + ' specials. They took notes.', 'One of theirs has a new defensive move.', 'Change your timing, or your move.'],
+    lane: ['👀', 'SHADOW THE STAR', (f, name) => name + ' scored ' + f.n + ' of your ' + f.of + ' goals.', 'They’ll shadow your top scorer.', 'Find the free teammate.'],
+  };
+  R.tell = function (p) {
+    if (!R.planOk(p)) return { id: '', icon: '', title: '', why: '', warn: '', weak: '' };
+    const [icon, title, why, warn, weak] = TELL[p.id];
+    const name = p.target === 'captain' ? 'Your captain' : p.target ? star(p.target).n : '';
+    const when = p.facts.games === 2 ? 'Last two games: ' : 'Last game: ';
+    return { id: p.id, icon, title, why: when + why(p.facts, name), warn: p.target && name !== 'Your captain' ? 'They’ll shadow ' + name + ', or your front player.' : warn, weak };
+  };
 })();

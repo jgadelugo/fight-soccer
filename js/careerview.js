@@ -59,6 +59,7 @@
     S.sel = null;
     const note = S.extra.notice;
     if (note && note !== S.noticed) S.pick = 'notice';
+    else if (S.screen === 'hub' && S.extra.coach && S.vm.fixture.coach && !S.helped) S.pick = 'coach';
     else if (S.screen === 'album' && S.extra.look && S.extra.look !== S.looked) S.pick = 'look';
     const sc = SCREENS[S.screen];
     if (sc && sc.fresh) sc.fresh();
@@ -74,6 +75,7 @@
     S.skip = false;
     S.done = false;
     S.noticed = '';
+    S.helped = false;
     S.heard = {};
     S.offerKey = null;
     S.looked = null;
@@ -219,6 +221,7 @@
   }
   function cancel() {
     if (S.pick === 'notice') S.noticed = S.extra.notice;
+    if (S.pick === 'coach') S.helped = true;
     if (S.pick === 'look') S.looked = S.extra.look;
     S.pick = null;
     S.sel = null;
@@ -295,6 +298,13 @@
     const vm = S.vm;
     const go = (to, key) => () => send(key ? { a: 'go', to, key } : { a: 'go', to });
     if (S.pick === 'notice') return [main('ok', 500, 500, 280, 76, 'OK', cancel)];
+    if (S.pick === 'coach') {
+      return [
+        main('coached', 320, 430, 640, 76, '🧢 COACHED TRY ▶', () => send({ a: 'play', coached: true }), { size: 36 }),
+        item('alone', 320, 520, 440, 66, 'NO THANKS, SAME AS BEFORE ▶', () => send({ a: 'play' }), { size: 28 }),
+        item('no', 776, 520, 184, 66, 'NOT NOW', cancel, { size: 28 }),
+      ];
+    }
     if (S.pick === 'map') {
       const rows = vm.chapters.map((c, i) => mapRow(c, i, vm.chapters.length));
       return rows.filter((r) => r.can).map((r) => item(r.id, r.x, r.y, r.w, r.h, r.label, () => send(r.here ? { a: 'play' } : { a: 'travel', id: r.id.slice(7) }), { draw: r.draw })).concat([item('no', 490, 624, 300, 66, 'CLOSE', cancel, { first: true })]);
@@ -343,7 +353,7 @@
       } else if (next) out.push(item('next', 610, 510, 390, 76, to, on, { size: 32, fill: '#1f7a4c' }));
     } else if (vm.chapter.own) out.push(main('play', 518, 506, 560, 88, '▶ BACK TO THE STREET', () => send({ a: 'play' }), { size: 40 }));
     else if (derbyDay(vm)) out.push(main('play', 1024, y, 240, 80, vm.fixture.retry ? '▶ RUN IT BACK' : '⚔ FACE THEM', () => send({ a: 'play' }), { size: 32, fill: '#d4202a', fg: '#ffffff' }));
-    else out.push(big('play', vm.fixture.retry ? '▶ RUN IT BACK' : '▶ PLAY', () => send({ a: 'play' })));
+    else out.push(big('play', vm.fixture.retry ? '▶ RUN IT BACK' : '▶ PLAY', () => (vm.fixture.coach ? ask('coach') : send({ a: 'play' }))));
     return out;
   }
 
@@ -540,6 +550,12 @@
       panel(ctx, 240, 150, 800, 450, YELLOW);
       shout(ctx, 'HEADS UP', 640, 212, 56, 700);
       wrap(ctx, S.extra.notice, 640, 300, 30, '#ffffff', 720, 4);
+    } else if (S.pick === 'coach') {
+      panel(ctx, 240, 110, 800, 510, YELLOW);
+      shout(ctx, 'WANT A HAND?', 640, 172, 60, 700);
+      R().emoji(ctx, '🧢', 330, 300, 84);
+      wrap(ctx, vm.fixture.coach.hint, 400, 254, 28, '#ffffff', 600, 4, { align: 'left' });
+      say(ctx, 'Same match, same prize. They just press a little less.', 640, 396, 24, GREEN, 740, { font: SANS });
     } else if (S.pick === 'map') {
       panel(ctx, 230, 30, 820, 672, YELLOW);
       shout(ctx, 'THE ROAD', 640, 82, 52, 700);
@@ -623,6 +639,16 @@
       const same = wanted(t.suggested.gk, t.suggested.out) === wanted(t.gk.id, starters);
       out.push(item('suggested', 16, 628, 340, 80, same ? '✓ BEST CREW ON' : '⚡ SUGGESTED', () => arrange(t.suggested.gk, t.suggested.out.slice()), { off: same, fill: '#1f7a4c', size: 34 }));
       out.push(main('done', 944, 628, 320, 80, 'DONE', back, { first: !t.bench.length }));
+      // What they have won and may wear: one more tap takes it off again.
+      (S.vm.emblems || []).slice(0, 1).forEach((q) => {
+        out.push(item('emblem', 994, 10, 270, 64, q.name, () => send({ a: 'wear', id: q.worn ? null : q.id }), {
+          draw: (ctx, b, hot) => {
+            box(ctx, b.x, b.y, b.w, b.h, q.worn ? '#4a3d10' : '#2c2a46', hot ? YELLOW : '#111111', 4);
+            FS.CareerEmblem.draw(ctx, q.id, b.x + 38, b.y + 32, 24);
+            say(ctx, 'EMBLEM ' + (q.worn ? 'ON ✓' : 'OFF'), b.x + 72, b.y + 33, 28, q.worn ? YELLOW : '#ffffff', b.w - 84, { align: 'left', italic: true });
+          },
+        }));
+      });
     }
     return out;
   }
@@ -632,7 +658,7 @@
     const coming = t.bench.find((c) => c.id === (S.sel || fresh));
     backdrop(ctx);
     title(ctx, coming ? 'WHO MAKES ROOM?' : 'MY CREW', 520);
-    say(ctx, coming ? coming.n + ' is coming on. Tap who sits.' : t.bench.length ? 'Tap the bench to swap.' : 'Sign players to fill the bench.', 1264, 44, 28, coming ? '#19e6ff' : '#ffffff', 540, { align: 'right', font: SANS });
+    if (coming || !(S.vm.emblems || []).length) say(ctx, coming ? coming.n + ' is coming on. Tap who sits.' : t.bench.length ? 'Tap the bench to swap.' : 'Sign players to fill the bench.', 1264, 44, 28, coming ? '#19e6ff' : '#ffffff', 540, { align: 'right', font: SANS });
     say(ctx, 'BENCH', 18, 442, 22, SOFT, 200, { align: 'left' });
     for (let i = t.bench.length; i < 6; i++) {
       const b = benchBox(i);
@@ -640,6 +666,7 @@
       say(ctx, 'EMPTY', b[0] + b[2] / 2, b[1] + b[3] / 2, 22, 'rgba(255,255,255,0.4)', 160);
     }
     if (coming && !fresh) wrap(ctx, 'Keepers swap with keepers.', 748, 655, 22, SOFT, 360, 2);
+    else if (!coming && S.vm.tactic) wrap(ctx, S.vm.tactic.icon + ' ' + S.vm.tactic.warn + ' ' + S.vm.tactic.weak, 650, 655, 22, '#ffd7a8', 540, 2);
     else if (!coming) wrap(ctx, t.suggested.why, 650, lines(ctx, t.suggested.why, 22, 540, 2).out.length > 1 ? 655 : 668, 22, SOFT, 540, 2);
   }
 

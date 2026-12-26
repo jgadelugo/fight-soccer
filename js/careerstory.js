@@ -190,7 +190,7 @@
     function travels(s) {
       const p = past(s);
       const out = [];
-      for (const ch of Ch.list()) {
+      for (const ch of Ch.list(FS.CareerRules.of(s))) {
         const q = p.places[ch.id];
         if (!q) continue;
         const i = Ch.info(ch);
@@ -226,7 +226,7 @@
       const p = past(s);
       const out = [];
       const words = {};
-      for (const ch of Ch.list()) Object.assign(words, wordsOf(s, ch));
+      for (const ch of Ch.list(FS.CareerRules.of(s))) Object.assign(words, wordsOf(s, ch));
       const matchOf = (n) => (n ? p.matches.find((m) => m.n === n && !m.o) : null);
       const trophy = (id, icon, name, kind, text, o) => Object.assign({ id, icon, name, kind, text, how: '', chapter: '', place: '', day: '', old: false, who: null, match: null }, o);
       for (const b of s.badges) {
@@ -244,7 +244,7 @@
         }));
       }
       // A chapter that gives no trophy of its own still counts as won.
-      for (const ch of Ch.list()) {
+      for (const ch of Ch.list(FS.CareerRules.of(s))) {
         const c = p.places[ch.id] && p.places[ch.id].c;
         if (!c || s.badges.some((b) => (p.cups[b.id] && p.cups[b.id].ch === ch.id) || H.placeOf(s, b.id) === ch.id)) continue;
         const i = Ch.info(ch);
@@ -395,7 +395,7 @@
     // ---------------------------------------------------------------- the Passport
     function stamps(s, shelf) {
       const p = past(s);
-      return Ch.list().map((ch) => {
+      return Ch.list(FS.CareerRules.of(s)).map((ch) => {
         const i = Ch.info(ch);
         const q = p.places[ch.id] || {};
         const at = standing(s, ch);

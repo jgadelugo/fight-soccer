@@ -259,6 +259,7 @@
     ctx.fillRect(x + 4, y + head, w - 8, room);
     person(ctx, c, cx, b - 6 * sc - 1, sc, o.kit, o.hot ? 'cheer' : 'idle', (o.t || 0) + c.num);
     say(ctx, '#' + c.num, x + w - 14, y + head + 20, 24, SOFT, 56, { align: 'right' });
+    if (c.star.emblem && room > 100) FS.CareerEmblem.draw(ctx, c.star.emblem, x + w - 32, y + head + 98, 20);
     if (c.key === 'captain') {
       box(ctx, x + w - 46, y + head + 40, 32, 32, YELLOW, '#111111', 2, 8);
       say(ctx, 'C', x + w - 30, y + head + 57, 24, '#111111', 24);

@@ -54,6 +54,8 @@
   const CUP = 5;
   const MOO = 7;
   const HELP_AFTER = 2; // losses before a wall comes down
+  // Rookie: Big Moo stays dizzy and sulks for longer, so there is time to hit back.
+  const ROOKIE_MOO = { daze: 3.5, sulk: 22 };
 
   // Who may captain your crew, and the event that wins them over.
   const FRIENDS = { nina: 'dirt', perdon: 'enforcers', tito: 'scout', tarjeta: 'short', chispa: 'cup' };
@@ -428,6 +430,7 @@
       ],
     };
     if (i === SCOUT) out.target = other.want;
+    if (ctx.rookie && out.rules.boss) Object.assign(out.rules.boss, ROOKIE_MOO);
     // The rival's training comes with them. Yours is the engine's to add.
     if (other.who === 'rival' && ctx.rival.up) out.sides[1].up = JSON.parse(JSON.stringify(ctx.rival.up));
     return out;

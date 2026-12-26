@@ -171,6 +171,8 @@
       al.load();
       return times(starId) > 0 && !!star(starId);
     };
+    // Every championship won on this device, by id.
+    al.cups = () => Object.keys(al.load().cups);
     al.won = (rewardId) => {
       al.load();
       const r = Col.REWARDS.find((q) => q.id === rewardId);
