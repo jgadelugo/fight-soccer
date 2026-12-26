@@ -75,7 +75,7 @@ window.FS.CareerEngine = function (rules) {
 
   // Cards for saved Legends, for choosing a captain. Same order as the shelf.
   // A rookie on the shelf plays a Classic career with the points everybody has there.
-  const forHere = (o) => (rookie ? L.toRookie(o) : L.full(o));
+  const forHere = (o) => (rookie ? L.toRookie(o) : L.bare(L.full(o)));
   E.cards = (legends) =>
     (Array.isArray(legends) ? legends : [])
       .map(forHere)
@@ -105,9 +105,34 @@ window.FS.CareerEngine = function (rules) {
   }
 
   // ---------------------------------------------------------------- my team
-  const captainLegend = (s) => (s.captain.kind === 'custom' ? L.clean(s.captain.legend) : C.ready(s.captain.id));
+  const captainLegend = (s) => (s.captain.kind === 'custom' ? L.bare(L.clean(s.captain.legend)) : C.ready(s.captain.id));
   const baseOf = (s, key) => (key === 'captain' ? legendStar(captainLegend(s)) : star(key));
   const members = (s) => ['captain', s.team.gk].concat(s.team.out, s.team.bench);
+  // The person in a place: a star is his id, a captain a ready one or a design of this device.
+  // The place keeps its level when the captain changes, and nobody takes over his nicknames.
+  const whoOf = (s, key) => (key !== 'captain' ? key : s.captain.kind === 'custom' ? 'l:' + ((s.captain.legend || {}).lid || '') : 'r:' + s.captain.id);
+  const titles = rookie && FS.CareerTitles ? FS.CareerTitles({ has, obj, star, members, whoOf }) : null;
+  // How your captain behaves: { voice, cel }, each only when it was chosen.
+  function mannersOf(s) {
+    const q = s.captain.kind === 'custom' ? s.captain.legend : s.captain;
+    const out = {};
+    for (const k of ['voice', 'cel']) if (L.VOICES.includes(q[k])) out[k] = q[k];
+    return out;
+  }
+  // What a match and a card may show of somebody, and nothing they play by.
+  function showOf(s, key) {
+    const t = titles && titles.worn(s, key);
+    return Object.assign(key === 'captain' ? mannersOf(s) : {}, t && { title: t.id });
+  }
+  // A design nobody has numbered yet gets its number here, worked out and not drawn by lot:
+  // the career's dice must fall as they always did.
+  function numbered(s) {
+    const l = s.captain.kind === 'custom' && s.captain.legend;
+    if (!l || l.lid) return;
+    let h = 2166136261;
+    for (const c of s.id + ':' + s.seq + ':' + JSON.stringify(l)) h = Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0;
+    l.lid = 'k' + h.toString(36).padStart(7, '0');
+  }
   const playing = (s) => [s.team.gk, 'captain'].concat(s.team.out);
   const plain = (s, key) =>
     key === 'captain'
@@ -117,6 +142,12 @@ window.FS.CareerEngine = function (rules) {
   function mine(s, key) {
     const c = plain(s, key);
     if (rookie && s.emblem) c.star.emblem = s.emblem; // sewn on everybody's shirt
+    if (rookie) {
+      c.who = whoOf(s, key);
+      const t = titles && titles.worn(s, key);
+      if (t) c.title = t;
+      c.star.show = Object.assign(showOf(s, key), { level: c.level });
+    }
     const m = moves && s.powers && moves.card(s, key, ctxOf());
     if (!m) return c;
     c.first = c.special;
@@ -713,6 +744,10 @@ window.FS.CareerEngine = function (rules) {
     const you = crewOf(['captain', mySide.gk].concat(mySide.out), (k) => s.people[k].xp, (k) => s.people[k].picks);
     const mv = moves.yours(s, mySide, ctxOf());
     for (const k of Object.keys(mv)) you[k].mv = mv[k];
+    mySide.show = {};
+    for (const k of Object.keys(you)) mySide.show[k] = Object.assign(showOf(s, k), s.people[k].how && s.people[k].how.k === 'rival' && { former: true });
+    const past = (s.past && s.past.people) || {};
+    plan.sides[1].show = [plan.sides[1].gk].concat(plan.sides[1].out).reduce((a, k) => ((a[k] = o.rival && has(past, k) && past[k].l ? { former: true } : {}), a), {});
     const level = (k) => (o.rival ? G.levelOf(o.xp(k)).level : o.level);
     return K.dress(plan, {
       you, rival: o.rival ? crewOf(['captain', plan.sides[1].gk].concat(plan.sides[1].out), o.xp, o.picks) : null,
@@ -1082,6 +1117,7 @@ window.FS.CareerEngine = function (rules) {
     let box = Save.open(storage, rules);
     const album = Col.open(storage); // kept over restores and new careers
     const book = moves && FS.PowerAlbum.open(storage); // and so is every move ever earned
+    const names = titles && FS.TitleBook.open(storage); // and every nickname
     let loaded = false;
     let s = null; // the career, the same shape as the save
     let open = null; // the attempt being played
@@ -1089,6 +1125,7 @@ window.FS.CareerEngine = function (rules) {
     let ownRewards = [];
     let ownSigning = null; // who went where in the last act
     let looked = null; // the pack picked in the list
+    let grown = []; // what training packs and prizes have made of somebody, until it is told
     const c = { saved: true, rules, rookie }; // saved: false once a write has failed
     if (opts.storage === undefined) C.started(c);
 
@@ -1096,6 +1133,7 @@ window.FS.CareerEngine = function (rules) {
     function collect() {
       if (!s) return;
       if (book) book.add(s.id, s.powers);
+      if (names) names.add(s.id, s.titles);
       const crew = squadOf(s).map((id) => ({ id, level: G.levelOf((s.people[id] || {}).xp || 0).level }));
       album.add(s.id, crew, { origin: originId(s), chapters: Object.keys(s.chapters).filter((k) => s.chapters[k] && s.chapters[k].cleared) }, s.badges);
     }
@@ -1124,13 +1162,21 @@ window.FS.CareerEngine = function (rules) {
       if (rookie) FS.CareerEmblem.first(next);
       if (moves) moves.sync(next, match ? match.at || null : moves.here(next));
       if (tactics) tactics.pin(next);
-      remember(next, match);
+      let events = [];
+      if (rookie) {
+        numbered(next);
+        if (titles) titles.sync(next);
+        if (s && s.id === next.id) events = FS.CareerShow.diff(s, next, { G, members, whoOf });
+      }
+      remember(next, match, events);
       const how = box.write(next);
       if (how === 'newer') {
         look();
         return false;
       }
       s = next;
+      if (match) match.events = events;
+      else grown = grown.concat(events);
       c.saved = how === 'ok';
       collect();
       learn();
@@ -1138,10 +1184,10 @@ window.FS.CareerEngine = function (rules) {
     }
     // Every step of the career goes through here, so nothing else has to tell the history.
     // It must never cost anybody a match: whatever goes wrong in it is only written down.
-    function remember(next, match) {
+    function remember(next, match, events) {
       if (!s || s.id !== next.id) return; // a new career begins with a past of its own
       try {
-        const news = H.track(s, next, match);
+        const news = H.track(s, next, match, events);
         if (match) match.news = news;
       } catch (e) {
         console.error(e);
@@ -1156,6 +1202,16 @@ window.FS.CareerEngine = function (rules) {
       } catch (e) {
         console.error(e);
         return [];
+      }
+    }
+    // What is worth showing of a match that has been saved. Looks only.
+    function show(match) {
+      if (!rookie) return null;
+      try {
+        return FS.CareerShow.tell(match.events || [], { s, card: (k) => mine(s, k), theirs: theirCard, match });
+      } catch (e) {
+        console.error(e);
+        return null;
       }
     }
     // Every choice: look first, try it on a copy, keep it only if it was written.
@@ -1181,6 +1237,7 @@ window.FS.CareerEngine = function (rules) {
       learn();
       s = upToDate(r.s);
       if (book) book.load();
+      if (names) names.load();
       if (!peek) collect();
       return r.how;
     };
@@ -1189,6 +1246,7 @@ window.FS.CareerEngine = function (rules) {
       box = Save.open(storage, rules);
       s = null;
       open = null;
+      grown = [];
       c.saved = true;
       return c.load();
     };
@@ -1238,6 +1296,7 @@ window.FS.CareerEngine = function (rules) {
       };
       if (rookie) next.rules = rules; // a Classic career never says
       if (moves) next.powers = moves.fresh();
+      if (titles) next.titles = titles.fresh();
       next.past = H.fresh(next);
       if (album.won('house')) givePack(next, 'champion', {}, random);
       if (!box.putAside()) {
@@ -1368,7 +1427,7 @@ window.FS.CareerEngine = function (rules) {
         if (!n.captainOpen) return null;
         if (legend !== null) {
           const won = typeof legend === 'string' && (n.captains || []).find((q) => q.id === legend);
-          const l = forHere(won ? won.legend : legend);
+          const l = forHere(won ? Object.assign({ lid: 'won-' + String(won.id).toLowerCase() }, won.legend) : legend);
           if (!l) return null;
           n.captain = { kind: 'custom', legend: l };
           // The place keeps its level. What does not suit the new one is chosen again.
@@ -1485,10 +1544,12 @@ window.FS.CareerEngine = function (rules) {
       got.chem = chem.finish(n, s, open, r, !!open.replay);
       const match = { attempt: open.id, r, keys: open.keys, replay: !!got.replay, ch: got.chapter, fx: got.fixture, title: got.title, kind: got.kind, foe: got.opponent.name, captain: got.opponent.captain.n };
       got.powers = settleMoves(n, r, match);
+      if (titles) titles.count(n, open.keys, r, match);
       if (!commit(n, match)) return drop();
       open = null;
       c.chem.tell(got.chem);
       got.milestones = told(match);
+      if (rookie) got.show = show(match);
       return got;
     };
 
@@ -1505,6 +1566,28 @@ window.FS.CareerEngine = function (rules) {
     c.powerAlbum = () => (book ? book.view() : null);
     c.powerSeen = () => !!book && book.see();
     c.powerData = () => (book ? book.data() : null);
+    // Nicknames. null in a Classic career. docs/legends/wave-3b-interface.md
+    c.titles = (key) => (titles && s && members(s).includes(key) ? titles.view(s, key, names) : null);
+    c.title = (key, id) => (titles && change((n) => (members(n).includes(key) && titles.equip(n, key, id, names) ? true : null)) ? c.titles(key) : null);
+    c.titleData = () => (names ? names.data() : null);
+    // How the captain behaves: { voice, cel }, either of them null for none. Rookie only.
+    c.manners = () => (rookie && s ? mannersOf(s) : null);
+    c.behave = (want) =>
+      !!change((n) => {
+        if (!rookie || !obj(want)) return null;
+        const q = n.captain.kind === 'custom' ? n.captain.legend : n.captain;
+        for (const k of ['voice', 'cel']) {
+          if (L.VOICES.includes(want[k])) q[k] = want[k];
+          else if (want[k] === null) delete q[k];
+        }
+        return true;
+      });
+    // What grew without a match, told once: the same shape as show on a result, or null.
+    c.grown = function () {
+      const events = grown;
+      grown = [];
+      return events.length ? show({ events }) : null;
+    };
     // A plan to try a move in practice, locked or not. Nothing is saved, nothing is open.
     c.tryMove = function (key, id) {
       if (!moves || !s || !members(s).includes(key)) return null;
@@ -1595,10 +1678,11 @@ window.FS.CareerEngine = function (rules) {
         const other = p.sides[1];
         const match = { attempt: open.id, r, keys, replay, ch: ch.id, fx: String(p.fixture), title: typeof p.title === 'string' ? p.title : Ch.info(ch).name, kind: p.kind, foe: other.name, captain: other.captain && other.captain.n };
         const powers = settleMoves(n, r, match);
+        if (titles) titles.count(n, keys, r, match);
         if (!commit(n, match)) return drop();
         open = null;
         c.chem.tell(bonds);
-        return { milestones: told(match), powers, tactic: p.tactic || null, outcome, gains, rewards, training: training(s), rivalry, replay, record: record(s), challenge: dared ? challengeView(s) : null, cleared: first, chem: bonds };
+        return { milestones: told(match), powers, tactic: p.tactic || null, outcome, gains, rewards, training: training(s), rivalry, replay, record: record(s), challenge: dared ? challengeView(s) : null, cleared: first, chem: bonds, show: show(match) };
       },
       act(id, action) {
         ownRewards = [];

@@ -318,6 +318,11 @@
       case 'feint': fa = [-12, 0]; fb = [13, -3]; ha = [-15, -40]; hb = [13, -48]; lean = -0.12; break;
       case 'hold': ha = [9, -41]; hb = [13, -41]; break;
       case 'sit': fa = [8, -14]; fb = [12, -14]; ha = [-2, -30]; hb = [6, -30]; break;
+      default: {
+        // Somebody's own gesture, out of js/personaart.js.
+        const own = FS.PersonaArt && FS.PersonaArt.POSES[f.pose];
+        if (own) ({ fa = fa, fb = fb, ha = ha, hb = hb, lean = lean, bob = bob } = own(f) || {});
+      }
     }
     ctx.save();
     ctx.lineCap = 'round';
@@ -565,7 +570,7 @@
       case 'dive': return 'dive';
       case 'punch': return 'punch';
       case 'kick': return 'kick';
-      case 'celebrate': return 'cheer';
+      case 'celebrate': return (FS.PersonaFX && FS.PersonaFX.pose(p, m)) || 'cheer';
     }
     if (p.trick) return ['', 'flick', 'spin', 'feint', 'tuck', 'cheer'][p.trick];
     if (p.z > 4) return 'jump';
@@ -2392,12 +2397,14 @@
     if (!opts.attract && !m.fight) for (const p of m.players.concat(copies.length && !inOnIt(m, m.trip.p) ? copies : [])) if (p.charging) drawShot(ctx, m, p);
     if (paint) paint.over(ctx, m);
     drawTexts(ctx, m);
+    if (m.career && FS.PersonaFX && !opts.attract && !opts.replay && !m.fight && !m.magic) FS.PersonaFX.draw(ctx, m, pr);
     if (!opts.attract) drawThrowMark(ctx, m);
     ctx.restore();
     if (opts.replay) return; // the replay draws only the pitch, then its own frame
 
     if (m.stars) FS.StarFX.show(ctx, m);
     if (!opts.attract) drawPhase(ctx, m);
+    if (m.career && FS.PersonaFX && !opts.attract) FS.PersonaFX.entrance(ctx, m);
     if (m.magic) FS.drawMagic(ctx, m);
     else if (m.fight) drawFight(ctx, m);
     else {

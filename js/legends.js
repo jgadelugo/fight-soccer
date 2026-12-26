@@ -145,6 +145,27 @@
     return w;
   };
 
+  // How a captain behaves. Looks and words only: a match never reads any of it.
+  //   voice  his personality. A design without one is as it always was
+  //   cel    how he celebrates, by one of the same names, when it is not his voice's own
+  //   lid    who he is on this device, so that a nickname stays with him. Never in a link
+  // docs/legends/wave-3b-interface.md
+  L.VOICES = ['showman', 'joker', 'warrior', 'iceman', 'captain', 'hothead'];
+  L.LID = /^[a-z0-9-]{4,24}$/;
+  const MANNERS = ['voice', 'cel', 'lid'];
+  function manners(from, to) {
+    for (const k of ['voice', 'cel']) if (L.VOICES.includes(from[k])) to[k] = from[k];
+    if (typeof from.lid === 'string' && L.LID.test(from.lid)) to.lid = from.lid;
+    return to;
+  }
+  // Only the design, without how he behaves or who he is.
+  L.bare = (l) => {
+    const out = Object.assign({}, l);
+    for (const k of MANNERS) delete out[k];
+    return out;
+  };
+  L.newLid = () => 'l' + Math.floor(Math.random() * 2176782336).toString(36) + Math.floor(Math.random() * 2176782336).toString(36);
+
   // Any object in, a Legend that is allowed out, or null if it is not one at all.
   // Used on everything that comes from storage, a link, a friend or the AI.
   L.clean = function (o) {
@@ -168,6 +189,7 @@
       power: L.cleanPower(o.power),
     };
     const st = o.stats && typeof o.stats === 'object' ? o.stats : {};
+    manners(o, l);
     if (o.rk === 1) return rookie(l, st); // the Rookie rules: see below
     for (const s of L.STATS) l.stats[s] = int(st[s], L.LOW, L.HIGH, 78);
     // Over budget: shave the best rating until he fits.
@@ -252,7 +274,9 @@
     const k = l.look;
     const w = l.power;
     const a = [1, l.n, l.num, l.pos, [k.skin, k.hair, k.hc, k.beard, k.stache ? 1 : 0, k.acc, k.ac], L.STATS.map((s) => l.stats[s]), l.perk, [w.act, w.fx, w.size, w.cost, w.name, w.shout, w.color, w.icon, w.by]];
-    if (L.isRookie(l)) a.push(1); // an older game reads past it
+    // An older game reads past these. Who he is stays here: a link carries no achievements.
+    if (L.isRookie(l) || l.voice || l.cel) a.push(L.isRookie(l) ? 1 : 0);
+    if (l.voice || l.cel) a.push([l.voice || '', l.cel || '']);
     return enc(JSON.stringify(a));
   };
   // A Legend, or null when the code is broken.
@@ -265,7 +289,7 @@
       const [act, fx, size, cost, name, shout, color, ic, by] = a[7];
       const stats = {};
       L.STATS.forEach((s, i) => (stats[s] = a[5][i]));
-      return L.clean({ n: a[1], num: a[2], pos: a[3], look: { skin, hair, hc, beard, stache: !!stache, acc, ac }, stats, perk: a[6], power: { act, fx, size, cost, name, shout, color, icon: ic, by }, rk: a[8] });
+      return L.clean({ n: a[1], num: a[2], pos: a[3], look: { skin, hair, hc, beard, stache: !!stache, acc, ac }, stats, perk: a[6], power: { act, fx, size, cost, name, shout, color, icon: ic, by }, rk: a[8], voice: (a[9] || [])[0], cel: (a[9] || [])[1] });
     } catch (e) {
       return null;
     }
