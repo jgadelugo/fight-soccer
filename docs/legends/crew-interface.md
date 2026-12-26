@@ -106,3 +106,65 @@ Only reads. It is the same four, training, moves and duos `c.begin()` gives a st
 
 `js/career.js`, `js/careermatch.js`, `js/careerview.js`, `js/careercards.js`, `js/careerreport.js`, `js/careersave.js`, `js/road.js`, `js/roadchapter.js`, `js/render.js`, `sw.js`
 need no change. `index.html` and `js/main.js` need the lines in `tools/crewhooks.js`. My Crew gets its button from outside, as `js/chemview.js` does it.
+
+## The code, byte by byte
+
+`js/crewcode.js` writes it and `tools/crewcodecheck.js` pins three whole codes, so a change of format cannot slip in.
+
+```
+FS-C1-<body><sum>
+body  base64url, no '=', of the UTF-8 bytes of the JSON array below
+sum   FNV-1a, 32 bits, over the characters of body, in base 36, padded with 0 to 7 characters
+```
+
+The `1` after `C` is `VERSION`. The sum catches damage, not cheating: anybody can work it out, so every field is checked again after it.
+
+The **four** are always in the order keeper, captain, first outfielder, second outfielder. Colours have no `#`.
+
+| At | What |
+| --- | --- |
+| 0 | `GAME` |
+| 1 | rules: 0 classic, 1 rookie |
+| 2, 3, 4 | name, short, full |
+| 5 | kit: `c1 c2 shorts socks gk`, 30 hex characters in one string |
+| 6 | emblem: 0, or an id |
+| 7 | captain: `[n, num, pos (0 def, 1 fwd), look, stats, perk, power, rk (0 or 1)]` |
+| | look: `[skin, hair, hc, beard or '', stache (0 or 1), acc, ac]` |
+| | stats: `[spd, sho, pas, skl, str]` |
+| | power: `[act, fx, size, cost, name, shout, color, icon, by]` |
+| 8 | `[gk, out, out]`, star ids |
+| 9 | the four levels, one character each: `1`..`9`, `a` for 10 |
+| 10 | four strings of picks: a `~` for each old passing pick (level 0), then pick ids joined by `.`, the first for level 2, the next for level 3, and so on. A level still waiting is empty, nothing waits at the end |
+| 11 | four strings: the move without its `key.` (`c.` for the captain), or `''` |
+| 12 | duos: `'engines.132'` is the id, the two places in the four (of `a`, then `b`) and the tier |
+| 13 | format: 0 trained, 1 level |
+| 14 | venue id |
+| 15 | claim: 0, or `[you, them, pens (0 or [n, n]), name]` |
+
+`[1,1,"Barcelona","BCN",…,["dibu","oscar","becks"],"9877",["ref.read.ref.wait.ref.sweeper.ref.ref",…],["stare","cross","","corner"],["engines.312",…],0,"rio",0]`
+
+**Limits**, all looked at before the next step: 10000 characters pasted, 2200 for one code, 1600 bytes inside. Order of reading: pasted length, `find`, version, code length, sum, inside length, JSON, `GAME`, every field.
+
+**Measured** (link on `https://example.com/fight-soccer/`, 39 characters more than the code):
+
+| Crew | Code | Link |
+| --- | --- | --- |
+| typical (level 7 to 9) | 643 | 682 |
+| longest of 450 made at random | 856 | 895 |
+| longest possible: every text full, in 4-byte letters, all at level 10 | 1284 (953 bytes inside) | 1323 |
+
+**Reading what is not quite legal.** An id this game has not got (star, pick, move, duo, street, part of a captain) is `new`. A wrong shape is `broken`, a wrong value `rules`.
+Two things are wider than a first reading of the rules above, because real careers need them:
+
+- A home of your own is called by its first three letters, which can grow (`aß` becomes `ASS`) or spell something. `check` then shortens them or puts `YOU`, and does not refuse the crew.
+- A Classic captain may have been swapped for another after training, so his picks are only checked to be picks somebody could have taken. `FS.CareerGrowth.grow` leaves out whatever does nothing on him. Stars are replayed choice by choice.
+
+`find` reads past line breaks, spaces and hidden characters inside a code, and takes as much after `FS-C1-` as the sum agrees with.
+
+**Making a version 2.**
+
+- A new star, move, pick, duo, street or power word: nothing to do. An older game says `new`.
+- A new emblem: add its id to `EMBLEMS`. An older game shows none.
+- Something added that an older game may safely not know: put it after the last place of the top array. Inner arrays have exact lengths.
+- An old crew would no longer be fair or legal (ratings, training, an id renamed or gone): raise `GAME`. Both sides are told `old` or `new`.
+- The array itself changes: raise `VERSION` (the prefix becomes `FS-C2-`), keep the reading of 1 if old links should still work, and pin new codes in the check.
