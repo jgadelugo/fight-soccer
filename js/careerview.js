@@ -658,7 +658,7 @@
     const coming = t.bench.find((c) => c.id === (S.sel || fresh));
     backdrop(ctx);
     title(ctx, coming ? 'WHO MAKES ROOM?' : 'MY CREW', 520);
-    if (coming || !(S.vm.emblems || []).length) say(ctx, coming ? coming.n + ' is coming on. Tap who sits.' : t.bench.length ? 'Tap the bench to swap.' : 'Sign players to fill the bench.', 1264, 44, 28, coming ? '#19e6ff' : '#ffffff', 540, { align: 'right', font: SANS });
+    if (coming) say(ctx, coming.n + ' is coming on. Tap who sits.', 1264, 44, 28, '#19e6ff', 540, { align: 'right', font: SANS });
     say(ctx, 'BENCH', 18, 442, 22, SOFT, 200, { align: 'left' });
     for (let i = t.bench.length; i < 6; i++) {
       const b = benchBox(i);

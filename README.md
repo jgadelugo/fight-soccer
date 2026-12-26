@@ -273,6 +273,8 @@ Two players with the same star can end up with quite different ones. All of it c
 
 **MY CREW** is where you swap players before a match, or ask for a suggested crew. Tap a card for the full profile: ratings, special move, career numbers, and how that player joined. After a signing you choose who makes room.
 
+**CHALLENGE A FRIEND**, in **MY CREW**, sends the four you start with as a link or a code. Whoever opens it plays them with a crew of their own career, against the computer, in one 90-second friendly. Afterwards they can send their four back with the score. **As Trained** keeps levels, training, moves and duos. **Level Field** starts everybody as a level 1 rookie, and is the way for a Classic crew to meet a Rookie one. Both crews may have the same stars. A friendly gives nothing and costs nothing, and nobody checks the score that comes with a return challenge. A link shows your crew's name, your captain and the captain's power to anybody who has it, and nothing else of your career.
+
 **Packs** are only ever won by playing. Scout and boss packs come with the story, a Victory Pack with every third win, and a Champion's Pack with every chapter. Training packs give XP instead of a player.
 
 **Scouting.** Tap **SCOUTING** in the album and choose the star you want. They play against you in a match with a small mission: survive Oscarzilla and win, hit three perfect green shots, win a shootout. After three tries a win is enough. Your rival never signs the one you are scouting.
@@ -385,6 +387,8 @@ js/persona.js, js/personaart.js, js/personafx.js, js/personapick.js
                   Road to Legend: what everybody says and how they celebrate, and the screen to choose it for your captain
 js/careertitles.js, js/titlebook.js, js/careertitleview.js
                   Road to Legend: the nicknames, the ones earned on this device, and their screen
+js/crewcareer.js, js/crewcode.js, js/crewmatch.js, js/crewart.js, js/crewview.js, js/crew.js
+                  Road to Legend: Challenge a Friend: your four out of the save, into a link and back, the friendly, and its screens
 js/road.js        Road to Legend: joins those three to the rest of the game
 js/chapters/       Road to Legend: Rio, and the eight events each of Buenos Aires and Paris
 forge-server/     Legends: the optional AI server for typed powers
@@ -447,6 +451,10 @@ tools/titlecheck.js, tools/titleviewcheck.js
 tools/w3bfixture.js, tools/w3bshot.js
                   Road to Legend: careers one step before something worth showing, and pictures of any screen
 tools/wave3b-preview.js  Road to Legend: a place to try the characters, cards and nicknames, away from your own saves
+tools/crewcheck.js, tools/crewcodecheck.js, tools/crewmatchcheck.js, tools/crewviewcheck.js
+                  Road to Legend: Challenge a Friend from one device to the other and back, the codes, the friendly, the screens
+tools/crewbalance.js  Road to Legend: how often a trained crew beats a new one in a friendly
+tools/crew-preview.js  Road to Legend: two made-up cousins on one computer, away from your own saves
 tools/scoutcheck.js   Road to Legend: packs, and all 22 missions played by the CPU
 tools/collectioncheck.js  Road to Legend: the album, packs, a full bench, over many careers
 tools/rivaltalkcheck.js  Road to Legend: what the rival says, how they grow and what they dare
@@ -460,6 +468,7 @@ tools/legend21check.js  Road to Legend from the Legends menu through Buenos Aire
 tools/buenosaires-*.js  Road to Legend: Buenos Aires, its checks and a preview of its own
 tools/paris-*.js  Road to Legend: Paris, the same
 docs/legends/career-interface.md  how the parts of Road to Legend fit together
+docs/legends/bring-your-crew.md, docs/legends/crew-interface.md  Challenge a Friend, and what is in a code
 docs/legends/chemistry.md         team chemistry and signature duos
 docs/legends/career-passport.md   the Career Passport and what a career remembers
 tools/passportcheck.js  Road to Legend: the career's memory: old saves, repeats, two tabs, damage, years of matches
