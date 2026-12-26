@@ -275,6 +275,7 @@
       m.tags = list(m.tags).filter(word);
       m.title = word(m.title) ? m.title : undefined;
       m.hero = word(m.hero) ? m.hero : null;
+      if (m.habits !== undefined && !(rookie && FS.RivalTrack.sound(m.habits))) delete m.habits;
     }
     // Counted before the list is cut, so the record never shrinks.
     s.totals = totalsOf(s.totals, s.meetings);
@@ -328,6 +329,7 @@
     s.badges = list(s.badges).filter((b) => obj(b) && word(b.id) && word(b.name) && word(b.icon));
     s.past = FS.CareerHistory.read(s); // after everything it may have to be drawn from
     s.captains = list(s.captains).filter((c) => obj(c) && word(c.id) && FS.Legends.clean(c.legend));
+    if (rookie) FS.CareerTactic.read(s); // what your rival has planned
     s.chem = FS.Chemistry.read(s.chem, s); // who gets on with whom: docs/legends/chemistry.md
     return s;
   }

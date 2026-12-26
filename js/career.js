@@ -26,7 +26,7 @@ window.FS.CareerEngine = function (rules) {
 
   const EXTRA_XP = 30; // instead of a pack with nobody in it, and what a training pack gives
   const HEAD_START = 40;
-  const EVENTS_OF_OWN = 8; // how many events a chapter that runs itself has
+  const EVENTS_OF_OWN = 8; // how many events a chapter that runs itself has, when it does not say
   const BOSS_XP = 20; // Rookie: once in a career, for the first boss beaten
   const SCOUT_XP = 2; // scouting matches between two story matches that still teach something
 
@@ -187,7 +187,7 @@ window.FS.CareerEngine = function (rules) {
   }
 
   // ---------------------------------------------------------------- the chapters
-  const chapters = () => Ch.list();
+  const chapters = () => Ch.list(rules);
   // The one the save is in. A chapter this copy does not have shows the first one,
   // and the save keeps its own.
   const current = (s) => Ch.get(s.chapter) || chapters()[0];
@@ -200,10 +200,17 @@ window.FS.CareerEngine = function (rules) {
   const played = (f) => !!f && !!f.score; // it moved the story on
   const unlocked = (s, ch) => {
     const after = Ch.info(ch).after;
+    if (!Ch.fits(ch, rules)) return false;
     return after === null || progress(s, after).cleared || has(s.chapters, ch.id);
   };
   // The next match of a told chapter, or null once they are all played.
   const nextFixture = (s, ch) => ch.fixtures.find((f) => !played(fxOf(s, ch.id, f.id))) || null;
+
+  // The easier try at a match somebody keeps losing, or null when there is none to have.
+  const coachOf = (s, ch, fx) => {
+    const f = fxOf(s, ch.id, fx.id);
+    return rookie && fx.must && obj(fx.coach) && !!f && !played(f) && f.lost >= fx.coach.after ? fx.coach : null;
+  };
 
   const record = (s) => ({ w: s.totals.w, l: s.totals.l }); // the totals: the list is capped
   const passedOn = (s) => (s.passed && star(s.passed) ? star(s.passed).n : null);
@@ -266,7 +273,10 @@ window.FS.CareerEngine = function (rules) {
   // chapter it is, 0 for one that is not of the story.
   const foeLevel = (ch, kind, n) => {
     const own = Ch.runsItself(ch);
-    const of = own ? EVENTS_OF_OWN : ch.fixtures.length;
+    const of = own ? (Array.isArray(ch.EVENTS) && ch.EVENTS.length) || EVENTS_OF_OWN : ch.fixtures.length;
+    // A chapter off the road may say it itself, before anybody plays: 1 to 10.
+    const said = own && typeof ch.level === 'function' ? ch.level({ kind, n }) : null;
+    if (Number.isInteger(said) && said >= 1 && said <= G.MAX) return said;
     return K.foeLevel({ order: Ch.info(ch).order, kind, n: n > 0 ? n : Math.ceil(of / 2), of });
   };
   // Their captain, keeper and two, with what the match needs to know about them.
@@ -446,6 +456,7 @@ window.FS.CareerEngine = function (rules) {
   }
   // Winning a chapter, any chapter, is worth a champion's pack.
   function champion(s, ch, random, out) {
+    if (Ch.info(Ch.get(ch)).side) return; // that one is not a championship
     const key = Save.rewardKey(ch, 'chapter', 'champion', 0);
     if (s.claimed.includes(key)) return;
     s.claimed.push(key);
@@ -498,6 +509,7 @@ window.FS.CareerEngine = function (rules) {
     // A choice nobody could have made waits to be made again.
     if (rookie) for (const k of members(n)) n.people[k] = G.reconcile(n.people[k], baseOf(n, k));
     if (moves) moves.read(n);
+    if (tactics) tactics.pin(n);
     return n;
   }
 
@@ -550,6 +562,7 @@ window.FS.CareerEngine = function (rules) {
     const fx = nextFixture(s, ch) || ch.fixtures[ch.fixtures.length - 1];
     const ctx = words(s, ch, fx);
     const retry = stage !== 'cleared' && !!fx.must && ctx.tries > 0;
+    const coach = retry ? coachOf(s, ch, fx) : null;
     const o = foe(s, ch, fx);
     const team = foeCards(ch, o);
     const t = fx.talk || {};
@@ -564,7 +577,7 @@ window.FS.CareerEngine = function (rules) {
     }
     return {
       id: fx.id, n: ch.fixtures.indexOf(fx) + 1, kind: fx.kind, title: fx.title, blurb: Ch.say(fx.blurb, ctx) || fx.title, twist: fx.twist || '',
-      retry, must: fx.must === true, scene, goals: goalsOf(s, ch, fx),
+      retry, coach: coach && { hint: Ch.say(coach.hint, ctx) }, must: fx.must === true, scene, goals: goalsOf(s, ch, fx),
       opponent: { name: o.name, kit: Object.assign({}, o.kit), line: hello, captain: team[1], team },
     };
   }
@@ -942,6 +955,7 @@ window.FS.CareerEngine = function (rules) {
       meetings: s.meetings.map((m) => ({ chapter: m.ch, n: m.n, won: m.won, score: m.score.slice(), pens: m.pens && m.pens.slice(), challenge: m.challenge || null })),
       signing: s.signing ? { you: s.signing.you, rival: s.signing.rival } : null,
       claimed: s.claimed.slice(), // what the chapters have handed out so far, by key
+      rookie, tactic: tactics && ch ? tactics.next(s, ch) : null, // Rookie: what your rival has planned for the derby ahead
       chem: chem.facts(s), saved, random, cast: rookie ? castOf(s, ch) : null,
     };
   }
@@ -976,7 +990,7 @@ window.FS.CareerEngine = function (rules) {
   }
   // Each grant once in the career's life, by its key. said: the chapter's own words for
   // them, [{ key, icon, name, text }]. Only what is really given is in the answer.
-  function grant(s, ch, grants, keys, said) {
+  function grant(s, ch, grants, keys, said, random) {
     const rewards = [];
     for (const g of grants || []) {
       if (!obj(g) || typeof g.key !== 'string' || s.claimed.includes(g.key)) continue;
@@ -1005,6 +1019,10 @@ window.FS.CareerEngine = function (rules) {
         if (!who.length) continue;
         addXp(s, who, Math.floor(g.amount));
         rewards.push({ icon: '⭐', name: '+' + Math.floor(g.amount) + ' XP', text: g.who === 'four' ? 'For everyone who played' : '' });
+      } else if (g.kind === 'pack' && has(Sc.PACKS, g.pack)) {
+        const shown = givePack(s, g.pack, { ch: ch.id }, random);
+        if (!shown) continue;
+        rewards.push(shown);
       } else continue;
       s.claimed.push(g.key);
       const own = (Array.isArray(said) ? said : []).find((q) => obj(q) && q.key === g.key);
@@ -1019,6 +1037,10 @@ window.FS.CareerEngine = function (rules) {
     if (!prog.cleared) champion(s, ch.id, random, rewards);
     prog.cleared = true;
   }
+
+  // ---------------------------------------------------------------- what they have planned
+  // One answer of your rival's for each derby, in a Rookie career: js/careertactic.js.
+  const tactics = rookie ? FS.CareerTactic({ has, obj, copy, G, star, isKeeper, current, standing, runsItself: Ch.runsItself, theirXp }) : null;
 
   // ---------------------------------------------------------------- the career told back
   // What js/careerhistory.js remembers, in words: the Passport, the profiles and the
@@ -1097,6 +1119,7 @@ window.FS.CareerEngine = function (rules) {
     // match: what was played, when that is what moved it. It gets the milestones, match.news.
     function commit(next, match) {
       if (moves) moves.sync(next, match ? match.at || null : moves.here(next));
+      if (tactics) tactics.pin(next);
       remember(next, match);
       const how = box.write(next);
       if (how === 'newer') {
@@ -1379,9 +1402,12 @@ window.FS.CareerEngine = function (rules) {
         if (!fx || (fx !== next && !played(fxOf(s, ch.id, fx.id)))) return null;
       }
       const replay = played(fxOf(s, ch.id, fx.id));
+      const coach = what && what.coached ? coachOf(s, ch, fx) : null;
+      if (what && what.coached && !coach) return null;
       const n = copy(s);
       n.seq++;
-      const got = plan(n, ch, fx, 'c' + n.seq, replay);
+      const got = plan(n, ch, coach ? Object.assign({}, fx, { rules: Object.assign({}, fx.rules, coach.rules) }) : fx, 'c' + n.seq, replay);
+      if (coach && got) got.coached = true;
       if (!commit(n)) return null;
       open = { id: got.attempt, career: s.id, ch: ch.id, fx: fx.id, replay, keys: playing(s), them: [got.sides[1].gk].concat(got.sides[1].out) };
       return got;
@@ -1511,6 +1537,7 @@ window.FS.CareerEngine = function (rules) {
         side.up = upFor(n, keys);
         chem.dress(n, got);
         got = dress(n, got, rookie && castOf(n, ch).foe(got));
+        if (tactics && got) tactics.dress(n, ch, got);
         if (!got || !commit(n)) return null;
         open = { id: attempt, career: s.id, own: ch.id, plan: copy(got), keys, mark: JSON.stringify(progress(s, ch.id).state) };
         return got;
@@ -1531,9 +1558,9 @@ window.FS.CareerEngine = function (rules) {
         // A match against your rival, when the chapter says it was one.
         const p = open.plan;
         const meeting = outcome.meeting && !replay
-          ? meetingOf(n, r, keys, { ch: ch.id, fx: String(p.fixture), n: Number.isInteger(p.n) ? p.n : Number.isInteger(p.fixture) ? p.fixture : 1, title: typeof p.title === 'string' ? p.title : Ch.info(ch).name })
+          ? meetingOf(n, r, keys, { ch: ch.id, fx: String(p.fixture), n: Number.isInteger(p.n) ? p.n : Number.isInteger(p.fixture) ? p.fixture : 1, title: typeof p.title === 'string' ? p.title : Ch.info(ch).name, tactic: p.tactic ? p.tactic.id : undefined })
           : null;
-        const rewards = grant(n, ch, done.grants, keys, outcome.rewards);
+        const rewards = grant(n, ch, done.grants, keys, outcome.rewards, random);
         if (!replay && r.winner === 0 && p.kind === 'boss') firstBoss(n, keys, rewards);
         if (!replay) {
           n.scouted = 0;
@@ -1552,7 +1579,7 @@ window.FS.CareerEngine = function (rules) {
         if (!commit(n, match)) return drop();
         open = null;
         c.chem.tell(bonds);
-        return { milestones: told(match), powers, outcome, gains, rewards, training: training(s), rivalry, replay, record: record(s), challenge: dared ? challengeView(s) : null, cleared: first, chem: bonds };
+        return { milestones: told(match), powers, tactic: p.tactic || null, outcome, gains, rewards, training: training(s), rivalry, replay, record: record(s), challenge: dared ? challengeView(s) : null, cleared: first, chem: bonds };
       },
       act(id, action) {
         ownRewards = [];
@@ -1562,7 +1589,7 @@ window.FS.CareerEngine = function (rules) {
           const state = ch && stateOf(n, ch);
           const done = state && ch.act(state, ctxFor(n, random, c.saved, ch), action);
           if (!done) return null;
-          ownRewards = grant(n, ch, done.grants, playing(n));
+          ownRewards = grant(n, ch, done.grants, playing(n), null, random);
           const took = done.passed && done.passed.length ? rivalSigns(n, done.passed) : { id: null };
           if (took.id) {
             const you = (done.grants || []).find((g) => obj(g) && g.kind === 'recruit' && has(n.people, g.star));

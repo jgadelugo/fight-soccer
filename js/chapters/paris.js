@@ -771,6 +771,11 @@
       const s = read(state);
       return !!s && s.at === EVENTS.length;
     },
+    // Somebody is being helped: nobody prepares anything against them. docs/legends/wave-3a-interface.md
+    helping: (state) => {
+      const s = read(state);
+      return !!s && helping(s);
+    },
     // Where the player stands, for the career's own screens.
     summary: (state) => {
       const s = read(state);

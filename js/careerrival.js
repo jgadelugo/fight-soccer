@@ -384,4 +384,10 @@
     }
     return { level: R.level(ctx.heat), record: { w: won, l: meetings.length - won }, streak: streak(meetings), counts, moments, line: R.talk('hub', ctx) };
   };
+
+  // ---------------------------------------------------------------- what they prepare
+  // docs/legends/wave-3a-interface.md
+  R.plan = () => null;
+  R.planOk = () => false;
+  R.tell = () => ({ id: '', icon: '', title: '', why: '', warn: '', weak: '' });
 })();

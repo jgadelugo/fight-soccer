@@ -85,7 +85,7 @@
       return Object.assign({}, about, {
         seq: s.seq, won: r.winner === 0, score: r.score.slice(), pens: r.pens ? r.pens.slice() : null, tags: [],
         hero: best && best.team === 0 && keys.includes(best.key) ? best.key : null, fights: sum('fights'), cards: sum('cards'), challenge: about.challenge || null,
-      });
+      }, r.habits ? { habits: copy(r.habits) } : null);
     }
 
     function theySigned(s, id, how) {
