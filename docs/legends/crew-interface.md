@@ -106,7 +106,7 @@ Only reads. It is the same four, training, moves and duos `c.begin()` gives a st
 ## The shared files
 
 `js/career.js`, `js/careermatch.js`, `js/careerview.js`, `js/careercards.js`, `js/careerreport.js`, `js/careersave.js`, `js/road.js`, `js/roadchapter.js`, `js/render.js`, `sw.js`
-need no change. `index.html` and `js/main.js` need the lines in `tools/crewhooks.js`. My Crew gets its button from outside, as `js/chemview.js` does it.
+need no change. `index.html`, `js/main.js` and `js/careerview.js` need the lines in `tools/crewhooks.js`. My Crew gets its button from outside, as `js/chemview.js` does it.
 
 ## The code, byte by byte
 

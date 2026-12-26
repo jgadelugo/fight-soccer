@@ -1,8 +1,10 @@
 # Bring Your Crew
 
-Design proposal and build handoff · [Road to Legend](road-to-legend.md) · [Rookie](rookie-interface.md) · [Powers](powers-interface.md) · [Chemistry](chemistry.md)
+Design, what is built and what is next · [Road to Legend](road-to-legend.md) · [Rookie](rookie-interface.md) · [Powers](powers-interface.md) · [Chemistry](chemistry.md)
 
 **Send the four you actually play with.** Your cousin opens your challenge, sees your keeper, captain and two outfield stars, and picks their own career lineup to take you on. Both of you can start the same keeper. Yours might be a level 9 Dibu with a different move from theirs.
+
+**Status, December 2026.** Phase 1 (everything up to "Next releases") is built and playable on the branch `codex/bring-your-crew`, on top of Wave 3A. It is not in `main`. It waits for a playtest, and for Wave 3B to free the shared files. See [What is built](#what-is-built).
 
 ## The first match
 
@@ -62,6 +64,56 @@ This is a separate feature from Rookie Waves 3A and 3B. While those branches are
 2. Build export, preview, paste and match. Use two isolated browser profiles with generated careers. Share A → B, win or lose, send B → A and finish the return. Verify the four cards match the pitch and rematches use the kickoff copies.
 3. Test Classic/Classic, Rookie/Rookie, both mixed directions, a custom captain, identical kits, no career, bad or oversized codes, stale versions, cancellation, offline paste and reload. Compare both saves, progression stores and unlocks before and after. Exercise existing invitations and ordinary draft duplicate rejection.
 4. Regress career, Rookie slots, moves, chemistry, Workshop, Legends draft, Road, networking and rooms. Test phone landscape, keyboard and controller. Stop for a two-person playtest before adding online transport.
+
+## What is built
+
+The contract and the byte layout of a code are in [crew-interface.md](crew-interface.md).
+
+| File | What it does |
+| --- | --- |
+| `js/crewcareer.js` | Reads the four out of a career save. Never writes |
+| `js/crewcode.js` | A challenge to `FS-C1-` text and back. Checks every field and replays the training |
+| `js/crewmatch.js` | Ratings, formats, the match, the result. Checks each side on its own |
+| `js/crewart.js`, `js/crewview.js` | The screens |
+| `js/crew.js` | Which screen when, links, sharing, rematch, return, the button in My Crew |
+| `tools/crewhooks.js` | The lines the shared files need, kept apart until those files are free |
+
+**Try it.** `node tools/crew-preview.js`, then open http://localhost:8891/try. That is cousin A, and http://localhost:8892/try is cousin B, each with a save of its own. The careers are made up, and the door page also has good and broken challenge links. My Crew is behind **Legends → Continue → My Crew**.
+
+**Choices made on the way**
+
+- A captain who plays with a switched move shows that move on the poster, not the power that stays home.
+- With the same name on both sides the visitor is `BARCELONA 2`, and with the same shirt they get an away kit with bands of their own.
+- Level Field is suggested from 5 rating points apart, and chosen by itself for Classic against Rookie.
+- A link that comes in during a match, a draft, a room or a half-made choice waits, and a line says so. It opens by itself afterwards.
+- A reload brings the challenge back, in that tab only. A match that was left does not count. A match left at the full-time banner does.
+- The score in a return challenge is what the sender says. Nothing proves it.
+- Every match, friendlies too, may learn how late a device's taps are (`fightSoccerTapFix`). That is about the screen, not the career, and is the one thing a friendly can write.
+
+**Measured** with `node tools/crewbalance.js 200`, both sides to the computer, give or take 7 points: identical crews win 47 to 50%. Level 3 beats level 1 in 59%, level 7 in 68%, level 10 in 79%. On Level Field a level 10 crew beats a new one in 52%, and Classic against Rookie is 47 to 48%. A typical link has 682 characters, the longest possible 1323.
+
+### Into the game, when Wave 3B is in main
+
+1. Merge `main` into `codex/bring-your-crew`.
+2. `node tools/crewhooks.js --write` puts 12 small changes into `index.html`, `js/main.js` and `js/careerview.js`. Each place must be there exactly once, or it stops and names it. Run it again: it must say `everything is in`.
+3. Raise the `?v=` of every script in `index.html`, all to the same number. `sw.js` takes its offline list from there and needs nothing.
+4. If 3B changed My Crew, look at the top right corner: the button takes 836 to 1264 and gets narrower for a button that is already there.
+5. Run every `tools/*check.js`, `tools/smoke.js` and `node tools/crewcheck.js`. The checks work before and after the hooks are written.
+6. On two real phones: the share sheet, long press to paste, a link from a chat app while the game is open, the installed app, and airplane mode with a pasted code.
+
+This was tried in a copy with Wave 3A: all hooks went in and the checks passed.
+
+### Play Live: the interface to build on
+
+`FS.CrewMatch.start` already takes `humans: [0, 1]`, and never asks `FS.squadsOk`. What is missing is only on the wire.
+
+1. **Swap codes.** Over the open host and guest connection each side sends `{ t: 'crew', code, game }`: its own `FS-C1-` code and `FS.CrewCode.GAME`. Both read the other's with `FS.CrewCode.decode`. A code that fails, or another `GAME`, ends it with the words of the trouble screen.
+2. **Agree.** The host sends `{ t: 'crewcfg', format, venue }`. Different rules allow only `level`. Each side sends `{ t: 'crewready', on, key }`, where `key` is a hash of both codes, the format and the street. Any change clears both, and only two equal keys start.
+3. **Start.** The host makes the match with `FS.CrewMatch.start({ you: host, them: guest, format, venue }, { humans: [0, 1] })` and sends `{ t: 'crewstart', seeds, key }`. The guest builds the same one in the same order, so the host is team 0 on both screens, and takes the seeds. `start` in `js/main.js` cannot be used: it refuses the same star twice.
+4. **Snapshots.** `FS.Net.encode` does not carry the state of a switched move (`p.mv` and what a move leaves behind) or of the duos. The guest would see neither. Add both, raise `VERSION` in `js/net.js`, and compare what the two screens draw.
+5. **Afterwards.** The host sends the result, both show it from their own side, a rematch keeps both kickoff codes, and a lost connection has no result. Nothing is written to a career.
+
+Settle it with Rookie Wave 4 first, which wants the same snapshot fields. The family server needs no change.
 
 ### Start a build session
 
