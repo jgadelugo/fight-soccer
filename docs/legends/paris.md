@@ -422,6 +422,14 @@ It is the real game with a career that has Rio and Buenos Aires behind it. It is
 
 In a match: `]` wins it now, `[` loses it, `=` gives 30 flair.
 
+## In a Rookie career
+
+`rules.flair.rookie` and `ROOKIE_RUSH` in `js/chapters/paris.js`. Classic plays as it always did (`tools/citycheck.js`).
+
+- Your saves, blocks and clean tackles are flair: 9, 8 and 7 points. The first of each move in a match gives 4 more, and a goal from a pass counts 1.5 times.
+- In RUSH HOUR the trains come every 22 s for 3.5 s, and then the couriers are out of breath for 6 s.
+- Before `guests` the rival may have a plan, unless the crew is being helped (`helping(state)`).
+
 ## Checks
 
 | | |

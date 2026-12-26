@@ -255,6 +255,14 @@ node tools/buenosaires-preview.js
 
 Then http://localhost:8791. It is the real game with `tools/buenosaires-host.js` in the page, which makes a career that has won Rio and opens Buenos Aires. The game itself never loads that file, and the preview has an address of its own, so it cannot touch a real save. In the address: `?new`, `?home=milan`, `?home=mine` (a home the player made up), `?custom` (your own captain), `?at=5` (events already done), `?auto` (the CPU plays your side), `?fast=8`, `?show=map:mid` (one screen with sample data). In a match `]` wins it and `[` loses it.
 
+### In a Rookie career
+
+`FS.BueRules` adds lessons when `plan.ruleset` is `'rookie'`; Classic plays as it always did (`tools/citycheck.js`).
+
+- Slipping a tackle with a skill move gives 2.5 s of TURBO, and a pass that arrives with no rival within 110 px gives 1.2 s. Two tips say so.
+- Big Moo stays dizzy for 3.5 s and sulks for 22 s. When he hits the wall your crew gets 3 s of TURBO.
+- Before `uninvited` and `revenge` the rival may have a plan: [Wave 3A](wave-3a-interface.md).
+
 ### Checks
 
 | Command | What |
