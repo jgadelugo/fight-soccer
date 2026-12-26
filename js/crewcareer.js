@@ -40,7 +40,8 @@
     const rookie = rules === Rules.ROOKIE;
     const G = FS.CareerGrowth.under(rules);
     const star = rookie ? FS.CareerRookie.star : (id) => FS.STARS.find((q) => q.id === id) || null;
-    const captainLegend = (o) => (o.captain.kind === 'custom' ? L.clean(o.captain.legend) : FS.Career.ready(o.captain.id));
+    // Only the design, as in a match: who a captain is on this device stays on it.
+    const captainLegend = (o) => (o.captain.kind === 'custom' ? L.bare(L.clean(o.captain.legend)) : FS.Career.ready(o.captain.id));
     const members = (o) => ['captain', o.team.gk].concat(o.team.out, o.team.bench);
     const playing = (o) => [o.team.gk, 'captain'].concat(o.team.out);
     const squadOf = (o) => members(o).slice(1);

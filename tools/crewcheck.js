@@ -138,6 +138,27 @@ async function main() {
     if (slot === 'rookie') for (const k of ['lv', 'mv']) same(crew[k], side[k], name + ': ' + k + ' as in a story match');
     ok(kit.FS.CrewCode.check(crew).crew, name + ': its own crew is refused');
   }
+  // Who a captain is on this device, how he behaves and his nicknames stay at home.
+  for (const [name, slot] of [['barcelona', 'ROOKIE'], ['madrid', 'ROOKIE'], ['home', 'ROOKIE'], ['classictwo', 'KEY']]) {
+    const mem = cx.store(name);
+    const { FS } = kit;
+    const at = FS.CareerSave[slot];
+    const s = JSON.parse(mem[at]);
+    const send = (q) => {
+      const crew = FS.CrewCareer.crew(slot === 'KEY' ? 'classic' : 'rookie', { getItem: (k) => (k === at ? JSON.stringify(q) : k in mem ? mem[k] : null) });
+      return { crew, code: FS.CrewCode.encode({ v: 1, crew, format: 'trained', venue: 'rio', claim: null }) };
+    };
+    const before = send(s);
+    Object.assign(s.captain.kind === 'custom' ? s.captain.legend : s.captain, { lid: 'lsecret1234', voice: 'joker', cel: 'warrior' });
+    const after = send(s);
+    ok(before.code && before.code === after.code, name + ': the code changes with things that stay on the device');
+    ok(!/lid|voice|"cel"|lsecret|show|title/.test(JSON.stringify(after.crew)), name + ': something of the device is in the crew');
+    for (const more of [{ lid: 'lsecret1234' }, { voice: 'joker' }, { cel: 'warrior' }]) {
+      const odd = plain(after.crew);
+      Object.assign(odd.captain, more);
+      ok(!FS.CrewCode.check(odd).crew && !FS.CrewMatch.cards(odd, 'trained').length, name + ': a crew with ' + Object.keys(more)[0] + ' is let in');
+    }
+  }
   section('1. the four that are sent are the four of a story match');
 
   // ---------------------------------------------------------------- 2. there and back

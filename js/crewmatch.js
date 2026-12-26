@@ -34,7 +34,8 @@
     if (!word(c.name, NAME_MAX) || !word(c.short, 3) || !word(c.full, 18)) return false;
     if (!obj(c.kit) || !KIT.every((k) => /^#[0-9a-f]{6}$/i.test(c.kit[k]))) return false;
     // A captain the creator would have to change is not a legal one.
-    const captain = FS.Legends.clean(c.captain);
+    const l = FS.Legends.clean(c.captain);
+    const captain = l && FS.Legends.bare(l);
     if (!captain || !same(captain, c.captain) || (rookie && !FS.Legends.isRookie(captain))) return false;
     const gk = starOf(c.gk);
     if (!gk || gk.pos !== 'gk') return false;

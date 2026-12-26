@@ -53,7 +53,8 @@
     const w = obj(c.power) ? c.power : {};
     for (const [v, list] of [[k.acc, L.ACCS], [c.perk, L.PERKS], [w.act, L.ACTS], [w.fx, L.FX], [w.cost, L.COSTS]]) known(v, has(list, v));
     known(k.hair, L.HAIRS.includes(k.hair));
-    const clean = L.clean(c);
+    const l = L.clean(c);
+    const clean = l && L.bare(l); // who he is on a device, and how he behaves, is not in a code
     need(clean && same(clean, c) && (!rookie || L.isRookie(clean)));
     return clean;
   }
