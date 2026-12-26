@@ -10,7 +10,7 @@ Use the [two-session run guide](start-wave-3.md). After the Wave 2 playtest, run
 
 **Wave 2 is on local main** at `221a629`, including the keeper and move fixes. See the [powers interface](powers-interface.md) for existing challenges, level-10 moves, foils, permanent collection and career-specific records. The 3A and 3B briefs supersede earlier Wave 3 suggestions. Their tuning values are proposals for testing.
 
-**Wave 3A is on local main.** See [what was built and measured](wave-3a-gameplay.md#what-was-built) and [how to playtest it](start-wave-3.md#session-1--gameplay). One decision is open: starters reach levels 9 and 10 earlier than planned.
+**Wave 3A is on local main.** See [what was built and measured](wave-3a-gameplay.md#what-was-built) and [how to playtest it](start-wave-3.md#session-1--gameplay). Starters reach levels 9 and 10 earlier than planned, and the owner decided on 2026-12-26 to keep it that way.
 
 **Wave 3B is on local main.** See [what was built and checked](wave-3b-presentation.md#what-was-built) and [how to playtest it](start-wave-3.md#session-2--presentation). It was built without playtest notes on 3A, because there were none yet.
 
