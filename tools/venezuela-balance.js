@@ -85,7 +85,7 @@ if (!isMainThread) {
   });
   parentPort.postMessage(null);
 } else if (require.main === module) {
-  const n = Number(process.argv[2]) || 160;
+  const n = Number(process.argv[2]) || 120;
   const only = process.argv[3] || '';
   const threads = Math.max(1, Math.min(Number(process.argv[4]) || 12, os.cpus().length));
   const jobs = [];
