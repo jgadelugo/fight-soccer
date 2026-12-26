@@ -1,0 +1,108 @@
+# Bring Your Crew · the interface
+
+What the files of Bring Your Crew promise each other. The design is [bring-your-crew.md](bring-your-crew.md).
+Everything under **pinned** changes only in this file first, by the integrator.
+
+A friendly awards nothing and writes nothing. Nothing here may call a career's `begin`, `finish`,
+`quit` or any other method that saves, nor `FS.Collection…add`, `FS.Legends.save/keep…`, `FS.Workshop.count` or `FS.Ladder`.
+
+## Files
+
+| File | `FS.` | Whose | What |
+| --- | --- | --- | --- |
+| `js/crewcode.js` | `CrewCode` | A | A challenge into a code and back, everything checked |
+| `js/crewcareer.js` | `CrewCareer` | integrator | The starting four, read out of a career save |
+| `js/crewmatch.js` | `CrewMatch` | B | Two crews into cards, a comparison, a match and a result |
+| `js/crewart.js`, `js/crewview.js` | `CrewArt`, `CrewView` | C | The screens |
+| `js/crew.js` | `Crew` | integrator | Which screen when, links, sharing, rematch, return |
+| `tools/crewhooks.js` | | integrator | The lines the shared files need, applied on the way until those files are free |
+| `tools/crewgame.js`, `tools/crewfixture.js` | | integrator | The game with this in it, and made-up careers, for the checks |
+
+Load order: `crewcode, crewcareer, crewmatch, crewart, crewview, crew`, after `js/road.js` and the chapters, before
+`js/touch.js`. Other `FS` parts may be read at load only if they load earlier; the crew files see each other only inside functions.
+
+## The data (pinned)
+
+**Key**: a star's id, or `'captain'`. **Four**: `[gk, 'captain', out[0], out[1]]`. JSON only, never shared by reference.
+
+```
+Crew {
+  v: 1, rules: 'rookie' | 'classic',
+  name (≤ 12), short (≤ 3), full (≤ 18), kit: { c1, c2, shorts, socks, gk } '#rrggbb',
+  emblem: null | id        // reserved: Wave 3A sews one on. A game that does not know it shows none
+  captain: Legend,         // as FS.Legends.clean gives it back, unchanged. Rookie: rk 1 and the whole power
+  gk, out: [a, b],
+  lv: { key: 1..10 }       // all four, both rule sets
+  up: { key: [{ l, id }] } // training picks, only who has any. Classic may hold up to two { l: 0, id: 'pas' }
+  mv: { key: moveId }      // Rookie: the captain always, others only when switched. Classic: {}
+  duos: [{ id, a, b, tier 1..3 }]  // a < b. At most 2 that play, nobody in two of them, and at most one 'friends' (with the captain)
+}
+Challenge { v: 1, crew: Crew, format: 'trained' | 'level', venue: 'rio' | 'bue' | 'par', claim: null | { you: n, them: n, pens: null | [n, n], name } }
+```
+
+`claim` is only in a return: the score the sender says they got (`you`: the sender's goals), against the crew called `name`.
+It is a friendly claim, shown as one, and nothing is decided by it. The first crew is never inside the second code.
+
+## `js/crewcode.js` · `FS.CrewCode` (pinned names)
+
+- `VERSION` 1: the shape. `GAME` 1: the game rules a crew was made under; goes up when an old crew would no longer be a fair or legal one.
+- `encode(challenge)` → `'FS-C1-' + base64url of a compact JSON array + a checksum`, or null when it is not a legal challenge. The same challenge is always the same code. Ends in a letter or a digit, and holds nothing but `A-Z a-z 0-9 - _`, so chat apps take all of it.
+- `link(code, base)` → `base + '#crew=' + code`. `find(text)` → the code in a link, a code, or a whole pasted message with line breaks in it, or `''`.
+- `decode(text)` → `{ ok: true, challenge }` or `{ ok: false, why }`. why: `empty` nothing like a code, `big` too long, `broken` cut or changed on the way, `old` / `new` made by another version of the game, `rules` a crew no career could have.
+- `check(crew)` → `{ crew, why }`: a clean canonical copy, or null and why. Used on what comes in and on what goes out.
+
+Lengths are looked at before anything is decoded. Text goes through `FS.Legends.text`, the captain through `FS.Legends.clean` and must come back as he was,
+stars must exist, keep goal or not, and be different from each other. Training is replayed under the crew's own rules and must be choices that were on offer at that level.
+Moves through `FS.MoveList.fits`, duos through `FS.Chemistry.kinds`. Unknown keys in the data are refused or dropped, never passed on. Ratings are never in a code.
+
+## `js/crewmatch.js` · `FS.CrewMatch` (pinned names)
+
+- `cards(crew, format)` → the four as career Cards (the shape `js/careercards.js` draws, as `mine()` in `js/career.js` makes them), in the order of the Four. `special` is what he plays with. Ratings are worked out here. `level`: their Rookie starter selves, level 1, small powers, no picks.
+- `team(crew, format)` → **TeamVM** `{ name, short, full, kit, emblem, rules, captain, cards, ovr, top, duos }`. `ovr` mean of the four, rounded. `top` the key of the strongest. duos: `[{ id, name, icon, color, text, tier, a, b, who: [name, name] }]`, empty in `level`.
+- `formats(you, them)` → `[{ id, name, text, off }]`, `off` `''` or why it cannot be played (`you` may be null). `suggest(you, them)` → `{ id, why }`: Level Field when the rules differ or the teams are far apart.
+- `changes(crew)` → what Level Field leaves out for this crew, short lines for a player of nine: `[{ key, n, icon, text }]`.
+- `start({ you, them, format, venue, attempt }, prefs)` → a Match, or null. You are team 0, they are team 1. `prefs`: `{ fight, replay }` as for `FS.CareerMatch.start`, and `humans` (default `[0, null]`) for later. 90 seconds, normal, no items, penalties. Both sides may have the same stars and the same captain: each has their own copies.
+- `result(m)` → null until it is over, then `{ attempt, score, pens, winner, report, chem, moves, highlights }`. `report`, `chem`, `moves` as in `FS.CareerMatch.result`. highlights: at most 4, best first, only what really happened: `[{ id, icon, title, text, team, key }]`.
+- `end()` puts the shared captains back (`FS.Legends.enter(null, null)`).
+
+On the match: `m.crew = attempt` (true-ish), **no** `m.career`, `m.boss = ''`, `m.counted = true` so that no Workshop win comes of it. Nothing of `FS.STARS`, `FS.CareerRookie.star` or a given crew is changed.
+A crew with nobody twice plays the same match, to the last random number, as `FS.CareerMatch.start` with the same two sides (90 s, normal, no items, penalties).
+
+## `js/crewview.js` · `FS.CrewView` (pinned names)
+
+Draws and says what was asked for. It decides nothing, keeps no crew and never touches storage or a career.
+
+- `open(screen, vm)`, `refresh(vm)` (same screen, focus stays), `close()` (typing boxes away), `screen`.
+- `on`: set by js/crew.js, called with one act `{ a, ... }`.
+- `step(M, dt)` keyboard and controller (`FS.Input.menu`), `tap(x, y)` on pointer down, `click(x, y)` on the real click after it, `draw(ctx)`.
+- `items()` → `[{ id, x, y, w, h, off }]`, what can be pressed now, for the checks.
+- Acts `share` and `copy` come only out of `click` or a key press, because a browser allows them nowhere else.
+
+| Screen | vm | acts |
+| --- | --- | --- |
+| `poster` | `{ you: TeamVM, format, formats, venue, venues: [{ id, name }], slots, reply, share }` | `share` `copy` `format {id}` `venue {id}` `slot {id}` `lineup` `paste` `back` |
+| `received` | `{ you: TeamVM or null, them: TeamVM, format, formats, suggest, changes: { you, them }, venue: { id, name }, said, slots, back }` | `play` `format {id}` `slot {id}` `lineup` `road` `copy` `back` |
+| `paste` | `{ error }` | `code {text}` `back` |
+| `result` | `{ you, them, format, venue, score, pens, winner, highlights, duos: [{ team, name, icon, color, n }] }` | `rematch` `return` `done` |
+| `trouble` | `{ kind, them: TeamVM or null, acts: [ids] }` | those in `acts`: `paste` `road` `copy` `level` `back` |
+
+- `slots`: `[{ id: 'rookie' | 'classic', name, captain, on }]`, empty unless this device has two careers.
+- `reply`: null, or `{ to, message }`: a return. Then format and street are settled and only shown.
+- `share`: `{ can: bool, state: '' | 'busy' | 'copied' | 'shared' | 'failed', code, message }`. `failed`: the code in a box to copy by hand.
+- `you: null` in `received`: no career here. Their four, `copy`, `road` (start or go on with Road to Legend) and that the game must be opened in the browser or app that has the career.
+- `said`: what the sender claims, a sentence, or `''`. It is shown as something they say.
+- kinds of trouble: `empty big broken old new rules` from `decode`, `save` (a career that cannot be read), `match` (it would not start), `none` (no career and nothing to look at).
+
+Text is 20 px or more, buttons 64 px high or more, and everything works at phone size held sideways (740 × 360 of real pixels).
+A nine-year-old reads it: short sentences, no dashes as punctuation. The shared names, the power's words and who made it are shown before sharing.
+What the CPU plays is always said: `CPU PLAYS THEM`.
+
+## `js/crewcareer.js` · `FS.CrewCareer`
+
+`list()` → `[{ slot, state: 'ok' | 'none' | 'broken', crew }]`, the career played last first. `crew(slot)` → a Crew or null. `from(save, albumStars)` for the checks.
+Only reads. It is the same four, training, moves and duos `c.begin()` gives a story match, without beginning one.
+
+## The shared files
+
+`js/career.js`, `js/careermatch.js`, `js/careerview.js`, `js/careercards.js`, `js/careerreport.js`, `js/careersave.js`, `js/road.js`, `js/roadchapter.js`, `js/render.js`, `sw.js`
+need no change. `index.html` and `js/main.js` need the lines in `tools/crewhooks.js`. My Crew gets its button from outside, as `js/chemview.js` does it.
