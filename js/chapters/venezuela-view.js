@@ -699,7 +699,7 @@
     a.box(ctx, 256, 350, 768, 250, null, 12, o.won ? c.wine : c.soft, 3);
     const s = o.sticker || { id: o.e, state: 'got' };
     if (s.state === 'empty') a.slot(ctx, 276, 366, 160, 218, NUMS[s.id || o.e]);
-    else a.sticker(ctx, s.id || o.e, 276, 366, 160, 218, { name: s.title || NAMES[s.id], rot: -0.04, kits: [FS.TEAMS[0], FS.TEAMS[1]], shine: (t - 0.6) * 1.2 });
+    else a.sticker(ctx, s.id || o.e, 276, 366, 160, 218, { name: s.title || NAMES[s.id], rot: -0.04, kits: [myKit(), rivalKit()], shine: (t - 0.6) * 1.2 });
     a.say(ctx, o.won ? (s.state === 'empty' ? 'YOU WON' : 'STICKER WON!') : s.state === 'empty' ? 'NOT YET' : 'PASTED IN ANYWAY', 730, 378, 30, o.won ? c.wine : c.ink, 540);
     list(o.stars)
       .slice(0, 3)
