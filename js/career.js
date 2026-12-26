@@ -76,7 +76,10 @@ window.FS.CareerEngine = function (rules) {
   // Cards for saved Legends, for choosing a captain. Same order as the shelf.
   // A rookie on the shelf plays a Classic career with the points everybody has there.
   const forHere = (o) => {
-    if (!rookie) return L.bare(L.full(o));
+    if (!rookie) {
+      const old = L.full(o);
+      return old && L.bare(old);
+    }
     const l = L.toRookie(o);
     return l && Object.assign(l, { lid: L.lidOf(l) });
   };
