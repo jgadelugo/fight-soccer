@@ -6,6 +6,7 @@
 //   C.back(ctx, card, x, y, w, h, o)    the other side. No card: a sealed one, as in a pack
 // o: kit, t (seconds, for the figure), hot, edge, off, stats (ratings row), tip (the special
 // in words), quiet (no TRAIN badge), lines (back: [[heading, text]]). card.rarity, when there is one, gets a frame.
+// A card with `rookie` shows its rank instead of the rarity's frame, and its rarity as a label.
 (function () {
   const FS = window.FS;
   const C = (FS.CareerCards = {});
@@ -207,6 +208,7 @@
   }
   C.front = function (ctx, c, x, y, w, h, o) {
     o = o || {};
+    if (c.rookie) return ranked(ctx, c, x, y, w, h, o);
     const pos = POS[c.pos];
     const big = h >= 440;
     const head = big ? 50 : 42;
@@ -277,6 +279,7 @@
   // ---------------------------------------------------------------- the small one
   C.tile = function (ctx, c, x, y, w, h, o) {
     o = o || {};
+    if (c.rookie) return rankedTile(ctx, c, x, y, w, h, o);
     const pos = POS[c.pos];
     ctx.save();
     if (o.off) ctx.globalAlpha = 0.45;
@@ -302,6 +305,243 @@
     edgeOf(ctx, c, x, y, w, h, o);
     ctx.restore();
   };
+
+  // ---------------------------------------------------------------- Rookie careers
+  // A card of a Rookie career wears its rank: js/careerrank.js has the paper and the frame.
+  // Rank and rarity are two labels, his nickname goes under his name and the colour
+  // behind him is his special's own.
+  const TINT = {
+    arms: '#b58bff', scorpion: '#ffb13a', mind: '#ff6fc0', wall: '#7fb8ff', banana: '#ffe14a', rei: '#ff8a2a',
+    hand: '#ffd23a', bend: '#4fe0ff', header: '#9be8ff', trueno: '#8fd0ff', roar: '#ffa23a', zilla: '#6dfc9a',
+    spook: '#c58bff', warp: '#4fffd0', slalom: '#7dff6a', nolook: '#ff8ad0', headbutt: '#ff5a4d', jet: '#5cc8ff',
+    samba: '#ff4d94', onetime: '#ffcf5a', magic: '#d59bff', triple: '#ff9a5a',
+  };
+  const bursts = new WeakMap(); // per canvas: the light behind a player, made once
+  // The colour of his power: a Legend's is the one he was made with.
+  C.accent = function (card) {
+    const sig = (card.star && card.star.sig) || {};
+    if (sig.w && /^#[0-9a-f]{6}$/i.test(sig.w.color)) return sig.w.color;
+    return (Object.prototype.hasOwnProperty.call(TINT, sig.k) && TINT[sig.k]) || '#ffd23a';
+  };
+  // Light bursting out from behind him, fading as it goes, and a ring under his feet.
+  function power(ctx, color, x, y, r, feet, sc) {
+    ctx.save();
+    ctx.translate(x, y);
+    const id = Math.round(r);
+    let all = bursts.get(ctx);
+    if (!all) bursts.set(ctx, (all = new Map()));
+    let g = all.get(color + id);
+    if (!g) {
+      g = ctx.createRadialGradient(0, 0, 0, 0, 0, id);
+      g.addColorStop(0, color + '70');
+      g.addColorStop(1, color + '00');
+      if (all.size > 200) all.clear();
+      all.set(color + id, g);
+    }
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = (i * FS.TAU) / 10 - 0.2;
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      ctx.lineTo(Math.cos(a + 0.3) * r, Math.sin(a + 0.3) * r);
+    }
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(2, 2.5 * sc);
+    ctx.beginPath();
+    ctx.ellipse(x, feet, 27 * sc, 8 * sc, 0, 0, FS.TAU);
+    ctx.stroke();
+  }
+  // How rare the card is: its shape and word, on a tag of its own.
+  function tag(ctx, r, x, y) {
+    box(ctx, x, y, 100, 48, 'rgba(10,8,22,0.92)', r.color, 2, 8);
+    shape(ctx, x + 17, y + 24, 10, r.corner || 12, r.color);
+    say(ctx, r.name, x + 64, y + 15, MIN, r.color, 62);
+    say(ctx, 'CARD', x + 64, y + 35, MIN, r.color, 62);
+  }
+  // His nickname, centred on x.
+  function nickname(ctx, t, x, y, max) {
+    const text = String(t.name || '').toUpperCase();
+    ctx.font = 'italic ' + MIN + 'px ' + LOUD;
+    const w = Math.min(ctx.measureText(text).width, max - 28);
+    R().emoji(ctx, t.icon || '★', x - w / 2 - 6, y, MIN);
+    say(ctx, text, x + 14, y, MIN, '#ffd23a', max - 28, { italic: true });
+  }
+  // The ring round the one in hand, outside the frame so that the rank still shows.
+  const ringed = (ctx, x, y, w, h, o) => (o.hot || o.edge) && box(ctx, x - 3, y - 3, w + 6, h + 6, null, o.edge || YELLOW, 4, 17);
+
+  function ranked(ctx, c, x, y, w, h, o) {
+    const K = FS.CareerRank;
+    const pos = POS[c.pos];
+    const big = h >= 440;
+    const small = h < 300;
+    const head = big ? 50 : small ? 34 : 42;
+    const cx = x + w / 2;
+    const rank = K.of(c.level);
+    ctx.save();
+    if (o.off) ctx.globalAlpha = 0.45;
+    box(ctx, x + 4, y + 6, w, h, 'rgba(0,0,0,0.5)');
+    K.face(ctx, c.level, x, y, w, h);
+    if (o.hot) box(ctx, x, y, w, h, 'rgba(255,255,255,0.07)');
+    ctx.save();
+    R().rr(ctx, x, y, w, h, 14);
+    ctx.clip();
+    ctx.fillStyle = pos[1];
+    ctx.fillRect(x, y, w, head);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(x, y + head, w, 3);
+    ctx.restore();
+    const low = y + head / 2 + (small ? 6 : 4);
+    say(ctx, pos[0], x + 24, low, big ? 26 : 22, '#111111', w - 104, { align: 'left' });
+    say(ctx, c.ovr, x + w - 24, low, big ? 40 : small ? 28 : 34, '#111111', 60, { align: 'right' });
+
+    // From the bottom up; the figure gets whatever is left.
+    const bandH = big ? 40 : 32;
+    let b = y + h - 10 - bandH;
+    K.chip(ctx, c.level, x + 11, b + bandH / 2, { w: w - 22, h: bandH, r: 8, size: big ? 24 : MIN, level: true, align: 'left' });
+    b -= small ? 9 : 14;
+    bar(ctx, x + 14, b, w - 28, small ? 7 : 9, along(c), c.next ? rank.color : GREEN);
+    if (big) {
+      say(ctx, c.next ? 'XP ' + c.xp + ' / ' + c.next : 'XP ' + c.xp + '  ·  MAX LEVEL', cx, b - 14, MIN, c.next ? SOFT : GREEN, w - 30);
+      b -= 26;
+    }
+    if (o.stats) {
+      const keys = Object.keys(c.stats);
+      const step = (w - 22) / keys.length;
+      keys.forEach((k, i) => {
+        const sx = x + 11 + step * (i + 0.5);
+        const v = c.stats[k];
+        say(ctx, v, sx, b - 36, big ? 30 : 26, v >= 90 ? GREEN : v >= 80 ? '#ffffff' : '#ff9d5c', step - 4);
+        say(ctx, SHORT[k] || k.toUpperCase(), sx, b - 12, MIN, SOFT, step - 4);
+      });
+      b -= 54;
+    }
+    if (o.tip) {
+      const l = lines(ctx, c.special.tip, MIN, w - 30, 3);
+      l.out.forEach((row, i) => say(ctx, row, cx, b - 13 - (l.out.length - 1 - i) * 24, l.size, '#ffffff', w - 30, { font: SANS }));
+      b -= l.out.length * 24 + 4;
+    }
+    special(ctx, c, cx, b - (small ? 13 : 15), big ? 24 : MIN, YELLOW, w - 24);
+    b -= small ? 26 : 30;
+    if (c.title) {
+      nickname(ctx, c.title, cx, b - (small ? 11 : 12), w - 24);
+      b -= small ? 22 : 24;
+    }
+    say(ctx, c.n.toUpperCase(), cx, b - (small ? 14 : 17), big ? 36 : small ? 28 : 30, '#ffffff', w - 28, { italic: true, stroke: '#111111' });
+    b -= small ? 28 : 36;
+
+    // Him, and what surrounds him. A narrow card puts him right of the rarity tag.
+    const top = y + head + 3;
+    const room = b - top;
+    const r = rarity(c);
+    const fx = w < 260 && r ? x + w * 0.69 : cx;
+    const sc = FS.clamp((room - 6) / 100, 0.5, 2.7);
+    const feet = b - 6 * sc;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x + 9, top, w - 18, room + 4);
+    ctx.clip();
+    power(ctx, C.accent(c), fx, feet - 45 * sc, Math.max(room * 0.8, w * 0.42), feet, sc);
+    person(ctx, c, fx, feet, sc, o.kit, o.hot ? 'cheer' : 'idle', (o.t || 0) + c.num);
+    ctx.restore();
+    say(ctx, '#' + c.num, x + w - 18, top + 18, small ? MIN : 24, SOFT, 56, { align: 'right' });
+    let side = top + 34;
+    if (c.key === 'captain') {
+      box(ctx, x + w - 48, side, 32, 32, YELLOW, '#111111', 2, 8);
+      say(ctx, 'C', x + w - 32, side + 17, 24, '#111111', 24);
+      side += 38;
+    }
+    if (c.star.emblem && side + 40 < b) FS.CareerEmblem.draw(ctx, c.star.emblem, x + w - 32, side + 20, 20);
+    if (r) tag(ctx, r, x + 13, top + 4);
+    if (c.pending > 0 && !o.quiet) {
+      // Under the rarity tag, or beside it where there is no room for both.
+      const tx = r && room < 88 ? x + w - 113 : x + 13;
+      box(ctx, tx, b - 32, 100, 30, GREEN, '#111111', 2, 8);
+      say(ctx, '▲ TRAIN', tx + 50, b - 16, MIN, '#111111', 92);
+    }
+    K.frame(ctx, c.level, x, y, w, h, o.t || 0);
+    if (rank.id === 'legend') K.crown(ctx, cx, y + 9, big ? 56 : 42);
+    ringed(ctx, x, y, w, h, o);
+    ctx.restore();
+  }
+
+  function rankedTile(ctx, c, x, y, w, h, o) {
+    const K = FS.CareerRank;
+    const pos = POS[c.pos];
+    const r = rarity(c);
+    ctx.save();
+    if (o.off) ctx.globalAlpha = 0.45;
+    box(ctx, x + 4, y + 6, w, h, 'rgba(0,0,0,0.5)');
+    K.face(ctx, c.level, x, y, w, h);
+    if (o.hot) box(ctx, x, y, w, h, 'rgba(255,255,255,0.07)');
+    const corner = r && r.corner ? 22 : 0;
+    say(ctx, c.n.toUpperCase(), x + (w - corner) / 2, y + 28, 26, '#ffffff', w - 24 - corner, { italic: true, stroke: '#111111' });
+    let top = y + 43;
+    if (c.title) {
+      nickname(ctx, c.title, x + w / 2, y + 52, w - 22);
+      top += 21;
+    }
+    const band = 30;
+    const feet = y + h - band - 12;
+    const room = feet - top;
+    const left = Math.min(80, w * 0.34);
+    const sc = FS.clamp(room / 90, 0.45, 1.6);
+    power(ctx, C.accent(c), x + left / 2 + 10, feet - 40 * sc, Math.min(56 * sc, left / 2 + 8), feet, sc);
+    person(ctx, c, x + left / 2 + 10, feet, sc, o.kit, o.hot ? 'cheer' : 'idle', (o.t || 0) + c.num);
+    const tx = x + left + 12 + (w - left - 22) / 2;
+    const tw = w - left - 26;
+    const rows = h >= 200 ? 3 : 2;
+    const gap = room / rows;
+    say(ctx, c.ovr, tx, top + gap * 0.5 + 1, Math.min(34, Math.max(26, gap)), '#ffffff', tw);
+    say(ctx, pos[0], tx, top + gap * 1.5, MIN, pos[1], tw);
+    if (rows === 3) special(ctx, c, tx, top + gap * 2.5, MIN, YELLOW, tw);
+    const wait = c.pending > 0 ? 34 : 0; // a choice still to make, beside his rank
+    K.chip(ctx, c.level, x + 10, y + h - 10 - band / 2, { w: w - 20 - wait, h: band, r: 8, size: MIN, level: true, align: 'left' });
+    if (wait) {
+      box(ctx, x + w - 10 - 30, y + h - 10 - band, 30, band, GREEN, '#111111', 2, 8);
+      say(ctx, '▲', x + w - 25, y + h - 9 - band / 2, MIN, '#111111', 24);
+    }
+    if (corner) shape(ctx, x + w - 22, y + 28, 10, r.corner, r.color);
+    K.frame(ctx, c.level, x, y, w, h, o.t || 0);
+    if (K.of(c.level).id === 'legend') K.crown(ctx, x + w / 2, y + 7, 32);
+    ringed(ctx, x, y, w, h, o);
+    ctx.restore();
+  }
+
+  function rankedBack(ctx, c, x, y, w, h, o) {
+    const K = FS.CareerRank;
+    const cx = x + w / 2;
+    ctx.save();
+    box(ctx, x + 4, y + 6, w, h, 'rgba(0,0,0,0.5)');
+    K.face(ctx, c.level, x, y, w, h);
+    say(ctx, c.n.toUpperCase(), cx, y + 46, 36, YELLOW, w - 40, { italic: true });
+    let down = 0;
+    if (c.title) {
+      nickname(ctx, c.title, cx, y + 76, w - 36);
+      down = 24;
+    }
+    say(ctx, POS[c.pos][0] + '  ·  NUMBER ' + c.num, cx, y + 80 + down, 22, POS[c.pos][1], w - 40);
+    power(ctx, C.accent(c), cx, y + 156 + down, 96, y + 196 + down, 1.1);
+    person(ctx, c, cx, y + 196 + down, 1.05, o.kit, 'idle', (o.t || 0) + c.num);
+    K.chip(ctx, c.level, cx, y + 222 + down, { level: true, size: 22, max: w - 30 });
+    const r = rarity(c);
+    let at = y + 256 + down;
+    if (r) {
+      say(ctx, r.name + ' CARD', cx, at, MIN, r.color, w - 40);
+      at += 28;
+    }
+    for (const [head, text] of o.lines || []) {
+      if (at > y + h - 60) break;
+      say(ctx, head, cx, at, MIN, GREEN, w - 40);
+      at = wrap(ctx, text, cx, at + 26, MIN, '#ffffff', w - 40, at > y + h - 90 ? 1 : 2) + 8;
+    }
+    K.frame(ctx, c.level, x, y, w, h, o.t || 0);
+    if (K.of(c.level).id === 'legend') K.crown(ctx, cx, y + 9, 52);
+    ringed(ctx, x, y, w, h, o);
+    ctx.restore();
+  }
 
   // ---------------------------------------------------------------- a pack's wrapping
   // Each kind has its own colours, mark and pattern, so they are told apart sealed.
@@ -399,6 +639,7 @@
   // ---------------------------------------------------------------- the other side
   C.back = function (ctx, c, x, y, w, h, o) {
     o = o || {};
+    if (c && c.rookie) return rankedBack(ctx, c, x, y, w, h, o);
     skin(ctx, x, y, w, h, '#2a1c4e');
     box(ctx, x + 12, y + 12, w - 24, h - 24, null, 'rgba(255,230,0,0.4)', 3);
     const cx = x + w / 2;
