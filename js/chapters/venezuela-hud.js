@@ -253,7 +253,7 @@
     inked(ctx, BLUE, 6);
   }
   // The likely next receiver: a ring, and how much of it is left.
-  function receiver(ctx, s) {
+  function receiver(s) {
     if (!s.next) return null;
     return radii(s.next.x, s.next.y, 40);
   }
@@ -269,7 +269,7 @@
     if (s) {
       if (s.gap) gap(ctx, m, s.gap);
       if (s.shot) shot(ctx, m, s.shot);
-      const o = receiver(ctx, s);
+      const o = receiver(s);
       if (o) {
         ctx.fillStyle = 'rgba(47,155,255,0.22)';
         ring(ctx, o);
@@ -293,7 +293,7 @@
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     const s = v.seq;
-    const o = s && receiver(ctx, s);
+    const o = s && receiver(s);
     if (o) {
       // What is left of the ring, from the top and round; over their shins at the front.
       const left = clamp(s.ring === undefined ? 1 : s.ring, 0, 1);
