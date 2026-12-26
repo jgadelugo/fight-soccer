@@ -30,50 +30,58 @@
   }
   const DRAW = {
     // A gold shield with a star and five studs, one for each stop.
-    tour(ctx, x, y, r) {
+    tour(ctx, x, y, r, dim) {
       if (r < 12) {
         // On a shirt: a gold badge with a dark star, and nothing else would be seen.
         ctx.beginPath();
         ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.fillStyle = '#ffd23a';
         ctx.fill();
-        ctx.strokeStyle = '#2a1650';
+        ctx.strokeStyle = '#4a1fd0';
         ctx.lineWidth = r * 0.24;
         ctx.stroke();
         star(ctx, x, y, r * 0.66, 0.46);
-        ctx.fillStyle = '#2a1650';
+        ctx.fillStyle = '#4a1fd0';
         ctx.fill();
         return;
       }
+      // A road through five stops, up to the star.
+      ctx.translate(x, y);
+      ctx.scale(r / 50, r / 50);
+      ctx.lineJoin = 'round';
       ctx.beginPath();
-      ctx.moveTo(x - r * 0.86, y - r * 0.8);
-      ctx.quadraticCurveTo(x, y - r * 1.16, x + r * 0.86, y - r * 0.8);
-      ctx.lineTo(x + r * 0.86, y + r * 0.1);
-      ctx.quadraticCurveTo(x + r * 0.7, y + r * 0.76, x, y + r * 1.1);
-      ctx.quadraticCurveTo(x - r * 0.7, y + r * 0.76, x - r * 0.86, y + r * 0.1);
+      ctx.moveTo(-40, -46);
+      ctx.lineTo(40, -46);
+      ctx.lineTo(40, 4);
+      ctx.quadraticCurveTo(36, 34, 0, 48);
+      ctx.quadraticCurveTo(-36, 34, -40, 4);
       ctx.closePath();
-      ctx.fillStyle = '#2a1650';
+      ctx.fillStyle = dim ? '#4b4466' : '#6a3cff';
       ctx.fill();
-      ctx.strokeStyle = '#ffd23a';
-      ctx.lineWidth = r * 0.2;
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = dim ? '#8a80a8' : '#ffd23a';
       ctx.stroke();
-      star(ctx, x, y - r * 0.04, r * 0.58, 0.46);
-      ctx.fillStyle = '#ffd23a';
-      ctx.fill();
-      for (let i = 0; i < 5; i++) {
-        const a = Math.PI * (0.14 + i * 0.18);
+      const stops = [[-22, 22], [-6, 12], [-18, -6], [4, -10], [-2, -29]];
+      ctx.beginPath();
+      stops.forEach((d, i) => ctx[i ? 'lineTo' : 'moveTo'](d[0], d[1]));
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = dim ? '#8a80a8' : '#fff8e7';
+      ctx.stroke();
+      ctx.fillStyle = dim ? '#8a80a8' : '#ffe600';
+      for (const d of stops) {
         ctx.beginPath();
-        ctx.arc(x + Math.cos(a) * r * 0.62, y + r * 0.02 + Math.sin(a) * r * 0.72, r * 0.08, 0, Math.PI * 2);
-        ctx.fillStyle = '#ffffff';
+        ctx.arc(d[0], d[1], 4.5, 0, Math.PI * 2);
         ctx.fill();
       }
+      star(ctx, 21, -26, 13, 0.46);
+      ctx.fill();
     },
   };
-  // r: half its height, more or less.
-  E.draw = (ctx, id, x, y, r) => {
+  // r: half its height, more or less. dim: not won yet.
+  E.draw = (ctx, id, x, y, r, dim) => {
     if (!E.known(id)) return;
     ctx.save();
-    DRAW[id](ctx, x, y, r);
+    DRAW[id](ctx, x, y, r, dim);
     ctx.restore();
   };
 })();

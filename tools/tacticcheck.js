@@ -207,7 +207,7 @@ function visible(job) {
   const sum = [0, 1].map(() => ({ d: 0, n: 0 }));
   let banners = [];
   let specials = 0;
-  const GAMES = id === 'move' || id === 'distance' ? 6 : 3;
+  const GAMES = id === 'move' ? 6 : id === 'distance' ? 8 : 12;
   const punches = [0, 0]; // thrown by theirs
   for (let i = 0; i < GAMES; i++) {
     for (const on of [false, true]) {
@@ -226,9 +226,10 @@ function visible(job) {
       const at = bench
         ? (mm) => {
             const c = mm.ball.owner;
-            if (mm.phase !== 'play' || mm.fight || !c || c.team !== 0 || c.role === 'gk') return null;
+            // Only where he has the job at all: once the ball is on its way to their goal.
+            if (mm.phase !== 'play' || mm.fight || !c || c.team !== 0 || c.role === 'gk' || mm.ball.x < FS.RivalPlan.TUNE.shadeFrom * FS.PITCH.w) return null;
             const front = mm.players.filter((q) => q.team === 0 && q.role !== 'gk' && q.state !== 'bin' && q.state !== 'down').sort((a, b) => b.x - a.x)[0];
-            return Math.min(...mm.players.filter((q) => q.team === 1 && q.role !== 'gk' && q.state !== 'bin').map((q) => Math.hypot(q.x - front.x, q.y - front.y)));
+            return Math.min(...mm.players.filter((q) => q.team === 1 && q !== mm.teams[1].chaser && q.role !== 'gk' && q.state !== 'bin').map((q) => Math.hypot(q.x - front.x, q.y - front.y)));
           }
         : read;
       const done = K.play(m, (mm, k) => {

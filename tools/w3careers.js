@@ -28,17 +28,19 @@ const latecomer = (run) => {
   again.chores();
   return again.view().signing ? again : null;
 };
+// Finds the free one and finishes: a crew that wins with its passes.
+const TEAMWORK = Object.assign({}, K.STYLES.combine, { base: 'hard' });
 // want: what has to be true of the career where it stops; with another seed until it is.
 const RECIPES = {
   rematch: { about: 'Rio, the rematch next', seed: 3, style: 'normal', stop: at('rio', 'rematch') },
   salsa: { about: 'Rio, Capt. Salsa has beaten them twice', seed: 5, style: 'beginner', help: false, stop: (v, run) => at('rio', 'salsa')(v) && ((run.state().chapters.rio.fx.salsa || {}).lost || 0) >= 2 },
   dirt: { about: 'Buenos Aires, first stop', seed: 4, style: 'normal', stop: at('bue', 0) },
-  derby: { about: 'Buenos Aires, the first derby next, after two meetings full of passes', seed: 11, style: 'passing', stop: at('bue', 3), want: planned() },
+  derby: { about: 'Buenos Aires, the first derby next, after two meetings full of passes', seed: 11, style: TEAMWORK, stop: at('bue', 3), want: planned('receiver') },
   short: { about: 'Buenos Aires, short-handed next', seed: 6, style: 'brawling', stop: at('bue', 4) },
-  revenge: { about: 'Buenos Aires, the revenge match next, for a crew that fights', seed: 8, style: 'brawling', stop: at('bue', 6), want: planned() },
+  revenge: { about: 'Buenos Aires, the revenge match next, for a crew that fights', seed: 8, style: 'brawling', stop: at('bue', 6), want: planned('distance') },
   moo: { about: 'Buenos Aires, Big Moo next', seed: 9, style: 'defensive', stop: at('bue', 7) },
   paris: { about: 'Paris, first stop', seed: 10, style: 'normal', stop: at('par', 0) },
-  guests: { about: 'Paris, the derby next, for a crew that shoots from far away', seed: 12, style: 'long', stop: at('par', 4), want: planned() },
+  guests: { about: 'Paris, the derby next, for a crew that shoots from far away', seed: 12, style: 'long', stop: at('par', 4), want: planned('press') },
   night: { about: 'Paris, the three shows next', seed: 13, style: 'strong', stop: at('par', 6) },
   pigeon: { about: 'Paris, Lady Pigeon next: not finished', seed: 14, style: 'normal', stop: at('par', 7) },
   champion: { about: 'Paris won, story matches only', seed: 15, style: 'normal', stop: cleared('par') },

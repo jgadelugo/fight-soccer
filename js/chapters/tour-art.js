@@ -147,39 +147,8 @@
     star(ctx, 0, -68, 13, !dim);
     ctx.restore();
   }
-  // The Legend Tour emblem: a shield with a road through five stops. About 100 high.
-  function emblem(ctx, x, y, s, dim) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(s, s);
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-40, -50);
-    ctx.lineTo(40, -50);
-    ctx.lineTo(40, 4);
-    ctx.quadraticCurveTo(36, 36, 0, 52);
-    ctx.quadraticCurveTo(-36, 36, -40, 4);
-    ctx.closePath();
-    ctx.fillStyle = dim ? '#4b4466' : '#6a3cff';
-    ctx.fill();
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = dim ? '#8a80a8' : C.gold;
-    ctx.stroke();
-    const dots = [[-24, 24], [-8, 12], [-18, -6], [4, -12], [0, -30]];
-    ctx.beginPath();
-    dots.forEach((d, i) => (i ? ctx.lineTo(d[0], d[1]) : ctx.moveTo(d[0], d[1])));
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = dim ? '#8a80a8' : C.cream;
-    ctx.stroke();
-    ctx.fillStyle = dim ? '#8a80a8' : C.yellow;
-    for (const d of dots) {
-      ctx.beginPath();
-      ctx.arc(d[0], d[1], 4.5, 0, TAU);
-      ctx.fill();
-    }
-    star(ctx, 22, -28, 13, !dim);
-    ctx.restore();
-  }
+  // The Legend Tour emblem, the one on the shirts. About 100 high. dim: not won yet.
+  const emblem = (ctx, x, y, s, dim) => FS.CareerEmblem.draw(ctx, 'tour', x, y, 50 * s, dim);
   // The street of a stop, behind a screen, darkened so words can be read.
   function backdrop(ctx, venue, dark) {
     ctx.fillStyle = C.night;

@@ -32,12 +32,18 @@ const seeded = (seed) => {
   };
 };
 
+// What a player here leaves to chance: the dice of the match being played, never node's own,
+// so that the same seed is the same career.
+let chance = Math.random;
 function open(o) {
   o = o || {};
   const store = o.store || {};
   const w = headless({ store, console: o.console });
   const g = { w, FS: w.FS, store, seed: o.seed === undefined ? 1 : o.seed };
-  g.dice = (n) => (vm.runInContext('Math', w).random = seeded(n));
+  g.dice = (n) => {
+    chance = seeded(n ^ 0x5bd1e995);
+    return (vm.runInContext('Math', w).random = seeded(n));
+  };
   g.dice(g.seed);
   return g;
 }
@@ -46,7 +52,7 @@ function open(o) {
 // d: on top of the 'normal' computer. hook(m, p, dt, D): before each step of one of yours
 // with the ball; true when it has done something. home: where he stands without it.
 const pass = (rate, room) => (m, p, dt) => {
-  if (p.charging || p.trick || p.carryT < 0.25 || Math.random() > rate * dt) return false;
+  if (p.charging || p.trick || p.carryT < 0.25 || chance() > rate * dt) return false;
   const g = m.goal(1 - p.team);
   if (room && Math.hypot(g.x - p.x, g.cy - p.y) < room) return false;
   const to = m.bestPass(p);
@@ -66,7 +72,7 @@ const STYLES = {
     const g = m.goal(1 - p.team);
     const far = (q) => Math.hypot(g.x - q.x, g.cy - q.y);
     const pressed = m.players.some((o) => o.team !== p.team && o.role !== 'gk' && o.state === 'free' && Math.hypot(o.x - p.x, o.y - p.y) < 90);
-    if (Math.random() > (pressed ? 5 : 1.5) * dt) return false;
+    if (chance() > (pressed ? 5 : 1.5) * dt) return false;
     const to = m.bestPass(p);
     // Forward to somebody closer, or out of trouble: never back just to keep it.
     if (!to || (far(to) > far(p) - 90 && !(pressed && far(to) < far(p) + 60))) return false;

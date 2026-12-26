@@ -113,7 +113,9 @@ section('Paris: nobody plans against somebody who is being helped');
   const at = (cold) => {
     const n = plain(s);
     // Two lost in a row on the way here, as the chapter counts them.
-    n.chapters.par.state.cold = cold;
+    const st = n.chapters.par.state;
+    st.cold = cold;
+    if (cold) for (const e of ['rush', 'roof']) Object.assign(st.events[e], { won: 0, stars: [false].concat(st.events[e].stars.slice(1)), best: { score: [0, 1], pens: null } });
     return n;
   };
   const w = open({ [ROOKIE]: JSON.stringify(at(0)) }, r.install);
@@ -121,8 +123,9 @@ section('Paris: nobody plans against somebody who is being helped');
   ok('par: helping is a yes or no', par.helping(at(0).chapters.par.state) === false && par.helping(at(2).chapters.par.state) === true && par.helping(null) === false && par.helping({ v: 'no' }) === false);
   const c = career(w);
   ok('without help there is a plan', !!c.own.tactic('par'));
-  par.helping = () => true;
-  ok('with help there is none', c.own.tactic('par') === null && !plain(c.own.begin('par', {})).tactic);
+  const cold = career(open({ [ROOKIE]: JSON.stringify(at(2)) }, r.install));
+  const p = cold.own.begin('par', {});
+  ok('after two losses in a row he is being helped, and there is none', cold.own.tactic('par') === null && !!p && !plain(p).tactic, p && p.tactic);
 }
 
 section('through the buttons');

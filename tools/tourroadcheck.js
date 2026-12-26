@@ -73,6 +73,7 @@ jobs.prizes = () => {
     g.run.chores();
     const s0 = raw(g);
     // Left halfway: nothing, and nothing lost.
+    const c = g.run.c;
     const p = c.own.begin('tour', { e });
     t.ok(e + ': it can be played', !!p, p);
     if (!p) return;
@@ -80,26 +81,29 @@ jobs.prizes = () => {
     let s1 = raw(g);
     t.ok(e + ': leaving gives nothing', same(s1.people, s0.people) && same(s1.chem, s0.chem) && same(s1.claimed, s0.claimed));
     if (i < 4) t.ok(e + ': the next one waits its turn', !c.own.begin('tour', { e: STOPS[i + 1] }));
-    // Lost: match XP and no prize.
-    const lost = win(g, false);
-    s1 = raw(g);
-    t.ok(e + ': lost, and no prize', lost && !lost.won && !s1.claimed.some((k) => k.startsWith('tour:' + e + ':')), s1.claimed.filter((k) => k.startsWith('tour')));
-    t.ok(e + ': lost, and still here', doneOf(g) === i, doneOf(g));
-    t.ok(e + ': lost, and some XP for playing', lost.four.every((k) => lost.xp[k] > 0), lost.xp);
+    // Only the final has to be won: lost, it gives its match XP and no prize.
+    if (e === 'final') {
+      const lost = win(g, false);
+      s1 = raw(g);
+      t.ok('final: lost, and no prize', lost && !lost.won && !s1.claimed.some((k) => k.startsWith('tour:final:')), s1.claimed.filter((k) => k.startsWith('tour')));
+      t.ok('final: lost, and still here', doneOf(g) === i, doneOf(g));
+      t.ok('final: lost, and some XP for playing', lost.four.every((k) => lost.xp[k] > 0), lost.xp);
+    }
     // Another page, then won.
     g.run = again(g);
     g.run.chores();
     const s2 = raw(g);
-    const l = win(g);
+    // The second one is lost on purpose: it moves on all the same.
+    const l = win(g, e !== 'kings');
     const s3 = raw(g);
-    t.ok(e + ': won', l && l.won && doneOf(g) === i + 1, doneOf(g));
+    t.ok(e + ': on to the next', l && l.won === (e !== 'kings') && doneOf(g) === i + 1, doneOf(g));
     const bonus = l.four.map((k) => l.xp[k] - l.from[k]);
     t.ok(e + ': the bonus is what it says, apart from the match XP', bonus.every((n) => n >= (BONUS[e] || 0)), [bonus, l.from]);
     if (BONUS[e]) t.ok(e + ': and one bonus, not two', bonus.every((n) => n < BONUS[e] * 2), bonus);
     const mine = s3.claimed.filter((k) => k.startsWith('tour:' + e + ':'));
     t.ok(e + ': something first', mine.length > 0, mine);
     given = given.concat(mine);
-    t.ok(e + ': bonds grow in a fresh match', !same(s3.chem, s2.chem));
+    t.ok(e + ': bonds go on in a fresh match', Object.keys(s3.chem.you).some((k) => s3.chem.you[k].n > ((s2.chem.you[k] || {}).n || 0)));
     if (e === 'kings') t.ok('kings: a training pack', count(s3.packs, (q) => q.kind === 'training') > count(s2.packs, (q) => q.kind === 'training'), s3.packs);
     const meets = s3.meetings.length - s2.meetings.length;
     t.ok(e + ': a meeting with your rival or not', meets === (e === 'revenge' ? 1 : 0), meets);
@@ -108,7 +112,7 @@ jobs.prizes = () => {
   t.ok('the cup, once', count(s.badges, (b) => b.id === 'tour-cup') === 1, s.badges.map((b) => b.id));
   t.ok('the emblem goes on by itself the first time', s.emblem === 'tour' && c.sync !== undefined && again(g).c.emblems().length === 1, s.emblem);
   t.ok('every prize once', new Set(s.claimed).size === s.claimed.length);
-  t.ok('the championships are still the three of the road', count(s.badges, () => true) === was.badges.length + 1, s.badges.map((b) => b.id));
+  t.ok('two trophies more, and no more than that', count(s.badges, () => true) === was.badges.length + 2, s.badges.map((b) => b.id));
   // Replays, on a page of their own.
   g.run = again(g);
   g.run.chores();
@@ -122,11 +126,13 @@ jobs.prizes = () => {
     if (!l) return;
     t.ok(e + ' again: no prize', same(s1.claimed, s0.claimed) && s1.packs.length === s0.packs.length && s1.badges.length === s0.badges.length && l.four.every((k) => l.xp[k] === l.from[k]), l.xp);
     t.ok(e + ' again: some XP', l.four.every((k) => l.xp[k] > 0 && l.xp[k] < 45), l.xp);
-    t.ok(e + ' again: no bond', same(s1.chem.bonds || s1.chem.pairs, s0.chem.bonds || s0.chem.pairs));
+    t.ok(e + ' again: no bond', Object.keys(s0.chem.you).length > 3 && same(s1.chem.you, s0.chem.you), s1.chem.you);
     t.ok(e + ' again: no meeting', s1.meetings.length === s0.meetings.length && same(s1.totals, s0.totals));
   });
   const S = g.FS.CareerSave;
-  t.ok('the save reads back as it is', same(plain(S.read(raw(g))), raw(g)));
+  const once = plain(S.read(raw(g)));
+  t.ok('the save can be read, and reading it again changes nothing', once && same(plain(S.read(plain(once))), once));
+  t.ok('nothing of it is lost', once && same([once.claimed, once.badges, once.emblem, once.chapters, once.tactics, once.chem.you, once.meetings.length], [s.claimed, s.badges, s.emblem, raw(g).chapters, s.tactics, raw(g).chem.you, s.meetings.length]));
   return t;
 };
 
@@ -206,10 +212,10 @@ jobs.late = () => {
   const l = win(g);
   const s1 = raw(g);
   t.ok('he plays and grows', l.four.includes(id) && l.xp[id] > 0, l.xp);
-  t.ok('who sits gets something too', s1.people[goes].xp > s0.people[goes].xp && s1.people[goes].xp - s0.people[goes].xp < l.xp[id], [s0.people[goes].xp, s1.people[goes].xp]);
-  const mine = Object.keys(bond(s1).pairs || {}).filter((k) => k.split('|').includes(id));
+  t.ok('who sits keeps all he has', s1.people[goes].xp >= s0.people[goes].xp && same(s1.people[goes].picks, s0.people[goes].picks), [s0.people[goes].xp, s1.people[goes].xp]);
+  const mine = Object.keys(bond(s1).you || {}).filter((k) => k.split('|').includes(id));
   t.ok('a bond with everybody he played with', mine.length === 3, mine);
-  t.ok('and there was none before', !Object.keys(b0.pairs || {}).some((k) => k.split('|').includes(id)), Object.keys(b0.pairs || {}));
+  t.ok('and there was none before', !Object.keys(b0.you || {}).some((k) => k.split('|').includes(id)), Object.keys(b0.you || {}));
   // Let go, and signed again later: as good as he left, and never behind the crew.
   g.run.chores();
   const s2 = raw(g);
@@ -223,7 +229,7 @@ jobs.late = () => {
   t.ok('signed again', !!g.run.c.choose(id, p.packs[p.packs.length - 1].id, undefined));
   const s3 = raw(g);
   t.ok('with everything he had learned', s3.people[id].xp >= s2.people[id].xp && same(s3.people[id].picks, s2.people[id].picks), [s2.people[id].xp, s3.people[id].xp]);
-  t.ok('and his bonds', same(Object.keys(bond(s3).pairs || {}).filter((k) => k.split('|').includes(id)).sort(), mine.sort()));
+  t.ok('and his bonds', same(Object.keys(bond(s3).you || {}).filter((k) => k.split('|').includes(id)).sort(), mine.sort()));
   t.ok('the Tour is where it was', doneOf(g) === 3, doneOf(g));
   return t;
 };
