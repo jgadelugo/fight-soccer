@@ -64,9 +64,9 @@ const copy = (v) => JSON.parse(JSON.stringify(v));
 // ---------------------------------------------------------------- playing without a pitch
 let seq = 0;
 const ALL = () => ({
-  goals: [fx.goal({ by: 'captain', assist: 'chipi', trio: true, chip: true }), fx.goal({ by: 'chipi', assist: 'captain' })],
-  tactic_beaten: 2, conceded: 0, seq: fx.seq({ full: 1, cut: 1, runs: 1 }),
-  got: { cross: true, def: true, keep: true, quick: true, switch: true, chip: true, block: true, late: true, relay: true, save: true },
+  goals: [fx.goal({ by: 'captain', assist: 'chipi', trio: true, chip: true, cross: true, def: true, quick: true }), fx.goal({ by: 'chipi', assist: 'captain' })],
+  tactic_beaten: 3, kept: 3, conceded: 0, seq: fx.seq({ full: 1, cut: 1, runs: 1 }),
+  got: { switch: true, chip: true, block: true, late: true, relay: true, save: true },
 });
 // how: 'won' | 'lost' | 'pens' | 'penslost' | 'big' | 'all' (won with every star)
 function ended(p, how) {
@@ -88,7 +88,6 @@ function play(ch, state, ctx, e, how) {
   const got = ch.finish(state, ctx, p, r, facts);
   return got && Object.assign({ plan: p }, got);
 }
-const pick = (state, ctx, e) => short.act(state, ctx, { a: 'pick', e, to: 'reveal' });
 // The short trip up to a sample of the fixture's: 'new' 'post' 'derbi' 'retry' 'salto' 'cleared'
 function at(name, ctx, o) {
   o = o || {};
@@ -96,7 +95,7 @@ function at(name, ctx, o) {
   if (name === 'new') return s;
   s = play(short, s, ctx, 'patio', o.patio || 'won').state;
   if (name === 'post') return s;
-  s = pick(s, ctx, o.pick || 'cabina').state;
+  s = play(short, s, ctx, o.pick || 'cabina', o.town || 'won').state;
   if (name === 'derbi') return s;
   s = play(short, s, ctx, 'derbi', o.derbi || 'won').state;
   if (name === 'salto') return s;
@@ -115,7 +114,7 @@ const LIMIT = [
   [/\.(scene|lines|talk)\.\d+\.text$/, 90], [/\.letter\.text$/, 90], [/\.memory$/, 90], [/\.help$/, 90], [/\.stickers\.\d+\.text$/, 90],
   [/\.tactic\.(line|warn|weak)$/, 60], [/\.rival\.line$/, 90], [/\.blurb$/, 90], [/\.twist$/, 44], [/\.title$/, 22], [/\.stars\.\d+\.text$/, 48],
 ];
-const WHO = ['kid', 'valeria', 'chela', 'rival', 'you'];
+const WHO = ['kid', 'valeria', 'chela', 'merida', 'lago', 'rival', 'you'];
 let strings = 0;
 function words(v, label, bad) {
   for (const [p, s] of texts(v, '', [])) {
@@ -138,14 +137,15 @@ function checkWords() {
       for (const p of ['cabina', 'rayo']) words(short.view(at(name, ctx, { pick: p }), ctx), name, bad);
     }
     const ctx = fx.ctx(home);
-    for (const e of ['patio', 'derbi', 'salto']) {
-      const before = { patio: 'new', derbi: 'derbi', salto: 'salto' }[e];
+    for (const e of ['patio', 'cabina', 'rayo', 'derbi', 'salto']) {
+      const before = { patio: 'new', cabina: 'post', rayo: 'post', derbi: 'derbi', salto: 'salto' }[e];
       for (const how of ['won', 'lost', 'pens', 'penslost', 'big', 'all']) {
         const got = play(short, at(before, ctx), ctx, e, how);
         words(got.outcome, e + ' ' + how, bad);
-        // and again, as a replay
+        // and again, as a replay; for rayo, as the town left for last
         const again = play(short, at('cleared', ctx), ctx, e, how);
         words(again.outcome, 'replay ' + e + ' ' + how, bad);
+        words(short.view(again.state, ctx), 'after ' + e + ' ' + how, bad);
       }
     }
     ok(!bad.length, home + ': ' + bad.slice(0, 4).join(' | '));
@@ -193,7 +193,7 @@ function checkWords() {
   ok(who === 'captain', 'the decisive goal of a 2-1 is the second of yours: ' + who);
   ok(named.outcome.memory.includes(b.you.captain.n + ' got the winner'), named.outcome.memory);
   const beat = play(short, at('derbi', b), b, 'derbi', 'all').outcome;
-  ok(beat.sticker.state === 'got' && beat.tactic.beaten === 2 && /upside down/.test(said(beat)), 'the tactic beaten is said');
+  ok(beat.sticker.state === 'got' && beat.tactic.beaten === 3 && /upside down/.test(said(beat)), 'the tactic beaten is said');
   console.log('  ' + strings + ' strings read');
 }
 
@@ -202,30 +202,43 @@ function checkState() {
   const ctx = fx.ctx('barcelona');
 
   section('the chapters are sound');
-  for (const [ch, ids] of [[short, ['patio', 'derbi', 'salto']], [full, ['patio', 'cabina', 'rayo', 'viento', 'foto', 'derbi', 'pase', 'salto']]]) {
+  for (const [ch, ids] of [[short, ['patio', 'cabina', 'rayo', 'derbi', 'salto']], [full, ['patio', 'cabina', 'rayo', 'viento', 'foto', 'derbi', 'pase', 'salto']]]) {
     same(FS.CareerChapters.problems(ch).filter((q) => !q.startsWith('ui()')), [], 'no problems');
     same(ch.EVENTS.map((q) => q.e), ids, 'events in order');
     ok(ch.EVENTS.every((q) => !('who' in q) && q.foe && q.stars.length === 3 && q.title), 'foe, not who, and three stars');
     same(ch.stars(ch.fresh()), { got: 0, max: ids.length * 3 }, 'stars');
     ok(ch.read(copy(ch.fresh())) && !ch.cleared(ch.fresh()) && !ch.collected(ch.fresh()), 'a fresh state reads');
   }
-  ok(!FS.CareerChapters.get('ven') || FS.CareerChapters.get('ven').EVENTS.length === 3, 'the full chapter is not registered');
+  ok(!FS.CareerChapters.get('ven') || FS.CareerChapters.get('ven').EVENTS.length === 5, 'the full chapter is not registered');
   ok(short.read(copy(full.fresh())) === null && full.read(copy(short.fresh())) === null, 'neither reads the other');
   ok(short.read(copy(at('cleared', ctx))) && full.read(copy(at('cleared', ctx))) === null, 'nor a finished short save');
-  same(full.EVENTS.filter((q) => q.built).map((q) => q.e), ['patio', 'derbi', 'salto'], 'what is built');
+  same(full.EVENTS.filter((q) => q.built).map((q) => q.e), ['patio', 'cabina', 'rayo', 'derbi', 'salto'], 'what is built');
 
   section('both preview routes');
   for (const [mine, theirs] of [['cabina', 'rayo'], ['rayo', 'cabina']]) {
     let s = short.fresh();
-    ok(!short.plan(s, ctx, 'x', { e: 'derbi' }) && !short.plan(s, ctx, 'x', { e: 'salto' }) && !pick(s, ctx, mine), mine + ': nothing before the patio');
+    ok(!short.plan(s, ctx, 'x', { e: 'derbi' }) && !short.plan(s, ctx, 'x', { e: 'salto' }) && !short.plan(s, ctx, 'x', { e: mine }), mine + ': nothing before the patio');
     let got = play(short, s, ctx, undefined, 'lost'); // losing moves on
     s = got.state;
     same([got.outcome.e, got.outcome.next, got.outcome.moved, got.outcome.meeting], ['patio', 'post', true, false], 'patio lost');
     same(short.view(s, ctx).stage, 'post', 'a postcard next');
     ok(!short.plan(s, ctx, 'x') && !short.plan(s, ctx, 'x', { e: 'derbi' }), 'no derby without a postcard');
-    ok(!pick(s, ctx, 'viento'), 'only the two postcards');
-    s = pick(s, ctx, mine).state;
-    ok(!pick(s, ctx, theirs) && !pick(s, ctx, mine), 'the choice is final');
+    same(short.view(s, ctx).events.map((q) => q.state), ['done', 'open', 'open', 'locked', 'locked'], 'both towns open');
+    ok(!short.plan(s, ctx, 'x', { e: 'viento' }), 'only the two towns');
+    // Setting off for one and turning back leaves both open.
+    const was = JSON.stringify(s);
+    ok(short.plan(s, ctx, 'out', { e: theirs }) && JSON.stringify(s) === was && short.view(s, ctx).posts.every((q) => q.state === 'open'), 'setting off commits nothing');
+    const t = short.plan(s, ctx, 't1', { e: mine });
+    same([t.e, t.foe, t.venue, t.rules.ven.kind, t.rules.ven.tactic, t.n], [mine, mine === 'cabina' ? 'merida' : 'lago', mine === 'cabina' ? 'mer' : 'mar', mine, null, mine === 'cabina' ? 2 : 3], 'the town’s own match');
+    ok(match(FS, t) !== null, 'which starts');
+    const late = short.planFor(s, ctx, 'late', { e: theirs }); // planned in another tab, before the choice was made
+    got = play(short, s, ctx, mine, 'lost'); // losing it moves on too
+    s = got.state;
+    same([got.outcome.next, got.outcome.moved, got.outcome.meeting, got.outcome.sticker.state], ['reveal', true, false, 'got'], 'town lost, moves on to what they took');
+    const l = ended(late, 'won');
+    ok(!short.plan(s, ctx, 'x', { e: theirs }) && short.finish(s, ctx, late, l.r, l.facts) === null, 'the choice is final');
+    ok(short.act(s, ctx, { a: 'pick', e: theirs }) === null, 'and no button changes it');
+    same(short.view(s, ctx).events.map((q) => q.state), mine === 'cabina' ? ['done', 'done', 'locked', 'next', 'locked'] : ['done', 'locked', 'done', 'next', 'locked'], 'the derby is next');
     same(short.view(s, ctx).posts.map((q) => [q.e, q.state]), ['cabina', 'rayo'].map((e) => [e, e === mine ? 'picked' : 'taken']), 'posts');
     const p = short.plan(s, ctx, 'd1');
     same([p.e, p.foe, p.venue, p.difficulty, p.duration, p.items, p.rules.ven.tactic], ['derbi', 'rival', 'ccn', 'normal', 120, null, theirs], 'their tactic is the other one');
@@ -234,12 +247,13 @@ function checkState() {
     got = play(short, s, ctx, 'derbi', 'lost');
     s = got.state;
     same([got.outcome.meeting, got.outcome.next, got.outcome.moved, got.outcome.tactic.id], [true, 'map', true, theirs], 'derby lost, moves on');
+    same([short.view(s, ctx).events.find((q) => q.e === theirs).state, short.summary(s).next, short.plan(s, ctx, 'x').e], ['open', 'LA CASCADA', 'salto'], 'the town you left opens, and the final is still next');
     got = play(short, s, ctx, 'salto', 'lost');
     s = got.state;
     same([got.outcome.moved, got.outcome.sticker.state, got.grants.length], [false, 'empty', 0], 'the final must be won');
     const c = short.plan(s, ctx, 'f2');
     same([c.rules.ven.coach, c.difficulty, c.items], [true, 'easy', []], 'the next try is coached');
-    ok(short.view(s, ctx).events[2].retry && short.view(s, ctx).events[2].coach, 'and says so');
+    ok(short.view(s, ctx).events[4].retry && short.view(s, ctx).events[4].coach, 'and says so');
     got = play(short, s, ctx, 'salto', 'won');
     s = got.state;
     same([got.outcome.coach, got.outcome.next, got.outcome.moved, short.cleared(s)], [true, 'champion', true, true], 'won on the second try');
@@ -247,6 +261,14 @@ function checkState() {
     same([got.grants[0].id, got.grants[0].kind, got.grants[1].who], ['ven-salto', 'trophy', 'four'], 'trophy and a little XP');
     ok(short.plan(s, ctx, 'x') === null, 'nothing left to play next');
     ok(short.summary(s).finale.e === 'salto' && short.summary(s).next === '', 'summary');
+    // The town left for last: its own sticker and stars, and nothing else moves.
+    const kept = copy([s.meeting, s.pick, s.photo]);
+    got = play(short, s, ctx, theirs, 'won');
+    s = got.state;
+    same([got.outcome.replay, got.outcome.moved, got.outcome.next, got.outcome.meeting, got.grants.length], [false, true, 'map', false, 0], 'the other town, afterwards');
+    same([s.meeting, s.pick, s.photo], kept, 'it rewrites nothing');
+    same([short.view(s, ctx).stickers.find((q) => q.id === theirs).state, short.view(s, ctx).status.slice(0, 31)], ['got', 'Champion · 5/5 events played · '], 'five stickers');
+    ok(short.read(copy(s)), 'and the save reads');
   }
 
   section('replays, duplicates, stale plans');
@@ -264,8 +286,8 @@ function checkState() {
   const before = JSON.stringify(s);
   short.plan(s, ctx, 'quit');
   ok(JSON.stringify(s) === before, 'planning and leaving commits nothing');
-  s = at('cleared', ctx, { derbi: 'lost' });
-  for (const e of ['patio', 'derbi', 'salto']) {
+  s = play(short, at('cleared', ctx, { derbi: 'lost' }), ctx, 'rayo', 'lost').state;
+  for (const e of ['patio', 'cabina', 'rayo', 'derbi', 'salto']) {
     const got = play(short, s, ctx, e, 'all');
     same([got.outcome.replay, got.outcome.meeting, got.outcome.moved, got.outcome.next], [true, false, false, 'map'], e + ' replayed');
     same([got.state.meeting, got.state.pick, got.state.photo, got.grants.length], [s.meeting, s.pick, s.photo, 0], e + ': the road and the meeting stay');
@@ -275,7 +297,7 @@ function checkState() {
     s = lost.state;
     ok(short.read(copy(s)), e + ': still a good save');
   }
-  same(short.stars(s), { got: 9, max: 9 }, 'nine of nine');
+  same(short.stars(s), { got: 15, max: 15 }, 'fifteen of fifteen');
   ok(short.collected(s), 'all collected');
 
   section('a save that has been meddled with');
@@ -287,12 +309,17 @@ function checkState() {
   };
   ok(short.read(good), 'the good one');
   const breaks = {
-    'extra key': (o) => (o.x = 1), 'not short': (o) => (o.short = false), 'no pick': (o) => (o.pick = ''), 'bad pick': (o) => (o.pick = 'viento'),
+    'extra key': (o) => (o.x = 1), 'not short': (o) => (o.short = false), 'no pick': (o) => (o.pick = ''), 'bad pick': (o) => (o.pick = 'viento'), 'another pick': (o) => (o.pick = 'rayo'), 'no town': (o) => { o.played -= o.events.cabina.played; delete o.events.cabina; },
     'no meeting': (o) => (o.meeting = null), 'played': (o) => o.played++, 'no trophy': (o) => (o.claimed = []), 'two trophies': (o) => o.claimed.push('x'),
     'no photo': (o) => (o.photo = null), 'photo': (o) => (o.photo.gk = 'chipi'), 'star': (o) => (o.events.patio.stars[0] = false),
     'skipped': (o) => delete o.events.patio, 'memory': (o) => (o.events.patio.memory = 'x'.repeat(91)), 'lost': (o) => (o.lost = 5),
   };
   for (const k of Object.keys(breaks)) ok(bent(breaks[k]), k);
+  // Before the derby only the town you picked can be behind you.
+  const both = copy(at('derbi', ctx));
+  both.events.rayo = copy(both.events.cabina);
+  both.played++;
+  ok(short.read(both) === null, 'two towns before the derby');
   ok(short.read(null) === null && short.read([]) === null && short.view({ v: 2 }, ctx) === null && short.plan({ v: 2 }, ctx, 'a') === null, 'nonsense');
 
   section('all six ordered pairs of the full trip');
@@ -304,7 +331,8 @@ function checkState() {
     let s = full.fresh();
     ok(!full.planFor(s, ctx, 'x', { e: a }), tag + 'no stop before the patio');
     s = play(full, s, ctx, 'patio', 'lost').state;
-    ok(full.REGIONS.every((e) => full.planFor(s, ctx, 'x', { e })) && full.REGIONS.every((e) => full.plan(s, ctx, 'x', { e }) === null), tag + 'three stops, none built');
+    ok(full.REGIONS.every((e) => full.planFor(s, ctx, 'x', { e })), tag + 'three stops');
+    same(full.REGIONS.filter((e) => full.plan(s, ctx, 'x', { e })), ['cabina', 'rayo'], tag + 'two of them built');
     ok(full.view(s, ctx).stage === 'post' && !full.planFor(s, ctx, 'x', { e: 'foto' }), tag + 'two before home');
     const early = full.planFor(s, ctx, 'early', { e: a });
     const x = ended(early, 'lost');
@@ -374,7 +402,7 @@ function checkState() {
   }
   for (const name of ['new', 'post', 'derbi', 'retry', 'salto', 'cleared']) {
     const c = fx.ctx('barcelona');
-    const got = short.view(at(name, c), c);
+    const got = short.view(at(name, c, { patio: 'won' }), c);
     const want = fx.vm(name, 'barcelona');
     same(differ(got, want, 'vm', []).slice(0, 8), [], name);
     for (const k of ['stage', 'at', 'short', 'id', 'name']) same(got[k], want[k], name + ' ' + k);
@@ -382,7 +410,7 @@ function checkState() {
     same(got.stickers.map((q) => [q.id, q.e, q.state]), want.stickers.map((q) => [q.id, q.e, q.state]), name + ' stickers');
     same(got.posts.map((q) => q.state), want.posts.map((q) => q.state), name + ' posts');
   }
-  for (const [e, from] of [['patio', 'new'], ['derbi', 'derbi'], ['salto', 'salto']]) {
+  for (const [e, from] of [['patio', 'new'], ['cabina', 'post'], ['rayo', 'post'], ['derbi', 'derbi'], ['salto', 'salto']]) {
     for (const how of ['won', 'lost']) {
       const c = fx.ctx('barcelona');
       const got = play(short, at(from, c), c, e, how).outcome;
@@ -395,13 +423,17 @@ function checkState() {
   section('stars come from the facts');
   const stars = (e, from, facts, how) => {
     const s = at(from, ctx);
-    const p = short.planFor(s, ctx, 'f');
+    const p = short.planFor(s, ctx, 'f', { e });
     const x = ended(p, how || 'won');
     return short.finish(s, ctx, p, x.r, Object.assign(x.facts, facts)).state.events[e].stars;
   };
   same(stars('patio', 'new', { goals: [fx.goal({ by: 'captain' }), fx.goal({ by: 'captain' })] }), [true, false, false], 'one scorer, no assist');
   same(stars('patio', 'new', { goals: [fx.goal({ by: 'captain', assist: 'chipi' }), fx.goal({ by: 'chipi' })] }), [true, true, true], 'assist and two');
   same(stars('patio', 'new', { goals: [fx.goal({ by: 'captain', own: true, assist: 'x' }), fx.goal({ team: 1, assist: 'x' })] }), [true, false, false], 'own goals and theirs do not count');
+  same(stars('cabina', 'post', { goals: [fx.goal({ cross: true }), fx.goal({ team: 1, def: true })] }), [true, true, false], 'a cross of yours, a defender of theirs');
+  same(stars('cabina', 'post', { goals: [fx.goal({ def: true })] }, 'lost'), [false, false, true], 'a defender assist counts in a defeat');
+  same(stars('rayo', 'post', { kept: 3 }), [true, true, false], 'kept through three presses, no quick goal');
+  same(stars('rayo', 'post', { kept: 2, escapes: 5, goals: [fx.goal({ quick: true })] }), [true, false, true], 'two kept are not three: only the quick one');
   same(stars('derbi', 'derbi', { tactic_beaten: 0, conceded: 1 }), [true, false, false], 'derby: neither');
   same(stars('derbi', 'derbi', { tactic_beaten: 1, conceded: 0 }, 'big'), [true, true, true], 'derby: both');
   same(stars('salto', 'salto', { seq: fx.seq({ cut: 1 }), goals: [fx.goal({ team: 1, trio: true })] }, 'lost'), [false, true, false], 'a cut counts in a defeat, their trio never');
@@ -412,7 +444,7 @@ function checkState() {
     const bad = [];
     for (const o of [{}, { big: true }, { custom: true }, { new: true }]) {
       const c = fx.ctx(home, o);
-      for (const [name, e] of [['new', 'patio'], ['derbi', 'derbi'], ['salto', 'salto']]) {
+      for (const [name, e] of [['new', 'patio'], ['post', 'cabina'], ['post', 'rayo'], ['derbi', 'derbi'], ['salto', 'salto']]) {
         const p = short.plan(at(name, c), c, 'k', { e });
         if (!match(FS, p)) bad.push(e + ' refused');
         const all = [].concat(...p.sides.map((q) => [q.gk].concat(q.out)));
@@ -421,17 +453,18 @@ function checkState() {
     }
     ok(!bad.length, home + ': ' + bad.join(', '));
   }
-  for (const [who, name, e] of [['chela', 'new', 'patio'], ['valeria', 'salto', 'salto'], ['rival', 'derbi', 'derbi']]) {
+  for (const [who, name, e] of [['chela', 'new', 'patio'], ['merida', 'post', 'cabina'], ['lago', 'post', 'rayo'], ['valeria', 'salto', 'salto'], ['rival', 'derbi', 'derbi']]) {
     const c = fx.ctx('barcelona');
     c.origin = Object.assign({}, c.origin, { kit: Object.assign({}, who === 'rival' ? c.rivalOrigin.kit : FS.VenezuelaCast.PEOPLE[who].kit) });
     const p = short.plan(at(name, c), c, 'k', { e });
     const m = match(FS, p);
     ok(m && FS.CareerChapters.apart(m.teams[1].def.c1, m.teams[0].def.c1) >= 150, who + ': an away kit when yours is the same');
   }
-  for (const id of ['chela', 'valeria']) {
+  for (const id of ['chela', 'merida', 'lago', 'valeria']) {
     same(FS.Legends.clean(FS.VenezuelaCast.RAW[id]), FS.VenezuelaCast.RAW[id], id + ' passes clean unchanged');
     const k = FS.VenezuelaCast.PEOPLE[id].kit;
-    const near = Object.values(FS.Career.ORIGINS).map((o) => o.kit).concat(FS.Career.KITS).filter((o) => FS.CareerChapters.apart(k.c1, o.c1) < 150);
+    const crews = ['chela', 'merida', 'lago', 'valeria'].filter((q) => q !== id).map((q) => FS.VenezuelaCast.PEOPLE[q].kit);
+    const near = Object.values(FS.Career.ORIGINS).map((o) => o.kit).concat(FS.Career.KITS, crews).filter((o) => FS.CareerChapters.apart(k.c1, o.c1) < 150);
     ok(!near.length, id + ': a kit unlike any home’s');
   }
   same(FS.VenezuelaCast.legend('valeria').num, 8, 'she wears 8');
@@ -455,8 +488,8 @@ function checkCareer() {
   };
   const state = (mem, slot) => open(mem, slot).c.own.view('ven');
   // One match by the career's own road: a real one is started, the result is made up.
-  function turn(q, c, how) {
-    const p = c.own.begin('ven');
+  function turn(q, c, how, e) {
+    const p = c.own.begin('ven', e ? { e } : undefined);
     if (!p) return null;
     const m = match(q.FS, p);
     const { r, facts } = ended(p, how);
@@ -478,8 +511,15 @@ function checkCareer() {
     kit.box(a.got.rewards);
     kit.train(c);
     kit.unpack(c);
-    ok(c.own.act('ven', { a: 'pick', e: 'rayo' }) && !c.own.act('ven', { a: 'pick', e: 'cabina' }), label + 'postcard, once');
-    // Leaving halfway.
+    // Leaving halfway: the town is not chosen by setting off for it.
+    const away = c.own.begin('ven', { e: 'cabina' });
+    ok(away && c.quit(away.attempt) && c.own.view('ven').posts.every((x) => x.state === 'open'), label + 'left Mérida halfway, both still open');
+    a = turn(q, c, 'won', 'rayo');
+    ok(a && a.m && a.got && a.got.outcome.next === 'reveal', label + 'the lake');
+    ok(!c.own.begin('ven', { e: 'cabina' }), label + 'one town, once');
+    kit.box(a.got.rewards);
+    kit.train(c);
+    kit.unpack(c);
     const quit = c.own.begin('ven');
     const was = JSON.stringify(c.own.view('ven').events.map((e) => e.state));
     ok(c.quit(quit.attempt) && c.own.finish(Object.assign(kit.won(quit)), ended(quit, 'won').facts) === null, label + 'quit');
@@ -488,7 +528,7 @@ function checkCareer() {
     const stale = c.own.begin('ven');
     ({ q, c } = open(mem, slot));
     ok(stale && c.own.finish(q.careers().won(stale), ended(stale, 'won').facts) === null, label + 'stale after a reload');
-    same(c.own.view('ven').at, 1, label + 'the save came back');
+    same(c.own.view('ven').at, 2, label + 'the save came back');
     a = turn(q, c, 'won');
     ok(a && a.m && a.got && a.got.outcome.meeting, label + 'derby');
     ok(c.own.finish(Object.assign(q.careers().won(a.p)), ended(a.p, 'won').facts) === null, label + 'duplicate finish');
@@ -514,7 +554,11 @@ function checkCareer() {
     const again = c.own.finish(Object.assign(q.careers().won(p), x.r), x.facts);
     ok(again && again.outcome.replay && !again.outcome.meeting, label + 'derby replayed');
     same(count(), first + 1, label + 'and not counted again');
-    same(state(mem, slot).stars.max, 9, label + 'nine stars to have');
+    // The town that was left, at last.
+    a = turn(q, c, 'won', 'cabina');
+    ok(a && a.m && a.got && !a.got.outcome.replay && !a.got.outcome.meeting, label + 'Mérida, afterwards');
+    same(count(), first + 1, label + 'and no derby counted for it');
+    same([state(mem, slot).at, state(mem, slot).stars.max], [5, 15], label + 'five stops, fifteen stars to have');
     return { q, c };
   }
 
@@ -530,9 +574,8 @@ function checkCareer() {
     const label = slot + ' ' + home + ': ';
     if (!c.travel('ven')) return ok(false, label + 'travel');
     const bad = [];
-    for (const e of ['patio', 'derbi', 'salto']) {
-      if (e === 'derbi') c.own.act('ven', { a: 'pick', e: 'cabina' });
-      const p = c.own.begin('ven');
+    for (const e of ['patio', 'cabina', 'derbi', 'rayo', 'salto']) {
+      const p = c.own.begin('ven', { e });
       const m = p && match(q.FS, p);
       if (!m) {
         bad.push(e + ' refused');

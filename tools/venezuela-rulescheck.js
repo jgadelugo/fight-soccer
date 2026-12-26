@@ -1,7 +1,7 @@
 'use strict';
 // Venezuela's match rules and watcher: units with placed players, then seeded matches.
 //   node tools/venezuela-rulescheck.js [part]
-// Parts: patio rayo cabina salto facts words neutral distinct leak survive rookie.
+// Parts: patio rayo cabina towns salto facts words neutral distinct leak survive rookie.
 const vm = require('vm');
 const { load, match, cpu, play, ok, same, plain, section, done } = require('./venezuela-load.js');
 
@@ -476,8 +476,8 @@ function factsPart() {
   ok(!two.trio, 'two of you is not three');
   const line = q.m.tally.goals[0];
   same(two.assist, line.assist || '', 'the assist is the tally\'s');
-  same(Object.keys(facts(q.m)), ['v', 'attempt', 'score', 'pens', 'winner', 'conceded', 'kind', 'tactic', 'coach', 'goals', 'escapes', 'tactic_runs', 'tactic_beaten', 'seq'], 'the shape of Facts');
-  same(Object.keys(two).sort(), ['assist', 'by', 'chip', 'clock', 'green', 'own', 'special', 'tactic', 'team', 'trio'], 'the shape of a goal');
+  same(Object.keys(facts(q.m)), ['v', 'attempt', 'score', 'pens', 'winner', 'conceded', 'kind', 'tactic', 'coach', 'goals', 'escapes', 'tactic_runs', 'tactic_beaten', 'kept', 'seq'], 'the shape of Facts');
+  same(Object.keys(two).sort(), ['assist', 'by', 'chip', 'clock', 'cross', 'def', 'green', 'own', 'quick', 'special', 'tactic', 'team', 'trio'], 'the shape of a goal');
   same(facts(q.m).seq, { runs: 0, full: 0, cut: 0, shots: 0, saved: 0, goals: 0 }, 'the shape of seq');
   ok(two.green && !two.chip && two.clock > 0, 'how it was struck');
   const x = facts(q.m);
@@ -496,7 +496,7 @@ function factsPart() {
 }
 
 // ------------------------------------------------------------------ whole matches
-const CASES = [['patio'], ['derbi', 'rayo'], ['derbi', 'cabina'], ['salto'], ['salto', null, true]];
+const CASES = [['patio'], ['cabina'], ['rayo'], ['derbi', 'rayo'], ['derbi', 'cabina'], ['salto'], ['salto', null, true]];
 function start(c, n, o) {
   o = o || {};
   seed(w, n);
@@ -656,7 +656,7 @@ function survive() {
         ok(m.done, c[0] + ' ' + (c[1] || '') + ' ' + k + ' finishes');
         const f = facts(m);
         ok(f && f.seq.cut <= f.seq.full && f.seq.shots <= f.seq.full && f.seq.saved + f.seq.goals <= f.seq.shots && f.seq.full <= f.seq.runs, c[0] + ' ' + k + ': the counts add up ' + JSON.stringify(f && f.seq));
-        ok(c[1] !== 'rayo' && c[1] !== 'cabina' ? true : f.tactic_beaten <= f.tactic_runs, c[0] + ' ' + k + ': never beaten more than tried');
+        ok(c[0] === 'patio' || c[0] === 'salto' ? true : f.tactic_beaten <= f.tactic_runs && f.kept <= f.tactic_beaten, c[0] + ' ' + k + ': never beaten more than tried, nor kept more than beaten');
         ok(f.goals.filter((g) => g.team === 0).length <= f.score[0] && JSON.stringify(f) === JSON.stringify(JSON.parse(JSON.stringify(f))), 'plain facts');
         seenAll.fights += m.fightCount;
         seenAll.pens += m.pens ? 1 : 0;
@@ -728,7 +728,121 @@ function rookie() {
   section('Rookie plans, no duo, no power needed');
 }
 
-const PARTS = { patio, rayo, cabina, salto, facts: factsPart, words, neutral, distinct, leak, survive, rookie };
+// ------------------------------------------------------------------ the two towns, and their stars
+function towns() {
+  // The towns play what the derby borrows.
+  const s = pressed('rayo');
+  ok(s.m.ven.kind === 'rayo' && s.m.ven.tactic === null && s.step(4, () => !!s.m.ven.press) && s.m.ven.press.phase === 'count', 'the lake: three marks of its own');
+  ok(s.m.ven.goal && s.m.ven.goal.id === 'keep', 'the keep star comes up with them');
+
+  // Out of it, and still yours when they are back in place.
+  const out = () => {
+    const q = pressed('rayo');
+    q.step(4, () => !!q.m.ven.press);
+    q.step(0.2);
+    q.m.pass(q.c, q.free);
+    q.step(1.5, () => q.m.ball.owner === q.free);
+    q.step(0.02);
+    return q;
+  };
+  const k = out();
+  ok(facts(k.m).escapes === 1 && facts(k.m).kept === 0 && !k.m.ven.got.keep, 'passed out of it: not kept yet');
+  ok(k.m.ven.goal && k.m.ven.goal.id === 'quick', 'now the quick star is up');
+  k.step(T.press.rayo.gap + 0.1);
+  ok(facts(k.m).kept === 1 && !k.m.ven.got.keep, 'still yours when it is over: one kept');
+  for (let i = 2; i <= FS.VenezuelaTrack.KEEPS; i++) {
+    k.park();
+    k.lay();
+    k.hold(k.c);
+    k.step(T.press.rayo.rest + 3, () => !!k.m.ven.press && k.m.ven.press.phase === 'count');
+    k.step(0.2);
+    ok(k.m.ven.goal && k.m.ven.goal.id === 'keep' && k.m.ven.goal.text.endsWith(i - 1 + ' of ' + FS.VenezuelaTrack.KEEPS), 'the count is on the chip: ' + (k.m.ven.goal && k.m.ven.goal.text));
+    k.m.pass(k.c, k.free);
+    k.step(1.5, () => k.m.ball.owner === k.free);
+    k.step(T.press.rayo.gap + 0.2);
+    ok(facts(k.m).kept === i, i + ' kept');
+  }
+  ok(k.m.ven.got.keep, 'three of them: the star');
+  const l = out();
+  l.hold(l.them[2]);
+  l.step(0.1);
+  l.hold(l.free);
+  l.step(T.press.rayo.gap + 0.5);
+  ok(facts(l.m).escapes === 1 && facts(l.m).kept === 0, 'lost in the gap: not kept');
+
+  // The five seconds. The ball is put just in front of an open goal, at that moment.
+  const score = (q, p) => {
+    q.at(q.keepers[1], q.P.w - 20, 20);
+    q.them.forEach((o) => q.at(o, q.P.w * 0.2, 30));
+    q.at(p, q.P.w - 60, q.P.h / 2);
+    q.hold(p);
+    q.m.scoreGoal(1);
+    return facts(q.m).goals[0];
+  };
+  const after = (secs, turn) => {
+    const q = out();
+    q.step(secs);
+    if (turn) {
+      q.hold(q.them[2]);
+      q.step(0.05);
+    }
+    return score(q, q.free);
+  };
+  ok(after(0.5).quick && after(T.press.quick - 0.2).quick, 'inside five seconds of it: quick');
+  ok(!after(T.press.quick + 0.2).quick, 'after them: not');
+  ok(!after(1, true).quick, 'they had it in between: not');
+  const none = pressed('rayo');
+  ok(!score(none, none.c).quick, 'with no press beaten: not');
+  const hot = out();
+  hot.step(0.3);
+  score(hot, hot.free);
+  ok(facts(hot.m).kept === 1 && hot.m.ven.got.quick, 'scored before they are back: kept it too');
+
+  // Mérida: the lane, the pass across, the one at the back.
+  const w1 = still('cabina');
+  w1.at(w1.you[0], w1.P.w * 0.45, w1.P.h / 2);
+  w1.hold(w1.you[0]);
+  ok(w1.step(6, () => !!w1.m.ven.lane) && w1.m.ven.goal && w1.m.ven.goal.id === 'cross', 'the mountain: a lit side, and the cross star');
+  // from passes to the scorer, that far over; between: whatever happens before the goal
+  const cross = (from, over, between) => {
+    const q = still('cabina');
+    const a = q.you[from];
+    const b = q.you[from === 2 ? 1 : 2];
+    q.at(a, q.P.w * 0.6, 60);
+    q.at(b, q.P.w * 0.7, 60 + over);
+    q.hold(a);
+    q.m.pass(a, b);
+    q.at(b, b.x, 60 + over);
+    q.hold(b);
+    if (between) between(q, a, b);
+    return Object.assign(score(q, b), { m: q.m });
+  };
+  const ACROSS = FS.VenezuelaTrack.ACROSS;
+  ok(w1.P.h * 0.5 - w1.P.h * T.cabina.edge / 2 >= ACROSS, 'from the lit side to the middle is far enough');
+  const c1 = cross(2, ACROSS + 2);
+  ok(c1.cross && c1.assist && !c1.def && c1.m.ven.got.cross && !c1.m.ven.got.def, 'across the pitch, and in');
+  ok(!cross(2, ACROSS - 2).cross, 'not far enough');
+  ok(!cross(2, 260, (q, a, b) => q.hold(q.them[0]) || q.hold(b)).cross, 'they touched it in between');
+  ok(!cross(2, 260, (q, a, b) => q.hold(q.you[1] === b ? q.you[0] : q.you[1]) || q.hold(b)).cross, 'the last pass is the one that counts');
+  const back = cross(0, 60);
+  ok(back.def && !back.cross && back.m.ven.got.def, 'the one at the back sets it up, however short the pass');
+  ok(w1.you[0].role === 'def' && w1.m.players.filter((p) => p.team === 0 && p.role === 'def').length === 1, 'every side has somebody at the back');
+  // On the volley, without bringing it down.
+  const v = still('cabina');
+  v.at(v.you[2], v.P.w * 0.6, 60);
+  v.at(v.you[1], v.P.w * 0.8, 300);
+  v.hold(v.you[2]);
+  v.m.pass(v.you[2], v.you[1]);
+  v.m.ball.x = v.P.w * 0.8;
+  v.m.ball.y = 300;
+  v.at(v.keepers[1], v.P.w - 20, 20);
+  v.m.shoot(v.you[1], 0.75, 0, 0, true);
+  v.step(3, () => v.m.score[0] === 1);
+  ok(v.m.score[0] === 1 && facts(v.m).goals[0].cross, 'struck first time: a cross all the same');
+  section('towns: kept, quick, across, set up from the back, and their edges');
+}
+
+const PARTS = { patio, rayo, cabina, towns, salto, facts: factsPart, words, neutral, distinct, leak, survive, rookie };
 const only = process.argv[2];
 for (const [name, part] of Object.entries(PARTS)) if (!only || only === name) part();
 done('venezuela rules: all good');

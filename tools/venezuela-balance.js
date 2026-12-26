@@ -3,12 +3,13 @@
 // and again with none (same plan, same seeds). Your side plays as a normal CPU.
 // Numbers only, nothing passes or fails.
 //   node tools/venezuela-balance.js [matches a case] [only: part of a name] [threads]
+//   TUNE='{"cabina":{"slide":0.4}}' node ...   the same with other numbers, to try them out
 const vm = require('vm');
 const os = require('os');
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 
 // name, event, tactic, coach
-const CASES = [['patio', 'patio'], ['derbi:rayo', 'derbi', 'rayo'], ['derbi:cabina', 'derbi', 'cabina'], ['salto', 'salto'], ['salto coach', 'salto', null, true]];
+const CASES = [['patio', 'patio'], ['town:cabina', 'cabina'], ['town:rayo', 'rayo'], ['derbi:rayo', 'derbi', 'rayo'], ['derbi:cabina', 'derbi', 'cabina'], ['salto', 'salto'], ['salto coach', 'salto', null, true]];
 const CHUNK = 20;
 
 // Math.random of the game's own world, from a number.
@@ -56,6 +57,8 @@ function one(w, job, i) {
   const mine = f.goals.filter((g) => g.team === 0 && !g.own);
   const stars = {
     patio: [mine.some((g) => g.assist), new Set(mine.map((g) => g.by)).size > 1],
+    cabina: [mine.some((g) => g.cross), mine.some((g) => g.def)],
+    rayo: [f.kept >= w.FS.VenezuelaTrack.KEEPS, mine.some((g) => g.quick)],
     derbi: [f.tactic_beaten > 0, f.conceded === 0],
     salto: [f.seq.cut > 0, mine.some((g) => g.trio)],
   }[e];
@@ -63,7 +66,7 @@ function one(w, job, i) {
   return {
     n: 1, stuck: done ? 0 : 1, nan: nan ? 1 : 0, win: f.winner === 0 ? 1 : 0, us: f.score[0], them: f.score[1], pens: f.pens ? 1 : 0,
     s2: stars[0] ? 1 : 0, s3: stars[1] ? 1 : 0,
-    esc: f.escapes, runs: f.tactic_runs, beat: f.tactic_beaten, hole: f.goals.filter((g) => g.tactic).length,
+    kept: f.kept, esc: f.escapes, runs: f.tactic_runs, beat: f.tactic_beaten, hole: f.goals.filter((g) => g.tactic).length,
     sq: f.seq.runs, full: f.seq.full, cut: f.seq.cut, shots: f.seq.shots, saved: f.seq.saved, sgoals: f.seq.goals,
     beats: pay[0], paid: pay[1], others: pay[2], otherPaid: pay[3],
   };
@@ -77,6 +80,12 @@ function add(a, b) {
 if (!isMainThread) {
   const { load } = require('./venezuela-load.js');
   const w = load({ mem: {} });
+  // Folded into the numbers of this worker's own copy.
+  const fold = (to, from) => {
+    for (const k of Object.keys(from)) if (from[k] && typeof from[k] === 'object') fold(to[k], from[k]);
+      else to[k] = from[k];
+  };
+  if (process.env.TUNE) fold(w.FS.VenezuelaRules.TUNING, JSON.parse(process.env.TUNE));
   parentPort.on('message', (job) => {
     if (!job) return process.exit(0);
     const t = {};
@@ -87,12 +96,13 @@ if (!isMainThread) {
 } else if (require.main === module) {
   const n = Number(process.argv[2]) || 120;
   const only = process.argv[3] || '';
+  const rulesToo = process.env.TUNE ? [true] : [true, false]; // trying numbers out: without rules nothing changes
   const threads = Math.max(1, Math.min(Number(process.argv[4]) || 12, os.cpus().length));
   const jobs = [];
   const total = {};
   CASES.forEach((c, i) => {
     if (!c[0].includes(only)) return;
-    for (const rules of [true, false]) for (let from = 0; from < n; from += CHUNK) jobs.push({ c: i, rules, from, to: Math.min(n, from + CHUNK) });
+    for (const rules of rulesToo) for (let from = 0; from < n; from += CHUNK) jobs.push({ c: i, rules, from, to: Math.min(n, from + CHUNK) });
   });
   let next = 0;
   const start = Date.now();
@@ -115,7 +125,7 @@ if (!isMainThread) {
 }
 
 function report(n, total, secs) {
-  console.log(n + ' matches a line, seeds 1 to ' + n + ', your side a normal CPU. Stars 2 and 3: patio assist / two scorers, derbi beat / clean, salto cut / trio. ' + secs.toFixed(0) + ' s');
+  console.log(n + ' matches a line, seeds 1 to ' + n + ', your side a normal CPU. Stars 2 and 3: patio assist / two scorers, Mérida cross / defender assist, lake keep / quick, derbi beat / clean, salto cut / trio. ' + secs.toFixed(0) + ' s');
   console.log('case          rules  win%   for against pens%  star2%  star3%');
   const col = (v, k) => String(v).padStart(k);
   const lines = [];
@@ -125,16 +135,16 @@ function report(n, total, secs) {
       if (!t) continue;
       const per = (v) => (v / t.n).toFixed(2);
       const pc = (v) => Math.round((v / t.n) * 100);
-      const blind = r === 'b' && e !== 'patio';
+      const blind = r === 'b' && e !== 'patio' && e !== 'cabina';
       console.log(name.padEnd(14) + (r === 'a' ? 'on ' : 'off') + col(pc(t.win), 8) + col(per(t.us), 6) + col(per(t.them), 8) + col(pc(t.pens), 6) +
-        col(blind && e === 'derbi' ? '-' : blind ? '-' : pc(t.s2), 8) + col(blind && e === 'salto' ? pc(t.s3) : pc(t.s3), 8) + (t.stuck ? '  STUCK ' + t.stuck : '') + (t.nan ? '  NaN ' + t.nan : ''));
+        col(blind ? '-' : pc(t.s2), 8) + col(blind && e === 'rayo' ? '-' : pc(t.s3), 8) + (t.stuck ? '  STUCK ' + t.stuck : '') + (t.nan ? '  NaN ' + t.nan : ''));
       if (r !== 'a') continue;
       const rate = (g, of) => (of ? Math.round((g / of) * 100) : 0) + '% of ' + of;
       const pays = 'you score within 6 s of beating it: ' + rate(t.paid, t.beats) + '; of any other ball won: ' + rate(t.otherPaid, t.others);
       let what = '';
       if (e === 'salto') what = 'a match: sequences ' + per(t.sq) + ', full ' + per(t.full) + ', cut ' + per(t.cut) + ', her shots ' + per(t.shots) + ', saved ' + per(t.saved) + ', scored ' + per(t.sgoals) + '; goals through the open side ' + per(t.hole);
       else if (name === 'patio') what = 'a match: presses broken ' + per(t.esc) + ', goals through the gap ' + per(t.hole);
-      else what = 'a match: tried ' + per(t.runs) + ', beaten ' + per(t.beat) + ', escapes ' + per(t.esc) + ', goals through the hole ' + per(t.hole);
+      else what = 'a match: tried ' + per(t.runs) + ', beaten ' + per(t.beat) + ', kept ' + per(t.kept) + ', goals through the hole ' + per(t.hole);
       lines.push(name.padEnd(14) + what + '\n' + ' '.repeat(14) + pays);
     }
   });

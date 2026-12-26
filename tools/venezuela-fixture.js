@@ -20,10 +20,7 @@
     valeria: { n: 'Valeria Rojas', nick: 'LA CASCADA', short: 'CAS', crew: 'La Cascada', kit: { c1: '#0e7c86', c2: '#e8fbff', shorts: '#073b4c', socks: '#e8fbff', gk: '#ffb45e' }, from: 'cometa' },
   };
   // The id the cast gives the captain of the patio crew.
-  const patioId = () => {
-    const P = Cast() && Cast().PEOPLE;
-    return P ? Object.keys(P).find((k) => k !== 'kid' && k !== 'valeria' && P[k].kit) || 'patio' : 'patio';
-  };
+  const patioId = () => (Cast() && Cast().PEOPLE.chela ? 'chela' : 'patio');
   function person(id) {
     if (Cast() && Cast().PEOPLE[id]) return Cast().PEOPLE[id];
     const s = STAND[id === 'valeria' ? 'valeria' : 'patio'];
@@ -54,12 +51,16 @@
   // ---------------------------------------------------------------- the events
   const E = [
     ['patio', 'CARACAS', 'LA REPETIDA', '🎴', 'ccs', 'local'],
+    ['cabina', 'MÉRIDA', 'ÚLTIMA CABINA', '🚡', 'mer', 'local'],
+    ['rayo', 'LAKE MARACAIBO', 'RELÁMPAGO', '⚡', 'mar', 'local'],
     ['derbi', 'CARACAS', 'LA QUE FALTA', '🃏', 'ccn', 'derby'],
     ['salto', 'CANAIMA', 'LA CASCADA', '🌊', 'sal', 'boss'],
   ];
   const IDS = E.map((q) => q[0]);
   const STARS = {
     patio: [['win', 'Win the match'], ['assist', 'Score from an assist'], ['two', 'Score with two players']],
+    cabina: [['win', 'Win the match'], ['cross', 'Score from a cross-field pass'], ['def', 'Get a defender assist']],
+    rayo: [['win', 'Win the match'], ['keep', 'Keep the ball through three presses'], ['quick', 'Score within 5 seconds of beating one']],
     derbi: [['win', 'Win the match'], ['beat', 'Beat their tactic once'], ['clean', 'Keep a clean sheet']],
     salto: [['win', 'Win the match'], ['cut', 'Break a full sequence before the shot'], ['trio', 'Score after all three outfielders touch it']],
   };
@@ -69,7 +70,7 @@
     rayo: { id: 'rayo', icon: '⚡', name: 'RELÁMPAGO', line: 'You should have come to the lake. We learned to run in pairs.', warn: 'Three amber marks, then two of them press', weak: 'Pass before the third mark goes out' },
   };
   const other = (id) => (id === 'cabina' ? 'rayo' : 'cabina');
-  const foeOf = (e) => (e === 'derbi' ? 'rival' : e === 'salto' ? 'valeria' : patioId());
+  const foeOf = (e) => ({ derbi: 'rival', salto: 'valeria', cabina: 'merida', rayo: 'lago' }[e] || patioId());
 
   // o: { attempt, ctx, tactic, coach, difficulty, duration }
   function plan(e, o) {
@@ -105,13 +106,13 @@
     return { id: who, name: P.n, nick: P.nick, kit: Object.assign({}, P.kit), captain: f, team: [face(t.gk), f].concat(t.out.map(face)), bio: P.bio, style: P.style };
   }
   const R = (won, a, b, pens) => ({ won, score: [a, b], pens: pens || null });
-  const BEST = [R(true, 3, 1), R(false, 1, 2), R(true, 2, 1)];
-  const MEMORY = ['Barcelona 3, El Patio 1. Two of yours scored.', 'Your rival took this one, 2 to 1.', 'You won it at dawn, 2 to 1.'];
-  const TWIST = ['Two of them chase the ball. One of yours is free', 'Your rival learned a trick in the town you skipped', 'Three passes, then the waterfall'];
+  const BEST = [R(true, 3, 1), R(true, 2, 0), R(true, 4, 2), R(false, 1, 2), R(true, 2, 1)];
+  const MEMORY = ['Barcelona 3, El Patio 1. Two of yours scored.', 'You beat Los Frailejones 2 to 0.', 'You beat Los Palafitos 4 to 2.', 'Your rival took this one, 2 to 1.', 'You won it at dawn, 2 to 1.'];
+  const TWIST = ['Two of them chase the ball. One of yours is free', 'The middle is shut. A wing is open', 'Three marks, then two of them press', 'Your rival learned a trick in the town you skipped', 'Three passes, then the waterfall'];
   const TROPHY = { id: 'ven-salto', name: 'FALTA UNA', icon: '🎴', text: 'The last sticker. The whole crew is in it.' };
 
-  const AT = { new: 0, post: 1, derbi: 1, retry: 2, salto: 2, cleared: 3, all: 3 };
-  // name: 'new' (before the first match), 'post' (postcards to pick from), 'derbi' (picked: o.pick), 'salto', 'retry' (lost the final once), 'cleared', 'all' (nine stars)
+  const AT = { new: 0, post: 1, derbi: 2, retry: 3, salto: 3, cleared: 4, all: 5 };
+  // name: 'new' (before the first match), 'post' (postcards to pick from), 'derbi' (one town played: o.pick), 'salto', 'retry' (lost the final once), 'cleared' (the other town still open), 'all' (every star)
   // o: { pick, custom, top, chem }
   function vm(name, home, o) {
     name = AT[name] === undefined ? 'new' : name;
@@ -122,49 +123,49 @@
     const picked = name !== 'new' && name !== 'post';
     const taken = other(pick);
     const you = lface('captain', c.you.captain);
-    const got = name === 'all' ? [3, 3, 3] : [2, 1, 2];
-    const n = got.slice(0, at).reduce((a, b) => a + b, 0);
-    const cleared = at === 3;
-    const beaten = at >= 2;
+    // In the order they are played: the town that was left comes last, if at all.
+    const played = ['patio', pick, 'derbi', 'salto', taken].slice(0, at);
+    const got = name === 'all' ? [3, 3, 3, 3, 3] : [2, 2, 1, 1, 2];
+    const n = IDS.reduce((a, e, i) => a + (played.includes(e) ? got[i] : 0), 0);
+    const cleared = at >= 4;
+    const beaten = at >= 3;
+    const story = name === 'new' ? 'patio' : name === 'derbi' ? 'derbi' : name === 'salto' || name === 'retry' ? 'salto' : '';
+    const town = (e) => e === 'cabina' || e === 'rayo';
+    const stop = (e, i, title) => slot(e, e, played.includes(e) ? 'got' : picked && e === taken ? (beaten ? 'flipped' : 'taken') : 'empty', title, played.includes(e) ? MEMORY[i] : '');
     const retry = name === 'retry';
     const slot = (id, e, state, title, text) => ({ id, e, state, title, text: text || '' });
     return {
       id: 'ven', name: 'FALTA UNA', short: true, saved: true, stage: cleared ? 'cleared' : name === 'post' ? 'post' : 'match', at,
       you: { origin: c.origin, captain: you, team: [face(c.you.gk), you].concat(c.you.out.map(face)) },
       rival: { origin: c.rivalOrigin, captain: lface('rival', c.rival.captain, 'YOUR RIVAL'), record: c.record, last: R(true, 3, 2), line: 'I am on the cover. You are in the pile of doubles.', duo: null },
-      status: (cleared ? 'Champion · ' : '') + at + '/3 events played · ' + n + '/9 stars',
+      status: (cleared ? 'Champion · ' : '') + at + '/5 events played · ' + n + '/15 stars',
       talk: [{ who: 'kid', text: at ? 'One more and the sheet is full. Do not breathe on it.' : 'I have two of you. I’ll trade you for a keeper.' }],
       events: E.map(([e, place, title, icon, court], i) => {
-        const done = i < at;
-        const next = i === at && name !== 'post';
+        const done = played.includes(e);
+        const free = !done && town(e) && (name === 'post' || at > 2);
+        const last = e === 'salto';
         return {
-          e, n: i + 1, place, title, icon, court, state: done ? 'done' : next ? 'next' : 'locked', won: done && BEST[i].won, best: done ? { score: BEST[i].score, pens: BEST[i].pens } : null,
-          stars: STARS[e].map(([id, text], k) => ({ id, text, got: done && k < got[i] })), foe: foe(foeOf(e), c), blurb: 'A crew that knows every crack in this court, and names for most of them.', twist: TWIST[i], reward: i === 2 ? 'The last sticker' : '',
-          retry: retry && i === 2, coach: retry && i === 2, help: retry && i === 2 ? 'Valeria slows down so you can count the steps with her' : '',
-          scene: i === 1 ? [{ who: 'rival', text: TACTIC[taken].line }, { who: 'kid', text: 'He has the sticker you need. It is on his bag. Upside up.' }]
-            : i === 2 ? [{ who: 'valeria', text: 'You read my letters. Good. I was running out of stamps.' }, { who: 'you', text: 'You are number eight.' }, { who: 'valeria', text: 'Count to three when we pass. Then duck.' }]
-              : [{ who: 'kid', text: 'I have two of you. I’ll trade you for a keeper.' }, { who: foeOf('patio'), text: 'Win and he will never stop talking about you. Lose, same thing.' }],
+          e, n: i + 1, place, title, icon, court, state: done ? 'done' : e === story ? 'next' : free ? 'open' : 'locked', won: done && BEST[i].won, best: done ? { score: BEST[i].score, pens: BEST[i].pens } : null,
+          stars: STARS[e].map(([id, text], k) => ({ id, text, got: done && k < got[i] })), foe: foe(foeOf(e), c), blurb: 'A crew that knows every crack in this court, and names for most of them.', twist: TWIST[i], reward: last ? 'The last sticker' : '',
+          retry: retry && last, coach: retry && last, help: retry && last ? 'Valeria slows down so you can count the steps with her' : '',
+          scene: e === 'derbi' ? [{ who: 'rival', text: TACTIC[taken].line }, { who: 'kid', text: 'He has the sticker you need. It is on his bag. Upside up.' }]
+            : last ? [{ who: 'valeria', text: 'You read my letters. Good. I was running out of stamps.' }, { who: 'you', text: 'You are number eight.' }, { who: 'valeria', text: 'Count to three when we pass. Then duck.' }]
+              : [{ who: 'kid', text: 'I have two of you. I’ll trade you for a keeper.' }, { who: foeOf(e), text: 'Win and he will never stop talking about you. Lose, same thing.' }],
           tactic: e === 'derbi' && picked ? TACTIC[taken] : null, memory: done ? MEMORY[i] : '',
         };
       }),
       posts: ['cabina', 'rayo'].map((e) => ({
         e, place: e === 'cabina' ? 'MÉRIDA' : 'LAKE MARACAIBO', title: TACTIC[e].name, icon: TACTIC[e].icon, line: e === 'cabina' ? 'The last cable car goes up through the clouds. Bring a jacket.' : 'Lightning with no thunder, most nights of the year. Bring a friend.',
-        learn: TACTIC[e].weak, state: !picked ? 'open' : e === pick ? 'picked' : 'taken', tactic: TACTIC[e],
+        learn: TACTIC[e].weak, state: played.includes(e) ? 'picked' : picked ? 'taken' : 'open', tactic: TACTIC[e],
       })),
       letter: { from: '8', text: picked ? 'You chose. They chose the other one. Funny how that works.' : 'Two postcards, one weekend. Pick the one you would miss.' },
-      stickers: [
-        slot('patio', 'patio', at > 0 ? 'got' : 'empty', 'LA REPETIDA', at > 0 ? MEMORY[0] : ''),
-        slot('cabina', '', !picked ? 'empty' : pick === 'cabina' ? 'got' : beaten ? 'flipped' : 'taken', 'ÚLTIMA CABINA', ''),
-        slot('rayo', '', !picked ? 'empty' : pick === 'rayo' ? 'got' : beaten ? 'flipped' : 'taken', 'RELÁMPAGO', ''),
-        slot('derbi', 'derbi', at > 1 ? 'got' : 'empty', 'LA QUE FALTA', at > 1 ? MEMORY[1] : ''),
-        slot('salto', 'salto', at > 2 ? 'got' : 'empty', 'LA CASCADA', at > 2 ? MEMORY[2] : ''),
-      ],
-      stars: { got: n, max: 9 }, trophies: cleared ? [TROPHY] : [],
+      stickers: E.map((q, i) => stop(q[0], i, q[2])),
+      stars: { got: n, max: 15 }, trophies: cleared ? [TROPHY] : [],
       champion: cleared
         ? {
           lines: [{ who: 'kid', text: 'Sign here. And here. Now turn it over.' }, { who: 'you', text: 'It is full.' }, { who: 'kid', text: 'Now the keeper too. The keeper is hard to find.' }],
           photo: { team: [face(c.you.gk), you].concat(c.you.out.map(face)), kit: c.origin.kit, origin: c.origin, foe: 'La Cascada', score: [2, 1], pens: null, scorer: you.n },
-          played: 4, won: 2, record: c.record, stars: { got: n, max: 9 },
+          played: at + 1, won: at - 1, record: c.record, stars: { got: n, max: 15 },
         }
         : null,
     };
@@ -184,15 +185,15 @@
       stars: STARS[e].map(([id, text], k) => ({ id, text, had: false, got: !!won && k < 2 })),
       lines: [{ who: foeOf(e), text: won ? 'Take the sticker. I had two of it anyway.' : 'You ran a lot. It was nice to watch.' }, { who: 'kid', text: won ? 'I am going to need more glue.' : 'Losing stickers are worth more. That is a rule I just made.' }],
       foe: q.foe, rewards: won && e === 'salto' ? [{ kind: 'trophy', name: TROPHY.name, icon: TROPHY.icon, text: TROPHY.text }] : [],
-      meeting: e === 'derbi', moved: e !== 'salto' || !!won, next: e === 'patio' ? 'post' : e === 'salto' && won ? 'champion' : 'map',
+      meeting: e === 'derbi', moved: e !== 'salto' || !!won, next: e === 'patio' ? 'post' : e === 'cabina' || e === 'rayo' ? 'reveal' : e === 'salto' && won ? 'champion' : 'map',
       sticker: { id: e, e, state, title: q.title, text: MEMORY[i] }, memory: MEMORY[i], tactic: e === 'derbi' ? { id: t.id, name: t.name, beaten: won ? 1 : 0 } : null, coach: !!o.coach,
     };
   }
 
   // What the watcher says after a match. o: anything to change.
   const seq = (o) => Object.assign({ runs: 0, full: 0, cut: 0, shots: 0, saved: 0, goals: 0 }, o);
-  const facts = (o) => Object.assign({ v: 1, attempt: 'v1', score: [2, 1], pens: null, winner: 0, conceded: 1, kind: 'patio', tactic: null, coach: false, goals: [], escapes: 0, tactic_runs: 0, tactic_beaten: 0, seq: seq() }, o);
-  const goal = (o) => Object.assign({ team: 0, own: false, by: 'captain', assist: '', clock: 40, special: false, chip: false, green: false, trio: false, tactic: false }, o);
+  const facts = (o) => Object.assign({ v: 1, attempt: 'v1', score: [2, 1], pens: null, winner: 0, conceded: 1, kind: 'patio', tactic: null, coach: false, goals: [], escapes: 0, tactic_runs: 0, tactic_beaten: 0, kept: 0, seq: seq() }, o);
+  const goal = (o) => Object.assign({ team: 0, own: false, by: 'captain', assist: '', clock: 40, special: false, chip: false, green: false, trio: false, tactic: false, quick: false, cross: false, def: false }, o);
 
   return { HOMES, E, IDS, STARS, TACTIC, other, foeOf, ctx, plan, vm, outcome, facts, goal, seq, face, lface, foe, copy, tale: par.tale };
 });

@@ -23,7 +23,7 @@
   if (arg('show')) {
     const [screen, name, who, e] = arg('show').split(':');
     const vm = fx.vm(name || 'new', who || home, { pick, custom: on('custom'), top: on('losing') });
-    const next = vm.events.find((x) => x.state === 'next') || vm.events[2];
+    const next = vm.events.find((x) => x.state === 'next') || vm.events[4];
     if (!V) return console.error('no js/chapters/venezuela-view.js yet');
     V.on = (a) => {
       host.said = a;
@@ -108,8 +108,7 @@
   // Settles the next match off the pitch, for ?at and ?lost only.
   function skip(lose) {
     kit.unpack(c);
-    if (view().stage === 'post') c.own.act('ven', { a: 'pick', e: pick });
-    const p = c.own.begin('ven');
+    const p = c.own.begin('ven', view().stage === 'post' ? { e: pick } : undefined);
     if (!p) return console.error('nothing to play at ' + view().at);
     const r = (lose ? kit.lost : kit.won)(p);
     const goals = lose ? [fx.goal({ team: 1 })] : [fx.goal({ assist: p.sides[0].out[1] }), fx.goal({ by: p.sides[0].out[1] }), fx.goal({ team: 1 })];
@@ -117,9 +116,8 @@
     kit.box((done || {}).rewards);
     kit.train(c);
   }
-  for (let i = 0; i < 20 && view().at < Math.min(3, Number(arg('at') || 0)); i++) skip(false);
+  for (let i = 0; i < 20 && view().at < Math.min(4, Number(arg('at') || 0)); i++) skip(false);
   for (let i = 0; i < Math.min(9, Number(arg('lost') || 0)); i++) skip(true);
-  if (on('pick') && view().stage === 'post') c.own.act('ven', { a: 'pick', e: pick });
   kit.unpack(c);
 
   const finished = FS.RoadChapter.finished;

@@ -19,6 +19,12 @@
     },
     chela: person('chela', 'Chela Mango', 'THE PATIO', 'Captain of the patio', 'Has named every crack in the court. Referees from under a mango tree.', 'Talks, passes, talks, scores, talks', '🥭', 'MAT', 'La Mata de Mango',
       kit('#8fd400', '#ffd23f', '#14421c', '#8fd400', '#ff5d8f'), 'loco', ['juancho', 'josedelu', 'kyky', 'caroloca', 'bicho', 'becks']),
+    // Works the last car of the day. Polite, warm, never rushed.
+    merida: person('merida', 'Nela Páramo', 'THE LAST CAR', 'Runs the last cable car', 'Has never once left without a passenger. Has waited for some of them until Tuesday.', 'Everybody in the middle, close together, for warmth', '🚡', 'FRA', 'Los Frailejones',
+      kit('#968769', '#c23b3b', '#3a3226', '#c23b3b', '#ff8a3d'), 'dibu', ['capitano', 'oscar', 'becks', 'zizou', 'juancho', 'magic']),
+    // The lightning. Her twin is the thunder, and is always late.
+    lago: person('lago', 'Ada Centella', 'THE LIGHTNING', 'One half of the twins', 'Her twin sister Eva is the thunder. Eva has never once been on time.', 'Counts to three, then arrives with company', '⚡', 'PAL', 'Los Palafitos',
+      kit('#e12bff', '#ffe14a', '#2a1745', '#ffe14a', '#5af0c8'), 'loco', ['kyky', 'bala', 'rainha', 'migue', 'bicho', 'josedelu']),
     valeria: person('valeria', 'Valeria Rojas', 'LA CASCADA', 'Number 8, playmaker', 'Writes short letters and signs them with a number. Never in a hurry.', 'Three calm passes, then the water falls', '🌊', 'CAS', 'La Cascada',
       kit('#6ee7ff', '#ffffff', '#0b4f8a', '#ffffff', '#ff8a3d'), 'arana', ['zizou', 'rainha', 'diez', 'pulga', 'magic', 'migue']),
   };
@@ -29,6 +35,8 @@
   // Written out whole, so each passes L.clean as it is.
   const LEGENDS = (Cast.RAW = {
     chela: { n: 'Chela Mango', num: 10, pos: 'def', look: look(3, 'bun', '#2b1a0e', '', false, 'none', '#ffd23f'), stats: stats(83, 87, 92, 82, 88), perk: 'tough', power: power('throw', 'dizzy', 2, 'none', 'MANGO DROP', '¡CUIDADO!', '#ffe94a', '🥭', 'Chela Mango') },
+    merida: { n: 'Nela Páramo', num: 5, pos: 'def', look: look(1, 'long', '#3a2412', '', false, 'none', '#c23b3b'), stats: stats(80, 84, 91, 84, 91), perk: 'lungs', power: power('blast', 'freeze', 2, 'none', 'COLD SNAP', '¡QUÉ FRÍO!', '#bfe3ff', '❄️', 'Nela Páramo') },
+    lago: { n: 'Ada Centella', num: 11, pos: 'fwd', look: look(4, 'dreads', '#17100a', '', false, 'none', '#ffd60a'), stats: stats(93, 88, 86, 87, 76), perk: 'speed', power: power('dash', 'knock', 2, 'none', 'CENTELLA', '¡ZAS!', '#ffe14a', '⚡', 'Ada Centella') },
     valeria: { n: 'Valeria', num: 8, pos: 'fwd', look: look(2, 'long', '#111111', '', false, 'none', '#7fe9ff'), stats: stats(87, 90, 94, 92, 70), perk: 'sweet', power: power('shot', 'push', 2, 'slow', 'LA CASCADA', '¡AHORA!', '#7fe9ff', '🌊', 'Valeria') },
   });
   Cast.legend = (id) => (LEGENDS[id] ? L.clean(LEGENDS[id]) : null);
@@ -63,7 +71,7 @@
   const BLANK = {
     home: '', you: '', crew: '', rival: '', captain: '', rivalCaptain: '', record: { w: 0, l: 0 }, last: null,
     pick: '', tactic: '', route: 0, done: [], won: false, score: [0, 0], pens: null, replay: false,
-    scorers: [], scorer: '', beaten: 0, clean: false, cut: 0, trio: false, lost: 0, coach: false, stars: 0, max: 0, cleared: false,
+    scorers: [], scorer: '', beaten: 0, clean: false, cut: 0, trio: false, cross: false, kept: 0, quick: false, lost: 0, coach: false, stars: 0, max: 0, cleared: false,
   };
   const read = (info) => {
     const v = Object.assign({}, BLANK, info);
@@ -264,6 +272,30 @@
       if (v.replay) return lines(say('chela', 'Again? Qué bueno. The mango tree missed you.'), say('kid', 'I still have two of you. The price went up.'));
       return welcome(v);
     }
+    if (e === 'cabina') {
+      if (v.replay) return lines(say('merida', 'Back up already? Your seat is still warm. Nothing else here is.'), say('you', 'Out to the wing. I remember.'));
+      // After the derby: they came for the sticker they left behind.
+      if (v.done.includes('derbi')) return lines(say('merida', v.rivalCaptain + ' was here before you. Sat in the middle. Took notes.'), say('you', 'We saw the notes.'), say('merida', 'Then you know where the space is. Mind the step.'));
+      return lines(
+        say('merida', 'Good evening. Last car. Hot chocolate is on the left, clouds are on the right.'),
+        v.home === 'venezuela' ? say('merida', 'You came home and you came up. Your aunt told the whole station.')
+          : v.home === 'colombia' ? say('you', 'We have mountains too.')
+            : say('you', 'Is the air always this thin?'),
+        v.home === 'colombia' ? say('merida', 'Lovely ones. We wave at them. Shall we begin?') : v.home === 'venezuela' ? say('you', 'Which aunt?') : say('merida', 'Only when you run.'),
+        say('merida', 'We stand in the middle, for warmth. The wings are free. Nobody likes the wind.')
+      );
+    }
+    if (e === 'rayo') {
+      if (v.replay) return lines(say('lago', 'Again! Count with me. One, two, and Eva is still not here.'), say('you', 'Pass before three. Got it.'));
+      if (v.done.includes('derbi')) return lines(say('lago', v.rivalCaptain + ' learned it right there, on that plank. Fell in twice.'), say('you', 'That part they did not mention.'), say('lago', 'They never do. Three lights, then two of us. Ready?'));
+      return lines(
+        say('lago', 'I am Ada, the lightning. My twin Eva is the thunder. She is on her way.'),
+        v.home === 'venezuela' ? say('lago', 'And you are home! ¡Qué molleja! Come in, sit by the fan. The only fan.')
+          : say('you', 'When does she get here?'),
+        say('lago', v.home === 'venezuela' ? 'She says five minutes. She said that on Monday.' : 'She says five minutes. She has said that since Monday.'),
+        say('lago', 'Three lights, then two of us come at once. Do not be there.')
+      );
+    }
     if (e === 'derbi') {
       const Q = voice(v);
       if (!v.tactic) return lines(say('rival', Q.cover), say('kid', 'Go somewhere first. The sheet will not fill itself.'));
@@ -299,6 +331,9 @@
 
   // ---- after. Only what really happened.
   const scorers = (v) => (v.scorers.length > 1 ? v.scorers[0] + ' and ' + v.scorers[1] : v.scorers[0] || '');
+  // The kid, after a town. The road is settled once there is a tactic.
+  const SEEN = { cabina: ' was seen on the last cable car. Just saying.', rayo: ' just got on a boat to the lake. Just saying.', viento: ' just bought sun cream. A lot of it. Just saying.' };
+  const postcard = (v) => (v.replay || v.done.includes('derbi') ? say('kid', 'That one goes in the right way up.') : say('kid', v.tactic ? v.rivalCaptain + SEEN[v.tactic] : 'One postcard used. One to go.'));
   function after(e, v) {
     const won = v.won;
     if (e === 'patio') {
@@ -309,6 +344,22 @@
           : v.scorers.length === 1 ? say('kid', v.scorers[0] + ' scored. That sticker just went up in value.')
             : say('kid', won ? 'I am going to need more glue.' : 'Losing stickers are worth more. That is a rule I just made.'),
         !v.replay && say('kid', 'Also: ' + v.rivalCaptain + ' is on the COVER. You are page two. Just saying.')
+      );
+    }
+    if (e === 'cabina') {
+      return lines(
+        won ? say('merida', v.pens ? 'Penalties, at this altitude. Somebody find me a chair.' : blowout(v.score) ? flip(v.score) + '. The view was better than the score. For us.' : 'Well played. There is chocolate left. Take the big cup.')
+          : say('merida', v.pens ? 'On penalties. The thin air takes the ball a little. Chocolate anyway.' : blowout(v.score) ? flip(v.score) + '. We will not write it on the wall. We wrote it small.' : 'Ours, by a little. Sit down. You are breathing like a kettle.'),
+        v.cross ? say('merida', 'That pass across the pitch. I felt the draught from here.') : say('merida', 'Next time, further out. The wind only looks unfriendly.'),
+        postcard(v)
+      );
+    }
+    if (e === 'rayo') {
+      return lines(
+        won ? say('lago', v.pens ? 'Penalties! Eva heard them from the bus. She is nearly here.' : blowout(v.score) ? flip(v.score) + '. You hit like weather. Do not tell the lake.' : 'You were quicker than us. Nobody is quicker than us. Hm.')
+          : say('lago', v.pens ? 'Penalties, and still ours. Eva missed the whole thing.' : blowout(v.score) ? flip(v.score) + '. That was a long night in a short match.' : 'Ours! Dry your socks by the fan. Wait your turn, the fan is mine.'),
+        v.quick ? say('lago', 'Out of the press and in, before I could say Eva.') : v.kept > 0 ? say('lago', 'You kept it with two of us on you. Rude. Good, but rude.') : say('lago', 'Watch the lights, not my feet. Pass while one is still lit.'),
+        postcard(v)
       );
     }
     if (e === 'derbi') {
@@ -359,7 +410,8 @@
   // The kid, at the fence.
   Cast.talk = function (info) {
     const v = read(info);
-    const text = v.cleared ? 'Full sheet. Do not touch me. Do not touch the sheet.'
+    const text = v.cleared && v.tactic && !v.done.includes(v.tactic) ? 'Full sheet. One is upside down. ' + (v.tactic === 'cabina' ? 'The mountain' : v.tactic === 'rayo' ? 'The lake' : 'The beach') + ' is still there, you know.'
+      : v.cleared ? 'Full sheet. Do not touch me. Do not touch the sheet.'
       : v.lost ? 'One empty space. It is looking at me. Go again, chamo.'
         : v.done.includes('derbi') ? 'Another letter with an 8 on it. Who writes an 8 that pretty?'
           : v.tactic ? 'The bag! Look at the bag! That is the one you are missing.'

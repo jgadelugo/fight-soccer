@@ -78,6 +78,8 @@
   const NUMS = { patio: '1', cabina: '2', rayo: '3', derbi: '4', salto: '8' };
   const PLACES = { patio: 'CARACAS', cabina: 'MÉRIDA', rayo: 'LAKE MARACAIBO', derbi: 'CARACAS, BY NIGHT', salto: 'CANAIMA' };
 
+  const isPost = (id) => id === 'cabina' || id === 'rayo';
+
   // Who is talking: their face, kit, name and colour.
   function speaker(who) {
     const c = C();
@@ -212,7 +214,7 @@
   function slotItem(id) {
     const [x, y, w, h] = SLOT[id];
     const ev = eventOf(id);
-    const act = ev ? () => send({ a: 'open', e: id }) : () => send({ a: 'post' });
+    const act = () => send({ a: 'open', e: id });
     return item('slot:' + id, x, y, w, h, NAMES[id], act, { draw: (ctx, b) => slot(ctx, b, id) });
   }
   function mapItems() {
@@ -220,11 +222,7 @@
     const k = career();
     if (k && k.packs > 0) out.push(item('packs', 166, 10, 150, TALL, 'PACKS', () => send({ a: 'packs' }), { size: 21, badge: String(k.packs) }));
     if (k && k.training > 0) out.push(item('train', 964, 10, 150, TALL, 'TRAIN', () => send({ a: 'train' }), { size: 21, badge: String(k.training) }));
-    for (const id of HOME) {
-      // A postcard not yet picked leads to the picking; one that was, shows nothing more.
-      const ev = eventOf(id);
-      if (ev || (stageNow() === 'post' && (id === 'cabina' || id === 'rayo'))) out.push(slotItem(id));
-    }
+    for (const id of HOME) if (eventOf(id)) out.push(slotItem(id));
     out.push(...talk(list(S.vm.talk), 30, 552, 600, 150));
     const cleared = stageNow() === 'cleared';
     const ev = nextEvent();
@@ -244,9 +242,10 @@
     const { x, y, w, h } = b;
     const s = stickerOf(id);
     const ev = eventOf(id);
-    const post = posts().find((p) => p.e === id);
-    const next = (ev && ev.state === 'next') || (post && stageNow() === 'post');
-    if (next) {
+    const free = !!ev && ev.state === 'open'; // a town to choose, or the one you left
+    const choosing = free && stageNow() === 'post';
+    const next = !!ev && ev.state === 'next';
+    if (next || choosing) {
       const pulse = still() ? 0.6 : 0.5 + 0.5 * Math.sin(S.t * 4);
       a.box(ctx, x - 9, y - 9, w + 18, h + 18, 'rgba(240,165,44,' + (0.3 + 0.3 * pulse).toFixed(2) + ')', 14);
     }
@@ -267,16 +266,16 @@
       a.slot(ctx, x, y, w, h);
       a.say(ctx, NUMS[id], x + w / 2, y + h * 0.42, Math.min(76, h * 0.3), 'rgba(122,84,60,0.42)', w - 16);
       a.say(ctx, NAMES[id], x + w / 2, y + h * 0.68, 19, c.soft, w - 18);
-      if (post && stageNow() === 'post') a.say(ctx, 'in the post', x + w / 2, y + h * 0.8, 17, c.red, w - 18, { font: a.BODY, italic: true });
+      if (choosing) a.say(ctx, 'in the post', x + w / 2, y + h * 0.8, 17, c.red, w - 18, { font: a.BODY, italic: true });
     }
-    if (next) a.stamp(ctx, post && !ev ? 'PICK ONE' : 'NEXT', x + w / 2, y - 6, 18, c.red, -0.06, w - 30);
+    if (next || free) a.stamp(ctx, next ? 'NEXT' : choosing ? 'PICK ONE' : 'STILL OPEN', x + w / 2, y - 6, 18, c.red, -0.06, w - 30);
   }
   function mapBg(ctx) {
     const a = A();
     const c = C();
     const vm = S.vm;
     a.table(ctx);
-    banner(ctx, upper(vm.name || 'FALTA UNA'), vm.short ? 'SHORT PREVIEW · three matches, two postcards' : '', 340, 600);
+    banner(ctx, upper(vm.name || 'FALTA UNA'), vm.short ? 'SHORT PREVIEW · five of the eight stops' : '', 340, 600);
     // the foldout sheet
     a.paper(ctx, 24, 98, 1232, 438, { folds: [434, 848] });
     a.tape(ctx, 34, 106, 96, -0.7);
@@ -296,17 +295,12 @@
       const [x, y, w, h] = SLOT[id];
       const mid = x + w / 2;
       const ev = eventOf(id);
-      const post = posts().find((p) => p.e === id);
-      // the postcard stops are stickers too, though nothing opens them once picked
-      if (!ev && !(post && stageNow() === 'post')) slot(ctx, { x, y, w, h }, id);
+      if (!ev) slot(ctx, { x, y, w, h }, id);
       a.say(ctx, PLACES[id], mid, 438, 19, c.ink, w + 8);
       if (ev) {
         starRow(ctx, list(ev.stars), mid, 468, 12);
-        const word = ev.state === 'done' && ev.best ? (ev.won ? 'WON ' : 'LOST ') + scoreOf(ev.best) : ev.state === 'next' ? 'your next match' : ev.state === 'locked' ? 'not yet' : '';
-        a.say(ctx, word, mid, 501, 18, ev.state === 'next' ? c.red : c.soft, w + 6, { font: a.BODY });
-      } else if (post) {
-        const word = post.state === 'picked' ? 'you went' : post.state === 'taken' ? 'they went' : 'open';
-        a.say(ctx, word, mid, 468, 18, c.soft, w, { font: a.BODY });
+        const word = ev.state === 'done' && ev.best ? (ev.won ? 'WON ' : 'LOST ') + scoreOf(ev.best) : ev.state === 'next' ? 'your next match' : ev.state === 'open' ? (stageNow() === 'post' ? 'this one?' : 'go, if you like') : stickerOf(id).state === 'taken' ? 'they went here' : 'not yet';
+        a.say(ctx, word, mid, 501, 18, ev.state === 'next' || ev.state === 'open' ? c.red : c.soft, w + 6, { font: a.BODY });
       }
     }
     // what is left to win once it is over, or the latest letter
@@ -348,7 +342,7 @@
       out.push(item('card:' + p.e, 58 + i * 608, 104, 556, 504, p.place, choose, { draw: (ctx, b) => postcard(ctx, b, p, i) }));
     });
     const p = posts().find((q) => q.e === picked());
-    if (open && p) out.push(main('take', 370, 624, 540, TALL, 'TAKE ' + p.place + ' ▶', () => send({ a: 'pick', e: p.e, to: 'reveal' }), { size: 29 }));
+    if (open && p) out.push(main('take', 370, 624, 540, TALL, 'GO TO ' + p.place + ' ▶', () => send({ a: 'open', e: p.e }), { size: 29 }));
     else out.push(main('done', 370, 624, 540, TALL, 'BACK TO THE SHEET ▶', () => send({ a: 'map' })));
     return out;
   }
@@ -382,14 +376,14 @@
     a.box(ctx, x + 18, y + 388, w - 36, 68, c.paper2, 8);
     a.say(ctx, 'YOU WOULD LEARN', x + 32, y + 404, 16, c.teal, 260, { align: 'left' });
     a.wrap(ctx, p.learn, x + 32, y + 434, 20, c.ink, w - 64, 2, { align: 'left', mid: true });
-    const word = p.state === 'picked' || (openPick() && mine) ? '✔ IN YOUR HAND' : 'YOUR RIVAL GETS THIS ONE';
+    const word = p.state === 'picked' ? '✔ YOU WENT' : openPick() && mine ? '✔ IN YOUR HAND' : openPick() ? 'YOUR RIVAL WOULD TAKE THIS ONE' : 'YOUR RIVAL TOOK THIS ONE';
     a.say(ctx, word, x + w / 2, y + 480, 19, mine ? c.green : c.wine, w - 40);
     ctx.restore();
   }
   function postBg(ctx) {
     const a = A();
     a.table(ctx);
-    banner(ctx, 'TWO POSTCARDS, ONE WEEKEND', 'SHORT PREVIEW: the postcard stands in for that regional match', 260, 760);
+    banner(ctx, 'TWO POSTCARDS, ONE WEEKEND', 'Play one. Your rival brings home the trick of the other', 260, 760);
   }
 
   // ---------------------------------------------------------------- reveal: what the rival took
@@ -451,7 +445,7 @@
     const out = [toSheet()];
     if (!ev) return out;
     out.push(...talk(linesOf(ev), 40, 450, 610, 142));
-    if (ev.state === 'next') out.push(main('play', 420, 612, 440, 90, 'PLAY ▶', () => send({ a: 'play', e: ev.e, leg: '' }), { size: 40 }));
+    if (ev.state === 'next' || ev.state === 'open') out.push(main('play', 420, 612, 440, 90, 'PLAY ▶', () => send({ a: 'play', e: ev.e, leg: '' }), { size: 40 }));
     else if (ev.state === 'done') {
       // A match already settled: ENTER goes back, not into it again.
       out.find((b) => b.id === 'back').first = true;
@@ -465,7 +459,7 @@
     const ev = current();
     a.table(ctx);
     if (!ev) return banner(ctx, 'NOTHING HERE YET', '');
-    banner(ctx, ev.title, ev.place + '  ·  MATCH ' + ev.n + ' OF ' + Math.max(events().length, ev.n) + (ev.state === 'done' && ev.best ? '  ·  ' + (ev.won ? 'WON ' : 'LOST ') + scoreOf(ev.best) : ''), 260, 760);
+    banner(ctx, ev.title, ev.place + '  ·  STOP ' + ev.n + ' OF ' + Math.max(events().length, ev.n) + (ev.state === 'done' && ev.best ? '  ·  ' + (ev.won ? 'WON ' : 'LOST ') + scoreOf(ev.best) : ''), 260, 760);
     // a photo of the court, taped up
     a.paper(ctx, 40, 102, 610, 332, { fill: c.white, tilt: -0.008 });
     a.court(ctx, ev.court, 52, 114, 586, 308, 0, 0, 1280, 672);
@@ -503,7 +497,7 @@
     }
     if (ev.state === 'locked') {
       a.paper(ctx, 380, 616, 520, 80);
-      a.say(ctx, 'Not yet. Finish the matches before it.', 640, 657, 22, c.ink, 490);
+      a.say(ctx, isPost(ev.e) && stickerOf(ev.e).state === 'taken' ? 'Your rival went here. It opens after the derby.' : 'Not yet. Finish the matches before it.', 640, 657, 22, c.ink, 490);
     } else if (ev.reward) a.stamp(ctx, 'PRIZE: ' + upper(ev.reward), 1060, 656, 20, c.wine, -0.04, 300);
   }
 

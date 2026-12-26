@@ -20,12 +20,12 @@
       stars: [win(), star('assist', 'Score from an assist'), star('two', 'Score with two players')],
     }),
     event('cabina', 'MÉRIDA', 'ÚLTIMA CABINA', '🚡', 'merida', 'local', {
-      twist: 'The middle is shut. A wing is open',
+      built: true, venue: 'mer', twist: 'The middle is shut. A wing is open',
       stars: [win(), star('cross', 'Score from a cross-field pass'), star('def', 'Get a defender assist')],
     }),
     event('rayo', 'LAKE MARACAIBO', 'RELÁMPAGO', '⚡', 'lago', 'local', {
-      twist: 'Three marks, then two of them press',
-      stars: [win(), star('keep', 'Keep the ball through a press'), star('quick', 'Score within 5 seconds of beating one')],
+      built: true, venue: 'mar', twist: 'Three marks, then two of them press',
+      stars: [win(), star('keep', 'Keep the ball through three presses'), star('quick', 'Score within 5 seconds of beating one')],
     }),
     event('viento', 'EL YAQUE', 'A FAVOR DEL VIENTO', '🪁', 'yaque', 'local', {
       twist: 'The kites give their wing away',
@@ -198,6 +198,10 @@
       two: () => new Set(goals.map((g) => g.by).filter(Boolean)).size >= 2,
       beat: () => facts.tactic_beaten >= 1,
       clean: () => facts.conceded === 0 && r.score[1] === 0,
+      cross: () => goals.some((g) => g.cross === true),
+      def: () => goals.some((g) => g.def === true),
+      keep: () => facts.kept >= FS.VenezuelaTrack.KEEPS,
+      quick: () => goals.some((g) => g.quick === true),
       cut: () => seq.cut >= 1,
       trio: () => goals.some((g) => g.trio === true),
     };
@@ -307,21 +311,18 @@
       if (has(s.events, id) && done(s, id)) return slot('got', id, s.events[id].memory);
       if (!REGIONS.includes(id)) return slot('empty', id);
       const taken = T.tactic(s) === id;
-      if (T.short) {
-        if (s.pick === id) return slot('got', '', 'The postcard from ' + TACTICS[id].place + '.');
-        if (!taken) return slot('empty', '');
-      } else if (!taken) return slot('empty', id);
+      if (!taken) return slot('empty', id);
       const d = s.events.derbi;
       const beaten = !!d && (d.stars[0] || d.stars[1]);
-      return slot(beaten ? 'flipped' : 'taken', T.short ? '' : id, beaten ? 'Upside down, so they know.' : 'On your rival’s bag.');
+      return slot(beaten ? 'flipped' : 'taken', id, beaten ? 'Upside down, so they know.' : 'On your rival’s bag.');
     }
-    const stickers = (s) => (T.short ? ['patio', 'cabina', 'rayo', 'derbi', 'salto'] : IDS).map((id) => sticker(s, id));
+    const stickers = (s) => IDS.map((id) => sticker(s, id));
 
     function posts(s) {
       const taken = T.tactic(s);
-      return (T.short ? T.stops : REGIONS).map((e) => {
+      return REGIONS.filter((e) => IDS.includes(e)).map((e) => {
         const t = TACTICS[e];
-        const went = T.short ? s.pick === e : done(s, e) || s.route.includes(e);
+        const went = done(s, e);
         return { e, place: t.place, title: t.name, icon: t.icon, line: t.card, learn: t.weak, state: went ? 'picked' : taken === e ? 'taken' : 'open', tactic: tacticCard(e) };
       });
     }
@@ -342,12 +343,13 @@
         const q = BY[e];
         const got = s.events[e];
         const behind = done(s, e);
-        // Every stop on offer is next, and the one the trip says.
-        const ready = !behind && open(s, e) && (e === next || (!T.short && REGIONS.includes(e)));
+        // The regional stops are never the next one: they are open, to choose from or to come back to.
+        const free = !behind && open(s, e) && REGIONS.includes(e);
+        const ready = !behind && !free && open(s, e) && e === next;
         const retry = !behind && e === 'salto' && s.lost > 0;
         const then = info(s, ctx, { replay: behind });
         return {
-          e, n: i + 1, place: q.place, title: q.title, icon: q.icon, court: q.venue, state: behind ? 'done' : ready ? 'next' : 'locked',
+          e, n: i + 1, place: q.place, title: q.title, icon: q.icon, court: q.venue, state: behind ? 'done' : ready ? 'next' : free ? 'open' : 'locked',
           won: behind && got.won > 0, best: behind ? result(got.best) : null,
           stars: q.stars.map((t, k) => ({ id: t.id, text: t.text, got: !!got && got.stars[k] })),
           foe: foeCard(ctx, q.foe, q.kind, i + 1), blurb: FS.VenezuelaCast.blurb(e, then), twist: q.twist, reward: q.reward,
@@ -482,7 +484,8 @@
         won, score: match.score.slice(), pens: match.pens && match.pens.slice(), replay, lost, coach: rules.coach === true,
         scorers: scorersOf(facts, ctx), scorer: scorerName(scorer ? { by: scorer } : null, captainName(ctx)),
         beaten: facts.tactic_beaten || 0, clean: facts.conceded === 0, cut: (facts.seq && facts.seq.cut) || 0,
-        trio: mine(facts).some((g) => g.trio === true),
+        trio: mine(facts).some((g) => g.trio === true), cross: mine(facts).some((g) => g.cross === true),
+        kept: facts.kept || 0, quick: mine(facts).some((g) => g.quick === true),
       });
       const moved = !replay && done(s, e);
       const t = e === 'derbi' ? TACTICS[rules.tactic] : null;

@@ -21,18 +21,20 @@
       // patio: hold before it starts, how long it chases, how long before the next
       patio: { hold: 0.5, on: 4.6, rest: 3.5, first: 1.5, gap: 2.4, slow: 0.8, teach: 2, grace: 1.3, tackle: 0.5, later: { on: 4.2, rest: 3.5, gap: 2.1, grace: 0.45, tackle: 0.9 } },
       // rayo: three marks of `mark` seconds, then the hard press
-      rayo: { hold: 0.45, mark: 0.7, on: 2.6, rest: 9, first: 2, gap: 1.6, wait: 92, grace: 0, tackle: 2.6 },
+      rayo: { hold: 0.45, mark: 0.7, on: 2.6, rest: 14, first: 2, gap: 1.1, wait: 92, grace: 0, tackle: 2.6, hobble: 0.75, carry: 0.3, cover: 0.15 },
+      quick: 5, // a goal this soon after beating one was a quick one
+      // for the patio; the lake's own are above
       hobble: 0.5, // a beaten chaser's pace while out of place
       carry: 0.55, // how long they run on the wrong way
       cover: 0.45, // and the third man stays with his own that long
     },
     cabina: {
-      wide: 6.5, cross: 4, rest: 5, hold: 0.6,
+      wide: 6.5, cross: 5, rest: 4, hold: 0.6,
       edge: 0.24, // the lane: this much of the pitch from a touchline
       x0: 0.42, x1: 0.95,
-      narrow: 52, // half the width of their block
-      shift: 1.6, // how long the block takes to start moving once you are wide
-      slide: 0.5, // and the pace it moves at
+      narrow: 36, // half the width of their block
+      shift: 2.6, // how long the block takes to start moving once you are wide
+      slide: 0.35, // and the pace it moves at
       hole: 4, // a goal this soon after beating it went through it
     },
     salto: {
@@ -85,7 +87,7 @@
     });
     let now = 0; // seconds of play so far
     // What the tracker counts. A match nobody watches counts into thin air.
-    const spare = { escapes: 0, tactic_runs: 0, tactic_beaten: 0, through: false, seq: { runs: 0, full: 0, cut: 0, shots: 0, saved: 0, goals: 0 } };
+    const spare = { escapes: 0, kept: 0, quick: false, tactic_runs: 0, tactic_beaten: 0, through: false, seq: { runs: 0, full: 0, cut: 0, shots: 0, saved: 0, goals: 0 } };
     const seen = () => m.venSeen || spare;
 
     // ---- shouts
@@ -118,7 +120,9 @@
     // Whether a computer player of yours has the answer this time: once per `q`.
     const knows = (q) => (q.knows === undefined ? (q.knows = Math.random() < (ven.kind === 'salto' ? T.wiseSalto : T.wise)) : q.knows);
 
-    const rulebook = ven.kind === 'patio' ? press('patio') : ven.kind === 'salto' ? salto() : ven.tactic === 'cabina' ? cabina() : ven.tactic === 'rayo' ? press('rayo') : null;
+    // The town plays its own trick. In the derby your rival has brought one along.
+    const trick = ven.kind === 'derbi' ? ven.tactic : ven.kind;
+    const rulebook = ven.kind === 'patio' ? press('patio') : ven.kind === 'salto' ? salto() : trick === 'cabina' ? cabina() : trick === 'rayo' ? press('rayo') : null;
     if (!rulebook) return m;
 
     // ---- the one star that matters now
@@ -126,8 +130,10 @@
     function objective() {
       const id = rulebook.star();
       const s = id && !ven.got[id] && ven.stars.find((q) => q.id === id);
+      // How far along: 'text · 1 of 3', for the one that is counted.
+      const text = s && s.text + (id === 'keep' ? ' · ' + rulebook.kept() + ' of ' + FS.VenezuelaTrack.KEEPS : '');
       if (!s) ven.goal = null;
-      else if (!ven.goal || ven.goal.id !== s.id) ven.goal = { id: s.id, text: s.text, got: false };
+      else if (!ven.goal || ven.goal.text !== text) ven.goal = { id: s.id, text, got: false };
     }
 
     // ---- wiring
@@ -136,7 +142,7 @@
       ven.arrow = ven.press = ven.lane = ven.seq = null;
       ven.goal = null;
       queued = null;
-      seen().through = false;
+      seen().through = seen().quick = false;
     }
 
     const update = m.update;
@@ -206,6 +212,7 @@
       if (this.pens) return scoreGoal.call(this, side);
       const team = 1 - side;
       seen().through = team === 0 && rulebook.through();
+      seen().quick = team === 0 && !!rulebook.quick && rulebook.quick();
       const out = scoreGoal.call(this, side);
       rulebook.scored(team);
       if (team === 0 && mine.size > 2) got('trio');
@@ -215,6 +222,9 @@
         scorers.add(g.key);
         if (g.assist) got('assist');
         if (scorers.size > 1) got('two');
+        // Where it came from is the watcher's to say.
+        const w = m.venSeen && m.venSeen.goals[m.venSeen.goals.length - 1];
+        for (const id of ['cross', 'def', 'quick']) if (w && w[id]) got(id);
       }
       wipe();
       return out;
@@ -274,6 +284,9 @@
       let started = 0;
       let flying = null; // your pass on its way out of it
       let hole = 0; // seconds the way to goal is still open
+      let kept = 0; // how many you have come out of with the ball
+      let since = -1; // seconds since you beat one, with the ball yours ever since
+      const lag = (k) => (C[k] === undefined ? P[k] : C[k]);
       const slowly = () => sort === 'patio' && started <= C.teach;
       const num = (k) => (sort === 'patio' && !slowly() ? C.later[k] : C[k]);
 
@@ -282,6 +295,7 @@
         held = 0;
         flying = null;
         hole = 0;
+        since = -1;
         rest = Math.max(rest, 1.5);
         ven.press = ven.arrow = null;
       }
@@ -346,8 +360,16 @@
         }
         phase('gap', num('gap'));
         hole = q.of + 2.5;
+        since = 0;
         flying = null;
         call(sort === 'rayo' ? '¡SE FUERON!' : '¡QUÉ FINO!', 'The way to goal is open', 'good');
+      }
+
+      // From the first mark until the two are out of it, and the ball never theirs.
+      function keep() {
+        if (sort !== 'rayo' || since < 0) return;
+        seen().kept++;
+        if (++kept >= FS.VenezuelaTrack.KEEPS) got('keep');
       }
 
       // Is q's free man worth an arrow right now?
@@ -361,6 +383,7 @@
         const o = has();
         if (rest > 0) rest -= dt;
         if (hole > 0) hole -= dt;
+        if (since >= 0) since = (o && o.team === 1) || since > P.quick ? -1 : since + dt;
         if (flying && m.time - flying.time > 1.7) flying = null;
         if (!q) {
           held = o && o.team === 0 ? held + dt : 0;
@@ -368,7 +391,10 @@
         } else {
           q.t += dt;
           if (q.phase === 'gap') {
-            if (q.t >= q.of) stop(num('rest'));
+            if (q.t >= q.of) {
+              keep();
+              stop(num('rest'));
+            }
           } else if ((o && o.team === 1) || m.ball.lastTeam === 1 && !m.ball.owner) stop(num('rest') * 0.6);
           else if (![q.one, q.two].every(fit)) stop(1.5);
           else {
@@ -412,8 +438,8 @@
         const b = m.ball;
         const out = o && o.team === 0 ? o : null;
         if (q.phase === 'gap') {
-          if (p === q.cover) return q.t < P.cover && out && marker(p, out);
-          if (q.t < P.carry) run(p, p.venOver.x, p.venOver.y, true);
+          if (p === q.cover) return q.t < lag('cover') && out && marker(p, out);
+          if (q.t < lag('carry')) run(p, p.venOver.x, p.venOver.y, true);
           else {
             const h = m.homeTarget(p, false);
             run(p, h.x, h.y, false);
@@ -476,6 +502,7 @@
           if (p.team === 1 && (what === 'steal' || what === 'block')) {
             flying = null;
             hole = 0;
+            since = -1;
           }
         },
         passed(p, mate, at) {
@@ -488,10 +515,15 @@
           if (q && q.phase === 'on' && sort === 'rayo') {
             seen().tactic_beaten++; // carried it through them and scored
             got('beat');
+            since = 0;
+            keep();
             return true;
           }
+          if (q && q.phase === 'gap') keep();
           return hole > 0 && m.ball.lastTeam === 0;
         },
+        kept: () => kept,
+        quick: () => sort === 'rayo' && since >= 0 && since <= P.quick,
         scored: nothing,
         steer(p, dt) {
           if (!q || m.ball.owner === p || m.ball.passTo === p) return false;
@@ -512,10 +544,12 @@
           return true;
         },
         pace(p) {
-          return q && q.phase === 'gap' && (p === q.one || p === q.two) ? P.hobble : q && p.team === 1 && (p === q.one || p === q.two) && slowly() ? C.slow : 1;
+          return q && q.phase === 'gap' && (p === q.one || p === q.two) ? lag('hobble') : q && p.team === 1 && (p === q.one || p === q.two) && slowly() ? C.slow : 1;
         },
         star() {
           if (sort === 'rayo') {
+            const goal = since >= 0 ? 'quick' : q ? 'keep' : '';
+            if (ven.kind === 'rayo') return goal && !ven.got[goal] ? goal : since >= 0 && q ? 'keep' : '';
             if (q && q.phase !== 'gap') return 'beat';
           } else if (ven.arrow) return 'assist';
           return later();
@@ -536,7 +570,7 @@
         }
         return '';
       }
-      return m.score[1] === 0 && b.lastTeam === 1 && b.x < W * 0.42 ? 'clean' : '';
+      return ven.kind === 'derbi' && m.score[1] === 0 && b.lastTeam === 1 && b.x < W * 0.42 ? 'clean' : '';
     }
 
     // ============================================================ the shut middle
@@ -740,6 +774,12 @@
           return q && q.stage === 'cross' && p.team === 1 && p.role !== 'gk' ? C.slide : 1;
         },
         star() {
+          if (ven.kind === 'cabina') {
+            // Out on the wing: the pass across. Otherwise, whoever plays at the back sets it up.
+            const o = m.ball.owner;
+            if (q && !ven.got.cross) return 'cross';
+            return o && o.team === 0 && o.role === 'def' && o.x > FS.PITCH.w * 0.4 ? 'def' : '';
+          }
           return q ? 'beat' : later();
         },
       };
