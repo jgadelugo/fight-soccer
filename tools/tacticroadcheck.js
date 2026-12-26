@@ -176,6 +176,60 @@ section('through the buttons');
   ok('playing it again meets the same plan', same(plain(c.own.begin('bue', { e: 'uninvited' }).tactic), PLAN) && !again.asked.length);
 }
 
+section('a coached try, through the buttons');
+{
+  const mem = { [ROOKIE]: saves.salsa.save };
+  const begun = [];
+  const w = device(mem, {
+    install(q) {
+      const fx = q.FS.CareerChapters.fixture('rio', 'salsa');
+      if (!fx.coach) fx.coach = { after: 2, hint: 'Pass early.', rules: { difficulty: 'easy' } };
+      const start = q.FS.CareerMatch.start;
+      q.FS.CareerMatch.start = function (plan) {
+        begun.push(plain(plan));
+        return start.apply(this, arguments);
+      };
+    },
+  });
+  const lose = () => {
+    const m = w.FS.App.match;
+    m.score = [0, 1];
+    m.clock = 0.01;
+    for (let i = 0; i < 600 && !m.done; i++) {
+      if (m.phase === 'play') { m.score = [0, Math.max(1, m.score[0] + 1)]; m.clock = Math.min(m.clock, 0.01); }
+      w.frames(1);
+    }
+    w.frames(60);
+  };
+  w.key('KeyL');
+  w.frames(10);
+  hit(w, 'road');
+  ok('at the hub after two losses', where(w) === 'career/hub' && has(w, 'play'), where(w));
+  const saved = mem[ROOKIE];
+  hit(w, 'play');
+  ok('PLAY asks whether he wants a hand', same(ids(w), ['coached', 'alone', 'no']), ids(w));
+  hit(w, 'no');
+  ok('NOT NOW is the hub again, nothing written', where(w) === 'career/hub' && has(w, 'play') && mem[ROOKIE] === saved && !begun.length);
+  hit(w, 'play');
+  hit(w, 'alone');
+  w.frames(5);
+  ok('NO THANKS is the match as it was', begun.length === 1 && !begun[0].coached, begun.length);
+  lose();
+  ok('that loss counted', raw(mem).chapters.rio.fx.salsa.lost === JSON.parse(saved).chapters.rio.fx.salsa.lost + 1, raw(mem).chapters.rio.fx.salsa);
+  press(w, 'rematch');
+  w.frames(10);
+  // Straight to the question, unless something waits at the hub first.
+  for (let i = 0; i < 8 && !has(w, 'coached'); i++) {
+    if (where(w) === 'career/hub' && has(w, 'play')) hit(w, 'play');
+    else if (ids(w).length) hit(w, ids(w).filter((q) => q !== 'back').pop());
+    w.frames(10);
+  }
+  ok('TRY AGAIN leads to the question', has(w, 'coached'), where(w) + ' ' + ids(w));
+  hit(w, 'coached');
+  w.frames(5);
+  ok('the coached try is the same match with other rules', begun.length === 2 && begun[1].coached === true && begun[1].fixture === begun[0].fixture && !same([begun[1].rules, begun[1].difficulty], [begun[0].rules, begun[0].difficulty]), begun.map((q) => [q.fixture, q.coached, q.difficulty, q.rules]));
+}
+
 section('the emblem');
 {
   const mem = {};
