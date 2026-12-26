@@ -2,6 +2,8 @@
 
 Design notebook · 25 December 2026 · [MVP handoff](mvp-handoff.md) · [Start a build session](start-mvp.md)
 
+**Playing friends.** [Bring Your Crew](bring-your-crew.md) proposes sharing your starting four for a friendly against a friend's career lineup, with a return challenge and a later live option.
+
 **The pitch.** Pick where you're from. Win a place on a street team. Open a pack, keep one player and watch your biggest rival sign one of the others. Build a team that can beat them, then take it around the world. Years later, the card you treasure might still be the keeper who saved your first derby.
 
 The owner wants to explore player levels and ranks, mystery packs, recruiting stars, earning a created player and a personal rivalry based on where you come from. The rest of this notebook records proposals, including alternatives and rough tuning. The first build was the [first chapter](mvp-handoff.md); the next section says what is in the game now.
