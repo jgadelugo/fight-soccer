@@ -378,6 +378,13 @@ js/careerview.js  Road to Legend: the career's screens
 js/careerreport.js  Road to Legend: what a chapter's match did for the career
 js/careerhistory.js, js/careerstory.js, js/careerkeepsake.js, js/careerpassport.js
                   Road to Legend: what a career remembers, in words and pictures, and the Passport
+js/careershow.js   Road to Legend: what a match or a training changed, and which of it is the highlight
+js/careerrank.js, js/careerhighlight.js
+                  Road to Legend: the six card frames, and the highlight at full time
+js/persona.js, js/personaart.js, js/personafx.js, js/personapick.js
+                  Road to Legend: what everybody says and how they celebrate, and the screen to choose it for your captain
+js/careertitles.js, js/titlebook.js, js/careertitleview.js
+                  Road to Legend: the nicknames, the ones earned on this device, and their screen
 js/road.js        Road to Legend: joins those three to the rest of the game
 js/chapters/       Road to Legend: Rio, and the eight events each of Buenos Aires and Paris
 forge-server/     Legends: the optional AI server for typed powers
@@ -433,6 +440,13 @@ tools/tacticbalance.js, tools/citybalance.js, tools/pacing.js
 tools/w3kit.js, tools/w3careers.js
                   Road to Legend: whole careers played by the computer, and the made-up ones the checks and the preview use
 tools/wave3a-preview.js  Road to Legend: a place to try the plans, the cities and the Tour, away from your own saves
+tools/careershowcheck.js, tools/personacheck.js, tools/cardcheck.js
+                  Road to Legend: the highlight and backups, the characters, the card frames
+tools/titlecheck.js, tools/titleviewcheck.js
+                  Road to Legend: the nicknames and their screen
+tools/w3bfixture.js, tools/w3bshot.js
+                  Road to Legend: careers one step before something worth showing, and pictures of any screen
+tools/wave3b-preview.js  Road to Legend: a place to try the characters, cards and nicknames, away from your own saves
 tools/scoutcheck.js   Road to Legend: packs, and all 22 missions played by the CPU
 tools/collectioncheck.js  Road to Legend: the album, packs, a full bench, over many careers
 tools/rivaltalkcheck.js  Road to Legend: what the rival says, how they grow and what they dare

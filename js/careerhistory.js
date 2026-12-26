@@ -9,7 +9,7 @@
 // the career are only read inside functions.
 (function () {
   const FS = window.FS;
-  const H = (FS.CareerHistory = { V: 1, MATCHES: 40, MILES: 48, CAPTAINS: 8 });
+  const H = (FS.CareerHistory = { V: 1, MATCHES: 40, MILES: 48, CAPTAINS: 8, DEEDS: 72 });
 
   const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
   const obj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
@@ -199,12 +199,71 @@
       for (const k of Object.keys(p.sums)) if (k !== 'pens' && k !== 'top') p.sums[k] = count(t[k]);
       if (obj(t.top) && pair(t.top.s) && t.top.s[0] > t.top.s[1]) p.sums.top = Object.assign(stamp(t.top), { s: t.top.s.slice(), f: cut(t.top.f || '') });
       if (Array.isArray(t.pens)) p.sums.pens = [count(t.pens[0]), count(t.pens[1])];
+      const told = new Set();
+      const kept = fewer(list(raw.deeds).map(readDeed).filter((q) => q && !told.has(same(q)) && told.add(same(q))));
+      if (kept.length) p.deeds = kept;
+      // What a newer game keeps beside all this stays.
+      extra(raw, p, Object.keys(p).concat('deeds'), 8, 4000);
       return p;
     } catch (e) {
       console.error(e);
       return blank(s, 'v2');
     }
   };
+
+  // ---------------------------------------------------------------- deeds
+  // What one person has become: s.past.deeds, [{ k, who, key, id, n, d, to, by, nm, t }].
+  // k: an event of js/careershow.js. nm: a captain's name then. t: 1 when no match gave it.
+  // Once for each who, kind and id, for good. A Classic career never has the list at all.
+  const DEEDS = ['champ', 'legend', 'promo', 'first', 'title'];
+  const same = (a) => (a.k === 'champ' ? '' : a.who || '') + ' ' + a.k + ' ' + a.id;
+  // What goes first when there are too many: what nobody can put into words, first tries,
+  // then ranks below LEGEND, then the rest of the ranks. Titles and legendary moves only
+  // after all of those, and a championship never.
+  const SPARE = [(q) => !DEEDS.includes(q.k), (q) => q.k === 'first', (q) => q.k === 'promo' && !(q.to >= 10), (q) => q.k === 'promo', (q) => q.k === 'title', (q) => q.k === 'legend'];
+  function fewer(deeds) {
+    const out = deeds.slice();
+    while (out.length > H.DEEDS) {
+      let at = -1;
+      for (let i = 0; at < 0 && i < SPARE.length; i++) at = out.findIndex(SPARE[i]);
+      out.splice(Math.max(0, at), 1);
+    }
+    return out;
+  }
+  // What a newer game added is carried along when it is small.
+  function extra(from, to, known, left, most) {
+    for (const k of Object.keys(from)) {
+      if (left <= 0 || known.includes(k) || !safe(k) || k === 'constructor' || k === 'prototype') continue;
+      const text = JSON.stringify(from[k]);
+      if (text === undefined || text.length > most) continue;
+      to[k] = JSON.parse(text);
+      left--;
+    }
+    return to;
+  }
+  // One deed as it may be kept.
+  function readDeed(q) {
+    if (!obj(q) || !safe(q.k) || !safe(q.id)) return null;
+    const o = { k: q.k, id: q.id };
+    for (const k of ['who', 'key', 'by']) if (safe(q[k])) o[k] = q[k];
+    for (const k of ['n', 'd', 'to']) if (int(q[k], 0, 1e9)) o[k] = q[k];
+    if (word(q.nm)) o.nm = cut(q.nm, 24);
+    if (q.t === 1) o.t = 1;
+    return extra(q, o, ['k', 'id', 'who', 'key', 'by', 'n', 'd', 'to', 'nm', 't'], 4, 200);
+  }
+  function deeds(p, next, match, events, now) {
+    const had = list(p.deeds);
+    const seen = new Set(had.map(same));
+    const add = [];
+    for (const e of list(events)) {
+      if (!obj(e) || !DEEDS.includes(e.k)) continue;
+      const q = readDeed({ k: e.k, id: e.id, who: e.who, key: e.key, by: e.by, to: e.to, n: now.n, d: now.d, t: match ? 0 : 1, nm: e.key === 'captain' ? captainName(next) : '' });
+      if (!q || seen.has(same(q))) continue;
+      seen.add(same(q));
+      add.push(q);
+    }
+    if (add.length) p.deeds = fewer(had.concat(add));
+  }
 
   // Keeps the best told. When there are too many, the least worth telling goes first,
   // and of those the oldest.
@@ -390,10 +449,11 @@
 
   // ---------------------------------------------------------------- one step
   // before: the career as it was. next: a copy that has moved on and is about to be
-  // saved. match: what was played, when a match is what moved it. Changes next.past and
-  // returns the milestones reached, the biggest first. Called again for a match it has
-  // had already, it does nothing with it.
-  H.track = function (before, next, match) {
+  // saved. match: what was played, when a match is what moved it. events: what
+  // js/careershow.js saw happen to somebody, kept as deeds. Changes next.past and returns
+  // the milestones reached, the biggest first. Called again for a match it has had
+  // already, it does nothing with it.
+  H.track = function (before, next, match, events) {
     const p = next.past;
     if (!obj(p) || p.v !== H.V) return []; // a newer game's: hands off
     const n = match ? Number(String(match.attempt).replace(/\D/g, '')) || count(next.seq) : count(next.seq);
@@ -450,6 +510,7 @@
       p.last = p.last.concat(n).slice(-8);
     }
     if (match) friends(p, before, next, now);
+    deeds(p, next, match, events, now);
     const m = match && p.matches.find((q) => q.n === n && !q.o);
     for (const id of badges) p.cups[id] = Object.assign(at({ ch: match ? cut(match.ch, 16) : from.ch }), m && { t: m.t, k: m.k }, m && m.x && { w: m.x });
     return news;

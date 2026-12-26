@@ -181,7 +181,7 @@
     const r = FS.CareerMatch.result(m);
     if (r && mine) {
       const o = own().finished(m, r);
-      if (o) out = { attempt: r.attempt, chem: o.chem, milestones: o.milestones, powers: o.powers };
+      if (o) out = { attempt: r.attempt, chem: o.chem, milestones: o.milestones, powers: o.powers, show: o.show };
     }
     else if (r) {
       const o = c.finish(r);
@@ -214,6 +214,7 @@
   };
   // What goes around the figures, whichever kind of chapter it was.
   function beside(ctx, t, o) {
+    if (o.show) return V().drawShow(ctx, t, o.show, { won: o.won, replay: o.replay, milestones: o.milestones, powers: o.powers, chem: o.chem, own: !!mine });
     FS.ChemView.drawResult(ctx, t, o.chem);
     V().drawMilestones(ctx, t, o.milestones);
     if (o.powers) FS.PowerView.drawNews(ctx, t, o.powers.news);
@@ -253,20 +254,23 @@
     then = go;
     const bonds = c.chem.news(); // told once, before anybody trains
     if (bonds.length) return show('chemnews', { news: bonds });
-    const key = c.view().training.find((k) => !later.includes(k));
-    if (key) return train(key);
+    // What a training pack or a prize made of somebody is told where the choice is.
+    const grown = c.grown();
+    const key = (grown && c.view().training.find((k) => grown.list.some((e) => e.key === k))) || c.view().training.find((k) => !later.includes(k));
+    if (key) return train(key, grown);
     then = null;
     go();
   }
-  function train(key) {
+  function train(key, grown) {
     const choice = c.choice(key);
     const p = choice && c.profile(key);
     if (!p) return then ? grew(then) : rest();
-    show('train', { key, card: p.card, choice });
+    show('train', { key, card: p.card, choice, grown: grown || null });
   }
   // back: from a screen that was opened there, so on the page it was left on.
   function profile(key, from, back) {
     const p = c.profile(key);
+    if (p) p.titles = !!c.titles(key); // a Classic career has no nicknames
     if (p) show('profile', { profile: p, from, back: !!back });
     else rest();
   }
@@ -345,7 +349,28 @@
   const board = () => show('scouting', { missions: c.missions() });
   const rivalry = () => (c.rivalry ? show('rivalry', { rivalry: c.rivalry() }) : hub());
   const passport = () => show('passport', { passport: c.passport() });
-  const GO = { origin: origins, captain, passport, album, scouting: board, rivalry, train: (key) => train(key || c.view().training[0]) };
+  // Nicknames, and how your captain behaves. Both are opened from a profile. docs/legends/wave-3b-interface.md
+  const nicks = (key) => {
+    const t = c.titles(key);
+    return t && { titles: t, card: c.profile(key).card };
+  };
+  const manner = () => {
+    const q = c.manners();
+    return q && Object.assign({ voice: null, cel: null, card: c.profile('captain').card }, q);
+  };
+  function nicknames(key) {
+    const x = nicks(key);
+    if (!x) return;
+    aside('profile', key);
+    show('titles', x);
+  }
+  function voices() {
+    const x = manner();
+    if (!x) return;
+    aside('profile', 'captain');
+    show('voice', x);
+  }
+  const GO = { titles: nicknames, voice: voices, origin: origins, captain, passport, album, scouting: board, rivalry, train: (key) => train(key || c.view().training[0]) };
 
   // After a match of a chapter that runs itself: what it did for the career. Its own
   // screens have told the story and shown the prizes. Skipped when nothing happened.
@@ -476,6 +501,14 @@
       const at = from === 'profile' && (q.who || V().kit.S.extra.profile.card.key);
       if (from !== 'bonds') aside(from, at);
       show('bonds', { key: q.key || null, who: q.who || null });
+    },
+    title: (q) => {
+      c.title(q.key, q.id);
+      V().refresh(c.view(), nicks(q.key));
+    },
+    behave: (q) => {
+      c.behave(q.patch);
+      V().refresh(c.view(), manner());
     },
     duo: (q) => {
       c.chem.lead(q.key, q.id);

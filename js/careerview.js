@@ -759,6 +759,58 @@
     return at < 0.5 ? { level: g.before.level, f: 0.5 + at } : { level: g.after.level, f: at - 0.5 };
   }
   const played = new WeakSet();
+  // Rookie careers: what a match really did for somebody, in short words and their colours.
+  // Every level adds a point to every rating by itself. A choice still to make is apart:
+  // nothing of it has been gained yet.
+  function grown(g) {
+    const c = g.card;
+    const out = [];
+    const up = g.after.level - g.before.level;
+    if (up > 0) out.push(['+' + up + ' ALL', GREEN]);
+    if (c.pending > 0) out.push(['▲ TRAIN WAITS', '#19e6ff']);
+    if (!out.length) {
+      const top = Object.keys(c.stats).filter((k) => c.stats[k] >= c.cap);
+      if (!c.next) out.push(['MAX LEVEL', YELLOW]);
+      else if (top.length) out.push([(C.SHORT[top[0]] || top[0].toUpperCase()) + ' AT TOP', YELLOW]);
+      else out.push([c.next - c.xp + ' XP TO GO', SOFT]);
+    }
+    return out;
+  }
+  // Those words side by side, centred on x.
+  function row(ctx, parts, x, y, size, max) {
+    ctx.font = size + 'px ' + LOUD;
+    const wide = parts.map((p) => ctx.measureText(p[0]).width);
+    const all = wide.reduce((a, b) => a + b, 0) + (parts.length - 1) * 10;
+    const k = Math.min(1, max / all);
+    let at = x - (all * k) / 2;
+    parts.forEach((p, i) => {
+      say(ctx, p[0], at, y, size, p[1], wide[i] * k, { align: 'left' });
+      at += (wide[i] + 10) * k;
+    });
+  }
+  // One of the four on the full-time screen of a Rookie career: its rank in place of a plain
+  // level, and under it what was gained. From top to 544.
+  function rookieGain(ctx, o, g, x, top, k, t, i) {
+    const K = FS.CareerRank;
+    const c = g.card;
+    const now = climb(g, k);
+    const up = g.up && now.level > g.before.level;
+    const tone = K.of(now.level).color;
+    box(ctx, x, top, 187, 544 - top, up ? 'rgba(255,230,0,0.18)' : 'rgba(255,255,255,0.06)', up ? YELLOW : tone, up ? 3 : 1.5, 10);
+    say(ctx, c.n.toUpperCase(), x + 116, top + 13, 22, '#ffffff', 132);
+    person(ctx, c, x + 26, top + 60, 0.54, mine(), up ? 'cheer' : 'idle', t + i);
+    say(ctx, o.replay ? 'NO XP' : '+' + g.gained + ' XP', x + 116, top + 39, 26, o.replay ? SOFT : GREEN, 132);
+    // A new level pops up big and settles.
+    const pop = up ? 1 + Math.max(0, 1 - (t - FILLED * 0.7) / 0.35) * 0.14 : 1;
+    ctx.save();
+    ctx.translate(x + 93.5, top + 70);
+    ctx.scale(pop, pop);
+    K.chip(ctx, now.level, 0, 0, { w: 179, h: 24, r: 7, level: true, align: 'center' });
+    ctx.restore();
+    row(ctx, grown(g), x + 93.5, top + 93, MIN, 177);
+    bar(ctx, x + 8, 537, 171, 6, now.f, c.next ? YELLOW : GREEN);
+    return up;
+  }
   // The middle of the full-time screen: [250, 344, 780, 262].
   V.drawResult = function (ctx, t, o) {
     box(ctx, 250, 344, 780, 262, '#0e0c1c', o.won ? GREEN : RED, 4, 16); // solid: the match's figures are under it
@@ -772,8 +824,11 @@
     const hunt = o.scouting;
     const where = hunt || o.kind === 'side' ? 'SCOUTING' : o.kind === 'challenge' ? 'CHALLENGE' : 'RIVAL ' + o.record.w + ' - ' + o.record.l;
     say(ctx, where, 1014, 369, 24, hunt ? '#19e6ff' : SOFT, feud ? 110 : 170, { align: 'right' });
-    // What they said takes a second row only when it needs one.
-    const quote = lines(ctx, (o.scouting ? o.scouting.star : o.opponent.captain).n + ': "' + o.line + '"', 22, 748, 2);
+    // What they said takes a second row only when it needs one. Somebody you passed over
+    // who has just decided it speaks in place of their captain.
+    const passed = o.show && o.show.passed;
+    const spoke = passed && passed.cue && passed.cue.line ? passed.card.n + ': "' + passed.cue.line + '"' : '';
+    const quote = lines(ctx, spoke || (o.scouting ? o.scouting.star : o.opponent.captain).n + ': "' + o.line + '"', 22, 748, 2);
     quote.out.forEach((row, i) => say(ctx, row, 266, 397 + i * 23, quote.size, o.won ? '#ffffff' : '#ffd7a8', 748, { align: 'left', font: SANS }));
     const top = quote.out.length > 1 ? 434 : 418;
     const k = fillAt(t);
@@ -781,6 +836,11 @@
     o.gains.forEach((g, i) => {
       const x = 260 + i * 191;
       const c = g.card;
+      if (c.rookie) {
+        // Somebody who asked for less movement sees where the bars end up at once.
+        if (rookieGain(ctx, o, g, x, top, FS.PowerArt.silent() ? 1 : k, t, i)) ups = true;
+        return;
+      }
       const now = climb(g, k);
       const up = g.up && now.level > g.before.level;
       if (up) ups = true;
@@ -1058,8 +1118,8 @@
 
   // What js/careerprofile.js and js/careeralbum.js build their screens from.
   // fit: js/careerrivalry.js keeps its typing boxes over the canvas with it.
-  // FILLED and climb: js/careerreport.js fills the same bars.
-  const K = (V.kit = { fit() {}, FILL, FILLED, fillAt, climb, S, SCREENS, item, main, backItem, send, moved, cancel, ask, open, mine, rivalName, rays, confetti, backdrop, dim, title, bright, scoreOf, contested, hintFor });
+  // FILLED, climb, grown and row: js/careerreport.js fills the same bars, in the same words.
+  const K = (V.kit = { fit() {}, FILL, FILLED, fillAt, climb, grown, row, S, SCREENS, item, main, backItem, send, moved, cancel, ask, open, mine, rivalName, rays, confetti, backdrop, dim, title, bright, scoreOf, contested, hintFor });
   Object.assign(SCREENS, FS.CareerAlbum.screens(V.kit));
   FS.CareerView = V;
 })();

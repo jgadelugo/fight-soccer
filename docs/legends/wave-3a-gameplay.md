@@ -105,7 +105,7 @@ The three numbers for a level are captain, keeper and outfield. Level 3 comes at
 
 **This misses the target on the fast side.** On the story route everybody is level 9 about six matches before the finale, and 77% are level 10 by then. The target was level 9 around the finale and level 10 three to five matches later. A match gives about 45 XP, not 30 to 40, and retries add about 130. The Tour's bonuses therefore change nothing for most starters. They still matter to a late signing.
 
-No reward or threshold was changed. A higher threshold would take levels away from careers that already have them. From the medians above, 1,100 XP for level 9 and 1,300 for level 10 would put a story starter at level 9 around the finale and at level 10 on Tour stop 1 (captain), 3 (keeper) or 4 (outfield). It would have to apply to new careers only. That is the owner's decision.
+No reward or threshold was changed. A higher threshold would take levels away from careers that already have them. From the medians above, 1,100 XP for level 9 and 1,300 for level 10 would put a story starter at level 9 around the finale and at level 10 on Tour stop 1 (captain), 3 (keeper) or 4 (outfield). It would have to apply to new careers only. **Decided on 2026-12-26: the owner keeps the levels as they are** (880 XP for level 9, 1,080 for level 10), for every career.
 
 ## Measured difficulty
 

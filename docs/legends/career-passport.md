@@ -76,6 +76,9 @@ past = { v: 1,
                                 // joined the rival, how, whom you picked instead, back with you; matches, goals and winners against you
   places: { chapterId: { i, c } },                     // first visit, won
   captains: [{ n, d, name }],   // at most 8
+  deeds: [{ k, who, key, id, n, d, to, by, nm, t }],
+                                // at most 72, Rookie careers only: ranks, legendary moves, first tries, nicknames.
+                                // Each once for one person. t: 1 when it came from training
   sums: { n, against, comebacks, late, pens: [w, l], run, best, bosses, ruined, top },
 }
 Memory = { n, d, ch, fx, t, k, f, cp, w, s, p, rp, rv, u, g, x, tx, sv, mv, tg, q, o }
@@ -112,7 +115,7 @@ A backup code carries the career with its past. The album stays the device's own
 | 300 matches | 48,000 | 17,500 |
 | 600 matches | 50,000 | 17,700 |
 
-A backup may be 400,000 characters, so there is space for eight careers of this size. `tools/passportcheck.js` prints the table and fails above a quarter of the limit.
+Deeds add a few thousand to a Rookie career. A backup may be 900,000 characters, so there is space for far more than the two careers it holds. `tools/passportcheck.js` prints the table and fails above a quarter of the limit.
 
 ## A new chapter
 

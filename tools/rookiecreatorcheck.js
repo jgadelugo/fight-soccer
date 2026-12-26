@@ -332,7 +332,7 @@ for (const by of ['tap', 'press']) {
   for (let q = 0; q < 3; q++) v[by]('q' + (q % 3));
   ok(by + ': the three questions', legal(v.S.d) && !v.S.quiz);
   v[by]('lucky');
-  ok(by + ': surprise me', legal(v.S.d) && v.S.step === 3);
+  ok(by + ': surprise me', legal(v.S.d) && v.S.step === 4);
   v[by]('save');
   ok(by + ': saved as a rookie', stored(v).length === 1 && legal(stored(v)[0]) && v.S.view === 'home', stored(v));
   v[by]('copy');
@@ -350,7 +350,7 @@ for (const by of ['tap', 'press']) {
   v.tap('sho-');
   v.tap('sho-');
   ok('taking points leaves them to spend', sum(v.S.d.stats) === R.POINTS - 2 && v.says('POINTS LEFT'));
-  v.tap('step3');
+  v.tap('step4');
   for (const id of ['save', 'try', 'share']) {
     v.tap(id);
     ok(id + ' with points left asks first', !!v.S.modal && v.S.modal.title === '2 POINTS NOT SPENT' && stored(v).length === 0 && v.FS.App.state === 'legends', v.S.modal);
@@ -359,7 +359,7 @@ for (const by of ['tap', 'press']) {
   v.tap('save');
   v.tap('m1');
   ok('"I will do it" goes to the ratings, unchanged', v.S.step === 1 && sum(v.S.d.stats) === R.POINTS - 2);
-  v.tap('step3');
+  v.tap('step4');
   v.tap('save');
   v.tap('m0');
   ok('"spend them" spends them and nothing is saved yet', legal(v.S.d) && stored(v).length === 0);
@@ -492,7 +492,7 @@ for (const by of ['tap', 'press']) {
   ok('back out again', v.S.view === 'home');
   let got;
   v.FS.Workshop.makeFor((l) => (got = l), 'rookie');
-  v.tap('step3');
+  v.tap('step4');
   v.tap('save');
   ok('a captain is still made with a full shelf, for the career only', legal(got) && v.localStorage.getItem('fightsoccer.legends') === raw, got);
 }
@@ -578,7 +578,7 @@ for (const rules of ['rookie', 'classic', undefined]) {
   b.FS.Workshop.open();
   a.FS.Workshop.open();
   a.tap('new');
-  a.tap('step3');
+  a.tap('step4');
   a.tap('save');
   b.tap('rookie');
   b.tap('make');
@@ -593,7 +593,7 @@ for (const rules of ['rookie', 'classic', undefined]) {
   ok('storage that refuses: the rookie lasts in memory, and is said to', c.Z.store.list.length === 2 && c.says('until you close the page'));
   ok('and what was saved is untouched', c.localStorage.getItem('fightsoccer.legends') === raw);
   c.tap('new');
-  c.tap('step3');
+  c.tap('step4');
   c.tap('save');
   ok('the same for a new one', c.Z.store.list.length === 3 && c.localStorage.getItem('fightsoccer.legends') === raw);
 }

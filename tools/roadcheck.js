@@ -355,7 +355,7 @@ for (const full of [false, true]) {
   at(w, 'career/captain', 'out of the creator');
   act(w, { a: 'captain', how: 'create' });
   w.FS.Workshop.state.d.n = 'Abuela';
-  w.hit('step3');
+  w.hit('step4');
   w.hit('save');
   at(w, 'career/hub', 'the new captain, full shelf: ' + full);
   same(L.store.list.length, full ? had : had + 1, 'the shelf');

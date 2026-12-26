@@ -140,6 +140,60 @@ console.log('ok    Rio, with a new page after every step');
 }
 console.log('ok    training again, from the player card');
 
+// ---------------------------------------------------------------- nicknames, and how a captain behaves
+{
+  // A long career, so that everything a card can have on it is there.
+  const all = require('./w3careers.js').read();
+  for (const name of ['rematch', 'toured']) {
+    const far = { [CLASSIC]: classicWas, [ROOKIE]: all[name].save };
+    const w = device(far);
+    w.key('KeyL');
+    w.frames(10);
+    hit(w, w.FS.Road.preview().slots[0].slot === 'rookie' ? 'road' : 'road:rookie');
+    ready(w);
+    const c = w.FS.Career.live;
+    const apart = (what) => {
+      const list = K.items(w);
+      const clash = [];
+      for (const a of list) for (const b of list) if (a.id < b.id && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) clash.push(a.id + '/' + b.id);
+      ok(name + ', ' + what + ': no button lies on another', !clash.length, clash);
+      ok(name + ', ' + what + ': every button is on the screen', list.every((b) => b.x >= 0 && b.y >= 0 && b.x + b.w <= 1280 && b.y + b.h <= 720), list);
+    };
+    for (const key of ['captain'].concat(c.view().team.out.map((q) => q.key))) {
+      K.say(w, { a: 'profile', key });
+      apart('the card of ' + key);
+      ok(name + ': ' + key + ' has a button for the nickname', has(w, 'titles') && has(w, 'voice') === (key === 'captain'), ids(w));
+      hit(w, 'titles');
+      ok(name + ': it opens', where(w) === 'career/titles', where(w));
+      apart('the nicknames of ' + key);
+      const open = c.titles(key).list.find((q) => q.state === 'open');
+      if (open) {
+        c.title(key, open.id);
+        K.say(w, { a: 'title', key, id: open.id });
+        ok(name + ': a nickname is worn, and on the card', c.titles(key).worn === open.id && c.profile(key).card.title.id === open.id);
+        K.say(w, { a: 'title', key, id: null });
+        ok(name + ': and taken off', c.titles(key).worn === null && !c.profile(key).card.title);
+      }
+      hit(w, 'back');
+      ok(name + ': and back', where(w) === 'career/profile', where(w));
+    }
+    K.say(w, { a: 'profile', key: 'captain' });
+    hit(w, 'voice');
+    ok(name + ': the captain has a style', where(w) === 'career/voice', where(w));
+    apart('the styles');
+    hit(w, 'voice:warrior');
+    hit(w, 'cel:joker');
+    ok(name + ': kept as soon as it is pressed', same(JSON.parse(far[ROOKIE]).captain.voice, 'warrior') && JSON.parse(far[ROOKIE]).captain.cel === 'joker', JSON.parse(far[ROOKIE]).captain);
+    hit(w, 'voice:none');
+    hit(w, 'cel:none');
+    ok(name + ': and gone again', !('voice' in JSON.parse(far[ROOKIE]).captain) && !('cel' in JSON.parse(far[ROOKIE]).captain));
+    hit(w, 'done');
+    ok(name + ': done leads back to the card', where(w) === 'career/profile', where(w));
+    ok(name + ': the Classic save has not moved', far[CLASSIC] === classicWas);
+  }
+}
+console.log('ok    nicknames, and how a captain behaves');
+
 // ---------------------------------------------------------------- back to Classic
 const rookieWas = mem[ROOKIE];
 {
