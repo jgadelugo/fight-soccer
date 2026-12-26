@@ -163,7 +163,9 @@ function player(mem, o) {
       if (!to || !c.travel(to.id)) return null;
       return p.next(want, o2);
     }
-    const plan = v.chapter.own ? c.own.begin(v.chapter.id, {}) : c.begin();
+    // Where the road forks (Venezuela's postcards) somebody has to choose.
+    const fork = v.chapter.own && ((c.own.view(v.chapter.id) || {}).posts || []).filter((q) => q.state === 'open');
+    const plan = v.chapter.own ? c.own.begin(v.chapter.id, fork && fork.length && c.own.view(v.chapter.id).stage === 'post' ? { e: pick(fork).e } : {}) : c.begin();
     return plan && p.finish(plan, want);
   };
   p.story = (n, want) => {

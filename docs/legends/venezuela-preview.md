@@ -2,7 +2,7 @@
 
 [Tour plan](world-tour.md) · [Eight-event design](venezuela.md) · [Contracts](venezuela-interface.md)
 
-All eight stops, on the real engine: the Caracas patio, two of the three towns (Mérida, Lake Maracaibo, El Yaque), a rooftop with Saint Selfie, the derby at night, the river at Canaima, and La Cascada. Your rival brings home the trick of the town you left, and that town opens after the derby. One trip is seven matches; the eighth is there to go back for. It is on the branch `claude/venezuela-world-tour-b1b1bc` only. The game does not load any of it.
+All eight stops, on the real engine: the Caracas patio, two of the three towns (Mérida, Lake Maracaibo, El Yaque), a rooftop with Saint Selfie, the derby at night, the river at Canaima, and La Cascada. Your rival brings home the trick of the town you left, and that town opens after the derby. One trip is seven matches; the eighth is there to go back for. Since 26 December 2026 it is part of the game: chapter 5 of a Rookie career and 4 of a Classic one, open once Paris is won. This page is still the quick way to any match of it, away from your own saves.
 
 ## Play it
 
@@ -74,7 +74,8 @@ In the first version of the wind their three only drifted. Now the two without t
 On 26 December 2026, with `main` at `f2f615a` (Challenge a Friend) merged in:
 
 - `node tools/venezuela-verify.js ven`: **22 of 22 passed in 218 s**.
-- `node tools/venezuela-verify.js game`, the game's own: **91 of 92 passed**, with both lists running at once. The one that failed, `roomcheck match`, measures real time, and passed when run alone. No file of the game differs from `main` here.
+- `node tools/venezuela-joincheck.js`, added when it joined the game: old Classic and Rookie saves on the real page, by finger, over a reload, with no internet, and from the family server.
+- `node tools/venezuela-verify.js game`, the game's own: **91 of 92 passed**, with both lists running at once. The one that failed, `roomcheck match`, measures real time, and passed when run alone.
 
 What the checks play for real: three whole trips of seven matches with the keyboard only, so that each town is left once and each trick is met in the derby, and one by finger on an 844 × 390 phone, from the sheet to the last photo, with the computer playing the matches to the end; losing everything up to the final, the coached try and the same prize; the town you left, played after the final; a replayed derby that is not counted again; walking out of a match, and out of Mérida with all three towns still open; a made-up home and captain; a Rookie final; and that the browser's own storage stays empty. Without a screen: every home in both kinds of career from a save that had cleared Paris, a reload after each step, tampered saves, all six orders of the three towns, matching shirts, and nothing left behind in an ordinary match.
 
@@ -92,21 +93,18 @@ The lightning over the lake is checked too: at most one every four seconds, it s
 - Three stars are close to free: beating the tactic (98% of derbies), blocking or saving a photo (98% of rooftop matches), and a save at the river (every match). The clean sheet is about 11%.
 - The towns come out about as hard as the derby. A first stop should perhaps be kinder. That is for a person to say.
 
-## Still to join to the game
+## How it joined the game
 
-Nothing here was changed. When the preview is approved, one session should do these together:
-
-1. `index.html`: the eight `js/chapters/venezuela*.js` after Paris, with the new script version, and the same list in `sw.js` for offline play.
-2. `js/venues.js`: `ccs`, `ccn`, `mer`, `mar`, `yaq`, `azo`, `can` and `sal` in the registry with their drawings (`FS.VenezuelaCourts`), not in the list anybody can pick from until that is wanted. It replaces `tools/venezuela-adapter.js`.
-3. `js/audio.js`: songs of their own.
-4. `js/careerchapters.js`: add `FS.Venezuela` after Paris (`n: 5`; the Legend Tour is 4).
-5. `js/roadchapter.js` looks for a screen's name before an action's. No action of ours may be called `post` or `reveal`.
-6. Wave 3A gives a plan to any event with `who: 'rival'`. Ours say `foe`, so the town you left is the only tactic. Keep it that way.
-7. The trophy, the foil sticker for all 24 stars and the kit trim, in the collection.
+- `index.html` loads the eight `js/chapters/venezuela*.js` after the Legend Tour. `sw.js` reads its list from there, so the installed app has them offline too.
+- `js/venues.js` has `FS.Venues.add`: a chapter brings its own courts. They are not in `FS.VENUE_ORDER`, so no menu and no online game offers them. Only the four pictures looked at last are kept, for the sake of phones.
+- `js/audio.js`: a court may borrow a song (`song` in its entry). Venezuela borrows all of its music.
+- `js/career.js` numbers the chapters as that kind of career has them, because Classic has no Legend Tour.
+- `js/roadchapter.js` looks for a screen's name before an action's. No action of ours may be called `post` or `reveal`.
+- Wave 3A gives a plan to any event with `who: 'rival'`. Ours say `foe`, so the town you left is the only tactic. Keep it that way.
 
 ## Next
 
-1. **Playtest it**, all three towns and the derby after each, before anything else is built.
+1. **Playtest it**, all three towns and the derby after each, before a second country.
 2. **The easy stars.** Ask for the tactic beaten three times, or a goal straight after beating it; three photos spoilt instead of one; a clean second half at the river.
-3. **The foil** for 24 stars, the trophy and the kit trim.
-4. **Join it to the game once,** at the end, with the list above.
+3. **Songs of its own.**
+4. **The foil** for 24 stars, the trophy in the collection and the kit trim.

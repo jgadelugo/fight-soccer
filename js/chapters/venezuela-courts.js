@@ -8,14 +8,14 @@
   const TAU = Math.PI * 2;
 
   C.VENUES = {
-    ccs: { key: 'ccs', name: 'CARACAS', sub: 'El patio', blurb: 'A patio court under the Ávila at sunset', surface: 'Painted concrete: quick and true', friction: 0.9, bounce: 0.58, grip: 11.5, dust: '#e8c9a8', crowdY: 250, wallTop: 250 },
-    ccn: { key: 'ccn', name: 'CARACAS', sub: 'El patio, de noche', blurb: 'The same patio, every light on', surface: 'Painted concrete: quick and true', friction: 0.9, bounce: 0.58, grip: 11.5, dust: '#c9b4b8', crowdY: 250, wallTop: 250 },
-    mer: { key: 'mer', name: 'MÉRIDA', sub: 'La última estación', blurb: 'A stone court above the clouds, by the cable car', surface: 'Mountain stone: firm, a little slow', friction: 1, bounce: 0.54, grip: 11.5, dust: '#d4dbec', crowdY: 250, wallTop: 250 },
-    mar: { key: 'mar', name: 'LAKE MARACAIBO', sub: 'El muelle', blurb: 'A wooden pier at night, with a storm that never arrives', surface: 'Wooden boards: lively bounce', friction: 0.85, bounce: 0.6, grip: 11.5, dust: '#c8a8b0', crowdY: 306, wallTop: 292 },
-    yaq: { key: 'yaq', name: 'EL YAQUE', sub: 'La playa', blurb: 'A beach court at noon, with kites for a crowd', surface: 'Wet sand, packed hard: a little slow', friction: 1.12, bounce: 0.5, grip: 11.2, dust: '#f0dcb0', crowdY: 306, wallTop: 292 },
-    azo: { key: 'azo', name: 'CARACAS', sub: 'La azotea', blurb: 'A rooftop under rented lights, the city all round', surface: 'Rubber tiles: quick, with a bit of bounce', friction: 0.88, bounce: 0.6, grip: 11.8, dust: '#9fb4d8', crowdY: 306, wallTop: 292 },
-    can: { key: 'can', name: 'CANAIMA', sub: 'La ribera', blurb: 'A riverside pitch at dusk, with the lanterns lit', surface: 'Short grass: soft and honest', friction: 1.1, bounce: 0.52, grip: 11, dust: '#b8bf9a', crowdY: 306, wallTop: 292 },
-    sal: { key: 'sal', name: 'CANAIMA', sub: 'La Cascada', blurb: 'A riverside pitch at dawn, facing the falls', surface: 'Short grass: soft and honest', friction: 1.1, bounce: 0.52, grip: 11, dust: '#cfe0a8', crowdY: 306, wallTop: 292 },
+    ccs: { key: 'ccs', name: 'CARACAS', sub: 'El patio', blurb: 'A patio court under the Ávila at sunset', surface: 'Painted concrete: quick and true', friction: 0.9, bounce: 0.58, grip: 11.5, dust: '#e8c9a8', crowdY: 250, wallTop: 250, seed: 58, song: 'rio' },
+    ccn: { key: 'ccn', name: 'CARACAS', sub: 'El patio, de noche', blurb: 'The same patio, every light on', surface: 'Painted concrete: quick and true', friction: 0.9, bounce: 0.58, grip: 11.5, dust: '#c9b4b8', crowdY: 250, wallTop: 250, seed: 58, song: 'bue' },
+    mer: { key: 'mer', name: 'MÉRIDA', sub: 'La última estación', blurb: 'A stone court above the clouds, by the cable car', surface: 'Mountain stone: firm, a little slow', friction: 1, bounce: 0.54, grip: 11.5, dust: '#d4dbec', crowdY: 250, wallTop: 250, seed: 58, song: 'bue' },
+    mar: { key: 'mar', name: 'LAKE MARACAIBO', sub: 'El muelle', blurb: 'A wooden pier at night, with a storm that never arrives', surface: 'Wooden boards: lively bounce', friction: 0.85, bounce: 0.6, grip: 11.5, dust: '#c8a8b0', crowdY: 306, wallTop: 292, seed: 58, song: 'par' },
+    yaq: { key: 'yaq', name: 'EL YAQUE', sub: 'La playa', blurb: 'A beach court at noon, with kites for a crowd', surface: 'Wet sand, packed hard: a little slow', friction: 1.12, bounce: 0.5, grip: 11.2, dust: '#f0dcb0', crowdY: 306, wallTop: 292, seed: 58, song: 'rio' },
+    azo: { key: 'azo', name: 'CARACAS', sub: 'La azotea', blurb: 'A rooftop under rented lights, the city all round', surface: 'Rubber tiles: quick, with a bit of bounce', friction: 0.88, bounce: 0.6, grip: 11.8, dust: '#9fb4d8', crowdY: 306, wallTop: 292, seed: 58, song: 'bue' },
+    can: { key: 'can', name: 'CANAIMA', sub: 'La ribera', blurb: 'A riverside pitch at dusk, with the lanterns lit', surface: 'Short grass: soft and honest', friction: 1.1, bounce: 0.52, grip: 11, dust: '#b8bf9a', crowdY: 306, wallTop: 292, seed: 8, song: 'rio' },
+    sal: { key: 'sal', name: 'CANAIMA', sub: 'La Cascada', blurb: 'A riverside pitch at dawn, facing the falls', surface: 'Short grass: soft and honest', friction: 1.1, bounce: 0.52, grip: 11, dust: '#cfe0a8', crowdY: 306, wallTop: 292, seed: 8, song: 'rio' },
   };
 
   // ---------------------------------------------------------------- shapes

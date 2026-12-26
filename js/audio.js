@@ -184,7 +184,8 @@
   };
 
   A.music = function (key) {
-    A.song = key ? SONGS[key] : null;
+    // A chapter's own court says whose song it borrows.
+    A.song = SONGS[key] || SONGS[((FS.VENUES && FS.VENUES[key]) || {}).song] || null;
     step = 0;
     if (A.ctx) nextT = A.ctx.currentTime + 0.1;
   };

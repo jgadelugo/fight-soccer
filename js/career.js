@@ -571,11 +571,11 @@ window.FS.CareerEngine = function (rules) {
 
   function chapterList(s) {
     const now = current(s).id;
-    return chapters().map((ch) => {
+    return chapters().map((ch, k) => {
       const i = Ch.info(ch);
       const state = i.id === now ? 'now' : progress(s, i.id).cleared ? 'done' : unlocked(s, ch) ? 'open' : 'locked';
       const at = standing(s, ch);
-      return { id: i.id, n: i.order, name: i.name, place: i.place, venue: i.venue, own: i.own, state, done: at.done, of: at.of, stars: at.stars };
+      return { id: i.id, n: k + 1, name: i.name, place: i.place, venue: i.venue, own: i.own, state, done: at.done, of: at.of, stars: at.stars };
     });
   }
 
@@ -677,7 +677,7 @@ window.FS.CareerEngine = function (rules) {
       origin: me(s), stage,
       rivalry: { heat: s.heat, level: heatLevel(s.heat), streak: Object.assign({}, s.totals.streak), challenge: challengeView(s) },
       chapter: {
-        id: ch.id, n: info.order, name: info.name, place: info.place, venue: info.venue,
+        id: ch.id, n: chapters().indexOf(ch) + 1, name: info.name, place: info.place, venue: info.venue,
         intro: own ? '' : Ch.say(ch.intro, ctx), cleared: done, line: done && !own ? Ch.say(ch.done.line, ctx) : '',
         own, done: at.done, of: at.of, next: at.next, stars: at.stars,
       },

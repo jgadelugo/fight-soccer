@@ -7,7 +7,7 @@
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
-const { root, extra } = require('./venezuela-load.js');
+const { root } = require('./venezuela-load.js');
 
 const PORT = Number(process.argv[2]) || 8941;
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json', '.css': 'text/css' };
@@ -16,14 +16,12 @@ const HOST = ['tools/buenosaires-fixture.js', 'tools/paris-fixture.js', 'tools/v
 
 function page() {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace(/[?]v=[0-9]+"/g, '"');
-  const touch = tag('js/touch.js');
   const last = tag('js/main.js');
   const put = (text, what, by) => {
     if (!text.includes(what)) throw new Error('index.html has no ' + what);
     return text.replace(what, by);
   };
   let out = put(html, '<title>', '<script src="tools/venezuela-sandbox.js"></script>\n<title>Venezuela preview · ');
-  out = put(out, touch, extra().map(tag).concat(touch).join('\n'));
   // No js/offline.js: a kept copy of the game would hide what was just edited.
   out = put(out, tag('js/offline.js'), '');
   return put(out, last, [last].concat(HOST.map(tag)).join('\n'));

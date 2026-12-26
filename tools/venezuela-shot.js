@@ -15,10 +15,11 @@ const { serve } = require('./venezuela-preview.js');
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].filter(Boolean);
 const wait = (s) => new Promise((go) => setTimeout(go, s * 1000));
 
-async function browser() {
+// door: another server than the preview's, (port) => Promise of a listening one.
+async function browser(door0) {
   const exe = CHROME.find((f) => fs.existsSync(f));
   if (!exe) throw new Error('no Chrome found: set CHROME');
-  const server = await serve(0); // any free port, so several of these can run at once
+  const server = await (door0 || serve)(0); // any free port, so several of these can run at once
   const base = 'http://localhost:' + server.address().port + '/';
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ven-shot-'));
   const proc = spawn(exe, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + dir, '--no-first-run', '--mute-audio', '--hide-scrollbars', '--force-color-profile=srgb', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', 'about:blank'], { stdio: 'ignore' });

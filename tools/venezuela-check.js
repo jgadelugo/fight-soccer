@@ -226,8 +226,16 @@ function checkState() {
   same(full.stars(full.fresh()), { got: 0, max: 24 }, 'stars');
   ok(full.read(copy(full.fresh())) && !full.cleared(full.fresh()) && !full.collected(full.fresh()), 'a fresh state reads');
   ok(FS.CareerChapters.get('ven') === full, 'this page knows it');
-  const game = load({ register: false }).FS;
-  ok(!game.CareerChapters.get('ven') || !game.CareerChapters.get('ven').EVENTS, 'the game itself does not');
+  // Where it stands on the road, in both kinds of career, and its courts.
+  const road = (rules) => Array.from(FS.CareerChapters.list(rules)).map((q) => FS.CareerChapters.info(q).id);
+  same([road('classic'), road('rookie')], [['rio', 'bue', 'par', 'ven'], ['rio', 'bue', 'par', 'tour', 'ven']], 'last on the road');
+  for (const e of full.EVENTS) {
+    const v = FS.VENUES[e.venue || e.court];
+    ok(v && v.key && ['rio', 'bue', 'par'].includes(v.song), e.e + ' has a court with a song');
+    FS.Audio.music(v && v.key);
+    ok(FS.Audio.song, e.e + ' is not silent');
+  }
+  same(Array.from(FS.VENUE_ORDER), ['rio', 'bue', 'par'], 'no menu and no online game offers its courts');
 
   section('all six routes');
   const HOST = { cabina: ['merida', 'mer'], rayo: ['lago', 'mar'], viento: ['yaque', 'yaq'], foto: ['selfie', 'azo'], pase: ['ribera', 'can'] };

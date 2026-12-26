@@ -274,9 +274,9 @@ section('a Classic career');
   const c = w.FS.Career.create({ storage: w.localStorage, random: () => 0.4 });
   c.load();
   const v = c.view();
-  ok('it has the chapters it always had', same(Array.from(v.chapters, (q) => q.id), ['rio', 'bue', 'par']), v.chapters.map((q) => q.id));
+  ok('it has the chapters it always had, and Venezuela', same(Array.from(v.chapters, (q) => q.id), ['rio', 'bue', 'par', 'ven']), v.chapters.map((q) => q.id));
   ok('no plan, no emblem', v.tactic === null && v.emblems.length === 0 && c.own.tactic('bue') === null && c.wear('tour') === false);
-  ok('the passport has three cities', c.passport().stamps ? c.passport().stamps.length === 3 : true);
+  ok('the passport has four cities', c.passport().stamps ? c.passport().stamps.length === 4 : true);
   if (Ch.get('tour')) {
     ok('the Tour is not on its road', !Ch.list('classic').some((q) => q.id === 'tour') && Ch.list('rookie').some((q) => q.id === 'tour'));
     ok('and cannot be travelled to', c.travel('tour') === false && c.own.view('tour') === null && c.own.begin('tour', {}) === null);

@@ -7,7 +7,7 @@ What the parts of the Venezuela preview agree on. The lead owns this file. Chang
 ## Rules for everybody
 
 - New files only: `js/chapters/venezuela*.js`, `tools/venezuela*`, `docs/legends/venezuela-*.md`. **No other file in the repository changes.** Wave 3A, Wave 3B and Bring Your Crew are editing the shared ones right now.
-- Nothing under `js/chapters/venezuela*` registers itself (`FS.CareerChapters.add`), touches `FS.VENUES`, or knows about the preview. Only the preview page registers the chapter.
+- It joined the game on 26 December 2026: `js/chapters/venezuela.js` hands its courts to `FS.Venues.add` and itself to `FS.CareerChapters.add`. Nothing under `js/chapters/venezuela*` knows about the preview. The rules above and the owners below are how it was built.
 - Style of the code around it: plain scripts, `'use strict'`, one IIFE, `window.FS`, no build step, no libraries, no image files, no network. Read `FS.UI`, `FS.Render`, `FS.Ladder` and each other's modules only inside functions.
 - Words on screen: short, warm, funny, family friendly, plain English with Venezuelan Spanish where a person would really say it (chamo, épa, qué fino, vale). No politics, no real people, no real brands, no stereotypes about poverty or crime. Text up to 90 characters a line, four lines a scene.
 - No match may need a duo, a power, a level or an item. Classic and Rookie both play.
@@ -27,7 +27,7 @@ What the parts of the Venezuela preview agree on. The lead owns this file. Chang
 | `js/chapters/venezuela-hud.js` | `FS.VenezuelaHud` | C |
 | `js/chapters/venezuela-art.js`, `-view.js` | `FS.VenezuelaArt`, `FS.VenezuelaView` | C |
 | `tools/venezuela-viewcheck.js` | screens, taps, keys, text that fits | C |
-| `tools/venezuela-{sandbox,adapter,fixture,career,load,preview,host,shot}.js`, this file | the bench | lead |
+| `tools/venezuela-{sandbox,fixture,career,load,preview,host,shot}.js`, this file | the bench | lead |
 
 They load in this order: cast, track, rules, courts, hud, art, view, `venezuela.js`. A file that is not there yet is left out.
 
@@ -172,7 +172,7 @@ Screens: `map event paper champion` and `SCREENS: ['post', 'reveal']`. No `ACTS`
 
 People: `kid` (at the fence, swaps stickers), `valeria`, the captain of each crew (`chela merida lago yaque selfie ribera`), `rival`, `you`. `selfie` is the ladder's own Saint Selfie, read from `FS.Ladder.BOSSES`. A names them in `FS.VenezuelaCast.PEOPLE` in the shape of `FS.ParisCast.PEOPLE`; `FS.VenezuelaCast.legend(id)` gives a Legend for a face. Anybody without a legend draws from `look`.
 
-## Courts (C gives, the adapter reads)
+## Courts (C gives, `js/venues.js` reads)
 
 ```js
 FS.VenezuelaCourts = {

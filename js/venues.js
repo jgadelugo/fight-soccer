@@ -11,6 +11,17 @@
   const FONT = 'Impact, "Arial Black", sans-serif';
   const cache = {};
   const DRAW = {};
+  const SEED = { rio: 11, bue: 23, par: 37 };
+  const MORE = {}; // a chapter's own courts: key to { draw, seed }
+  // A picture is 15 MB, and a phone has little room for them. The ones not looked at
+  // for longest are let go, and painted again when they are needed.
+  const KEEP = 4;
+  let recent = [];
+  function drop(key) {
+    if (!cache[key]) return;
+    cache[key].width = cache[key].height = 0; // some phones hold on to it otherwise
+    delete cache[key];
+  }
 
   FS.Venues = {
     get(key) {
@@ -18,18 +29,34 @@
       if (cache.size !== FS.PITCH.size) {
         for (const k of Object.keys(cache)) delete cache[k];
         cache.size = FS.PITCH.size;
+        recent = [];
       }
+      if (recent[0] !== key) recent = [key].concat(recent.filter((k) => k !== key));
       if (!cache[key]) {
+        while (recent.length > KEEP) drop(recent.pop());
         const c = document.createElement('canvas');
         c.width = FS.W * K;
         c.height = FS.H * K;
         const ctx = c.getContext('2d');
         ctx.scale(K, K);
-        DRAW[key](ctx, FS.rng({ rio: 11, bue: 23, par: 37 }[key]));
-        vignette(ctx);
+        if (MORE[key]) MORE[key].draw(key, ctx, FS.rng(MORE[key].seed));
+        else {
+          DRAW[key](ctx, FS.rng(SEED[key]));
+          vignette(ctx);
+        }
         cache[key] = c;
       }
       return cache[key];
+    },
+    // Courts that belong to one chapter: list as FS.VENUES in js/data.js, with a seed for
+    // each, and draw(key, ctx, rng). They are not in FS.VENUE_ORDER, so no menu and no
+    // online game offers them.
+    add(list, draw) {
+      for (const key of Object.keys(list)) {
+        if (Object.prototype.hasOwnProperty.call(FS.VENUES, key)) continue;
+        FS.VENUES[key] = list[key];
+        MORE[key] = { draw, seed: list[key].seed || 1 };
+      }
     },
   };
 

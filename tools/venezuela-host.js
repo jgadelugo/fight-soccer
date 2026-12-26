@@ -1,8 +1,7 @@
 'use strict';
 // The Venezuela preview's helper, on the preview page only (tools/venezuela-preview.js).
-// It makes a career that has cleared Paris by the career's own rules, adds Venezuela
-// to this page's list of chapters, and hands both to the real engine. The game never loads
-// this file. What may go in the address: docs/legends/venezuela-interface.md, The bench.
+// It makes a career that has cleared Paris by the career's own rules, as one from before
+// Venezuela was there, and hands it to the real game. The game never loads this file. What may go in the address: docs/legends/venezuela-interface.md, The bench.
 (function () {
   const FS = window.FS;
   const App = FS.App;
@@ -101,6 +100,7 @@
   const kit = window.VenezuelaCareer(FS, { par: window.ParisFixture, bue: window.BueFixture });
   const slot = on('rookie') ? 'rookie' : 'classic';
   // Paris is cleared first, without Venezuela on the map: this is an old save.
+  FS.CareerChapters.drop('ven');
   const c = kit.cleared({ slot, home, custom: on('custom'), losing: on('losing') });
   if (!FS.CareerChapters.add(FS.Venezuela)) throw new Error('the chapter was turned down');
   if (!c.travel('ven')) throw new Error('no way to Venezuela from a cleared Paris');

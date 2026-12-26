@@ -294,7 +294,15 @@
 
   // ---------------------------------------------------------------- places
   // The court itself, painted once, so a sticker or a briefing shows the real thing.
+  // Two of them at most: they are as big as the screen, and a phone has little room.
+  let courts = [];
   function court(key) {
+    if (courts[0] !== key) courts = [key].concat(courts.filter((k) => k !== key));
+    while (courts.length > 2) {
+      const old = 'court:' + courts.pop();
+      if (store[old]) store[old].width = store[old].height = 0;
+      delete store[old];
+    }
     return kept('court:' + key, 1280, 720, (g) => {
       const C3 = FS.VenezuelaCourts;
       if (!C3) return;

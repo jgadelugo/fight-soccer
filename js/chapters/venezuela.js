@@ -2,8 +2,7 @@
 // Fight Soccer — Road to Legend, World Tour: Venezuela, "Falta una". The eight events,
 // the two regional stops, the road your rival takes, the stars and what is earned.
 // docs/legends/venezuela.md, docs/legends/venezuela-interface.md.
-// Pure functions on a small JSON state. Nothing is stored, drawn, awarded or added to
-// the game here.
+// Pure functions on a small JSON state. Nothing is stored, drawn or awarded here.
 (function () {
   const FS = window.FS;
   const L = FS.Legends;
@@ -589,4 +588,6 @@
   V.TACTICS = TACTICS;
   V.REGIONS = REGIONS.slice();
   FS.Venezuela = V;
+  FS.Venues.add(FS.VenezuelaCourts.VENUES, FS.VenezuelaCourts.draw);
+  FS.CareerChapters.add(V);
 })();
