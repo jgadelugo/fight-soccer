@@ -39,8 +39,9 @@ const place = (p, id) =>
   })()`);
 
 // One whole trip. how: 'keys' or 'touch'. Leads on through whatever comes up, and writes down the way.
-// pick: the town to go to.
-async function trip(b, query, how, name, pick) {
+// route: the two towns to go to, in order. By finger it is the card on offer.
+const TOWNS = ['cabina', 'rayo', 'viento'];
+async function trip(b, query, how, name, route) {
   const p = await b.page(query, how === 'touch' ? PHONE : {});
   const way = [];
   const seen = {};
@@ -66,8 +67,14 @@ async function trip(b, query, how, name, pick) {
       continue;
     }
     if (still > 60) break;
-    // The second postcard is one step to the right of the first.
-    if (at === 'post' && pick === 'rayo' && still === 0 && how === 'keys') await p.key('ArrowRight');
+    // Up to the middle card, a step to either side if we want another, and it is in hand.
+    if (at === 'post' && still === 0 && how === 'keys') {
+      const go = [['ArrowUp', 'ArrowLeft'], ['ArrowUp'], ['ArrowUp', 'ArrowRight']][TOWNS.indexOf(route[seen.post - 1])] || [];
+      for (const k of go) {
+        await p.key(k);
+        await wait(0.06);
+      }
+    }
     if (how === 'keys') await p.key('Enter');
     else if (at === 'result') await p.touch(PHONE.w * 0.36, PHONE.h * 0.9);
     else {
@@ -82,21 +89,21 @@ async function trip(b, query, how, name, pick) {
   const to = await record(p);
   ok(to.w + to.l === from.w + from.l + 1, name + ' counts one derby, once', [from, to]);
   ok(s.stage === 'cleared', name + ' is won', s);
-  const other = pick === 'rayo' ? 'cabina' : 'rayo';
-  ok(s.posts.includes(pick + ':picked') && s.open === other, name + ' played one town, and the other is open now', s);
-  ok(way.filter((q) => q === 'match').length >= 4 && way.includes('reveal'), name + ' plays the town as a match of its own', way.join(' > '));
+  const other = TOWNS.find((e) => !route.includes(e));
+  ok(route.every((e) => s.posts.includes(e + ':picked')) && s.open === other, name + ' played two towns, and the third is open now', s);
+  ok(s.tactic === other, name + ': they learnt the trick of the third', s.tactic);
+  ok(way.filter((q) => q === 'match').length >= 5 && seen.post === 2 && way.includes('reveal'), name + ' plays both towns as matches of their own', way.join(' > '));
   return { p, way, s };
 }
 
 async function keys(b) {
-  const got = await Promise.all(['cabina', 'rayo'].map((pick) => trip(b, '?new&auto&fast=10&home=' + (pick === 'rayo' ? 'venezuela' : 'barcelona'), 'keys', 'keys-' + pick, pick)));
+  const routes = [['cabina', 'rayo', 'barcelona'], ['rayo', 'viento', 'venezuela'], ['viento', 'cabina', 'colombia']];
+  const got = await Promise.all(routes.map(([one, two, home]) => trip(b, '?new&auto&fast=10&home=' + home, 'keys', 'keys-' + one, [one, two])));
   got.forEach((g) => console.log('ok   by keyboard: ' + g.way.join(' > ') + '\n     ' + g.s.status + ' · ' + g.s.posts + ' · their tactic: ' + g.s.tactic));
-  ok(got[0].s.tactic === 'rayo', 'Mérida picked: they learnt the lightning', got[0].s.tactic);
-  ok(got[1].s.tactic === 'cabina', 'Maracaibo picked: they learnt the cable car', got[1].s.tactic);
 }
 
 async function touch(b) {
-  const [g, buttons] = await Promise.all([trip(b, '?new&auto&fast=10&home=colombia', 'touch', 'touch', 'cabina'), hands(b)]);
+  const [g, buttons] = await Promise.all([trip(b, '?new&auto&fast=10&home=colombia', 'touch', 'touch', ['cabina', 'rayo']), hands(b)]);
   console.log('ok   by finger: ' + g.way.join(' > ') + '\n     ' + g.s.status);
   return buttons;
 }
@@ -125,7 +132,7 @@ async function hands(b) {
 
 async function saves(b) {
   const jobs = [
-    // Losing the first three still leads to the final. Losing that brings the coached try, and the same prize.
+    // Losing the first four still leads to the final. Losing that brings the coached try, and the same prize.
     async () => {
       const p = await b.page('?new&losing');
       const before = await record(p);
@@ -142,13 +149,15 @@ async function saves(b) {
       await lose('[');
       ok((await state(p)).stage === 'post', 'losing the patio still brings the postcards', await state(p));
       await lose('[', 'rayo');
+      ok((await screen(p)) === 'post' && (await state(p)).at === 2, 'one town lost, one trip left', await state(p));
+      await lose('[', 'viento');
       ok((await screen(p)) === 'reveal', 'the other sticker is turned over', await screen(p));
       ok((await state(p)).tactic === 'cabina', 'their tactic is the one you left', await state(p));
       await lose('[');
-      ok((await state(p)).at === 3, 'losing the derby still opens Canaima', await state(p));
+      ok((await state(p)).at === 4, 'losing the derby still opens Canaima', await state(p));
       await lose('[');
       let s = await state(p);
-      ok(s.at === 3 && s.coach === true, 'losing the final: again, with help', s);
+      ok(s.at === 4 && s.coach === true, 'losing the final: again, with help', s);
       await picture(p, 'saves-coached-map');
       await lose(']');
       s = await state(p);
@@ -166,7 +175,7 @@ async function saves(b) {
       await p.run(H + ".go({ a: 'map' })");
       await lose(']', 'cabina');
       s = await state(p);
-      ok(s.at === 5 && s.stickers.includes('cabina:got') && s.stage === 'cleared' && s.tactic === 'cabina', 'the town you left, at last: five stickers', s);
+      ok(s.at === 6 && s.stickers.includes('cabina:got') && s.stage === 'cleared' && s.tactic === 'cabina', 'the town you left, at last: six stickers', s);
       ok(p.errors.length === 0, 'losing: a clean console', p.errors.slice(0, 3));
       await p.close();
     },
@@ -183,7 +192,7 @@ async function saves(b) {
       ok(await q.until("FS.App.match && FS.App.match.phase === 'play' && FS.App.match.venueKey === 'mer'", 10), 'Mérida starts, on its own court');
       await q.run('FS.App.quitMatch()');
       const t = await state(q);
-      ok(t.at === 1 && t.stage === 'post' && t.open === 'cabina rayo', 'walking out of Mérida leaves both towns open', t);
+      ok(t.at === 1 && t.stage === 'post' && t.open === 'cabina rayo viento', 'walking out of Mérida leaves all three towns open', t);
       ok(q.errors.length === 0, 'walking out: a clean console', q.errors.slice(0, 3));
       await q.close();
       ok(p.errors.length === 0, 'a made-up home and captain: a clean console', p.errors.slice(0, 3));
@@ -191,7 +200,7 @@ async function saves(b) {
     },
     // A Rookie career.
     async () => {
-      const p = await b.page('?rookie&at=3&home=colombia');
+      const p = await b.page('?rookie&at=4&home=colombia');
       ok(await p.until(H + ' && ' + H + ".screen === 'map'", 40), 'a Rookie career opens the sheet', await screen(p).catch(() => ''));
       await p.run(H + ".go({ a: 'play', e: 'salto' })");
       ok(await p.until("FS.App.match && FS.App.match.phase === 'play' && FS.App.match.ven", 10), 'the final starts under Rookie rules');

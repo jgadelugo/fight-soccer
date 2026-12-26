@@ -463,15 +463,88 @@
     line(g, [[336, 246], [368, 234]], '#0d0a22', 2.5);
   }
 
-  // A scene in a box, cropped to fit. name: 'cabina' | 'rayo'
+  // El Yaque: kites over green water, somebody up in the air, a hat on its way out to sea. 540 by 290.
+  function elyaque(g) {
+    const R1 = seeded(41);
+    g.fillStyle = grad(g, 0, 0, 0, 170, [[0, '#1c86cf'], [0.6, '#66c2e8'], [1, '#d3f1ee']]);
+    g.fillRect(0, 0, 540, 290);
+    glow(g, 440, 12, 170, '255,250,214', 0.85);
+    for (const q of [[70, 134, 40], [210, 142, 54], [380, 136, 44], [500, 144, 50]]) {
+      for (let i = 0; i < 9; i++) {
+        const k = i / 8 - 0.5;
+        const r = q[2] * (0.28 - Math.abs(k) * 0.3);
+        ell(g, q[0] + k * q[2] * 1.7, q[1] - r * 0.6, r * 1.3, r, 'rgba(255,255,255,0.8)');
+      }
+    }
+    poly(g, [[300, 166], [360, 158], [440, 154], [545, 157], [545, 170], [300, 170]], '#b99f86');
+    g.fillStyle = grad(g, 0, 166, 0, 256, [[0, '#0f6fa6'], [0.35, '#1a9fb4'], [0.75, '#52d0c0'], [1, '#c6efd4']]);
+    g.fillRect(0, 166, 540, 92);
+    for (let i = 0; i < 90; i++) {
+      const x = R1() * 540;
+      const y = 169 + R1() * 72;
+      line(g, [[x, y], [x + 6 + R1() * 20, y]], R1() < 0.6 ? 'rgba(255,255,255,0.45)' : 'rgba(6,84,120,0.25)', 1.3);
+    }
+    // the kites, their lines, and whoever is holding on
+    const CC = FS.VenezuelaCourts;
+    const rider = (kx, ky, s, rot, c1, c2, x, y, up) => {
+      for (const d of [-9, 9]) line(g, [[kx + d * s, ky + 5], [x + 5 * up, y - 13 * up]], 'rgba(255,255,255,0.85)', 1.2);
+      if (CC && CC.crescent) CC.crescent(g, kx, ky, s, rot, c1, c2);
+      line(g, [[x - 13 * up, y + 4 * up], [x + 12 * up, y - 1 * up]], '#ffd447', 4.5 * up);
+      line(g, [[x - 5 * up, y + 1 * up], [x - 2 * up, y - 7 * up], [x + 5 * up, y - 1 * up]], '#2a2c44', 3.6 * up);
+      line(g, [[x - 2 * up, y - 7 * up], [x + 2 * up, y - 18 * up]], '#e8357c', 5 * up);
+      line(g, [[x + 1 * up, y - 15 * up], [x + 8 * up, y - 19 * up]], '#7a4a30', 2.6 * up);
+      ell(g, x + 3 * up, y - 23 * up, 4 * up, 4 * up, '#7a4a30');
+    };
+    rider(330, 52, 1.35, -0.3, '#ff5a36', '#ffd447', 268, 176, 1.25);
+    rider(126, 112, 0.95, 0.12, '#8b3fd0', '#ffb0e0', 178, 208, 0.7);
+    rider(462, 88, 0.8, -0.35, '#ffc21a', '#e8357c', 424, 200, 0.6);
+    for (let i = 0; i < 16; i++) ell(g, 246 + R1() * 40, 200 + R1() * 9, 2 + R1() * 4, 1.6, 'rgba(255,255,255,0.9)');
+    // the hat
+    ell(g, 214, 118, 15, 4.4, '#e8c98a', -0.35);
+    ell(g, 213, 114, 8, 6, '#e8c98a', -0.35);
+    line(g, [[206, 118], [220, 113]], '#c23b3b', 2.6);
+    for (const d of [0, 7]) line(g, [[236 + d, 118 - d], [252 + d * 2, 113 - d]], 'rgba(255,255,255,0.7)', 2);
+    // the sand, a palm and a boat
+    poly(g, [[-5, 262], [120, 250], [280, 258], [420, 250], [545, 256], [545, 295], [-5, 295]], '#f0d8a2');
+    line(g, [[-5, 262], [120, 250], [280, 258], [420, 250], [545, 256]], '#ffffff', 3.5);
+    for (let i = 0; i < 120; i++) {
+      g.fillStyle = R1() < 0.5 ? 'rgba(160,108,62,0.35)' : 'rgba(255,252,230,0.7)';
+      g.fillRect(R1() * 540, 264 + R1() * 26, 1.8, 1.4);
+    }
+    poly(g, [[384, 250], [408, 257], [502, 257], [498, 273], [410, 273]], '#1d7fc0');
+    poly(g, [[392, 257], [409, 262], [501, 262], [500, 267], [405, 267]], '#ffd447');
+    line(g, [[384, 250], [408, 257], [502, 257]], '#fff6de', 2.4);
+    g.strokeStyle = '#7a5038';
+    g.lineWidth = 9;
+    g.beginPath();
+    g.moveTo(62, 280);
+    g.quadraticCurveTo(66, 210, 40, 152);
+    g.stroke();
+    for (const a of [-2.8, -0.15, 0.5, -2.2, -0.8, 2.6, -1.5]) {
+      const ex = 40 + Math.cos(a) * 56 - 16;
+      const ey = 152 + Math.sin(a) * 36 + 12;
+      for (let i = 1; i <= 12; i++) {
+        const k = i / 12;
+        const px = FS.lerp(40, ex, k);
+        const py = FS.lerp(152, ey, k) - Math.sin(k * Math.PI) * 10;
+        const l = 17 - 9 * k;
+        line(g, [[px, py], [px - l * 0.7, py + l]], '#1f6a4c', 2.6);
+        line(g, [[px, py], [px - l, py + l * 0.3]], '#4fae62', 2);
+      }
+    }
+  }
+
+  // A scene in a box, cropped to fit. name: 'cabina' | 'rayo' | 'viento'
+  const SCENES = { cabina: [merida, 0.5], rayo: [maracaibo, 0.62], viento: [elyaque, 0.5] };
   A.scene = function (ctx, name, x, y, w, h) {
-    const c = kept('scene:' + name, 540, 290, name === 'cabina' ? merida : maracaibo);
+    const [paint, side] = SCENES[name] || SCENES.rayo;
+    const c = kept('scene:' + name, 540, 290, paint);
     const want = w / h;
     let sw = 540;
     let sh = 290;
     if (sw / sh > want) sw = sh * want;
     else sh = sw / want;
-    if (c) ctx.drawImage(c, (540 - sw) * (name === 'cabina' ? 0.5 : 0.62) * 2, ((290 - sh) / 2) * 2, sw * 2, sh * 2, x, y, w, h);
+    if (c) ctx.drawImage(c, (540 - sw) * side * 2, ((290 - sh) / 2) * 2, sw * 2, sh * 2, x, y, w, h);
     else {
       ctx.fillStyle = C.sky;
       ctx.fillRect(x, y, w, h);
@@ -485,7 +558,7 @@
     ctx.beginPath();
     ctx.rect(x, y, w, h);
     ctx.clip();
-    if (id === 'cabina' || id === 'rayo') A.scene(ctx, id, x, y, w, h);
+    if (SCENES[id]) A.scene(ctx, id, x, y, w, h);
     else if (id === 'salto') A.court(ctx, 'sal', x, y, w, h, w > h ? 640 : 840, 0, w > h ? 640 : 440, w > h ? 300 : 306);
     else if (id === 'derbi') {
       A.court(ctx, 'ccn', x, y, w, h, 330, 20, 520, 250);

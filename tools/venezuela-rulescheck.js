@@ -1,7 +1,7 @@
 'use strict';
 // Venezuela's match rules and watcher: units with placed players, then seeded matches.
 //   node tools/venezuela-rulescheck.js [part]
-// Parts: patio rayo cabina towns salto facts words neutral distinct leak survive rookie.
+// Parts: patio rayo cabina viento towns salto facts words neutral distinct leak survive rookie.
 const vm = require('vm');
 const { load, match, cpu, play, ok, same, plain, section, done } = require('./venezuela-load.js');
 
@@ -279,6 +279,103 @@ function cabina() {
   section('cabina: the lit side, out and back in');
 }
 
+// ------------------------------------------------------------------ the wind
+// You out on the far wing (or the near one), one of yours over on the other side.
+function breeze(e, near) {
+  const s = still(e || 'derbi', { tactic: 'viento' });
+  const { m, P, you, them, at, hold, step } = s;
+  const y = (v) => (near ? P.h - v : v);
+  at(you[0], P.w * 0.55, y(70));
+  at(you[1], P.w * 0.25, P.h / 2); // out of the way of the pass
+  at(you[2], P.w * 0.62, y(P.h - 60));
+  them.forEach((p, i) => at(p, P.w * 0.8, P.h * (0.3 + 0.2 * i)));
+  hold(you[0]);
+  step(6, () => !!m.ven.wind);
+  return Object.assign(s, { c: you[0], mate: you[2] });
+}
+function viento() {
+  const W = T.viento;
+  for (const near of [false, true]) {
+    const s = breeze('derbi', near);
+    const w = s.m.ven.wind;
+    ok(w && w.phase === 'tell' && w.side === (near ? 'near' : 'far'), 'the kites lean over your wing, ' + (near ? 'near' : 'far'));
+    ok(near ? w.y1 === s.P.h && w.o0 === 0 : w.y0 === 0 && w.o1 === s.P.h, 'the wing they take, and the side they leave');
+    ok(w.y1 <= w.o0 || w.o1 <= w.y0, 'the two never overlap');
+  }
+  const s = breeze();
+  const { m, P, c, mate, step } = s;
+  ok(facts(m).tactic_runs === 1 && m.ven.goal.id === 'beat', 'counted as a try');
+  step(0.3);
+  ok(m.ven.call && m.ven.call.txt === '¡OJO AL VIENTO!', 'the shout');
+  let told = 0.3;
+  step(3, () => {
+    told += DT;
+    return m.ven.wind.phase === 'crowd';
+  });
+  ok(Math.abs(told - W.tell) < 0.15, 'told ' + told.toFixed(2) + ' s before anybody runs');
+  // Over to the other side, by a pass that arrives.
+  m.pass(c, mate);
+  step(2, () => m.ball.owner === mate);
+  step(0.05);
+  ok(m.ball.owner === mate && facts(m).tactic_beaten === 1 && m.ven.got.beat && m.ven.wind.phase === 'open', 'the switch beats it');
+  ok(s.them.every((p) => m.speedOf(p, 0) < 250 * W.slow + 200) && s.them.every((p) => p.venOver === undefined || p.venOver), 'they are still turning');
+  // The goal that follows went round them, and used both wings.
+  s.at(s.keepers[1], P.w - 20, 20);
+  s.at(mate, P.w * 0.85, P.h / 2);
+  m.shoot(mate, 0.75, 0, 0, false);
+  step(3, () => m.score[0] === 1);
+  const g = facts(m).goals[0];
+  ok(g && g.tactic && g.switch && facts(m).tactic_beaten === 1, 'and the goal is marked, counted once');
+
+  // Early is not a trick question: over there before they set off, it still counts as they do.
+  const q = breeze();
+  q.at(q.c, q.P.w * 0.6, q.P.h * 0.9);
+  q.step(W.tell + 0.2);
+  ok(facts(q.m).tactic_beaten === 1, 'already across when they run: beaten too');
+  // Still on that wing, or only in the middle: nothing.
+  const r = breeze();
+  ok(r.step(W.tell + W.crowd + 0.3, () => !r.m.ven.wind) && facts(r.m).tactic_beaten === 0, 'nothing for staying, and it blows over');
+  const h = breeze();
+  h.at(h.c, h.P.w * 0.6, h.P.h * (W.away - 0.03));
+  h.step(W.tell + 0.5);
+  ok(facts(h.m).tactic_beaten === 0, 'nearly across is not across');
+  const back = breeze();
+  back.at(back.c, back.P.w * (W.x0 - 0.03), back.P.h * 0.9);
+  back.step(W.tell + 0.5);
+  ok(facts(back.m).tactic_beaten === 0, 'nor is back by your own goal');
+  // Lost: off at once.
+  const x = breeze();
+  x.hold(x.them[0]);
+  x.step(0.05);
+  ok(!x.m.ven.wind, 'their ball: no wind');
+
+  // The beach's own stars.
+  const b = breeze('viento');
+  ok(b.m.ven.kind === 'viento' && b.m.ven.wind && b.m.ven.goal.id === 'switch', 'the beach: its own wind, and the switch star');
+  const goal = (ys, chip, between) => {
+    const k = still('viento');
+    ys.forEach((y, i) => {
+      k.at(k.you[i], k.P.w * 0.6, y);
+      k.hold(k.you[i]);
+      if (between && i === 0) between(k);
+    });
+    const p = k.you[ys.length - 1];
+    k.at(k.keepers[1], k.P.w - 20, 20);
+    k.at(p, k.P.w * 0.85, k.P.h / 2);
+    k.m.shoot(p, chip ? 0.1 : 0.75, 0, 0, false);
+    k.step(4, () => k.m.score[0] === 1);
+    return Object.assign({ m: k.m }, facts(k.m).goals[0]);
+  };
+  const wide = FS.PITCH.h * FS.VenezuelaTrack.WING;
+  const both = goal([wide - 3, FS.PITCH.h - wide + 3]);
+  ok(both.switch && both.m.ven.got.switch, 'one wing, then the other, then in');
+  ok(!goal([wide + 3, FS.PITCH.h - wide + 3]).switch, 'not quite out on one of them: not');
+  ok(!goal([wide - 3, FS.PITCH.h - wide + 3], false, (k) => k.hold(k.them[0])).switch, 'they had it in between: not');
+  const lob = goal([wide + 3], true);
+  ok(lob.chip === !!lob.m.ven.got.chip, 'a chip is what the game calls a chip: ' + lob.chip);
+  section('viento: the kites, the wing they crowd, the side they leave, and its stars');
+}
+
 // ------------------------------------------------------------------ the waterfall
 function falls(o) {
   const s = still('salto', o);
@@ -477,7 +574,7 @@ function factsPart() {
   const line = q.m.tally.goals[0];
   same(two.assist, line.assist || '', 'the assist is the tally\'s');
   same(Object.keys(facts(q.m)), ['v', 'attempt', 'score', 'pens', 'winner', 'conceded', 'kind', 'tactic', 'coach', 'goals', 'escapes', 'tactic_runs', 'tactic_beaten', 'kept', 'seq'], 'the shape of Facts');
-  same(Object.keys(two).sort(), ['assist', 'by', 'chip', 'clock', 'cross', 'def', 'green', 'own', 'quick', 'special', 'tactic', 'team', 'trio'], 'the shape of a goal');
+  same(Object.keys(two).sort(), ['assist', 'by', 'chip', 'clock', 'cross', 'def', 'green', 'own', 'quick', 'special', 'switch', 'tactic', 'team', 'trio'], 'the shape of a goal');
   same(facts(q.m).seq, { runs: 0, full: 0, cut: 0, shots: 0, saved: 0, goals: 0 }, 'the shape of seq');
   ok(two.green && !two.chip && two.clock > 0, 'how it was struck');
   const x = facts(q.m);
@@ -496,7 +593,7 @@ function factsPart() {
 }
 
 // ------------------------------------------------------------------ whole matches
-const CASES = [['patio'], ['cabina'], ['rayo'], ['derbi', 'rayo'], ['derbi', 'cabina'], ['salto'], ['salto', null, true]];
+const CASES = [['patio'], ['cabina'], ['rayo'], ['viento'], ['derbi', 'rayo'], ['derbi', 'cabina'], ['derbi', 'viento'], ['salto'], ['salto', null, true]];
 function start(c, n, o) {
   o = o || {};
   seed(w, n);
@@ -560,13 +657,15 @@ function neutral() {
   section('the watcher changes nothing');
 }
 
-// The two derby tactics, told apart from the numbers.
+// The three derby tactics, told apart from the numbers.
 function distinct() {
   // While you have it in their half of things. second: the second defender to the
   // ball. off: how far from the middle their two without a man on the ball stand.
+  // lean: how far to one side all three of them are, together.
   const measure = (tactic, when) => {
     let second = 0;
     let off = 0;
+    let lean = 0;
     let n = 0;
     for (let k = 1; k <= 12; k++) {
       const m = cpu(FS, start(['derbi', tactic], k));
@@ -580,18 +679,22 @@ function distinct() {
         them.sort((a, b) => Math.hypot(a.x - o.x, a.y - o.y) - Math.hypot(b.x - o.x, b.y - o.y));
         second += Math.hypot(them[1].x - o.x, them[1].y - o.y);
         off += (Math.abs(them[1].y - FS.PITCH.h / 2) + Math.abs(them[2].y - FS.PITCH.h / 2)) / 2;
+        lean += Math.abs((them[0].y + them[1].y + them[2].y) / 3 - FS.PITCH.h / 2);
         n++;
       });
       FS.CareerMatch.end();
     }
-    return { second: second / n, off: off / n, n };
+    return { second: second / n, off: off / n, lean: lean / n, n };
   };
   const press = measure('rayo', (m) => !!m.ven.press && m.ven.press.phase === 'on' && m.ven.press.t > 0.6);
   const block = measure('cabina', (m) => !m.ven.lane || m.ven.lane.stage === 'wide');
   const other = measure('rayo', (m) => !m.ven.press);
   ok(press.second < block.second * 0.8, 'rayo: the second man is right there, ' + press.second.toFixed(0) + ' against ' + block.second.toFixed(0));
   ok(block.off < other.off * 0.9, 'cabina: they hold the middle, ' + block.off.toFixed(0) + ' against ' + other.off.toFixed(0));
-  section('the two tactics differ: the second man is ' + press.second.toFixed(0) + ' away in a rayo press, ' + block.second.toFixed(0) + ' against cabina; off the middle ' + block.off.toFixed(0) + ' in cabina, ' + other.off.toFixed(0) + ' otherwise');
+  const gust = measure('viento', (m) => !!m.ven.wind && m.ven.wind.phase === 'crowd' && m.ven.wind.t > 0.4);
+  ok(gust.lean > Math.max(press.lean, block.lean) * 1.25, 'viento: all three on one wing, ' + gust.lean.toFixed(0) + ' against ' + press.lean.toFixed(0) + ' and ' + block.lean.toFixed(0));
+  section('all three lean ' + gust.lean.toFixed(0) + ' to one side in viento, ' + press.lean.toFixed(0) + ' in rayo, ' + block.lean.toFixed(0) + ' in cabina (' + gust.n + ' looks)');
+  section('the other two differ: the second man is ' + press.second.toFixed(0) + ' away in a rayo press, ' + block.second.toFixed(0) + ' against cabina; off the middle ' + block.off.toFixed(0) + ' in cabina, ' + other.off.toFixed(0) + ' otherwise');
 }
 
 // After our matches an ordinary one plays as in a fresh page.
@@ -842,7 +945,7 @@ function towns() {
   section('towns: kept, quick, across, set up from the back, and their edges');
 }
 
-const PARTS = { patio, rayo, cabina, towns, salto, facts: factsPart, words, neutral, distinct, leak, survive, rookie };
+const PARTS = { patio, rayo, cabina, viento, towns, salto, facts: factsPart, words, neutral, distinct, leak, survive, rookie };
 const only = process.argv[2];
 if (only && !PARTS[only]) throw new Error('no such part: ' + only);
 for (const [name, part] of Object.entries(PARTS)) if (!only || only === name) part();

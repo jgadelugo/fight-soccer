@@ -194,6 +194,95 @@
     gondola(ctx, FS.lerp(a.x, b.x, k), FS.lerp(a.y, b.y, k) + sag * 4 * k * (1 - k), at(q.x0, edge).s * 1.45);
   }
 
+  // ---------------------------------------------------------------- the wind
+  // A papagayo: a diamond with a tail. lean: which way, and how hard the line pulls.
+  function papagayo(ctx, x, y, s, lean, tail, c1, c2) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(lean);
+    ctx.scale(s, s);
+    ctx.beginPath();
+    ctx.moveTo(0, 22);
+    ctx.quadraticCurveTo(9 + tail * 5, 30, 1, 37);
+    ctx.quadraticCurveTo(-8 - tail * 5, 44, 2, 51);
+    inked(ctx, CREAM, 2.5);
+    path(ctx, [{ x: 0, y: -24 }, { x: 18, y: -4 }, { x: 0, y: 22 }, { x: -18, y: -4 }]);
+    ctx.fillStyle = c1;
+    ctx.fill();
+    path(ctx, [{ x: 0, y: -24 }, { x: 18, y: -4 }, { x: 0, y: -4 }]);
+    ctx.fillStyle = c2;
+    ctx.fill();
+    path(ctx, [{ x: 0, y: 22 }, { x: -18, y: -4 }, { x: 0, y: -4 }]);
+    ctx.fill();
+    path(ctx, [{ x: 0, y: -24 }, { x: 18, y: -4 }, { x: 0, y: 22 }, { x: -18, y: -4 }]);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.restore();
+  }
+  const KITE = [['#ff5a36', '#ffd447'], ['#ffd447', '#1b8fb8'], ['#e8357c', '#fff4de']];
+  function wind(ctx, m, q) {
+    const far = q.side === 'far';
+    const span = q.x1 - q.x0;
+    const k = frac(q.t, q.of);
+    const area = (y0, y1) => path(ctx, [at(q.x0, y0), at(q.x1, y0), at(q.x1, y1), at(q.x0, y1)]);
+    if (q.phase !== 'open') {
+      // the wing they will crowd: crossed out, the bars coming in from its touchline
+      const edge = far ? q.y0 : q.y1;
+      const line = far ? q.y1 : q.y0;
+      const reach = q.phase === 'tell' ? 0.25 + 0.75 * k : 1;
+      const inner = FS.lerp(edge, line, reach);
+      area(Math.min(edge, inner), Math.max(edge, inner));
+      ctx.fillStyle = 'rgba(255,122,42,0.2)';
+      ctx.fill();
+      for (let i = 0; i < 9; i++) {
+        const x = q.x0 + (span * (i + 0.15)) / 9;
+        path(ctx, [at(x, edge), at(x + (span / 9) * 0.7 * reach, inner)], true);
+        ctx.strokeStyle = 'rgba(255,176,46,0.7)';
+        ctx.lineWidth = 5;
+        ctx.stroke();
+      }
+      path(ctx, [at(q.x0, inner), at(q.x1, inner)], true);
+      ctx.setLineDash([18, 10]);
+      inked(ctx, AMBER, 3);
+      ctx.setLineDash([]);
+    }
+    if (q.phase !== 'tell') {
+      // the side they left: arrows across to it, then arrows up it
+      const go = q.phase === 'open';
+      area(q.o0, q.o1);
+      ctx.fillStyle = 'rgba(255,224,138,' + (0.17 + 0.07 * wave(m, 4)).toFixed(3) + ')';
+      ctx.fill();
+      ctx.setLineDash([22, 10]);
+      inked(ctx, go ? GOOD : LAMP, 3);
+      ctx.setLineDash([]);
+      const out = far ? 1 : -1;
+      const mid = (q.o0 + q.o1) / 2;
+      const slide = still() ? 0 : ((m.time || 0) * 30) % 20;
+      for (let i = 0; i < 4; i++) {
+        const x = q.x0 + (span * (i + 0.5)) / 4;
+        for (let n = 0; n < 2; n++) chevron(ctx, x + (go ? n * 26 + slide : 0), mid + (go ? 0 : out * (n * 26 - 18 + slide)), go ? 1 : 0, go ? 0 : out, 17, n ? CREAM : go ? GOOD : LAMP, 3);
+      }
+    }
+    // three kites over their touchline, low enough to stay under the shouts. The lines go
+    // taut as they set off.
+    if (q.phase === 'open') return;
+    const edge = far ? q.y0 : q.y1;
+    const taut = q.phase === 'tell' ? k : 1;
+    for (let i = 0; i < 3; i++) {
+      const x = q.x0 + span * (0.24 + i * 0.26);
+      const hand = at(x, edge);
+      const bob = still() ? 0 : Math.sin((m.time || 0) * (3 + 4 * taut) + i * 2) * (6 - 4 * taut);
+      const top = at(x + 34 * taut, edge, 48);
+      const y = top.y + bob;
+      ctx.beginPath();
+      ctx.moveTo(hand.x, hand.y);
+      ctx.quadraticCurveTo((hand.x + top.x) / 2 - 24 * (1 - taut), (hand.y + y) / 2 + 20 * (1 - taut), top.x, y);
+      inked(ctx, CREAM, 1.8);
+      papagayo(ctx, top.x, y, hand.s * 1.2, 0.15 + 0.55 * taut, bob / 6, KITE[i][0], KITE[i][1]);
+    }
+  }
+
   // ---------------------------------------------------------------- the waterfall's three passes
   function shot(ctx, m, s) {
     const dx = s.x1 - s.x0;
@@ -264,6 +353,7 @@
     if (!v || m.pens) return;
     ctx.save();
     if (v.lane) lane(ctx, m, v.lane);
+    if (v.wind) wind(ctx, m, v.wind);
     if (v.press) press(ctx, m, v.press);
     const s = v.seq;
     if (s) {

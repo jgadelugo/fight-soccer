@@ -25,6 +25,9 @@
     // The lightning. Her twin is the thunder, and is always late.
     lago: person('lago', 'Ada Centella', 'THE LIGHTNING', 'One half of the twins', 'Her twin sister Eva is the thunder. Eva has never once been on time.', 'Counts to three, then arrives with company', '⚡', 'PAL', 'Los Palafitos',
       kit('#e12bff', '#ffe14a', '#2a1745', '#ffe14a', '#5af0c8'), 'loco', ['kyky', 'bala', 'rainha', 'migue', 'bicho', 'josedelu']),
+    // The island. Everybody there has lost a hat, and nobody is cross about it.
+    yaque: person('yaque', 'Lía Papagayo', 'THE KITES', 'Flies the biggest kite on the beach', 'Has lost nineteen hats to the wind. Believes it is wearing them.', 'Goes where the wind goes, and takes everybody along', '🪁', 'PAP', 'Los Papagayos',
+      kit('#4bff78', '#ff5a36', '#0d3b4a', '#ff5a36', '#ffd447'), 'dibu', ['dinho', 'chipi', 'josedelu', 'caroloca', 'tarzan', 'becks']),
     valeria: person('valeria', 'Valeria Rojas', 'LA CASCADA', 'Number 8, playmaker', 'Writes short letters and signs them with a number. Never in a hurry.', 'Three calm passes, then the water falls', '🌊', 'CAS', 'La Cascada',
       kit('#6ee7ff', '#ffffff', '#0b4f8a', '#ffffff', '#ff8a3d'), 'arana', ['zizou', 'rainha', 'diez', 'pulga', 'magic', 'migue']),
   };
@@ -37,6 +40,7 @@
     chela: { n: 'Chela Mango', num: 10, pos: 'def', look: look(3, 'bun', '#2b1a0e', '', false, 'none', '#ffd23f'), stats: stats(83, 87, 92, 82, 88), perk: 'tough', power: power('throw', 'dizzy', 2, 'none', 'MANGO DROP', '¡CUIDADO!', '#ffe94a', '🥭', 'Chela Mango') },
     merida: { n: 'Nela Páramo', num: 5, pos: 'def', look: look(1, 'long', '#3a2412', '', false, 'none', '#c23b3b'), stats: stats(80, 84, 91, 84, 91), perk: 'lungs', power: power('blast', 'freeze', 2, 'none', 'COLD SNAP', '¡QUÉ FRÍO!', '#bfe3ff', '❄️', 'Nela Páramo') },
     lago: { n: 'Ada Centella', num: 11, pos: 'fwd', look: look(4, 'dreads', '#17100a', '', false, 'none', '#ffd60a'), stats: stats(93, 88, 86, 87, 76), perk: 'speed', power: power('dash', 'knock', 2, 'none', 'CENTELLA', '¡ZAS!', '#ffe14a', '⚡', 'Ada Centella') },
+    yaque: { n: 'Lía Papagayo', num: 7, pos: 'fwd', look: look(3, 'pony', '#6b3f1d', '', false, 'none', '#ff5a36'), stats: stats(90, 86, 90, 90, 74), perk: 'sweet', power: power('blast', 'push', 2, 'none', 'RÁFAGA', '¡SOPLA!', '#8ff0d0', '🪁', 'Lía Papagayo') },
     valeria: { n: 'Valeria', num: 8, pos: 'fwd', look: look(2, 'long', '#111111', '', false, 'none', '#7fe9ff'), stats: stats(87, 90, 94, 92, 70), perk: 'sweet', power: power('shot', 'push', 2, 'slow', 'LA CASCADA', '¡AHORA!', '#7fe9ff', '🌊', 'Valeria') },
   });
   Cast.legend = (id) => (LEGENDS[id] ? L.clean(LEGENDS[id]) : null);
@@ -70,8 +74,8 @@
   // At most four lines a scene and 90 characters a line.
   const BLANK = {
     home: '', you: '', crew: '', rival: '', captain: '', rivalCaptain: '', record: { w: 0, l: 0 }, last: null,
-    pick: '', tactic: '', route: 0, done: [], won: false, score: [0, 0], pens: null, replay: false,
-    scorers: [], scorer: '', beaten: 0, clean: false, cut: 0, trio: false, cross: false, kept: 0, quick: false, lost: 0, coach: false, stars: 0, max: 0, cleared: false,
+    tactic: '', route: 0, done: [], won: false, score: [0, 0], pens: null, replay: false,
+    scorers: [], scorer: '', beaten: 0, clean: false, cut: 0, trio: false, cross: false, kept: 0, quick: false, switched: false, chip: false, lost: 0, coach: false, stars: 0, max: 0, cleared: false,
   };
   const read = (info) => {
     const v = Object.assign({}, BLANK, info);
@@ -296,9 +300,19 @@
         say('lago', 'Three lights, then two of us come at once. Do not be there.')
       );
     }
+    if (e === 'viento') {
+      if (v.replay) return lines(say('yaque', 'Back already? The wind kept your place. It also kept your hat.'), say('you', 'When they lean, go the other way. I remember.'));
+      if (v.done.includes('derbi')) return lines(say('yaque', v.rivalCaptain + ' sat right there and wrote down where we run.'), say('you', 'We noticed. All evening.'), say('yaque', 'They forgot to write down how to come back. So do we, mostly. Ready?'));
+      return lines(
+        say('yaque', 'Welcome to the beach! Hold on to your hat. Ah. Well. It is the sea’s hat now.'),
+        v.home === 'colombia' ? say('you', 'We have wind like this at home.') : v.home === 'venezuela' ? say('you', 'I had missed this wind.') : say('you', 'Does it ever stop?'),
+        v.home === 'colombia' ? say('yaque', 'It is the same one! It gets to you by Thursday. Say hello from us.') : v.home === 'venezuela' ? say('yaque', 'It missed you too. It has been asking about your hat.') : say('yaque', 'Once, on a Tuesday. We all fell over.'),
+        say('yaque', 'The kites lean before we run. I would keep it secret, but look at them.')
+      );
+    }
     if (e === 'derbi') {
       const Q = voice(v);
-      if (!v.tactic) return lines(say('rival', Q.cover), say('kid', 'Go somewhere first. The sheet will not fill itself.'));
+      if (!v.tactic) return lines(say('rival', Q.cover), say('kid', 'Two trips first. The sheet will not fill itself.'));
       if (v.replay) return lines(say('rival', v.last ? (v.last.won ? Q.lastL : Q.lastW)(spot(v.last)) : Q.cover), say('kid', 'Same trick as before. You know this one.'));
       return lines(
         say('rival', Q.bag),
@@ -362,6 +376,14 @@
         postcard(v)
       );
     }
+    if (e === 'viento') {
+      return lines(
+        won ? say('yaque', v.pens ? 'Penalties in this wind! I aimed at the goal and nearly hit the boat.' : blowout(v.score) ? flip(v.score) + '. Blown off our own beach. The kites are laughing.' : 'Well won. Empanada? Hold it with both hands. The gulls are watching.')
+          : say('yaque', v.pens ? 'On penalties, and ours. Do not blame the wind. It was cheering for you.' : blowout(v.score) ? flip(v.score) + '. That was mostly weather. Come back on a calm day. There are none.' : 'Ours this time. But look, your hat came back. That never happens.'),
+        v.switched ? say('yaque', 'One side, then the other, then in. My kites are still looking the wrong way.') : v.chip ? say('yaque', 'Over the keeper, in this wind! Who does that?') : say('yaque', 'Next time look up. When the kites lean, the other side is yours.'),
+        postcard(v)
+      );
+    }
     if (e === 'derbi') {
       const Q = voice(v);
       return lines(
@@ -407,6 +429,7 @@
   };
 
   // ---------------------------------------------------------------- the map
+  const towns = (v) => ['cabina', 'rayo', 'viento'].filter((e) => v.done.includes(e)).length;
   // The kid, at the fence.
   Cast.talk = function (info) {
     const v = read(info);
@@ -415,6 +438,7 @@
       : v.lost ? 'One empty space. It is looking at me. Go again, chamo.'
         : v.done.includes('derbi') ? 'Another letter with an 8 on it. Who writes an 8 that pretty?'
           : v.tactic ? 'The bag! Look at the bag! That is the one you are missing.'
+            : towns(v) ? 'One more postcard. Whoever you leave out goes on a certain somebody’s bag.'
             : v.done.includes('patio') ? v.rivalCaptain + ' is on the cover. You are page two. Just saying.'
               : 'I have two of you. I’ll trade you for a keeper.';
     return [say('kid', text)];
@@ -427,7 +451,8 @@
       : v.lost ? 'You counted to two. There were three. Come back in the morning.'
         : v.done.includes('derbi') ? 'Bring all four to the falls. Come early. The light is kind before seven.'
           : v.tactic ? 'You chose. Somebody else took the other road. Watch the bag.'
-            : v.done.includes('patio') ? 'Two postcards, one weekend. Pick the one you would miss.'
+            : towns(v) ? 'One card left to play. The last one never stays in the post for long.'
+            : v.done.includes('patio') ? 'Three postcards, time for two. Pick the ones you would miss.'
               : 'Start in the patio. They are louder than they are dangerous.';
   };
 

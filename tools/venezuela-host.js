@@ -16,14 +16,15 @@
   const fx = window.VenezuelaFixture(FS);
   const V = FS.VenezuelaView;
   const home = fx.HOMES.concat('mine').includes(arg('home')) ? arg('home') : 'barcelona';
-  const pick = arg('pick') === 'rayo' ? 'rayo' : 'cabina';
+  // The town that is left for the rival. The other two are played.
+  const left = fx.TOWNS.includes(arg('skip')) ? arg('skip') : 'viento';
   const host = (window.VenezuelaHost = { fx, FS, open: null, out: null });
 
   // ---------------------------------------------------------------- one screen, from the samples
   if (arg('show')) {
     const [screen, name, who, e] = arg('show').split(':');
-    const vm = fx.vm(name || 'new', who || home, { pick, custom: on('custom'), top: on('losing') });
-    const next = vm.events.find((x) => x.state === 'next') || vm.events[4];
+    const vm = fx.vm(name || 'new', who || home, { skip: left, custom: on('custom'), top: on('losing') });
+    const next = vm.events.find((x) => x.state === 'next') || vm.events[vm.events.length - 1];
     if (!V) return console.error('no js/chapters/venezuela-view.js yet');
     V.on = (a) => {
       host.said = a;
@@ -35,7 +36,7 @@
     App.state = 'career';
     App.t = 0;
     FS.Audio.music('ven');
-    V.open(screen, vm, screen === 'event' ? { e: e || next.e } : screen === 'paper' ? { outcome: fx.outcome(e || 'patio', !on('lost'), who || home, { pick }) } : {});
+    V.open(screen, vm, screen === 'event' ? { e: e || next.e } : screen === 'paper' ? { outcome: fx.outcome(e || 'patio', !on('lost'), who || home, { skip: left }) } : {});
     return;
   }
 
@@ -78,7 +79,7 @@
   if (arg('match')) {
     const [e, tactic] = arg('match').split(':');
     const kick = () => {
-      const plan = fx.plan(e, { tactic: tactic || (e === 'derbi' ? fx.other(pick) : ''), coach: on('coach'), ctx: fx.ctx(home, { custom: on('custom') }) });
+      const plan = fx.plan(e, { tactic: tactic || (e === 'derbi' ? left : ''), coach: on('coach'), ctx: fx.ctx(home, { custom: on('custom') }) });
       const m = FS.CareerMatch.start(plan, { fight: App.cfg.fight, replay: !!App.cfg.replay });
       if (!m) return console.error('this plan was refused');
       if (FS.VenezuelaTrack) FS.VenezuelaTrack.watch(m, plan);
@@ -108,7 +109,7 @@
   // Settles the next match off the pitch, for ?at and ?lost only.
   function skip(lose) {
     kit.unpack(c);
-    const p = c.own.begin('ven', view().stage === 'post' ? { e: pick } : undefined);
+    const p = c.own.begin('ven', view().stage === 'post' ? { e: fx.without(left).find((e) => view().posts.some((q) => q.e === e && q.state === 'open')) } : undefined);
     if (!p) return console.error('nothing to play at ' + view().at);
     const r = (lose ? kit.lost : kit.won)(p);
     const goals = lose ? [fx.goal({ team: 1 })] : [fx.goal({ assist: p.sides[0].out[1] }), fx.goal({ by: p.sides[0].out[1] }), fx.goal({ team: 1 })];
@@ -116,7 +117,7 @@
     kit.box((done || {}).rewards);
     kit.train(c);
   }
-  for (let i = 0; i < 20 && view().at < Math.min(4, Number(arg('at') || 0)); i++) skip(false);
+  for (let i = 0; i < 20 && view().at < Math.min(5, Number(arg('at') || 0)); i++) skip(false);
   for (let i = 0; i < Math.min(9, Number(arg('lost') || 0)); i++) skip(true);
   kit.unpack(c);
 

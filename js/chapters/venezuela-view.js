@@ -58,7 +58,7 @@
   const events = () => list(S.vm && S.vm.events);
   const eventOf = (e) => events().find((x) => x.e === e) || null;
   const nextEvent = () => events().find((x) => x.state === 'next') || null;
-  const posts = () => list(S.vm && S.vm.posts).slice(0, 2);
+  const posts = () => list(S.vm && S.vm.posts).slice(0, 3);
   const stickerOf = (id) => list(S.vm && S.vm.stickers).find((s) => s.id === id) || { id, state: 'empty', title: '', text: '' };
   const you = () => (S.vm && S.vm.you) || {};
   const rival = () => (S.vm && S.vm.rival) || null;
@@ -74,11 +74,11 @@
   const still = () => A().still();
 
   // The stickers of the sheet, in the order of the trip.
-  const NAMES = { patio: 'LA REPETIDA', cabina: 'ÚLTIMA CABINA', rayo: 'RELÁMPAGO', derbi: 'LA QUE FALTA', salto: 'LA CASCADA' };
-  const NUMS = { patio: '1', cabina: '2', rayo: '3', derbi: '4', salto: '8' };
-  const PLACES = { patio: 'CARACAS', cabina: 'MÉRIDA', rayo: 'LAKE MARACAIBO', derbi: 'CARACAS, BY NIGHT', salto: 'CANAIMA' };
+  const NAMES = { patio: 'LA REPETIDA', cabina: 'ÚLTIMA CABINA', rayo: 'RELÁMPAGO', viento: 'A FAVOR DEL VIENTO', derbi: 'LA QUE FALTA', salto: 'LA CASCADA' };
+  const NUMS = { patio: '1', cabina: '2', rayo: '3', viento: '4', derbi: '6', salto: '8' };
+  const PLACES = { patio: 'CARACAS', cabina: 'MÉRIDA', rayo: 'LAKE MARACAIBO', viento: 'EL YAQUE', derbi: 'CARACAS, BY NIGHT', salto: 'CANAIMA' };
 
-  const isPost = (id) => id === 'cabina' || id === 'rayo';
+  const isPost = (id) => ['cabina', 'rayo', 'viento'].includes(id);
 
   // Who is talking: their face, kit, name and colour.
   function speaker(who) {
@@ -208,8 +208,8 @@
   }
 
   // ---------------------------------------------------------------- map: the sheet
-  const SLOT = { patio: [52, 164, 188, 246], cabina: [276, 182, 164, 214], rayo: [458, 182, 164, 214], derbi: [662, 164, 188, 246], salto: [884, 172, 344, 232] };
-  const HOME = ['patio', 'cabina', 'rayo', 'derbi', 'salto'];
+  const SLOT = { patio: [44, 170, 168, 232], cabina: [236, 184, 150, 206], rayo: [398, 184, 150, 206], viento: [560, 184, 150, 206], derbi: [734, 170, 168, 232], salto: [926, 172, 312, 228] };
+  const HOME = ['patio', 'cabina', 'rayo', 'viento', 'derbi', 'salto'];
   const stageNow = () => (S.vm && S.vm.stage) || 'match';
   function slotItem(id) {
     const [x, y, w, h] = SLOT[id];
@@ -249,7 +249,7 @@
       const pulse = still() ? 0.6 : 0.5 + 0.5 * Math.sin(S.t * 4);
       a.box(ctx, x - 9, y - 9, w + 18, h + 18, 'rgba(240,165,44,' + (0.3 + 0.3 * pulse).toFixed(2) + ')', 14);
     }
-    const tilt = { patio: -0.035, cabina: -0.025, rayo: 0.03, derbi: 0.02, salto: -0.012 }[id];
+    const tilt = { patio: -0.035, cabina: -0.025, rayo: 0.03, viento: -0.02, derbi: 0.02, salto: -0.012 }[id];
     const o = { name: s.title || NAMES[id], num: NUMS[id], rot: tilt, kits: [myKit(), rivalKit()] };
     if (s.state === 'got') a.sticker(ctx, id, x, y, w, h, o);
     else if (s.state === 'flipped') {
@@ -275,9 +275,9 @@
     const c = C();
     const vm = S.vm;
     a.table(ctx);
-    banner(ctx, upper(vm.name || 'FALTA UNA'), vm.short ? 'SHORT PREVIEW · five of the eight stops' : '', 340, 600);
+    banner(ctx, upper(vm.name || 'FALTA UNA'), vm.short ? 'SHORT PREVIEW · six of the eight stops' : '', 340, 600);
     // the foldout sheet
-    a.paper(ctx, 24, 98, 1232, 438, { folds: [434, 848] });
+    a.paper(ctx, 24, 98, 1232, 438, { folds: [392, 722] });
     a.tape(ctx, 34, 106, 96, -0.7);
     a.tape(ctx, 1246, 106, 96, 0.7);
     a.tape(ctx, 34, 528, 96, 0.7);
@@ -286,11 +286,11 @@
     a.say(ctx, vm.status || '', 1228, 124, 21, c.ink, 600, { align: 'right', font: a.BODY });
     // the route: a dotted line from stop to stop
     ctx.setLineDash([3, 11]);
-    a.line(ctx, [[240, 290], [276, 290]], c.red, 5);
-    a.line(ctx, [[622, 290], [662, 290]], c.red, 5);
-    a.line(ctx, [[850, 290], [884, 290]], c.red, 5);
+    a.line(ctx, [[212, 288], [236, 288]], c.red, 5);
+    a.line(ctx, [[710, 288], [734, 288]], c.red, 5);
+    a.line(ctx, [[902, 288], [926, 288]], c.red, 5);
     ctx.setLineDash([]);
-    if (stageNow() !== 'post' && !events().some((q) => q.state === 'open')) a.say(ctx, 'THE POSTCARDS', 449, 160, 18, c.soft, 320);
+    if (stageNow() !== 'post' && !events().some((q) => q.state === 'open')) a.say(ctx, 'THE POSTCARDS', 473, 160, 18, c.soft, 320);
     for (const id of HOME) {
       const [x, y, w, h] = SLOT[id];
       const mid = x + w / 2;
@@ -327,19 +327,20 @@
     a.say(ctx, '— ' + l.from, x + w - 22, y + h - 18, 22, c.ink, 60, { align: 'right', italic: true });
   }
 
-  // ---------------------------------------------------------------- post: two postcards
+  // ---------------------------------------------------------------- post: three postcards, two trips
   const openPick = () => posts().some((p) => p.state === 'open');
-  const picked = () => S.pick || (posts()[0] && posts()[0].e) || '';
+  const openCards = () => posts().filter((p) => p.state === 'open');
+  const picked = () => (openCards().find((p) => p.e === S.pick) || openCards()[0] || { e: '' }).e;
   function postItems() {
     const out = [toSheet(624)];
     const open = openPick();
     posts().forEach((p, i) => {
       const choose = () => {
-        if (!open) return;
+        if (p.state !== 'open') return;
         move(() => (S.pick = p.e), 'menu');
         S.focus = 'take';
       };
-      out.push(item('card:' + p.e, 58 + i * 608, 104, 556, 504, p.place, choose, { draw: (ctx, b) => postcard(ctx, b, p, i) }));
+      out.push(item('card:' + p.e, 28 + i * 412, 104, 400, 504, p.place, choose, { draw: (ctx, b) => postcard(ctx, b, p, i) }));
     });
     const p = posts().find((q) => q.e === picked());
     if (open && p) out.push(main('take', 370, 624, 540, TALL, 'GO TO ' + p.place + ' ▶', () => send({ a: 'open', e: p.e }), { size: 29 }));
@@ -351,7 +352,7 @@
     const c = C();
     const { x, y, w, h } = b;
     const mine = openPick() ? p.e === picked() : p.state === 'picked';
-    const tilt = mine ? 0 : i ? 0.012 : -0.012;
+    const tilt = mine ? 0 : i % 2 ? 0.01 : -0.01;
     ctx.save();
     ctx.translate(x + w / 2, y + h / 2);
     ctx.rotate(tilt);
@@ -370,20 +371,21 @@
       ctx.stroke();
     }
     a.say(ctx, 'Saludos desde', x + 30, y + 36, 21, c.white, 220, { align: 'left', italic: true, halo: c.ink });
-    a.say(ctx, p.place, x + 30, y + 68, 34, c.white, 360, { align: 'left', halo: c.ink, lw: 6 });
+    a.say(ctx, p.place, x + 30, y + 68, 34, c.white, w - 150, { align: 'left', halo: c.ink, lw: 6 });
     a.say(ctx, p.title, x + w / 2, y + 320, 27, c.wine, w - 40);
-    a.wrap(ctx, p.line, x + w / 2, y + 358, 19, c.ink, w - 50, 2, { mid: true });
-    a.box(ctx, x + 18, y + 388, w - 36, 68, c.paper2, 8);
-    a.say(ctx, 'YOU WOULD LEARN', x + 32, y + 404, 16, c.teal, 260, { align: 'left' });
-    a.wrap(ctx, p.learn, x + 32, y + 434, 20, c.ink, w - 64, 2, { align: 'left', mid: true });
-    const word = p.state === 'picked' ? '✔ YOU WENT' : openPick() && mine ? '✔ IN YOUR HAND' : openPick() ? 'YOUR RIVAL WOULD TAKE THIS ONE' : 'YOUR RIVAL TOOK THIS ONE';
+    a.wrap(ctx, p.line, x + w / 2, y + 355, 18, c.ink, w - 50, 2, { mid: true });
+    a.box(ctx, x + 18, y + 382, w - 36, 80, c.paper2, 8);
+    a.say(ctx, 'YOU WOULD LEARN', x + 32, y + 398, 16, c.teal, 260, { align: 'left' });
+    a.wrap(ctx, p.learn, x + 32, y + 434, 19, c.ink, w - 64, 2, { align: 'left', mid: true });
+    const word = p.state === 'picked' ? '✔ YOU WENT' : openPick() && mine ? '✔ IN YOUR HAND' : openCards().length > 2 ? 'IN THE POST' : openPick() ? 'YOUR RIVAL WOULD TAKE THIS ONE' : 'YOUR RIVAL TOOK THIS ONE';
     a.say(ctx, word, x + w / 2, y + 480, 19, mine ? c.green : c.wine, w - 40);
     ctx.restore();
   }
   function postBg(ctx) {
     const a = A();
     a.table(ctx);
-    banner(ctx, 'TWO POSTCARDS, ONE WEEKEND', 'Play one. Your rival brings home the trick of the other', 260, 760);
+    const left = openCards().length;
+    banner(ctx, left === 2 ? 'ONE TRIP LEFT' : 'THREE POSTCARDS, TWO TRIPS', 'Your rival brings home the trick of the one you leave', 260, 760);
   }
 
   // ---------------------------------------------------------------- reveal: what the rival took
@@ -402,7 +404,7 @@
     const tactic = derbyTactic();
     const id = (stolen() && stolen().e) || (tactic && tactic.id) || 'rayo';
     a.table(ctx);
-    banner(ctx, 'YOUR RIVAL TOOK THE OTHER ONE', '', 250, 780);
+    banner(ctx, 'YOUR RIVAL TOOK THE LAST ONE', '', 250, 780);
     // the bag, and the sticker that turns over on it
     a.glow(ctx, 340, 320, 330, '255,214,140', 0.4);
     a.bag(ctx, 340, 398, 2.15, rivalKit());

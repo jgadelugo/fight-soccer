@@ -69,13 +69,17 @@ async function gallery(folder) {
   screen('map-post', 'map:post');
   screen('map-derbi', 'map:derbi');
   screen('map-cleared', 'map:cleared');
+  screen('map-half', 'map:half');
   screen('post', 'post:post');
-  screen('reveal', 'reveal:derbi');
+  screen('post-half', 'post:half');
+  for (const e of ['viento', 'rayo', 'cabina']) screen('reveal-' + e, 'reveal:derbi&skip=' + e);
   screen('event-patio', 'event:new');
   screen('event-derbi', 'event:derbi');
   screen('event-cabina', 'event:post::cabina');
   screen('event-rayo', 'event:post::rayo');
-  screen('event-rayo-taken', 'event:derbi::rayo');
+  screen('event-viento', 'event:post::viento');
+  screen('event-viento-taken', 'event:derbi::viento');
+  screen('paper-viento', 'paper:viento::viento', { secs: 3 });
   screen('map-all', 'map:all');
   screen('paper-cabina', 'paper:cabina::cabina', { secs: 3 });
   screen('paper-rayo-lost', 'paper:rayo::rayo&lost', { secs: 3 });
@@ -93,7 +97,7 @@ async function gallery(folder) {
     const i = s.indexOf(':');
     screen('phone-' + s.slice(0, i), s.slice(i + 1), { phone: true, secs: 3 });
   }
-  for (const [name, q] of [['court-ccs', 'patio'], ['court-mer', 'cabina'], ['court-mar', 'rayo'], ['court-ccn', 'derbi:rayo'], ['court-sal', 'salto']]) {
+  for (const [name, q] of [['court-ccs', 'patio'], ['court-mer', 'cabina'], ['court-mar', 'rayo'], ['court-yaq', 'viento'], ['court-ccn', 'derbi:viento'], ['court-sal', 'salto']]) {
     shots.push({ name, q: '?match=' + q + '&auto', secs: 5 });
     shots.push({ name: 'phone-' + name, q: '?match=' + q, secs: 5, phone: true });
   }
@@ -129,7 +133,7 @@ async function gallery(folder) {
     const g = c.getContext('2d');
     const time = (f) => { f(); g.getImageData(0, 0, 1, 1); const a = performance.now(); for (let i = 0; i < 120; i++) { m.time += 1 / 60; f(); } g.getImageData(0, 0, 1, 1); return +((performance.now() - a) / 120).toFixed(3); };
     const p = m.players, out = {};
-    for (const k of ['ccs', 'ccn', 'mer', 'mar', 'sal']) out['live ' + k] = time(() => C.live(g, { venueKey: k, time: m.time }));
+    for (const k of ['ccs', 'ccn', 'mer', 'mar', 'yaq', 'sal']) out['live ' + k] = time(() => C.live(g, { venueKey: k, time: m.time }));
     m.ven = { kind: 'salto', stars: [], got: {}, arrow: { p: p[1] }, press: { phase: 'on', marks: 3, t: 0.4, of: 1, on: [p[5], p[6]], r: 115 },
       lane: { side: 'far', x0: 360, x1: 940, y0: 10, y1: 150, t: 1, of: 4, stage: 'wide' }, seq: { n: 2, next: p[6], ring: 0.6, shot: { p: p[5], x0: 560, y0: 330, x1: 20, y1: 290, k: 0.5 }, gap: { x0: 500, x1: 1000, y0: 330, y1: 540, t: 1, of: 3 } },
       call: { txt: '¡PÁSALA!', sub: 'Find the free one before they arrive', kind: 'warn', t: 1, of: 2.5 }, goal: { id: 'win', text: 'Win the match', got: false } };
@@ -161,7 +165,7 @@ function checks() {
   const H = FS.VenezuelaHud;
   const Courts = FS.VenezuelaCourts;
   const fx = w.fx;
-  const SAMPLES = ['new', 'post', 'derbi', 'retry', 'salto', 'cleared', 'all'];
+  const SAMPLES = ['new', 'post', 'half', 'derbi', 'retry', 'salto', 'cleared', 'all'];
   const HOMES = fx.HOMES.concat('mine');
   const clone = (v) => JSON.parse(JSON.stringify(v === undefined ? null : v));
 
@@ -298,11 +302,11 @@ function checks() {
   section('every screen, sample and home');
   for (const home of HOMES) {
     for (const name of SAMPLES) {
-      for (const pick of ['cabina', 'rayo']) {
-        const vm = fx.vm(name, home, { pick });
-        const label = name + '/' + home + '/' + pick;
+      for (const skip of fx.TOWNS) {
+        const vm = fx.vm(name, home, { skip });
+        const label = name + '/' + home + '/' + skip;
         screenOk(label + ' map', 'map', vm);
-        if (name === 'post' || name === 'derbi') screenOk(label + ' post', 'post', vm);
+        if (['post', 'half', 'derbi'].includes(name)) screenOk(label + ' post', 'post', vm);
         if (name === 'derbi') screenOk(label + ' reveal', 'reveal', vm);
         for (const e of fx.IDS) screenOk(label + ' event ' + e, 'event', vm, { e });
         if (name === 'cleared' || name === 'all') screenOk(label + ' champion', 'champion', vm);
@@ -367,6 +371,11 @@ function checks() {
   ok(focus().id === 'take', 'post: then the button leads on');
   press('ok');
   same(said(), [{ a: 'open', e: 'rayo' }], 'post: and goes there');
+  open('post', fx.vm('half'));
+  tap('card:cabina');
+  wait();
+  ok(!said().length && focus().id !== 'take', 'post: a town you have been to is not picked up again');
+  same(enter('post', fx.vm('half')), [{ a: 'open', e: 'rayo' }], 'post: the second trip starts from the first card left');
   same(enter('post', fx.vm('derbi')), [{ a: 'map' }], 'post: once chosen it only leads back');
   same(enter('reveal', fx.vm('derbi')), [{ a: 'open', e: 'derbi' }], 'reveal: ENTER leads to the derby');
   same(enter('map', fx.vm('derbi')), [{ a: 'open', e: 'derbi' }], 'map: ENTER opens the derby');
@@ -461,7 +470,7 @@ function checks() {
   for (let i = 0; i < 60 * 60; i++) lit.push(Courts.stormAt(i / 60).a);
   const ups = lit.filter((a, i) => i && a > 0.02 && lit[i - 1] <= 0.02).length;
   ok(ups <= 60 / 4 + 1 && Math.max(...lit) <= 0.5 && lit.every((a, i) => !i || Math.abs(a - lit[i - 1]) < 0.035), 'mar: at most one light every four seconds, slowly', ups);
-  for (const key of ['ccs', 'ccn', 'mer', 'mar', 'sal']) {
+  for (const key of ['ccs', 'ccn', 'mer', 'mar', 'yaq', 'sal']) {
     const v = Courts.VENUES[key];
     ok(v && v.name && v.sub && v.blurb && v.surface, key + ': named');
     ok(v.friction >= 0.8 && v.friction <= 1.2 && v.bounce >= 0.5 && v.bounce <= 0.62 && v.grip >= 11 && v.grip <= 12, key + ': the ball stays familiar');

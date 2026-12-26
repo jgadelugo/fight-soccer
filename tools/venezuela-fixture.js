@@ -53,6 +53,7 @@
     ['patio', 'CARACAS', 'LA REPETIDA', '🎴', 'ccs', 'local'],
     ['cabina', 'MÉRIDA', 'ÚLTIMA CABINA', '🚡', 'mer', 'local'],
     ['rayo', 'LAKE MARACAIBO', 'RELÁMPAGO', '⚡', 'mar', 'local'],
+    ['viento', 'EL YAQUE', 'A FAVOR DEL VIENTO', '🪁', 'yaq', 'local'],
     ['derbi', 'CARACAS', 'LA QUE FALTA', '🃏', 'ccn', 'derby'],
     ['salto', 'CANAIMA', 'LA CASCADA', '🌊', 'sal', 'boss'],
   ];
@@ -61,6 +62,7 @@
     patio: [['win', 'Win the match'], ['assist', 'Score from an assist'], ['two', 'Score with two players']],
     cabina: [['win', 'Win the match'], ['cross', 'Score from a cross-field pass'], ['def', 'Get a defender assist']],
     rayo: [['win', 'Win the match'], ['keep', 'Keep the ball through three presses'], ['quick', 'Beat a press, score within 5 seconds']],
+    viento: [['win', 'Win the match'], ['switch', 'Switch wings before a goal'], ['chip', 'Score a chip']],
     derbi: [['win', 'Win the match'], ['beat', 'Beat their tactic once'], ['clean', 'Keep a clean sheet']],
     salto: [['win', 'Win the match'], ['cut', 'Break a full sequence before the shot'], ['trio', 'Score after all three outfielders touch it']],
   };
@@ -68,9 +70,12 @@
   const TACTIC = {
     cabina: { id: 'cabina', icon: '🚡', name: 'ÚLTIMA CABINA', line: 'You should have come up the mountain. Lovely view of the middle.', warn: 'They squeeze into the middle', weak: 'Go out to the lit wing, then cross back in' },
     rayo: { id: 'rayo', icon: '⚡', name: 'RELÁMPAGO', line: 'You should have come to the lake. We learned to run in pairs.', warn: 'Three amber marks, then two of them press', weak: 'Pass before the third mark goes out' },
+    viento: { id: 'viento', icon: '🪁', name: 'A FAVOR DEL VIENTO', line: 'You should have come to the beach. The kites told us where to run.', warn: 'The kites show the wing they will crowd', weak: 'Switch to the other side' },
   };
-  const other = (id) => (id === 'cabina' ? 'rayo' : 'cabina');
-  const foeOf = (e) => ({ derbi: 'rival', salto: 'valeria', cabina: 'merida', rayo: 'lago' }[e] || patioId());
+  const TOWNS = ['cabina', 'rayo', 'viento'];
+  // The two that are played when this one is left.
+  const without = (skip) => TOWNS.filter((e) => e !== skip);
+  const foeOf = (e) => ({ derbi: 'rival', salto: 'valeria', cabina: 'merida', rayo: 'lago', viento: 'yaque' }[e] || patioId());
 
   // o: { attempt, ctx, tactic, coach, difficulty, duration }
   function plan(e, o) {
@@ -106,43 +111,43 @@
     return { id: who, name: P.n, nick: P.nick, kit: Object.assign({}, P.kit), captain: f, team: [face(t.gk), f].concat(t.out.map(face)), bio: P.bio, style: P.style };
   }
   const R = (won, a, b, pens) => ({ won, score: [a, b], pens: pens || null });
-  const BEST = [R(true, 3, 1), R(true, 2, 0), R(true, 4, 2), R(false, 1, 2), R(true, 2, 1)];
-  const MEMORY = ['Barcelona 3, El Patio 1. Two of yours scored.', 'You beat Los Frailejones 2 to 0.', 'You beat Los Palafitos 4 to 2.', 'Your rival took this one, 2 to 1.', 'You won it at dawn, 2 to 1.'];
-  const TWIST = ['Two of them chase the ball. One of yours is free', 'The middle is shut. A wing is open', 'Three marks, then two of them press', 'Your rival learned a trick in the town you skipped', 'Three passes, then the waterfall'];
+  const BEST = [R(true, 3, 1), R(true, 2, 0), R(true, 4, 2), R(true, 3, 2), R(false, 1, 2), R(true, 2, 1)];
+  const MEMORY = ['Barcelona 3, El Patio 1. Two of yours scored.', 'You beat Los Frailejones 2 to 0.', 'You beat Los Palafitos 4 to 2.', 'You beat Los Papagayos 3 to 2.', 'Your rival took this one, 2 to 1.', 'You won it at dawn, 2 to 1.'];
+  const TWIST = ['Two of them chase the ball. One of yours is free', 'The middle is shut. A wing is open', 'Three marks, then two of them press', 'The kites give their wing away', 'Your rival learned a trick in the town you skipped', 'Three passes, then the waterfall'];
   const TROPHY = { id: 'ven-salto', name: 'FALTA UNA', icon: '🎴', text: 'The last sticker. The whole crew is in it.' };
 
-  const AT = { new: 0, post: 1, derbi: 2, retry: 3, salto: 3, cleared: 4, all: 5 };
-  // name: 'new' (before the first match), 'post' (postcards to pick from), 'derbi' (one town played: o.pick), 'salto', 'retry' (lost the final once), 'cleared' (the other town still open), 'all' (every star)
-  // o: { pick, custom, top, chem }
+  const AT = { new: 0, post: 1, half: 2, derbi: 3, retry: 4, salto: 4, cleared: 5, all: 6 };
+  // name: 'new' (before the first match), 'post' (three postcards), 'half' (one town played, two to pick from), 'derbi' (two played), 'salto', 'retry' (lost the final once), 'cleared' (the third town still open), 'all' (every star)
+  // o: { skip: the town that is left ('viento'), custom, top, chem }
   function vm(name, home, o) {
     name = AT[name] === undefined ? 'new' : name;
     o = o || {};
     const c = ctx(home, o);
     const at = AT[name];
-    const pick = o.pick || 'cabina';
-    const picked = name !== 'new' && name !== 'post';
-    const taken = other(pick);
+    const taken = o.skip || 'viento';
+    const picked = at >= 3;
     const you = lface('captain', c.you.captain);
     // In the order they are played: the town that was left comes last, if at all.
-    const played = ['patio', pick, 'derbi', 'salto', taken].slice(0, at);
-    const got = name === 'all' ? [3, 3, 3, 3, 3] : [2, 2, 1, 1, 2];
+    const played = ['patio'].concat(without(taken), 'derbi', 'salto', taken).slice(0, at);
+    const got = name === 'all' ? [3, 3, 3, 3, 3, 3] : [2, 2, 1, 2, 1, 2];
     const n = IDS.reduce((a, e, i) => a + (played.includes(e) ? got[i] : 0), 0);
-    const cleared = at >= 4;
-    const beaten = at >= 3;
+    const cleared = at >= 5;
+    const beaten = at >= 4;
     const story = name === 'new' ? 'patio' : name === 'derbi' ? 'derbi' : name === 'salto' || name === 'retry' ? 'salto' : '';
-    const town = (e) => e === 'cabina' || e === 'rayo';
+    const town = (e) => TOWNS.includes(e);
+    const choosing = name === 'post' || name === 'half';
     const stop = (e, i, title) => slot(e, e, played.includes(e) ? 'got' : picked && e === taken ? (beaten ? 'flipped' : 'taken') : 'empty', title, played.includes(e) ? MEMORY[i] : '');
     const retry = name === 'retry';
     const slot = (id, e, state, title, text) => ({ id, e, state, title, text: text || '' });
     return {
-      id: 'ven', name: 'FALTA UNA', short: true, saved: true, stage: cleared ? 'cleared' : name === 'post' ? 'post' : 'match', at,
+      id: 'ven', name: 'FALTA UNA', short: true, saved: true, stage: cleared ? 'cleared' : choosing ? 'post' : 'match', at,
       you: { origin: c.origin, captain: you, team: [face(c.you.gk), you].concat(c.you.out.map(face)) },
       rival: { origin: c.rivalOrigin, captain: lface('rival', c.rival.captain, 'YOUR RIVAL'), record: c.record, last: R(true, 3, 2), line: 'I am on the cover. You are in the pile of doubles.', duo: null },
-      status: (cleared ? 'Champion · ' : '') + at + '/5 events played · ' + n + '/15 stars',
+      status: (cleared ? 'Champion · ' : '') + at + '/6 events played · ' + n + '/18 stars',
       talk: [{ who: 'kid', text: at ? 'One more and the sheet is full. Do not breathe on it.' : 'I have two of you. I’ll trade you for a keeper.' }],
       events: E.map(([e, place, title, icon, court], i) => {
         const done = played.includes(e);
-        const free = !done && town(e) && (name === 'post' || at > 2);
+        const free = !done && town(e) && (choosing || beaten);
         const last = e === 'salto';
         return {
           e, n: i + 1, place, title, icon, court, state: done ? 'done' : e === story ? 'next' : free ? 'open' : 'locked', won: done && BEST[i].won, best: done ? { score: BEST[i].score, pens: BEST[i].pens } : null,
@@ -154,38 +159,39 @@
           tactic: e === 'derbi' && picked ? TACTIC[taken] : null, memory: done ? MEMORY[i] : '',
         };
       }),
-      posts: ['cabina', 'rayo'].map((e) => ({
-        e, place: e === 'cabina' ? 'MÉRIDA' : 'LAKE MARACAIBO', title: TACTIC[e].name, icon: TACTIC[e].icon, line: e === 'cabina' ? 'The last cable car goes up through the clouds. Bring a jacket.' : 'Lightning with no thunder, most nights of the year. Bring a friend.',
+      posts: TOWNS.map((e) => ({
+        e, place: { cabina: 'MÉRIDA', rayo: 'LAKE MARACAIBO', viento: 'EL YAQUE' }[e], title: TACTIC[e].name, icon: TACTIC[e].icon, line: { cabina: 'The last cable car goes up through the clouds. Bring a jacket.', rayo: 'Lightning with no thunder, most nights of the year. Bring a friend.', viento: 'Warm water, hard wind, kites everywhere. Hold your hat.' }[e],
         learn: TACTIC[e].weak, state: played.includes(e) ? 'picked' : picked ? 'taken' : 'open', tactic: TACTIC[e],
       })),
-      letter: { from: '8', text: picked ? 'You chose. They chose the other one. Funny how that works.' : 'Two postcards, one weekend. Pick the one you would miss.' },
+      letter: { from: '8', text: picked ? 'You chose. They chose the other one. Funny how that works.' : 'Three postcards, time for two. Pick the ones you would miss.' },
       stickers: E.map((q, i) => stop(q[0], i, q[2])),
-      stars: { got: n, max: 15 }, trophies: cleared ? [TROPHY] : [],
+      stars: { got: n, max: 18 }, trophies: cleared ? [TROPHY] : [],
       champion: cleared
         ? {
           lines: [{ who: 'kid', text: 'Sign here. And here. Now turn it over.' }, { who: 'you', text: 'It is full.' }, { who: 'kid', text: 'Now the keeper too. The keeper is hard to find.' }],
           photo: { team: [face(c.you.gk), you].concat(c.you.out.map(face)), kit: c.origin.kit, origin: c.origin, foe: 'La Cascada', score: [2, 1], pens: null, scorer: you.n },
-          played: at + 1, won: at - 1, record: c.record, stars: { got: n, max: 15 },
+          played: at + 1, won: at - 1, record: c.record, stars: { got: n, max: 18 },
         }
         : null,
     };
   }
 
-  // o: { pick, custom, coach }
+  // o: { skip, custom, coach }. A town: the first of the two that are played, the second, or the one left for last.
   function outcome(e, won, home, o) {
     e = IDS.includes(e) ? e : 'patio';
     o = o || {};
     const v = vm('cleared', home, o);
     const i = IDS.indexOf(e);
     const q = v.events[i];
-    const t = TACTIC[other(o.pick || 'cabina')];
+    const t = TACTIC[o.skip || 'viento'];
+    const nth = without(t.id).indexOf(e);
     const state = e === 'salto' && !won ? 'empty' : 'got';
     return {
       attempt: 'v' + (i + 1), e, n: i + 1, replay: false, won: !!won, score: won ? [3, 1] : [1, 2], pens: null,
       stars: STARS[e].map(([id, text], k) => ({ id, text, had: false, got: !!won && k < 2 })),
       lines: [{ who: foeOf(e), text: won ? 'Take the sticker. I had two of it anyway.' : 'You ran a lot. It was nice to watch.' }, { who: 'kid', text: won ? 'I am going to need more glue.' : 'Losing stickers are worth more. That is a rule I just made.' }],
       foe: q.foe, rewards: won && e === 'salto' ? [{ kind: 'trophy', name: TROPHY.name, icon: TROPHY.icon, text: TROPHY.text }] : [],
-      meeting: e === 'derbi', moved: e !== 'salto' || !!won, next: e === 'patio' ? 'post' : e === 'cabina' || e === 'rayo' ? 'reveal' : e === 'salto' && won ? 'champion' : 'map',
+      meeting: e === 'derbi', moved: e !== 'salto' || !!won, next: e === 'patio' || nth === 0 ? 'post' : nth === 1 ? 'reveal' : e === 'salto' && won ? 'champion' : 'map',
       sticker: { id: e, e, state, title: q.title, text: MEMORY[i] }, memory: MEMORY[i], tactic: e === 'derbi' ? { id: t.id, name: t.name, beaten: won ? 1 : 0 } : null, coach: !!o.coach,
     };
   }
@@ -193,7 +199,7 @@
   // What the watcher says after a match. o: anything to change.
   const seq = (o) => Object.assign({ runs: 0, full: 0, cut: 0, shots: 0, saved: 0, goals: 0 }, o);
   const facts = (o) => Object.assign({ v: 1, attempt: 'v1', score: [2, 1], pens: null, winner: 0, conceded: 1, kind: 'patio', tactic: null, coach: false, goals: [], escapes: 0, tactic_runs: 0, tactic_beaten: 0, kept: 0, seq: seq() }, o);
-  const goal = (o) => Object.assign({ team: 0, own: false, by: 'captain', assist: '', clock: 40, special: false, chip: false, green: false, trio: false, tactic: false, quick: false, cross: false, def: false }, o);
+  const goal = (o) => Object.assign({ team: 0, own: false, by: 'captain', assist: '', clock: 40, special: false, chip: false, green: false, trio: false, tactic: false, quick: false, switch: false, cross: false, def: false }, o);
 
-  return { HOMES, E, IDS, STARS, TACTIC, other, foeOf, ctx, plan, vm, outcome, facts, goal, seq, face, lface, foe, copy, tale: par.tale };
+  return { HOMES, E, IDS, STARS, TACTIC, TOWNS, without, foeOf, ctx, plan, vm, outcome, facts, goal, seq, face, lface, foe, copy, tale: par.tale };
 });

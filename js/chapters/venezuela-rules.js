@@ -37,6 +37,19 @@
       slide: 0.35, // and the pace it moves at
       hole: 4, // a goal this soon after beating it went through it
     },
+    viento: {
+      first: 1.5, hold: 0.6, rest: 4.5,
+      tell: 1.3, // the kites lean this long before anybody runs
+      crowd: 4.4, // and they stay on that wing this long
+      out: 0.4, // you have to be this near a touchline for them to bother
+      second: 0.14, third: 0.27, // how far from it the two without the ball stand
+      away: 0.66, // the other side starts this much of the pitch from the touchline they crowd
+      x0: 0.28, x1: 0.96,
+      lag: 1.1, // once the ball is over there, how long they still lean
+      slow: 0.5, // and at what pace
+      tackle: 1.2, // on the wing they crowd, tackles count this much more often
+      hole: 4, // a goal this soon after the switch went round them
+    },
     salto: {
       pace: 0.85, coachPace: 1.55, // on the ball before the pass: the ring
       wind: 0.9, coachWind: 1.65,
@@ -83,7 +96,7 @@
     const T = R.TUNING;
     const ven = (m.ven = {
       kind: rule.kind, tactic: rule.tactic || null, coach: !!rule.coach, stars: (rule.stars || []).map((s) => ({ id: s.id, text: s.text })),
-      arrow: null, press: null, lane: null, seq: null, call: null, goal: null, got: {},
+      arrow: null, press: null, lane: null, wind: null, seq: null, call: null, goal: null, got: {},
     });
     let now = 0; // seconds of play so far
     // What the tracker counts. A match nobody watches counts into thin air.
@@ -122,7 +135,7 @@
 
     // The town plays its own trick. In the derby your rival has brought one along.
     const trick = ven.kind === 'derbi' ? ven.tactic : ven.kind;
-    const rulebook = ven.kind === 'patio' ? press('patio') : ven.kind === 'salto' ? salto() : trick === 'cabina' ? cabina() : trick === 'rayo' ? press('rayo') : null;
+    const rulebook = ven.kind === 'patio' ? press('patio') : ven.kind === 'salto' ? salto() : trick === 'cabina' ? cabina() : trick === 'rayo' ? press('rayo') : trick === 'viento' ? viento() : null;
     if (!rulebook) return m;
 
     // ---- the one star that matters now
@@ -139,7 +152,7 @@
     // ---- wiring
     function wipe() {
       rulebook.reset();
-      ven.arrow = ven.press = ven.lane = ven.seq = null;
+      ven.arrow = ven.press = ven.lane = ven.wind = ven.seq = null;
       ven.goal = null;
       queued = null;
       seen().through = seen().quick = false;
@@ -150,7 +163,7 @@
       const step = this.slow > 0 ? dt * 0.35 : dt;
       update.call(this, dt);
       if (this.pens || this.phase === 'fulltime' || this.phase === 'break') {
-        if (ven.press || ven.lane || ven.seq || ven.arrow || ven.call || ven.goal) {
+        if (ven.press || ven.lane || ven.wind || ven.seq || ven.arrow || ven.call || ven.goal) {
           wipe();
           ven.call = null;
         }
@@ -224,7 +237,7 @@
         if (scorers.size > 1) got('two');
         // Where it came from is the watcher's to say.
         const w = m.venSeen && m.venSeen.goals[m.venSeen.goals.length - 1];
-        for (const id of ['cross', 'def', 'quick']) if (w && w[id]) got(id);
+        for (const id of ['cross', 'def', 'quick', 'switch', 'chip']) if (w && w[id]) got(id);
       }
       wipe();
       return out;
@@ -781,6 +794,157 @@
             return o && o.team === 0 && o.role === 'def' && o.x > FS.PITCH.w * 0.4 ? 'def' : '';
           }
           return q ? 'beat' : later();
+        },
+      };
+    }
+
+    // ============================================================ the wind
+    // The kites lean over the wing they are about to crowd: yours. Then all three of
+    // them go there, and the other side is empty until they have turned round.
+    function viento() {
+      const C = T.viento;
+      const W = FS.PITCH.w;
+      const H = FS.PITCH.h;
+      let q = null; // { side, phase: 'tell' | 'crowd' | 'open', t, of }
+      let rest = C.first;
+      let held = 0;
+      let hole = 0;
+
+      function stop(wait) {
+        q = null;
+        held = 0;
+        rest = wait;
+        ven.wind = null;
+      }
+      function reset() {
+        stop(Math.max(rest, 1.2));
+        hole = 0;
+      }
+      // y, this much of the pitch from the touchline they crowd.
+      const from = (k) => (q.side === 'far' ? H * k : H * (1 - k));
+      const over = (p) => p.x > W * C.x0 && (q.side === 'far' ? p.y : H - p.y) > H * C.away;
+      const phase = (name, of) => {
+        q.phase = name;
+        q.t = 0;
+        q.of = of;
+      };
+
+      function start(o) {
+        q = { side: o.y < H / 2 ? 'far' : 'near', phase: '', t: 0, of: 0 };
+        phase('tell', C.tell);
+        seen().tactic_runs++;
+        call('¡OJO AL VIENTO!', 'The kites show where they will run', 'warn');
+      }
+      function beat() {
+        hush();
+        hole = C.hole;
+        phase('open', C.lag + 1);
+        seen().tactic_beaten++;
+        got('beat');
+        call('¡A FAVOR!', 'This side is empty. Go!', 'good');
+      }
+
+      function tick(dt) {
+        const o = has();
+        if (rest > 0) rest -= dt;
+        if (hole > 0) hole -= dt;
+        if ((o && o.team === 1) || m.ball.lastTeam === 1) {
+          held = 0;
+          hole = 0;
+          if (q) stop(C.rest);
+        }
+        if (!q) {
+          held = o && o.team === 0 && o.x > W * 0.2 && Math.min(o.y, H - o.y) < H * C.out ? held + dt : 0;
+          if (held >= C.hold && rest <= 0) start(o);
+        } else {
+          q.t += dt;
+          if (q.phase === 'tell' && q.t >= q.of) {
+            phase('crowd', C.crowd);
+            call('¡CAMBIA!', 'Switch to the other side', 'tip');
+          }
+          // Over there with the ball, however it got there. Early is fine: they had made up their minds.
+          if (q.phase === 'crowd' && o && o.team === 0 && over(o)) beat();
+          else if (q.phase !== 'tell' && q.t >= q.of) stop(C.rest);
+        }
+        ven.wind = q ? { side: q.side, phase: q.phase, t: Math.min(q.t, q.of), of: q.of, x0: W * C.x0, x1: W * C.x1, y0: Math.min(from(0), from(1 - C.away)), y1: Math.max(from(0), from(1 - C.away)), o0: Math.min(from(1), from(C.away)), o1: Math.max(from(1), from(C.away)) } : null;
+      }
+
+      // Their three. One goes for the ball, one shuts the wing, one stands on the way inside.
+      function crowd(p, dt) {
+        const b = m.ball;
+        const three = squad(m, 1).sort((a, c) => dist(a, b) - dist(c, b));
+        const i = three.indexOf(p);
+        if (i < 0) return false;
+        const o = has();
+        const tell = q.phase === 'tell';
+        if (q.phase === 'open' && q.t > C.lag) return false; // they have turned round
+        if (i === 0 && q.phase !== 'open') {
+          if (!tell && o) tackle(p, o, dt, C.tackle);
+          return false; // their ordinary chaser
+        }
+        const x = i === 1 ? clamp(b.x + 80, W * 0.3, W * 0.86) : clamp(b.x + 190, W * 0.5, W * 0.88);
+        run(p, x, from(i === 1 ? C.second : C.third), !tell || q.t > C.tell * 0.5);
+        return true;
+      }
+
+      // Your own: one waits on the empty side, then one goes for the middle.
+      function support(p, o) {
+        const mates = squad(m, 0).filter((c) => c !== o && helper(c));
+        if (!mates.length) return false;
+        if (q.phase === 'open') {
+          const w = mates.reduce((a, c) => (c.x > a.x ? c : a));
+          if (p !== w) return false;
+          run(p, W * 0.8, H / 2 + (from(1) - H / 2) * 0.15, true);
+          return true;
+        }
+        const y = from(0.85);
+        const w = mates.reduce((a, c) => (Math.abs(c.y - y) < Math.abs(a.y - y) ? c : a));
+        if (p !== w) return false;
+        run(p, clamp(o.x + 60, W * 0.36, W * 0.8), y, true);
+        return true;
+      }
+
+      return {
+        tick,
+        reset,
+        control: nothing,
+        heard(p, what) {
+          if (p.team === 1 && (what === 'steal' || what === 'block' || what === 'save')) hole = 0;
+        },
+        passed: nothing,
+        through: () => hole > 0 && m.ball.lastTeam === 0,
+        scored: nothing,
+        steer(p, dt) {
+          const b = m.ball;
+          if (!q || b.owner === p || b.passTo === p) return false;
+          const o = has();
+          const flight = !b.owner && b.passTo && b.passTo.team === 0;
+          if (p.team === 1) return ((o && o.team === 0) || flight) && crowd(p, dt);
+          return !!o && o.team === 0 && helper(p) && support(p, o);
+        },
+        carry(p, dt) {
+          if (!q || q.phase === 'open' || !helper(p) || !knows(q)) return false;
+          if (q.react === undefined) q.react = 0.5 + Math.random() * 1.6;
+          if ((q.react -= dt) > 0) return false;
+          p.venThink = (p.venThink || 0) - dt;
+          const mate = squad(m, 0).find((c) => c !== p && over(c) && clear(m, p, c));
+          if (mate && p.venThink <= 0) {
+            p.venThink = 0.5;
+            m.pass(p, mate);
+            return true;
+          }
+          if (crowded(p)) return false;
+          run(p, Math.max(p.x + 30, W * 0.36), from(0.85), true); // or takes it there
+          return true;
+        },
+        pace(p) {
+          return q && q.phase === 'open' && q.t < C.lag && p.team === 1 && p.role !== 'gk' ? C.slow : 1;
+        },
+        star() {
+          if (ven.kind !== 'viento') return q ? 'beat' : later();
+          if ((q || hole > 0) && !ven.got.switch) return 'switch';
+          const o = m.ball.owner;
+          return o && o.team === 0 && o.x > W * 0.6 ? 'chip' : '';
         },
       };
     }

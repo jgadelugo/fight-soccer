@@ -10,6 +10,7 @@
     ccs: { key: 'ccs', name: 'CARACAS', sub: 'El patio', blurb: 'A patio under the cable cars', surface: 'Painted concrete' },
     ccn: { key: 'ccn', name: 'CARACAS', sub: 'El patio, de noche', blurb: 'The same patio at night', surface: 'Painted concrete' },
     mer: { key: 'mer', name: 'MÉRIDA', sub: 'La última estación', blurb: 'A court above the clouds', surface: 'Mountain stone' },
+    yaq: { key: 'yaq', name: 'EL YAQUE', sub: 'La playa', blurb: 'A beach court at noon', surface: 'Packed sand' },
     mar: { key: 'mar', name: 'LAKE MARACAIBO', sub: 'El muelle', blurb: 'A wooden pier in a storm', surface: 'Wooden boards' },
     sal: { key: 'sal', name: 'CANAIMA', sub: 'La Cascada', blurb: 'A riverside pitch at dawn', surface: 'Short grass' },
   };
@@ -17,7 +18,7 @@
   const mine = (courts() && courts().VENUES) || {};
   for (const k of Object.keys(SPARE)) FS.VENUES[k] = Object.assign({}, FS.VENUES.rio, SPARE[k], mine[k]);
 
-  const SEED = { ccs: 58, ccn: 58, mer: 58, mar: 58, sal: 8 }; // the patio is the same patio at night
+  const SEED = { ccs: 58, ccn: 58, mer: 58, mar: 58, yaq: 58, sal: 8 }; // the patio is the same patio at night
   const K = 2; // painted at double size, as js/venues.js does
   const cache = {};
   let size = 0;
@@ -42,7 +43,7 @@
   };
 
   // The songs are not open either: the nearest of the three.
-  const SONG = { ccs: 'rio', ccn: 'bue', mer: 'bue', mar: 'par', sal: 'rio', ven: 'rio' };
+  const SONG = { ccs: 'rio', ccn: 'bue', mer: 'bue', mar: 'par', yaq: 'rio', sal: 'rio', ven: 'rio' };
   const music = FS.Audio.music;
   FS.Audio.music = function (key) {
     return music.call(this, SONG[key] || key);

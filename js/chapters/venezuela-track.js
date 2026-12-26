@@ -12,6 +12,8 @@
   T.ACROSS = 170;
   // How many presses to come out of with the ball, for the lake's star.
   T.KEEPS = 3;
+  // How much of the pitch from a touchline is that wing.
+  T.WING = 0.3;
 
   // Who a player is, the way Facts names them.
   const idOf = (p) => (!p ? '' : p.look.legend ? 'captain' : p.look.id);
@@ -28,6 +30,8 @@
       goals: [], kick: null,
       // the outfielders of one side who have had it since it last changed hands
       side: -1, had: new Set(),
+      // the wings the ball has been on in that time
+      far: false, near: false,
       // the pass on its way, and the last one that arrived
       pass: null, feed: null,
       // written by js/chapters/venezuela-rules.js
@@ -38,15 +42,22 @@
       seen.pass = seen.feed = null;
       seen.side = -1;
       seen.had.clear();
+      seen.far = seen.near = false;
     };
     const theirs = (p) => {
       if (seen.side === p.team) return;
       seen.side = p.team;
       seen.had.clear();
+      seen.far = seen.near = false;
     };
     const had = (p) => {
       theirs(p);
       if (p.role !== 'gk') seen.had.add(p);
+      wing(p);
+    };
+    const wing = (p) => {
+      if (p.y < FS.PITCH.h * T.WING) seen.far = true;
+      if (p.y > FS.PITCH.h * (1 - T.WING)) seen.near = true;
     };
 
     // It reaches somebody, at his feet or on the volley. from: whose pass it was, across: how far over.
@@ -60,6 +71,7 @@
 
     wrap(m, 'pass', (real) => function (p) {
       const y = p.y;
+      if (!this.pens && seen.side === p.team) wing(p); // where it was carried to
       const out = real.apply(this, arguments);
       if (!this.pens) seen.pass = p.role === 'gk' ? null : { from: p, y, kick: this.ball.kickId };
       return out;
@@ -117,6 +129,7 @@
       const kick = seen.kick && seen.kick.id === b.kickId && !b.owner && !own && seen.kick.team === team ? seen.kick : null;
       const clock = Math.max(0, Math.round(this.clock));
       const trio = !own && seen.side === team && seen.had.size >= 3;
+      const both = !own && seen.side === team && seen.far && seen.near;
       const through = team === 0 && !own && seen.through;
       const quick = team === 0 && !own && seen.quick;
       const feed = !own && seen.feed && seen.feed.to === k ? seen.feed : null;
@@ -127,7 +140,7 @@
       seen.goals.push({
         team, own, by: idOf(k), assist: !own && line && line.assist ? line.assist : '', clock,
         special: !own && !!this.goalInfo.star, chip: !!kick && kick.chip, green: !!kick && kick.green,
-        trio, tactic: through, quick,
+        trio, tactic: through, quick, switch: both,
         cross: !!passer && !!feed && feed.from === passer && feed.across >= T.ACROSS,
         // The one who plays at the back, or anybody who is a defender by trade.
         def: !!passer && (passer.role === 'def' || (passer.role !== 'gk' && passer.look.pos === 'def')),

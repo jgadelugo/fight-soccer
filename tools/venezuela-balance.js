@@ -9,7 +9,7 @@ const os = require('os');
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 
 // name, event, tactic, coach
-const CASES = [['patio', 'patio'], ['town:cabina', 'cabina'], ['town:rayo', 'rayo'], ['derbi:rayo', 'derbi', 'rayo'], ['derbi:cabina', 'derbi', 'cabina'], ['salto', 'salto'], ['salto coach', 'salto', null, true]];
+const CASES = [['patio', 'patio'], ['town:cabina', 'cabina'], ['town:rayo', 'rayo'], ['town:viento', 'viento'], ['derbi:rayo', 'derbi', 'rayo'], ['derbi:cabina', 'derbi', 'cabina'], ['derbi:viento', 'derbi', 'viento'], ['salto', 'salto'], ['salto coach', 'salto', null, true]];
 const CHUNK = 20;
 
 // Math.random of the game's own world, from a number.
@@ -59,6 +59,7 @@ function one(w, job, i) {
     patio: [mine.some((g) => g.assist), new Set(mine.map((g) => g.by)).size > 1],
     cabina: [mine.some((g) => g.cross), mine.some((g) => g.def)],
     rayo: [f.kept >= w.FS.VenezuelaTrack.KEEPS, mine.some((g) => g.quick)],
+    viento: [mine.some((g) => g.switch), mine.some((g) => g.chip)],
     derbi: [f.tactic_beaten > 0, f.conceded === 0],
     salto: [f.seq.cut > 0, mine.some((g) => g.trio)],
   }[e];
@@ -125,7 +126,7 @@ if (!isMainThread) {
 }
 
 function report(n, total, secs) {
-  console.log(n + ' matches a line, seeds 1 to ' + n + ', your side a normal CPU. Stars 2 and 3: patio assist / two scorers, Mérida cross / defender assist, lake keep / quick, derbi beat / clean, salto cut / trio. ' + secs.toFixed(0) + ' s');
+  console.log(n + ' matches a line, seeds 1 to ' + n + ', your side a normal CPU. Stars 2 and 3: patio assist / two scorers, Mérida cross / defender assist, lake keep / quick, El Yaque switch / chip, derbi beat / clean, salto cut / trio. ' + secs.toFixed(0) + ' s');
   console.log('case          rules  win%   for against pens%  star2%  star3%');
   const col = (v, k) => String(v).padStart(k);
   const lines = [];

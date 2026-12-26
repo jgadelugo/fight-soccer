@@ -28,7 +28,7 @@
       stars: [win(), star('keep', 'Keep the ball through three presses'), star('quick', 'Beat a press, score within 5 seconds')],
     }),
     event('viento', 'EL YAQUE', 'A FAVOR DEL VIENTO', '🪁', 'yaque', 'local', {
-      twist: 'The kites give their wing away',
+      built: true, venue: 'yaq', twist: 'The kites give their wing away',
       stars: [win(), star('switch', 'Switch wings before a goal'), star('chip', 'Score a chip')],
     }),
     event('foto', 'CARACAS', '¡UNA FOTO!', '📸', 'selfie', 'local', {
@@ -204,6 +204,8 @@
       quick: () => goals.some((g) => g.quick === true),
       cut: () => seq.cut >= 1,
       trio: () => goals.some((g) => g.trio === true),
+      switch: () => goals.some((g) => g.switch === true),
+      chip: () => goals.some((g) => g.chip === true),
     };
     // The stops not built yet: their watcher will have to say which.
     return BY[e].stars.map((t) => !!(test[t.id] ? test[t.id]() : facts.got && facts.got[t.id] === true));
@@ -297,7 +299,7 @@
       return Object.assign({
         home: ctx.origin.id, you: ctx.origin.name, crew: ctx.origin.crew, rival: ctx.rivalOrigin.name,
         captain: captainName(ctx), rivalCaptain: ctx.rival.captain.n, record: recordOf(ctx), last: all[all.length - 1] || null,
-        pick: T.short ? s.pick : s.route[0] || '', tactic: T.tactic(s) || '', done: IDS.filter((e) => done(s, e)),
+        tactic: T.tactic(s) || '', done: IDS.filter((e) => done(s, e)),
         lost: cleared(s) ? 0 : s.lost, coach: !cleared(s) && s.lost > 0, cleared: cleared(s), stars: starsOf(s).got, max: MAX,
       }, o);
     }
@@ -486,6 +488,7 @@
         beaten: facts.tactic_beaten || 0, clean: facts.conceded === 0, cut: (facts.seq && facts.seq.cut) || 0,
         trio: mine(facts).some((g) => g.trio === true), cross: mine(facts).some((g) => g.cross === true),
         kept: facts.kept || 0, quick: mine(facts).some((g) => g.quick === true),
+        switched: mine(facts).some((g) => g.switch === true), chip: mine(facts).some((g) => g.chip === true),
       });
       const moved = !replay && done(s, e);
       const t = e === 'derbi' ? TACTICS[rules.tactic] : null;
@@ -591,6 +594,7 @@
 
   const V = trip(FULL);
   V.trip = trip;
+  V.FULL = FULL;
   V.TACTICS = TACTICS;
   V.REGIONS = REGIONS.slice();
   FS.Venezuela = V;

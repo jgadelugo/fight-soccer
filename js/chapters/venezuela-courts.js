@@ -1,5 +1,5 @@
 'use strict';
-// Fight Soccer — World Tour, Venezuela: the five courts, painted once with code, and
+// Fight Soccer — World Tour, Venezuela: the six courts, painted once with code, and
 // the little that moves behind play. docs/legends/venezuela-interface.md, Courts.
 // Same geometry as js/venues.js: the far line at y 318, the crowd standing at crowdY.
 (function () {
@@ -12,6 +12,7 @@
     ccn: { key: 'ccn', name: 'CARACAS', sub: 'El patio, de noche', blurb: 'The same patio, every light on', surface: 'Painted concrete: quick and true', friction: 0.9, bounce: 0.58, grip: 11.5, dust: '#c9b4b8', crowdY: 250, wallTop: 250 },
     mer: { key: 'mer', name: 'MÉRIDA', sub: 'La última estación', blurb: 'A stone court above the clouds, by the cable car', surface: 'Mountain stone: firm, a little slow', friction: 1, bounce: 0.54, grip: 11.5, dust: '#d4dbec', crowdY: 250, wallTop: 250 },
     mar: { key: 'mar', name: 'LAKE MARACAIBO', sub: 'El muelle', blurb: 'A wooden pier at night, with a storm that never arrives', surface: 'Wooden boards: lively bounce', friction: 0.85, bounce: 0.6, grip: 11.5, dust: '#c8a8b0', crowdY: 306, wallTop: 292 },
+    yaq: { key: 'yaq', name: 'EL YAQUE', sub: 'La playa', blurb: 'A beach court at noon, with kites for a crowd', surface: 'Wet sand, packed hard: a little slow', friction: 1.12, bounce: 0.5, grip: 11.2, dust: '#f0dcb0', crowdY: 306, wallTop: 292 },
     sal: { key: 'sal', name: 'CANAIMA', sub: 'La Cascada', blurb: 'A riverside pitch at dawn, facing the falls', surface: 'Short grass: soft and honest', friction: 1.1, bounce: 0.52, grip: 11, dust: '#cfe0a8', crowdY: 306, wallTop: 292 },
   };
 
@@ -1357,6 +1358,200 @@
     markings(g, '#fff0cf', 3.5);
   }
 
+  // ---------------------------------------------------------------- El Yaque, the beach
+  const TIDE = 199; // where the sky meets the sea
+  // A coconut palm. All of it goes the way the wind goes: to the left.
+  function palm(g, R, x, foot, top, lean, s) {
+    const tx = x - lean;
+    g.lineCap = 'round';
+    ell(g, x - 30 * s, foot + 2, 46 * s, 5 * s, 'rgba(96,56,40,0.28)');
+    const trunk = (dx, c, w) => {
+      g.strokeStyle = c;
+      g.lineWidth = w;
+      g.beginPath();
+      g.moveTo(x + dx, foot);
+      g.quadraticCurveTo(x + dx + lean * 0.12, FS.lerp(foot, top, 0.55), tx + dx * 0.4, top);
+      g.stroke();
+    };
+    trunk(0, '#6b4634', 11 * s);
+    trunk(2.5 * s, '#a87a55', 4 * s);
+    // fronds: a bent spine with leaves hanging off it
+    const frond = (a, len, dark, lit) => {
+      const ex = tx + Math.cos(a) * len - 26 * s;
+      const ey = top + Math.sin(a) * len * 0.7 + 16 * s;
+      const cx = tx + Math.cos(a) * len * 0.5 - 4 * s;
+      const cy = top + Math.sin(a) * len * 0.5 - 20 * s;
+      for (let i = 1; i <= 15; i++) {
+        const k = i / 15;
+        const q = 1 - k;
+        const px = q * q * tx + 2 * q * k * cx + k * k * ex;
+        const py = q * q * top + 2 * q * k * cy + k * k * ey;
+        const l = (20 - 11 * k) * s;
+        line(g, [[px, py], [px - l * 0.75, py + l]], dark, 2.6 * s);
+        line(g, [[px, py], [px - l * 0.95, py + l * 0.3]], lit, 2 * s);
+      }
+    };
+    for (const a of [-2.9, -0.2, 0.35, -2.3, -0.75, 2.75, -1.6]) frond(a, (54 + R() * 14) * s, '#1f6a4c', '#4fae62');
+    for (let i = 0; i < 3; i++) ell(g, tx - 5 * s + i * 5 * s, top + 5 * s, 4.4 * s, 5 * s, '#7a5030');
+  }
+  // Shade made of dry palm.
+  function shade(g, R, x, y, s) {
+    ell(g, x - 10 * s, y + 1, 42 * s, 6 * s, 'rgba(96,56,40,0.3)');
+    box(g, x - 2 * s, y - 52 * s, 4 * s, 52 * s, '#6b4634');
+    poly(g, [[x - 40 * s, y - 40 * s], [x, y - 68 * s], [x + 40 * s, y - 40 * s], [x, y - 33 * s]], '#b98a4e');
+    poly(g, [[x, y - 68 * s], [x + 40 * s, y - 40 * s], [x, y - 33 * s]], '#94683a');
+    for (let i = 0; i < 26; i++) {
+      const k = (i / 25) * 2 - 1;
+      const ey = y - (40 - 7 * (1 - Math.abs(k))) * s;
+      line(g, [[x + k * 5 * s, y - 64 * s], [x + k * 40 * s - 3 * s, ey + (3 + R() * 5) * s]], i % 2 ? '#d8ab68' : '#a5773f', 1.5);
+    }
+  }
+  // A peñero: a long wooden fishing boat, painted by whoever owns it.
+  function penero(g, x, y, s, a, b, c) {
+    ell(g, x, y + 1, 70 * s, 5 * s, 'rgba(96,56,40,0.32)');
+    poly(g, [[x - 74 * s, y - 27 * s], [x - 46 * s, y - 18 * s], [x + 62 * s, y - 18 * s], [x + 58 * s, y], [x - 44 * s, y]], a);
+    poly(g, [[x - 66 * s, y - 20 * s], [x - 46 * s, y - 13 * s], [x + 61 * s, y - 13 * s], [x + 60 * s, y - 7 * s], [x - 50 * s, y - 7 * s]], b);
+    line(g, [[x - 74 * s, y - 27 * s], [x - 46 * s, y - 18 * s], [x + 62 * s, y - 18 * s]], c, 2.6 * s);
+    box(g, x - 47 * s, y - 2.5 * s, 105 * s, 2.5 * s, 'rgba(40,16,30,0.35)');
+  }
+  // A kitesurfer's kite: a bright crescent, x and y at its middle.
+  function crescent(g, x, y, s, rot, c1, c2) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(rot);
+    g.scale(s, s);
+    const shape = (dy, h) => {
+      g.beginPath();
+      g.moveTo(-26, 10);
+      g.quadraticCurveTo(0, -30 + dy, 26, 10);
+      g.quadraticCurveTo(0, -30 + dy + h, -26, 10);
+      g.fill();
+    };
+    g.fillStyle = c1;
+    shape(0, 26);
+    g.fillStyle = c2;
+    shape(9, 9);
+    g.restore();
+  }
+  C.crescent = crescent;
+  const KITES = [
+    [208, 92, 0.8, '#ff5a36', '#ffd447'], [356, 54, 0.62, '#8b3fd0', '#ffb0e0'], [604, 84, 0.72, '#ffc21a', '#ff5a36'],
+    [830, 48, 0.56, '#e8357c', '#ffffff'], [1010, 96, 0.82, '#1b5fc4', '#ffd447'], [1142, 58, 0.6, '#ff7a2a', '#fff1c8'],
+  ];
+
+  function yaque(g, R) {
+    box(g, 0, 0, 1280, 330, grad(g, 0, 0, 0, TIDE, [[0, '#1c86cf'], [0.55, '#5cbce6'], [1, '#c9eef0']]));
+    glow(g, 1010, -10, 420, '255,250,214', 0.7);
+    // the small round clouds the wind brings, all in a row
+    for (const q of [[90, 138, 62], [300, 152, 78], [520, 130, 50], [742, 150, 84], [930, 136, 48], [1160, 150, 80]]) {
+      for (let i = 0; i < 12; i++) {
+        const k = i / 11 - 0.5;
+        const r = q[2] * (0.26 - Math.abs(k) * 0.28);
+        ell(g, q[0] + k * q[2] * 1.8, q[1] - r * 0.6 + R() * 3, r * 1.25, r, 'rgba(255,255,255,0.75)');
+      }
+      ell(g, q[0], q[1] + 2, q[2] * 0.95, 3.5, 'rgba(150,196,220,0.55)');
+    }
+    // the next island, low and dry
+    poly(g, ridge(R, [[640, 199], [760, 190], [900, 186], [1040, 189], [1180, 185], [1290, 188]], 5, 3).concat([[1290, 204], [640, 204]]), '#b99f86');
+    poly(g, ridge(R, [[-10, 178], [90, 170], [190, 186], [300, 199]], 6, 3).concat([[300, 204], [-10, 204]]), '#8fa38f');
+
+    // the sea: deep, then green, then so shallow that you see the sand
+    box(g, 0, TIDE, 1280, 92, grad(g, 0, TIDE, 0, 288, [[0, '#0f6fa6'], [0.28, '#1597b0'], [0.62, '#3cc7bd'], [0.9, '#a8e8cf'], [1, '#d9f2d6']]));
+    for (let i = 0; i < 260; i++) {
+      const y = TIDE + 2 + R() * 74;
+      const x = R() * 1280;
+      line(g, [[x, y], [x + 6 + R() * 26, y]], R() < 0.55 ? 'rgba(255,255,255,0.3)' : 'rgba(6,84,120,0.22)', 1.1);
+    }
+    for (let i = 0; i < 46; i++) {
+      const x = R() * 1280;
+      const y = TIDE + 6 + R() * 40;
+      ell(g, x, y, 5 + R() * 7, 1.3, 'rgba(255,255,255,0.85)'); // white tops: it is always blowing
+    }
+    // people out there, leaning back
+    for (const q of [[250, 222, 0.8], [640, 218, 0.7], [1050, 226, 0.9]]) {
+      line(g, [[q[0] + 9 * q[2], q[1] + 1], [q[0] - 9 * q[2], q[1] + 3]], '#ffffff', 2.4 * q[2]);
+      line(g, [[q[0], q[1]], [q[0] + 9 * q[2], q[1] - 13 * q[2]]], '#2a2c44', 3.4 * q[2]);
+      ell(g, q[0] + 10.5 * q[2], q[1] - 16 * q[2], 2.8 * q[2], 2.8 * q[2], '#6b3f2a');
+    }
+
+    // the beach
+    box(g, 0, 284, 1280, 436, grad(g, 0, 284, 0, 720, [[0, '#f6e6bd'], [0.3, '#efd6a0'], [1, '#e2bd80']]));
+    const edge = ridge(R, [[-10, 285], [160, 281], [340, 287], [560, 282], [780, 288], [1000, 282], [1290, 286]], 5, 4);
+    poly(g, edge.concat([[1290, 276], [-10, 276]]), '#c3eed6');
+    line(g, edge, '#ffffff', 4);
+    line(g, edge.map((p) => [p[0], p[1] + 5]), 'rgba(176,132,84,0.35)', 3);
+    speckle(g, R, 2600, 0, 292, 1280, 428, ['rgba(255,250,226,0.5)', 'rgba(160,108,62,0.22)', 'rgba(120,72,44,0.18)'], 2.2);
+    for (let i = 0; i < 130; i++) {
+      const x = R() * 1280;
+      const y = 340 + R() * 372;
+      ell(g, x, y, 9 + R() * 18, 2 + R() * 2, 'rgba(150,98,56,0.13)', -0.08);
+      ell(g, x - 2, y - 2.4, 9 + R() * 14, 1.6, 'rgba(255,250,224,0.28)', -0.08);
+    }
+
+    penero(g, 330, 306, 1, '#1d7fc0', '#ffd447', '#fff6de');
+    penero(g, 930, 305, 0.94, '#e2473c', '#f7f0dc', '#2a7f86');
+    shade(g, R, 172, 308, 0.94);
+    shade(g, R, 1118, 308, 0.94);
+    palm(g, R, 74, 330, 168, 34, 1);
+    palm(g, R, 1246, 322, 182, 40, 0.92);
+
+    sand(g, R);
+
+    // round the court: boards stuck in the sand, a cool box, sandals nobody has come back for
+    const board = (x, y, c, d) => {
+      ell(g, x - 8, y + 1, 20, 4, 'rgba(96,56,40,0.32)');
+      ell(g, x, y - 38, 11, 42, c, 0.06);
+      ell(g, x, y - 38, 4, 38, d, 0.06);
+    };
+    board(24, 470, '#ff5a36', '#ffd447');
+    board(50, 486, '#1b8fb8', '#f6fbf2');
+    board(1252, 452, '#8b3fd0', '#ffb0e0');
+    ell(g, 1234, 598, 34, 7, 'rgba(96,56,40,0.32)');
+    box(g, 1206, 560, 56, 38, '#e2473c');
+    box(g, 1206, 560, 56, 11, '#fff4e0');
+    box(g, 1250, 571, 12, 27, 'rgba(70,10,30,0.25)');
+    for (const q of [[40, 640, 0.5, '#e8357c'], [58, 652, 0.2, '#e8357c'], [1226, 664, -0.5, '#1b8fb8']]) {
+      ell(g, q[0], q[1] + 2, 9, 4.6, 'rgba(96,56,40,0.4)', q[2]);
+      ell(g, q[0], q[1], 9, 4.4, q[3], q[2]);
+      ell(g, q[0] - 1, q[1] - 0.6, 5, 2, 'rgba(255,255,255,0.5)', q[2]);
+    }
+    vignette(g, 0.2);
+  }
+
+  // The court: sand the tide left wet and hard, marked out in lime.
+  function sand(g, R) {
+    const W = FS.PITCH.w;
+    const H = FS.PITCH.h;
+    quad(g, -26, -12, W + 26, H + 14, 'rgba(146,92,52,0.3)');
+    pitchPath(g);
+    g.fillStyle = grad(g, 0, 318, 0, 650, [[0, '#cfa069'], [1, '#bd8850']]);
+    g.fill();
+    g.save();
+    pitchPath(g);
+    g.clip();
+    for (let i = 0; i < 10; i++) if (i % 2) quad(g, (W * i) / 10, 0, (W * (i + 1)) / 10, H, 'rgba(120,70,36,0.1)');
+    const area = 'rgba(28,132,142,0.34)';
+    quad(g, 0, H / 2 - 155, 150, H / 2 + 155, area);
+    quad(g, W - 150, H / 2 - 155, W, H / 2 + 155, area);
+    g.beginPath();
+    arc(g, W / 2, H / 2, 72, 0, TAU);
+    g.fillStyle = 'rgba(28,132,142,0.24)';
+    g.fill();
+    // ripples the water left, and footprints
+    for (let i = 0; i < 210; i++) {
+      const p = pr(R() * W, R() * H);
+      line(g, [[p.x - 14 - R() * 16, p.y + 1.5], [p.x, p.y], [p.x + 12 + R() * 18, p.y + 2]], R() < 0.5 ? 'rgba(255,236,196,0.16)' : 'rgba(96,52,28,0.13)', 1.6);
+    }
+    for (let i = 0; i < 150; i++) {
+      const p = pr(R() * W, R() * H);
+      ell(g, p.x, p.y, 4.4 * p.s, 2 * p.s, 'rgba(92,48,26,0.17)', R() * 0.8 - 0.4);
+    }
+    speckle(g, R, 1500, 60, 318, 1160, 336, ['rgba(255,244,214,0.3)', 'rgba(86,44,24,0.2)'], 2);
+    g.restore();
+    markings(g, 'rgba(110,62,34,0.4)', 7);
+    markings(g, '#fffdf2', 3.8);
+  }
+
   // ---------------------------------------------------------------- the still picture
   C.draw = function (key, ctx, R) {
     R = R || FS.rng(58);
@@ -1366,6 +1561,7 @@
     if (key === 'sal') canaima(ctx, R);
     else if (key === 'mer') merida(ctx, R);
     else if (key === 'mar') maracaibo(ctx, R);
+    else if (key === 'yaq') yaque(ctx, R);
     else caracas(ctx, R, key === 'ccn');
     ctx.restore();
   };
@@ -1540,6 +1736,41 @@
     for (const x of [38, 1242]) puff(ctx, '255,210,130', x, 234, 96, 96, still() ? 0.35 : 0.33 + 0.05 * Math.sin(t * 1.7 + x));
   }
 
+  // Kites, out over the water, each on its own long loop.
+  function liveYaque(ctx, m) {
+    const t = still() ? 0 : m.time || 0;
+    ctx.lineCap = 'round';
+    KITES.forEach((k, i) => {
+      const x = k[0] + Math.sin(t * 0.5 + i * 1.9) * 34;
+      const y = k[1] + Math.sin(t * 1.0 + i * 2.3) * 11;
+      const foot = i % 2 ? 214 : 210;
+      line(ctx, [[x - 8 * k[2], y + 6], [x + 46, foot]], 'rgba(255,255,255,0.5)', 0.9);
+      line(ctx, [[x + 8 * k[2], y + 6], [x + 46, foot]], 'rgba(255,255,255,0.5)', 0.9);
+      crescent(ctx, x, y, k[2], -0.34 + Math.sin(t * 0.5 + i * 1.9 + 1.2) * 0.3, k[3], k[4]);
+    });
+    // sun on the sea, and the last of each wave coming in
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.7;
+    for (let i = 0; i < 16; i++) {
+      const x = 50 + ((i * 211) % 1190);
+      const y = 206 + ((i * 23) % 56);
+      const a = still() ? 0.5 : 0.5 + 0.5 * Math.sin(t * 2.2 + i * 2.1);
+      ctx.globalAlpha = 0.7 * a;
+      ctx.beginPath();
+      ctx.moveTo(x - 9 * a, y);
+      ctx.lineTo(x + 9 * a, y);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    const k = still() ? 0.5 : 0.5 + 0.5 * Math.sin(t * 0.9);
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    for (let x = -10; x <= 1290; x += 26) ctx.lineTo(x, 271 + 6 * k + Math.sin(x * 0.021 + 2) * 2.6);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
   // m: the match, or anything with venueKey and time.
   C.live = function (ctx, m) {
     const key = m && m.venueKey;
@@ -1548,6 +1779,7 @@
     if (key === 'sal') liveCanaima(ctx, m.time || 0);
     else if (key === 'mer') liveMerida(ctx, m);
     else if (key === 'mar') liveMaracaibo(ctx, m);
+    else if (key === 'yaq') liveYaque(ctx, m);
     else liveCaracas(ctx, m.time || 0, key === 'ccn');
     ctx.restore();
   };
