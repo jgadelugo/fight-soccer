@@ -253,7 +253,7 @@
           say('chela', 'Épa, visitors! The court is yours for the afternoon. The tree is mine.'),
           ask,
           say('you', 'You have two of me?'),
-          say('chela', 'He has two of everybody. Two of you chase, one of ours is free.')
+          say('chela', 'He has two of everybody. Two of us chase you. One of yours is free.')
         );
     }
   }

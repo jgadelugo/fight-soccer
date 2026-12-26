@@ -39,7 +39,8 @@ const place = (p, id) =>
   })()`);
 
 // One whole trip. how: 'keys' or 'touch'. Leads on through whatever comes up, and writes down the way.
-async function trip(b, query, how, name) {
+// pick: the postcard to take.
+async function trip(b, query, how, name, pick) {
   const p = await b.page(query, how === 'touch' ? PHONE : {});
   const way = [];
   const seen = {};
@@ -65,6 +66,8 @@ async function trip(b, query, how, name) {
       continue;
     }
     if (still > 60) break;
+    // The second postcard is one step to the right of the first.
+    if (at === 'post' && pick === 'rayo' && still === 0 && how === 'keys') await p.key('ArrowRight');
     if (how === 'keys') await p.key('Enter');
     else if (at === 'result') await p.touch(PHONE.w * 0.36, PHONE.h * 0.9);
     else {
@@ -83,13 +86,14 @@ async function trip(b, query, how, name) {
 }
 
 async function keys(b) {
-  const got = await Promise.all(['cabina', 'rayo'].map((pick) => trip(b, '?new&auto&fast=6&home=' + (pick === 'rayo' ? 'venezuela' : 'barcelona') + (pick === 'rayo' ? '&pick=rayo' : ''), 'keys', 'keys-' + pick)));
-  got.forEach((g) => console.log('ok   by keyboard: ' + g.way.join(' > ') + '\n     ' + g.s.status + ' · ' + g.s.posts + ' · their tactic: ' + g.s.tactic ));
+  const got = await Promise.all(['cabina', 'rayo'].map((pick) => trip(b, '?new&auto&fast=6&home=' + (pick === 'rayo' ? 'venezuela' : 'barcelona'), 'keys', 'keys-' + pick, pick)));
+  got.forEach((g) => console.log('ok   by keyboard: ' + g.way.join(' > ') + '\n     ' + g.s.status + ' · ' + g.s.posts + ' · their tactic: ' + g.s.tactic));
+  ok(got[0].s.tactic === 'rayo', 'Mérida picked: they learnt the lightning', got[0].s.tactic);
   ok(got[1].s.tactic === 'cabina', 'Maracaibo picked: they learnt the cable car', got[1].s.tactic);
 }
 
 async function touch(b) {
-  const [g, buttons] = await Promise.all([trip(b, '?new&auto&fast=6&home=colombia', 'touch', 'touch'), hands(b)]);
+  const [g, buttons] = await Promise.all([trip(b, '?new&auto&fast=6&home=colombia', 'touch', 'touch', 'cabina'), hands(b)]);
   console.log('ok   by finger: ' + g.way.join(' > ') + '\n     ' + g.s.status);
   return buttons;
 }
@@ -120,7 +124,7 @@ async function saves(b) {
   const jobs = [
     // Losing the first two still leads to the final. Losing that brings the coached try, and the same prize.
     async () => {
-      const p = await b.page('?new&pick=rayo&losing');
+      const p = await b.page('?new&losing');
       const before = await record(p);
       const lose = async (key) => {
         await p.run(H + ".go({ a: 'play', e: " + H + ".view().events.find((q) => q.state === 'next').e })");
@@ -132,7 +136,6 @@ async function saves(b) {
           await wait(0.15);
         }
       };
-      // ?pick sent the postcard only when the patio was done, so here it is still to choose.
       await lose('[');
       ok((await state(p)).stage === 'post', 'losing the patio still brings the postcards', await state(p));
       await p.run(H + ".go({ a: 'post', e: 'rayo', to: 'reveal' })");
