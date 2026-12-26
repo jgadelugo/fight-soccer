@@ -104,7 +104,7 @@
   const received = () => show('received', receivedVm());
   const again = () => V().refresh(vmOf[V().screen]());
   function trouble(kind, acts) {
-    show('trouble', { kind, them: st && st.them ? team(st.them, st.format) : null, acts, share: st ? shareVm() : undefined });
+    show('trouble', { kind, them: st && st.them ? team(st.them, st.format) : null, acts, share: st && st.code ? shareVm() : undefined });
   }
   function calm(venue) {
     FS.Audio.music(venue || 'rio');
