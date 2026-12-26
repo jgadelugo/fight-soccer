@@ -20,7 +20,8 @@
   const LOOK = ['skin', 'hair', 'hc', 'beard', 'stache', 'acc', 'ac'];
   const STATS = ['spd', 'sho', 'pas', 'skl', 'str'];
   const POWER = ['act', 'fx', 'size', 'cost', 'name', 'shout', 'color', 'icon', 'by'];
-  const EMBLEMS = []; // none yet. One that is not here is shown as none.
+  // The emblems this game knows, once it has any. One it does not know is shown as none.
+  const emblems = () => ((FS.CareerEmblem && FS.CareerEmblem.LIST) || []).map((q) => q.id);
 
   const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
   const obj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
@@ -165,7 +166,7 @@
       return { id, a, b, tier };
     });
 
-    const emblem = EMBLEMS.includes(o.emblem) ? o.emblem : null;
+    const emblem = emblems().includes(o.emblem) ? o.emblem : null;
     return { v: CC.VERSION, rules: o.rules, name, short, full: words(o.full, 18), kit, emblem, captain, gk, out, lv, up, mv, duos };
   }
 

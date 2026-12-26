@@ -139,7 +139,7 @@
     held = null;
     st.them = got.challenge.crew;
     st.format = got.challenge.format;
-    st.venue = got.challenge.venue;
+    st.venue = FS.VENUE_ORDER.includes(got.challenge.venue) ? got.challenge.venue : 'rio'; // an everyday street, whatever it says
     st.claim = got.challenge.claim;
     st.code = FS.CrewCode.find(text);
     note(st.code);

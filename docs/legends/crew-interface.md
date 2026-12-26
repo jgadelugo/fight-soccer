@@ -164,7 +164,7 @@ Two things are wider than a first reading of the rules above, because real caree
 **Making a version 2.**
 
 - A new star, move, pick, duo, street or power word: nothing to do. An older game says `new`.
-- A new emblem: add its id to `EMBLEMS`. An older game shows none.
+- A new emblem: nothing to do once it is in `FS.CareerEmblem.LIST`. An older game shows none.
 - Something added that an older game may safely not know: put it after the last place of the top array. Inner arrays have exact lengths.
 - An old crew would no longer be fair or legal (ratings, training, an id renamed or gone): raise `GAME`. Both sides are told `old` or `new`.
 - The array itself changes: raise `VERSION` (the prefix becomes `FS-C2-`), keep the reading of 1 if old links should still work, and pin new codes in the check.
