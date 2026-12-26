@@ -21,15 +21,30 @@ async function browser() {
   const server = await serve(0); // any free port, so several of these can run at once
   const base = 'http://localhost:' + server.address().port + '/';
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ven-shot-'));
-  const proc = spawn(exe, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + dir, '--no-first-run', '--mute-audio', '--hide-scrollbars', '--force-color-profile=srgb', 'about:blank'], { stdio: 'ignore' });
+  const proc = spawn(exe, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + dir, '--no-first-run', '--mute-audio', '--hide-scrollbars', '--force-color-profile=srgb', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', 'about:blank'], { stdio: 'ignore' });
   const note = path.join(dir, 'DevToolsActivePort');
   for (let i = 0; i < 100 && !(fs.existsSync(note) && fs.readFileSync(note, 'utf8').includes('\n')); i++) await wait(0.1);
-  const port = fs.readFileSync(note, 'utf8').split('\n')[0];
+  const [port, door] = fs.readFileSync(note, 'utf8').trim().split('\n');
+  // A window of its own for every page: a tab behind another one stands still.
+  const boss = new WebSocket('ws://127.0.0.1:' + port + door);
+  await new Promise((go, no) => ((boss.onopen = go), (boss.onerror = no)));
+  let asked = 0;
+  const target = () =>
+    new Promise((go) => {
+      const id = ++asked;
+      const hear = (e) => {
+        const m = JSON.parse(e.data);
+        if (m.id !== id) return;
+        boss.removeEventListener('message', hear);
+        go(m.result.targetId);
+      };
+      boss.addEventListener('message', hear);
+      boss.send(JSON.stringify({ id, method: 'Target.createTarget', params: { url: 'about:blank', newWindow: true } }));
+    });
 
   async function page(query, o) {
     o = Object.assign({ w: 1280, h: 720, scale: 1, phone: false, reduce: false }, o);
-    const t = await (await fetch('http://127.0.0.1:' + port + '/json/new?about:blank', { method: 'PUT' })).json();
-    const ws = new WebSocket(t.webSocketDebuggerUrl);
+    const ws = new WebSocket('ws://127.0.0.1:' + port + '/devtools/page/' + (await target()));
     await new Promise((go, no) => ((ws.onopen = go), (ws.onerror = no)));
     let n = 0;
     const open = {};
