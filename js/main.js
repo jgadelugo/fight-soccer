@@ -137,6 +137,7 @@
   // Leaving a match by choice. Against the CPU, leaving while behind is a loss.
   App.quitMatch = function () {
     const m = App.match;
+    if (m.crew) return void FS.Crew.quit(m); // a friendly leaves nothing behind
     if (m.career) {
       if (FS.Road.quit(m)) toResult(); // it was over: the result counts
       return;
@@ -737,7 +738,7 @@
   // A shared link ends in #KTR4WP. The code is kept, and taken out of the address: it is
   // for one evening, and must not end up in a bookmark or a Home Screen icon.
   function takeCode() {
-    if (location.hash.length < 2 || /^#legend=/.test(location.hash)) return false; // a shared Legend is for js/workshop.js
+    if (location.hash.length < 2 || /^#(legend|crew)=/.test(location.hash)) return false; // a shared Legend is for js/workshop.js, a shared crew for js/crew.js
     const code = FS.Room.clean(location.hash);
     history.replaceState(null, '', location.pathname + location.search);
     if (FS.Room.on && FS.Room.status !== 'refused') return false;
@@ -1058,6 +1059,9 @@
         else if (UI.hit('quit', x, y)) App.quitMatch();
         else if (UI.hit('mute', x, y)) FS.Audio.toggleMute();
         break;
+      case 'crew':
+        FS.Crew.tap(x, y);
+        break;
       case 'legends':
         FS.Workshop.tap(x, y);
         break;
@@ -1086,6 +1090,7 @@
   // Sharing needs a real click (a touch only counts once the finger lifts).
   canvas.addEventListener('click', (e) => {
     if (App.state === 'legends') FS.Workshop.click(...spot(e));
+    if (App.state === 'crew') FS.Crew.click(...spot(e));
     if (App.state === 'room') {
       const q = spot(e);
       FS.Lobby.click(q[0], q[1]);
@@ -1140,6 +1145,7 @@
     App.t += dt;
     if (M.mute) FS.Audio.toggleMute();
     FS.Workshop.poll(); // a Legend sent in a link waits for a good moment
+    FS.Crew.poll(); // and so does a crew
     switch (App.state) {
       case 'ladder':
       case 'fuse':
@@ -1169,6 +1175,9 @@
         break;
       case 'draft':
         draftStep(M, dt);
+        break;
+      case 'crew':
+        FS.Crew.step(M, dt);
         break;
       case 'legends':
         FS.Workshop.step(M, dt);
@@ -1232,6 +1241,10 @@
         if (m.done) {
           if (m.net && N.role === 'host') N.hostFrame(0, m, false, true); // make sure the guest sees the end
           toResult();
+          if (m.crew) {
+            FS.Crew.finished(m);
+            break;
+          }
           if (m.career) {
             FS.Road.finished(m);
             break;
@@ -1331,6 +1344,9 @@
       case 'online':
         UI.online(ctx, App);
         break;
+      case 'crew':
+        FS.Crew.draw(ctx);
+        break;
       case 'legends':
         FS.Workshop.draw(ctx);
         break;
@@ -1340,7 +1356,7 @@
       case 'match':
         if (!FS.Replay.draw(ctx, App.match)) {
           FS.Render.match(ctx, App.match, {});
-          if (App.match.career) FS.ChemFx.draw(ctx, App.match);
+          if (App.match.career || App.match.crew) FS.ChemFx.draw(ctx, App.match);
         }
         if (inRoom()) {
           if (held) FS.Lobby.trouble(ctx);
@@ -1450,6 +1466,7 @@
   App.tick = tick;
 
   FS.Workshop.init(App);
+  FS.Crew.init(App);
   App.toTitle();
   if (ROOM) loadRoom();
   // A shared link (…?join=1234) goes straight to joining that match.

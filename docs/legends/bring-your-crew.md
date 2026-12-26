@@ -4,7 +4,7 @@ Design, what is built and what is next · [Road to Legend](road-to-legend.md) ·
 
 **Send the four you actually play with.** Your cousin opens your challenge, sees your keeper, captain and two outfield stars, and picks their own career lineup to take you on. Both of you can start the same keeper. Yours might be a level 9 Dibu with a different move from theirs.
 
-**Status, December 2026.** Phase 1 (everything up to "Next releases") is built and playable on the branch `codex/bring-your-crew`, on top of Wave 3A. It is not in `main`. It waits for a playtest, and for Wave 3B to free the shared files. See [What is built](#what-is-built).
+**Status, December 2026.** Phase 1 (everything up to "Next releases") is built and part of the game on the branch `codex/bring-your-crew`, on top of Waves 3A and 3B. See [What is built](#what-is-built).
 
 ## The first match
 
@@ -76,7 +76,7 @@ The contract and the byte layout of a code are in [crew-interface.md](crew-inter
 | `js/crewmatch.js` | Ratings, formats, the match, the result. Checks each side on its own |
 | `js/crewart.js`, `js/crewview.js` | The screens |
 | `js/crew.js` | Which screen when, links, sharing, rematch, return, the button in My Crew |
-| `tools/crewhooks.js` | The lines the shared files need, kept apart until those files are free |
+| `tools/crewhooks.js` | The lines the shared files needed, and a check that they are still there |
 
 **Try it.** `node tools/crew-preview.js`, then open http://localhost:8891/try. That is cousin A, and http://localhost:8892/try is cousin B, each with a save of its own. The careers are made up, and the door page also has good and broken challenge links. My Crew is behind **Legends → Continue → My Crew**.
 
@@ -92,16 +92,15 @@ The contract and the byte layout of a code are in [crew-interface.md](crew-inter
 
 **Measured** with `node tools/crewbalance.js 200`, both sides to the computer, give or take 7 points: identical crews win 47 to 50%. Level 3 beats level 1 in 59%, level 7 in 68%, level 10 in 79%. On Level Field a level 10 crew beats a new one in 52%, and Classic against Rookie is 47 to 48%. A typical link has 682 characters, the longest possible 1323.
 
-### Into the game, when Wave 3B is in main
+### Into the game
 
-1. Merge `main` into `codex/bring-your-crew`.
-2. `node tools/crewhooks.js --write` puts 12 small changes into `index.html`, `js/main.js` and `js/careerview.js`. Each place must be there exactly once, or it stops and names it. Run it again: it must say `everything is in`.
-3. Raise the `?v=` of every script in `index.html`, all to the same number. `sw.js` takes its offline list from there and needs nothing.
-4. If 3B changed My Crew, look at the top right corner: the button takes 836 to 1264 and gets narrower for a button that is already there.
-5. Run every `tools/*check.js`, `tools/smoke.js` and `node tools/crewcheck.js`. The checks work before and after the hooks are written.
-6. On two real phones: the share sheet, long press to paste, a link from a chat app while the game is open, the installed app, and airplane mode with a pasted code.
+Done on 26 December 2026 on `codex/bring-your-crew`, with Waves 3A and 3B in it: the 12 changes of `tools/crewhooks.js` are in `index.html`, `js/main.js` and `js/careerview.js`, and the scripts are at v35. `node tools/crewhooks.js` says `everything is in`.
 
-This was tried in a copy with Wave 3A: all hooks went in and the checks passed.
+- **What 3B changed for a challenge.** A captain now has a number of the device (`lid`), a personality and a celebration. None of them is in a code: only the bare design goes, as into a story match (`FS.Legends.bare`). A crew that brings one is refused.
+- **What a friendly does without.** 3B's bubbles, own celebrations, entrance and nicknames are for career matches (`m.career`). A friendly has none of them.
+- **My Crew.** The button stands beside the chemistry button, and gets narrow and says `CHALLENGE` when the Tour emblem has its button there.
+
+Still to do on two real phones: the share sheet, long press to paste, a link from a chat app while the game is open, the installed app, and airplane mode with a pasted code.
 
 ### Play Live: the interface to build on
 

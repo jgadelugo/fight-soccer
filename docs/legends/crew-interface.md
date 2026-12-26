@@ -15,7 +15,7 @@ A friendly awards nothing and writes nothing. Nothing here may call a career's `
 | `js/crewmatch.js` | `CrewMatch` | B | Two crews into cards, a comparison, a match and a result |
 | `js/crewart.js`, `js/crewview.js` | `CrewArt`, `CrewView` | C | The screens |
 | `js/crew.js` | `Crew` | integrator | Which screen when, links, sharing, rematch, return |
-| `tools/crewhooks.js` | | integrator | The lines the shared files need, applied on the way until those files are free |
+| `tools/crewhooks.js` | | integrator | The lines in the shared files. The preview and the checks put in what is missing |
 | `tools/crewgame.js`, `tools/crewfixture.js` | | integrator | The game with this in it, and made-up careers, for the checks |
 
 Load order: `crewcode, crewcareer, crewmatch, crewart, crewview, crew`, after `js/road.js` and the chapters, before
@@ -30,7 +30,7 @@ Crew {
   v: 1, rules: 'rookie' | 'classic',
   name (≤ 12), short (≤ 3), full (≤ 18), kit: { c1, c2, shorts, socks, gk } '#rrggbb',
   emblem: null | id        // reserved: Wave 3A sews one on. A game that does not know it shows none
-  captain: Legend,         // as FS.Legends.clean gives it back, unchanged. Rookie: rk 1 and the whole power
+  captain: Legend,         // as FS.Legends.bare(clean) gives it back: no lid, voice or cel. Rookie: rk 1 and the whole power
   gk, out: [a, b],
   lv: { key: 1..10 }       // all four, both rule sets
   up: { key: [{ l, id }] } // training picks, only who has any. Classic may hold up to two { l: 0, id: 'pas' }
@@ -51,7 +51,7 @@ It is a friendly claim, shown as one, and nothing is decided by it. The first cr
 - `decode(text)` → `{ ok: true, challenge }` or `{ ok: false, why }`. why: `empty` nothing like a code, `big` too long, `broken` cut or changed on the way, `old` / `new` made by another version of the game, `rules` a crew no career could have.
 - `check(crew)` → `{ crew, why }`: a clean canonical copy, or null and why. Used on what comes in and on what goes out.
 
-Lengths are looked at before anything is decoded. Text goes through `FS.Legends.text`, the captain through `FS.Legends.clean` and must come back as he was,
+Lengths are looked at before anything is decoded. Text goes through `FS.Legends.text`, the captain through `FS.Legends.clean` and `bare` and must come back as he was,
 stars must exist, keep goal or not, and be different from each other. Training is replayed under the crew's own rules and must be choices that were on offer at that level.
 Moves through `FS.MoveList.fits`, duos through `FS.Chemistry.kinds`. Unknown keys in the data are refused or dropped, never passed on. Ratings are never in a code.
 
@@ -106,7 +106,7 @@ Only reads. It is the same four, training, moves and duos `c.begin()` gives a st
 ## The shared files
 
 `js/career.js`, `js/careermatch.js`, `js/careerview.js`, `js/careercards.js`, `js/careerreport.js`, `js/careersave.js`, `js/road.js`, `js/roadchapter.js`, `js/render.js`, `sw.js`
-need no change. `index.html`, `js/main.js` and `js/careerview.js` need the lines in `tools/crewhooks.js`. My Crew gets its button from outside, as `js/chemview.js` does it.
+need no change. `index.html`, `js/main.js` and `js/careerview.js` have the lines in `tools/crewhooks.js`. My Crew gets its button from outside, as `js/chemview.js` does it.
 
 ## The code, byte by byte
 
