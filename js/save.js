@@ -19,13 +19,14 @@
   const OLD = FS.CareerSave.OLD; // version 1's own key: only read, or put back by UNDO
   const Col = FS.Collection;
   const Pow = FS.PowerAlbum;
-  // The two albums are put in with what is here, never in its place, so UNDO leaves them.
-  const KEYS = { legends: LEGENDS, career: CAREER, rookie: ROOKIE, practice: PRACTICE, album: Col.KEY, powers: Pow.KEY };
-  const TITLES = { legends: 'Legends', career: 'Classic career', rookie: 'Rookie career', practice: 'Practice', album: 'Album', powers: 'Power Album' };
-  const BOOKS = { album: Col, powers: Pow };
+  const Nick = FS.TitleBook;
+  // The albums and the nicknames are put in with what is here, never in its place, so UNDO leaves them.
+  const KEYS = { legends: LEGENDS, career: CAREER, rookie: ROOKIE, practice: PRACTICE, album: Col.KEY, powers: Pow.KEY, titles: Nick.KEY };
+  const TITLES = { legends: 'Legends', career: 'Classic career', rookie: 'Rookie career', practice: 'Practice', album: 'Album', powers: 'Power Album', titles: 'Nicknames' };
+  const BOOKS = { album: Col, powers: Pow, titles: Nick };
   const PARTS = Object.keys(KEYS);
   const SLOTS = { career: 'classic', rookie: 'rookie' }; // the parts that are careers
-  const MOST = 900000; // characters: far more than a full shelf, two careers and both albums
+  const MOST = 900000; // characters: far more than a full shelf, two careers, both albums and the nicknames
 
   const isObject = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
   const parse = (text) => {
@@ -114,6 +115,11 @@
       const n = Pow.count(Pow.read(o));
       return n ? plural(n, 'move') + ' in the Power Album' : '';
     },
+    titles(o) {
+      if (!isObject(o)) return null;
+      const n = Nick.count(Nick.read(o));
+      return n ? plural(n, 'nickname') + ' earned' : '';
+    },
   };
   // Two of the same album in one. name: which of the two.
   // An album from a newer game is not ours to rewrite: it stays as it is.
@@ -158,7 +164,7 @@
       const live = FS.Career.lives[SLOTS[name]];
       const career = live && live.unsaved();
       if (career) out[name] = career;
-      const held = live ? { album: live.albumData(), powers: live.powerData() } : {};
+      const held = live ? { album: live.albumData(), powers: live.powerData(), titles: live.titleData() } : {};
       for (const book in held) if (held[book]) books[book] = joined(book, held[book], books[book]);
     }
     for (const name in BOOKS) if (joined(name, books[name]) !== joined(name, was0[name])) out[name] = books[name];

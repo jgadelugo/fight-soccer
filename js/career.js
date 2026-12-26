@@ -75,7 +75,11 @@ window.FS.CareerEngine = function (rules) {
 
   // Cards for saved Legends, for choosing a captain. Same order as the shelf.
   // A rookie on the shelf plays a Classic career with the points everybody has there.
-  const forHere = (o) => (rookie ? L.toRookie(o) : L.bare(L.full(o)));
+  const forHere = (o) => {
+    if (!rookie) return L.bare(L.full(o));
+    const l = L.toRookie(o);
+    return l && Object.assign(l, { lid: L.lidOf(l) });
+  };
   E.cards = (legends) =>
     (Array.isArray(legends) ? legends : [])
       .map(forHere)
@@ -123,15 +127,6 @@ window.FS.CareerEngine = function (rules) {
   function showOf(s, key) {
     const t = titles && titles.worn(s, key);
     return Object.assign(key === 'captain' ? mannersOf(s) : {}, t && { title: t.id });
-  }
-  // A design nobody has numbered yet gets its number here, worked out and not drawn by lot:
-  // the career's dice must fall as they always did.
-  function numbered(s) {
-    const l = s.captain.kind === 'custom' && s.captain.legend;
-    if (!l || l.lid) return;
-    let h = 2166136261;
-    for (const c of s.id + ':' + s.seq + ':' + JSON.stringify(l)) h = Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0;
-    l.lid = 'k' + h.toString(36).padStart(7, '0');
   }
   const playing = (s) => [s.team.gk, 'captain'].concat(s.team.out);
   const plain = (s, key) =>
@@ -1164,7 +1159,6 @@ window.FS.CareerEngine = function (rules) {
       if (tactics) tactics.pin(next);
       let events = [];
       if (rookie) {
-        numbered(next);
         if (titles) titles.sync(next);
         if (s && s.id === next.id) events = FS.CareerShow.diff(s, next, { G, members, whoOf });
       }

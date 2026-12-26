@@ -31,7 +31,8 @@
     { q: 'Pick your best moment.', a: [['A BICYCLE KICK', { sho: 2, skl: 1 }, 'volley'], ['STILL RUNNING AT THE END', { spd: 2, pas: 1 }, 'lungs'], ['WINNING EVERY FIGHT', { str: 3 }, 'brawn']] },
   ];
   const POS = { def: ['DEFENDER', '#5cc8ff'], fwd: ['FORWARD', '#ff6b5a'] };
-  const STEPS = ['1  LOOK', '2  RATINGS', '3  POWER', '4  DONE'];
+  const STEPS = ['LOOK', 'RATINGS', 'POWER', 'STYLE', 'DONE'];
+  const [STYLE, DONE] = [3, 4];
 
   // ---------------------------------------------------------------- the maths
   const copy = (o) => JSON.parse(JSON.stringify(o));
@@ -141,7 +142,7 @@
     view: 'home', // home | make | rookie | offer | broken
     rules: '', // of the career he is being made for: 'rookie', or the old ones
     from: 0, // the saved one a rookie version is being made of
-    step: 0, // LOOK, RATINGS, POWER, DONE
+    step: 0, // LOOK, RATINGS, POWER, STYLE, DONE
     tab: 'lists', // the power step: lists | mine | forge
     page: 0, // of your own powers
     d: null, // the Legend being made
@@ -379,6 +380,8 @@
     const l = L.clean(S.d);
     const s = L.store;
     const guest = S.guest;
+    // Who he is, for good: an edited one is still the same Legend.
+    if (!l.lid) l.lid = S.idx >= 0 && s.list[S.idx] ? L.lidOf(s.list[S.idx]) : L.newLid();
     if (guest && S.idx < 0 && s.list.length >= L.MAX) {
       sfx('full');
       go('home');
@@ -414,7 +417,7 @@
   function duplicate() {
     const s = L.store;
     if (s.list.length >= L.MAX) return toast('Your shelf is full. Delete one first.');
-    s.list.splice(s.cur + 1, 0, copy(L.current()));
+    s.list.splice(s.cur + 1, 0, Object.assign(copy(L.current()), { lid: L.newLid() }));
     s.cur++;
     L.save();
     sfx('draft');
@@ -448,7 +451,7 @@
       sfx('back');
       return toast('Your shelf is full. Delete one first.');
     }
-    s.list.splice(S.from + 1, 0, L.toRookie(l));
+    s.list.splice(S.from + 1, 0, Object.assign(L.toRookie(l), { lid: L.newLid() }));
     s.cur = S.from + 1;
     const kept = L.save();
     sfx('full');
@@ -533,7 +536,7 @@
         S.waiting = true;
         return toast('Shelf full. Delete one and he moves in.');
       }
-      s.list.push(l);
+      s.list.push(Object.assign(l, { lid: L.newLid() })); // a friend's Legend is somebody new here
       s.cur = s.list.length - 1;
       L.save();
       sfx('full');
@@ -785,19 +788,23 @@
 
   // ---------------------------------------------------------------- the creator
   function lucky(fromHome) {
-    if (fromHome) edit(-1, null, 3, true);
+    if (fromHome) edit(-1, null, DONE, true);
     const rookie = L.isRookie(S.d);
     const r = surprise(fromHome ? null : S.d.pos, rookie);
+    for (const k of ['lid', 'voice', 'cel']) if (S.d[k]) r.d[k] = S.d[k];
     S.d = r.d;
     S.weights = rookie ? null : r.weights;
-    S.step = 3;
+    S.step = DONE;
     S.focus = 'lucky';
     sfx('draft');
     toast('Say hello to ' + r.d.n + '!');
   }
 
+  // Only a Rookie career shows how somebody behaves, so a captain for the other kind is not asked.
+  const steps = () => [0, 1, 2, STYLE, DONE].filter((n) => n !== STYLE || S.rules !== 'classic');
+  const beside = (d) => steps()[steps().indexOf(S.step) + d];
   function step(n) {
-    S.step = FS.clamp(n, 0, 3);
+    S.step = steps().includes(n) ? n : 0;
     blur();
     S.focus = '';
     S.quiz = null;
@@ -808,17 +815,18 @@
     const d = S.d;
     const out = [item('back', 24, 18, 140, 62, S.step ? '◀ BACK' : '◀ OUT', () => {
       sfx('back');
-      if (S.step) step(S.step - 1);
+      if (S.step) step(beside(-1));
       else leaveMake();
     })];
     if (S.step) out.push(item('out', 180, 18, 130, 62, '✕ CLOSE', () => {
       sfx('back');
       leaveMake();
     }, { size: 19 }));
-    STEPS.forEach((n, i) => out.push(item('step' + i, 404 + i * 214, 18, 210, 62, n, () => step(i), { sel: S.step === i, size: 24 })));
+    const w = 852 / steps().length;
+    steps().forEach((n, i) => out.push(item('step' + n, 404 + i * w, 18, w - 4, 62, i + 1 + '  ' + STEPS[n], () => step(n), { sel: S.step === n, size: 24 })));
     out.push(item('lucky', 40, 636, 328, 60, '🎲 SURPRISE ME', () => lucky(false), { fill: '#4a2f6e' }));
-    [lookItems, ratingItems, powerItems, doneItems][S.step](out, d);
-    if (S.step < 3) out.push(item('next', 1036, 642, 220, 62, 'NEXT ▶', () => step(S.step + 1), { fill: '#ffe600', fg: '#111111', size: 30, first: true }));
+    [lookItems, ratingItems, powerItems, styleItems, doneItems][S.step](out, d);
+    if (S.step < DONE) out.push(item('next', 1036, 642, 220, 62, 'NEXT ▶', () => step(beside(1)), { fill: '#ffe600', fg: '#111111', size: 30, first: true }));
     return out;
   }
 
@@ -1079,6 +1087,22 @@
     line(ctx, L.isRookie(S.d) ? 'NO POINTS COST' : L.powerPts(w) + ' POINTS', cx, b.y + b.h - 26, 24, '#ffb703', b.w - 24);
   }
 
+  // How he talks and celebrates. Looks and words only: js/personapick.js
+  const STYLE_AREA = { x: 404, y: 96, w: 852, h: 530 };
+  const styleAt = (d) => ({ voice: d.voice || null, cel: d.cel || null, look: d.look, kit: FS.TEAMS[App.cfg.t1], name: d.n, t: S.t, focus: S.keys ? S.focus : '' });
+  function styleItems(out, d) {
+    const set = (patch) => {
+      for (const k of ['voice', 'cel']) {
+        if (patch[k]) d[k] = patch[k];
+        else if (patch[k] === null) delete d[k];
+      }
+      sfx('menu');
+    };
+    for (const b of FS.PersonaPick.items(STYLE_AREA, styleAt(d), set)) {
+      const draw = b.draw;
+      out.push(draw ? Object.assign(b, { draw: (ctx, it) => draw(ctx, it, S.keys && S.focus === it.id) }) : b);
+    }
+  }
   function doneItems(out, d) {
     out.push(item('save', 404, 476, 852, 86, S.guest ? '✓  ' + d.n.toUpperCase() + ' IS MY CAPTAIN' : '✓  SAVE ' + d.n.toUpperCase(), () => owing(save), { fill: '#ffe600', fg: '#111111', size: 40, first: true }));
     out.push(item('try', 404, 578, 420, 58, 'TRY IT IN PRACTICE', () => owing(() => tryOut(d)), { fill: '#1f6b46' }));
@@ -1099,7 +1123,8 @@
     const rookie = L.isRookie(d);
     // A rookie half way through his sums is shown as he is, not as the check would put him.
     line(ctx, POS[d.pos][0] + '  ·  No. ' + d.num + '  ·  OVERALL ' + L.star(rookie ? d : L.clean(d)).ovr, 204, 160, 18, POS[d.pos][1], 320);
-    const poses = ['idle', 'run', 'idle', 'cheer', 'kick'];
+    const his = (S.step === STYLE || S.step === DONE) && (d.voice || d.cel) ? FS.Persona.of({ legend: true, show: d }) : null;
+    const poses = his ? ['idle', his.sign, 'run', his.cel] : ['idle', 'run', 'idle', 'cheer', 'kick'];
     const pose = poses[Math.floor(S.t / 1.8) % poses.length];
     person(ctx, d, 204, small ? 370 : 520, small ? 2.1 : 3.3, pose, S.t);
     const n = left(d);
@@ -1161,6 +1186,8 @@
       if (S.tab === 'forge') forgeBg(ctx);
       else if (S.tab === 'mine') mineBg(ctx);
       else [['MOVE', 206], ['IT DOES', 288], ['SIZE', 344], ['THE CATCH', 426], ['NAME', 510], ['ICON', 567], ['COLOUR', 622]].forEach((r) => label(r[0], r[1]));
+    } else if (S.step === STYLE) {
+      FS.PersonaPick.draw(ctx, STYLE_AREA, styleAt(d));
     } else {
       const w = d.power;
       panel(ctx, 404, 96, 852, 204);
@@ -1442,7 +1469,7 @@
       else if (S.view === 'broken') go('home');
       else if (S.step) {
         sfx('back');
-        step(S.step - 1);
+        step(beside(-1));
       } else leaveMake();
       return;
     }

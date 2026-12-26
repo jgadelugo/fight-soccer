@@ -164,6 +164,14 @@
     for (const k of MANNERS) delete out[k];
     return out;
   };
+  // Who a design from before there were numbers is: worked out from the design, so that the
+  // one on the shelf and the one in a career are the same person.
+  L.lidOf = function (l) {
+    if (l.lid) return l.lid;
+    let h = 2166136261;
+    for (const c of JSON.stringify(L.bare(l))) h = Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0;
+    return 'k' + h.toString(36).padStart(7, '0');
+  };
   L.newLid = () => 'l' + Math.floor(Math.random() * 2176782336).toString(36) + Math.floor(Math.random() * 2176782336).toString(36);
 
   // Any object in, a Legend that is allowed out, or null if it is not one at all.

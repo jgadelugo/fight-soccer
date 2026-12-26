@@ -176,7 +176,9 @@
     if (!obj(c)) return null;
     if (c.kind === 'ready') return FS.Career.ready(c.id) ? mannered(c, rookie) : null;
     if (c.kind !== 'custom' || !obj(c.legend) || typeof c.legend.n !== 'string' || !obj(c.legend.stats) || !obj(c.legend.power)) return null;
-    const legend = rookie ? FS.Legends.toRookie(c.legend) : FS.Legends.clean(c.legend);
+    const L = FS.Legends;
+    const l = rookie ? L.toRookie(c.legend) : L.clean(c.legend);
+    const legend = l && (rookie ? Object.assign(l, { lid: L.lidOf(l) }) : L.bare(l));
     return legend && Object.assign({}, c, { legend });
   }
 
