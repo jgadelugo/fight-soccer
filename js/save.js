@@ -116,7 +116,14 @@
     },
   };
   // Two of the same album in one. name: which of the two.
-  const joined = (name, a, b) => JSON.stringify(BOOKS[name].merge(parse(a), parse(b)));
+  // An album from a newer game is not ours to rewrite: it stays as it is.
+  const later = (name, o) => !!o && o.v > BOOKS[name].VERSION;
+  const joined = (name, a, b) => {
+    const [x, y] = [parse(a), parse(b)];
+    if (later(name, x)) return a;
+    if (later(name, y)) return x ? a : b;
+    return JSON.stringify(BOOKS[name].merge(x, y));
+  };
   const sayPart = (data, name) => (data[name] === undefined ? '' : SAY[name](data[name]));
   const BAD = { legends: 'Legends', rookie: 'Rookie career' };
 

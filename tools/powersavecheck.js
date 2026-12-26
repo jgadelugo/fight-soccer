@@ -159,6 +159,11 @@ console.log('Copies of the save');
   const p2 = page(other);
   ok(p2.FS.Save.restore(p2.w.localStorage, now) && p2.open().powers('becks').equipped === 'becks.corner' && p2.open().powerAlbum().got === p.open().powerAlbum().got, 'a new phone gets both');
   ok(mem[CLASSIC] === classic, 'the Classic career next to it is the same to the letter');
+  // A page from before an update must not rewrite what the newer game keeps.
+  const later = JSON.stringify(Object.assign(JSON.parse(mem[POWERS]), { v: 9, more: { new: 1 } }));
+  mem[POWERS] = later;
+  S.restore(p.w.localStorage, now);
+  ok(mem[POWERS] === later, 'an album from a newer game stays as it is');
 }
 
 console.log('Classic');

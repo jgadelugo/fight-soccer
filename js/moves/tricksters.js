@@ -128,7 +128,7 @@
   Mv.KINDS.meteor = {
     step(m, e, p) {
       const b = m.ball;
-      if (b.kickId !== e.kick || b.owner) return false;
+      if (b.kickId !== e.kick || b.owner || (!e.hit && !b.shot)) return false; // blocked on the way down
       if (!e.hit && e.t >= e.fall - 0.01) {
         e.hit = true;
         const g = goal(m, p);

@@ -382,6 +382,8 @@
     m.mvCry = null;
     for (const p of m.players) {
       if (p.sig && p.sig.k === 'move' && p.trick === Match.TRICK.SPECIAL) p.trick = 0;
+      // Oscar's lava went with the list, so his size goes too.
+      if (p.sig && p.sig.mv === 'oscar.inferno') p.eff.star = p.eff.giant = 0;
       clear(p);
     }
   };
@@ -390,7 +392,13 @@
     clear(p);
     if (!m.mvs) return;
     const i = m.players.indexOf(p);
-    for (let n = m.mvs.length - 1; n >= 0; n--) if (m.mvs[n].pi === i) m.mvs.splice(n, 1);
+    for (let n = m.mvs.length - 1; n >= 0; n--) {
+      const e = m.mvs[n];
+      if (e.pi !== i) continue;
+      m.mvs.splice(n, 1);
+      // What he did to a team mate ends with it. Every other end() is about himself.
+      if (e.k === 'taxi' || e.k === 'waiting') Mv.KINDS[e.k].end(m, e, p);
+    }
   };
 
   // He is being run by a move: his own stick and legs wait.

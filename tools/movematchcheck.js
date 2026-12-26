@@ -654,6 +654,50 @@ CASES['c.spring'] = () => {
 // ------------------------------------------------------------ run them
 require('./movecases-b.js')({ CASES, FS, Mv, STEP, stage, place, send, run, give, effect, clean, refused, whistles, fire, check, planFor, whoHas, shotAt, armed, keeperCommon });
 require('./movecases-tricksters.js')({ CASES, FS, Mv, STEP, stage, place, send, run, give, effect, clean, refused, whistles, fire, check, planFor, whoHas, curled, shotAt, armed, keeperCommon, banked, charges });
+// Things that ended badly once: the owner goes to the bin, a block, a whistle.
+function leftovers() {
+  const mate = (m, p) => m.players.find((o) => o.team === 0 && o !== p && o.role !== 'gk');
+  const until = (m, f) => {
+    for (let i = 0; i < 400 && !f(); i++) m.update(STEP);
+    return f();
+  };
+  let s = stage('caroloca.rush', 300, 300);
+  let q = mate(s.m, s.p);
+  place(q, 600, 300);
+  give(s.m, s.p);
+  fire(s, 1, 0, 'caroloca.rush');
+  check(until(s.m, () => q.mvK > 1), 'the taxi ride starts');
+  s.m.bin(s.p, 20);
+  check(!q.mvK, 'the ride ends when she is sent to the bin');
+
+  s = stage('becks.corner', 300, 300);
+  q = mate(s.m, s.p);
+  place(q, 700, 200);
+  give(s.m, s.p);
+  fire(s, 1, -0.25, 'becks.corner');
+  const e = until(s.m, () => effect(s.m, 'waiting'));
+  run(s.m, 0.05);
+  s.m.bin(s.p, 20);
+  check(e && !s.m.players[e.to].mvK && !s.m.players[e.to].mvDo, 'the receiver of a curl is free when the passer goes to the bin');
+
+  for (const [id, k, hit] of [['bicho.meteor', 'meteor', 'hit'], ['bala.fuse', 'fuse', 'gone']]) {
+    s = stage(id, 850, 284);
+    give(s.m, s.p);
+    fire(s, 0, 0, id);
+    const x = until(s.m, () => effect(s.m, k));
+    Object.assign(s.m.ball, { shot: false, vx: -200, vy: 0 }); // what a block leaves
+    run(s.m, 1);
+    check(x && !x[hit] && !s.m.ball.shot, id + ': blocked is blocked');
+  }
+
+  s = stage('oscar.inferno', 500, 284);
+  fire(s, 0, 0, 'oscar.inferno');
+  check(until(s.m, () => effect(s.m, 'inferno')), 'the lava starts');
+  Mv.reset(s.m);
+  check(!s.p.eff.star && !s.p.eff.giant, 'and at a restart he is his own size again');
+  FS.CareerMatch.end();
+}
+if (!process.argv[3] || process.argv[3].startsWith('1/')) leftovers();
 for (const id of BUILT) {
   const was = bad;
   const star = JSON.stringify(FS.STARS);

@@ -58,7 +58,7 @@
   Mv.KINDS.fuse = {
     step(m, e, p) {
       const b = m.ball;
-      if (b.kickId !== e.kick || b.owner) return false;
+      if (b.kickId !== e.kick || b.owner || (!e.gone && b.vx * (e.x1 - b.x) < 0)) return false; // knocked back: the fuse is out
       if (!e.gone) {
         m.puff('spark', b.x, b.y, b.z + 16, 1, e.t % 0.2 < 0.1 ? '#ffd24a' : '#ff5a3c');
         if (e.t >= e.burst) {
@@ -126,7 +126,7 @@
     step: (m, e) => m.ball.kickId === e.kick && !m.ball.owner && m.ball.shot && e.age < e.T,
     ball(m, e, dt) {
       const b = m.ball;
-      if (b.kickId !== e.kick || b.owner || e.age >= e.T) return;
+      if (b.kickId !== e.kick || b.owner || !b.shot || e.age >= e.T) return;
       e.age += dt;
       const u = Math.min(1, e.age / e.T);
       const q = at(e, u);
