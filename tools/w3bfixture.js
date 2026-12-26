@@ -90,7 +90,8 @@ const pickFor = (k, l) => (l === 3 ? { l, id: k === 'loco' ? 'brick' : 'lungs' }
 // Everybody has used and succeeded with what he has, so that no first time gets in the way.
 const used = (s, FS) => {
   s.powers = FS.CareerMoves.read(s.powers);
-  for (const id of FS.CareerMoves.IDS) s.powers.use[id] = { uses: 1, good: 1, goals: 0, assists: 0, saves: 0, wins: 0, first: {}, foil: {} };
+  // Not the upgrades and the level 10 moves, or everybody would have The Myth already.
+  for (const id of FS.CareerMoves.IDS.filter((q) => !/\.evo$/.test(q) && (FS.MoveList.get(q) || {}).slot !== 10)) s.powers.use[id] = { uses: 1, good: 1, goals: 0, assists: 0, saves: 0, wins: 0, first: {}, foil: {} };
 };
 
 const near = (level) => (s) => levels(s, { becks: [level, 1] });
