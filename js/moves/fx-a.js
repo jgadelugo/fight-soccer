@@ -164,7 +164,7 @@
     'migue.wire'(ctx, m, q) {
       path(ctx, m, [{ x: q.sx, y: q.sy }, { x: q.ex, y: q.ey }], '#7fe9ff');
       zap(ctx, pr(q.sx, q.sy), pr(q.ex, q.ey), Math.floor(m.time * 16) + 9, 2);
-      word(ctx, 'JUMP IT OR STAND ON IT', (q.sx + q.ex) / 2, (q.sy + q.ey) / 2, 34, '#bdf3ff', 13);
+      word(ctx, 'STAND ON THE LINE', (q.sx + q.ex) / 2, (q.sy + q.ey) / 2, 34, '#bdf3ff', 13);
     },
     'migue.thunderhead'(ctx, m, q, p, e) {
       const u = clamp(e.t / 0.75, 0, 1);
