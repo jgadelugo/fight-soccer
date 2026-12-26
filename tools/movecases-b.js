@@ -85,7 +85,7 @@ module.exports = function (t) {
     s = setup();
     shotAt(s, { y: 340, z: 6, vz: 0, v: 800 });
     run(s.m, 0.25);
-    check(s.keeper.mvGrip < 1, id + ': short arms along the floor');
+    check(s.keeper.mvGrip < 1, id + ': shorter arms along the floor');
   });
   CASES['dibu.mirror'] = goal('dibu.mirror', (id, setup) => {
     const s = setup();

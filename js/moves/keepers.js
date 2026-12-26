@@ -256,7 +256,7 @@
     sig: { when: 'auto', time: 2.2, wait: 55, grip: 2.1, dive: 1.2, top: 150 },
     arm(m, p) {
       K.cry(m, p, 'GO ON. CHIP ME.', '#ffd24a', 28);
-      p.mvGrip = 0.8;
+      p.mvGrip = 0.95;
       K.add(m, p, 'stare', { dur: p.sig.time });
     },
     save(m, p) {
@@ -271,7 +271,7 @@
       const b = m.ball;
       if (b.owner === p) return false;
       p.mvPose = 'stare';
-      p.mvGrip = b.z > 45 ? p.sig.grip : 0.75;
+      p.mvGrip = b.z > 45 ? p.sig.grip : 0.95;
       hop(p, g.x + K.dir(p) * 20, clamp(b.y, g.y0 + 12, g.y1 - 12), 190);
       return true;
     },

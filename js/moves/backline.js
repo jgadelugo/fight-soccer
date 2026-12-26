@@ -326,7 +326,11 @@
     },
   };
   Mv.KINDS.ghost = {
-    step: (m, e) => m.ball.kickId === e.kick || e.t < 0.45,
+    step(m, e, p) {
+      const o = m.ball.owner;
+      if (o && o !== p && o.team === p.team) m.mvNote(p, 'good'); // it got to one of his
+      return m.ball.kickId === e.kick || e.t < 0.45;
+    },
     // Whoever is taken in runs at the one that is not there.
     react(m, e, p, o) {
       if (o.team === p.team || e.t > 0.55 || K.near(K.foes(m, p), e.x1, e.y1) !== o || K.heeds(m, e, o)) return false;
@@ -363,7 +367,7 @@
       m.puff('dust', p.x, p.y, 20, 16, '#5a3a8a');
       m.say('BOO!', p.x, p.y, 120, '#c79bff', 44);
       FS.Audio.sfx('boom');
-      K.add(m, p, 'guard', { own: true, dur: 1.4, x: e.x, y: e.y, to: e.to, from: e.from, r: 54, v: 260 });
+      K.add(m, p, 'guard', { own: true, dur: 2, x: e.x, y: e.y, to: e.to, from: e.from, r: 66, v: 260 });
       p.mvPose = 'guard';
       p.mvDo = { lock: true, vx: 0, vy: 0 };
       return true;
@@ -387,7 +391,14 @@
       return o && o.team === p.team && goalDist(m, p, o) < 460 ? { mx: 0, my: 0 } : null;
     },
   };
-  Mv.KINDS.midnight = { step: () => true };
+  Mv.KINDS.midnight = {
+    step(m, e, p) {
+      // His side got a shot away in the dark.
+      const b = m.ball;
+      if (b.shot && !b.owner && b.lastKicker && b.lastKicker.team === p.team) m.mvNote(p, 'good');
+      return true;
+    },
+  };
 
   // ---------------------------------------------------------------- Caroloca
   // REWIND: back to where she was. Only her: the ball stays where it is.
@@ -407,7 +418,7 @@
         b.owner = null;
         b.vx = p.vx * 0.3; b.vy = p.vy * 0.3; b.vz = 80;
       }
-      K.add(m, p, 'rewound', { dur: 0.45, x: p.x, y: p.y, x1: q.x, y1: q.y });
+      K.add(m, p, 'rewound', { dur: 3, x: p.x, y: p.y, x1: q.x, y1: q.y });
       p.x = q.x;
       p.y = q.y;
       p.vx = p.vy = p.vz = p.z = 0;
@@ -424,7 +435,12 @@
       return hyp(q.x - t.x, q.y - t.y) < hyp(p.x - t.x, p.y - t.y) - 55 ? { mx: 0, my: 0 } : null;
     },
   };
-  Mv.KINDS.rewound = { step: () => true };
+  Mv.KINDS.rewound = {
+    step(m, e, p) {
+      if (m.ball.owner === p) m.mvNote(p, 'good'); // back in time to get it
+      return true;
+    },
+  };
 
   // RUSH HOUR: her pass comes with a taxi. Whoever takes it is off, until a shot.
   Mv.DEFS['caroloca.rush'] = {

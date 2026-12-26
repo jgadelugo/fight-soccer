@@ -402,6 +402,7 @@
     }
   };
   O.rewound = (ctx, m, e) => {
+    if (e.t > 0.45) return;
     path(ctx, m, [{ x: e.x, y: e.y }, { x: e.x1, y: e.y1 }], '#7fe9ff');
     for (let i = 0; i < 4; i++) clockFace(ctx, e.x + ((e.x1 - e.x) * i) / 4, e.y + ((e.y1 - e.y) * i) / 4, 40, 14, -m.time * 20 + i);
     word(ctx, '⏪', e.x, e.y, 60, '#7fe9ff', 28);
