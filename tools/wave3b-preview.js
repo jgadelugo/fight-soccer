@@ -6,13 +6,13 @@
 // Every scene starts one step before something worth showing (tools/w3bfixture.js). SHOW THE
 // ENDING puts that scene's made-up result in place of the match that is on: from there on it
 // is the real game, the save included.
-//   node tools/wave3b-preview.js [port]     then open http://localhost:8941/try
+//   node tools/wave3b-preview.js [port]     then open http://localhost:8977/try
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const root = path.join(__dirname, '..');
 
-const PORT = Number(process.argv[2]) || 8941;
+const PORT = Number(process.argv[2]) || 8977;
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json', '.css': 'text/css' };
 const { FS } = require('./headless.js')();
 const classic = JSON.stringify(require('./rookiefixture.js')(FS).classic());
@@ -71,14 +71,14 @@ const HELP = `<style>#w3{position:fixed;left:4px;top:4px;z-index:99;display:none
     if (FS.App.match !== m || m.phase !== 'play') return;
     made = r;
     m.score[0] = r.score[0]; m.score[1] = r.score[1];
-    m.clock = Math.min(m.clock, 0.05);
+    m.half = 2; m.clock = Math.min(m.clock, 0.05);
   };
   for (const b of box.querySelectorAll('[data-w]')) b.onclick = (e) => {
     e.stopPropagation(); b.blur();
     const m = FS.App.match, w = +b.dataset.w;
     if (!m || m.phase !== 'play') return;
     if (m.score[w] <= m.score[1 - w]) m.score[w] = m.score[1 - w] + 1;
-    m.clock = Math.min(m.clock, 0.3);
+    m.half = 2; m.clock = Math.min(m.clock, 0.3);
   };
 })();</script>`;
 // No js/offline.js: a kept copy of the game would hide what was just edited.
@@ -90,7 +90,7 @@ const door = () => {
 button{font:inherit;display:block;width:100%;margin:8px 0;padding:10px 16px;border:0;border-radius:10px;text-align:left;background:#3d3670;color:#fff;cursor:pointer}button:hover,button:focus{background:#5a50a0}button small{display:block;color:#cfc8f0}.quiet{background:#2c2a46}
 label{display:block;margin:12px 0}table{border-collapse:collapse;margin:6px 0}td{padding:2px 14px 2px 0}</style>
 <h1>Try Wave 3B</h1>
-<p id="taken" hidden>Somebody has already played the game at this address, so nothing here will touch it. Start the preview on another port: node tools/wave3b-preview.js 8942</p>
+<p id="taken" hidden>Somebody has already played the game at this address, so nothing here will touch it. Start the preview on another port: node tools/wave3b-preview.js 8978</p>
 <div id="doors">
 <p>Made-up careers at this address only. Each button replaces the Rookie career that is here and opens the game. In the game: LEGENDS, then the ROOKIE career. During a match small purple buttons in the corner end it: won, lost, or with the ending of the scene. They are not in the real game.</p>
 <h2>What is here now</h2><div id="now"></div>
