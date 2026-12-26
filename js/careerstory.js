@@ -215,10 +215,66 @@
         return moment(when(e, 1.5), e.id, t.icon, title(t.name), keys.map((k) => nameOf(s, k, e.n)).join(' and ') + '. No closer pair in any cage.', 'crew', { day: day(e.d), keys, q: 55 });
       }).filter(Boolean);
     }
+    // ---------------------------------------------------------------- deeds
+    // Ranks, moves, first tries and nicknames: what js/careershow.js saw. Those of one
+    // match are one moment, the biggest named first, and it opens that match's ticket
+    // when it is kept. What grew in training stands on its own, with no match.
+    const captainWho = (s) => (s.captain.kind === 'custom' ? 'l:' + ((s.captain.legend || {}).lid || '') : 'r:' + s.captain.id);
+    const titleOf = (id) => (FS.CareerTitles && FS.CareerTitles.get ? FS.CareerTitles.get(id) : null);
+    const moveName = (q) => (q.id === 'c.full' ? 'FULL POWER' : q.id === 'c.basic' ? 'THEIR OWN SPECIAL' : q.name);
+    const RANKS = [1, 3, 5, 7, 9, 10].map((l) => FS.CareerRules.rank(l));
+    // Each says [icon, title, text], or nothing for what this game does not know.
+    const DEED = {
+      legend: { q: 70, say(e, name) {
+        const q = FS.MoveList.get(e.id);
+        return q && [q.icon, name + ' LEARNS ' + moveName(q), e.by === 'easy' ? 'Earned the steady way.' : 'Earned with the special challenge.'];
+      } },
+      title: { q: 65, say(e, name) {
+        const q = titleOf(e.id);
+        return q && [q.icon, name + ' IS ' + title(q.name), 'A new nickname.'];
+      } },
+      promo: { q: 50, say: (e, name) => RANKS.includes(e.id) && ['⭐', name + ' IS ' + (e.id === 'ELITE' ? '' : 'A ') + e.id, 'Reached level ' + e.to + '.'] },
+      first: { q: 40, say(e, name) {
+        const q = FS.MoveList.get(e.id);
+        return q && [q.icon, name + ': ' + moveName(q) + ' WORKS', 'It came off for the first time.'];
+      } },
+    };
+    function deedSaid(s, e) {
+      if (!has(DEED, e.k) || !isWho(s, e.key)) return null;
+      const said = DEED[e.k].say(e, title(e.key === 'captain' ? e.nm || mine(s, 'captain').n : star(e.key).n));
+      return said ? { e, q: DEED[e.k].q, icon: said[0], title: said[1], text: said[2] } : null;
+    }
+    // keep: which deeds, or all of them.
+    function deeds(s, keep) {
+      const p = past(s);
+      const groups = new Map();
+      for (const e of list(p.deeds)) {
+        // A championship has its own moment already.
+        const t = (!keep || keep(e)) && deedSaid(s, e);
+        if (!t) continue;
+        const key = count(e.n) + (e.t ? 't' : 'm');
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(t);
+      }
+      return [...groups].map(([key, all]) => {
+        all.sort((a, b) => b.q - a.q || count(b.e.to) - count(a.e.to));
+        const [head, ...rest] = all;
+        const { n, d, t } = head.e;
+        const m = t ? null : p.matches.find((q) => q.n === n && !q.o);
+        const v = m ? matchView(s, m) : null;
+        const text = head.text + (t ? ' In training.' : '') + (rest.length ? ' And ' + rest.length + ' more.' : '');
+        return moment([1, count(n), t ? 7 : 1.2], 'news:' + key, head.icon, head.title, text, 'crew', {
+          day: day(d), place: v ? v.place : '', keys: [...new Set(all.map((q) => q.e.key))].slice(0, 4), match: v,
+          also: rest.slice(0, 3).map((q) => ({ icon: q.icon, text: q.title })), q: head.q, news: true,
+        });
+      });
+    }
+    // news: only for telling deeds apart in here.
+    const plain = (m) => (delete m.news, m);
     const inOrder = (all) => all.sort((a, b) => { for (let i = 0; i < 4; i++) { const d = (a.at[i] || 0) - (b.at[i] || 0); if (d) return d; } return 0; }).map((m) => (delete m.at, m));
     // Everything there is to tell, oldest first.
-    const momentsOf = (s) => past(s).matches.map((m) => matchMoment(s, m)).concat(comings(s), signings(s), travels(s), friends(s));
-    const timeline = (s) => inOrder(momentsOf(s).filter((m) => m.q >= 40 || m.old));
+    const momentsOf = (s) => past(s).matches.map((m) => matchMoment(s, m)).concat(comings(s), signings(s), travels(s), friends(s), deeds(s));
+    const timeline = (s) => inOrder(momentsOf(s).filter((m) => m.q >= 40 || m.old)).map(plain);
 
     // ---------------------------------------------------------------- the trophy room
     // kind: 'cup' a tournament, 'title' a whole chapter, 'boss', 'trophy', 'feat'.
@@ -270,6 +326,27 @@
     // ---------------------------------------------------------------- the people
     const here = (s, k) => k === 'captain' || squadOf(s).includes(k);
     const everybody = (s) => Object.keys(s.people).filter((k) => isWho(s, k) && obj(s.people[k].st));
+    // The two who get on best, out of what chemistry has counted. docs/legends/chemistry.md
+    function partners(s) {
+      const C = FS.Chemistry;
+      const you = s.chem && s.chem.you;
+      if (!C || !obj(you)) return null;
+      const top = Object.keys(you)
+        .map((pair) => ({ keys: pair.split('|'), x: count((you[pair] || {}).x), games: count((you[pair] || {}).n) }))
+        .filter((q) => q.keys.length === 2 && q.keys.every((k) => isWho(s, k)) && q.games && C.tierOf(q.x) > 0)
+        .sort((a, b) => b.x - a.x || b.games - a.games)[0];
+      if (!top) return null;
+      // Its card opens on the one who is not the captain.
+      const keys = top.keys.sort((a, b) => (a === 'captain') - (b === 'captain'));
+      return { id: 'duo', icon: '🤝', label: 'BEST PARTNERSHIP', key: keys[0], name: keys.map((k) => nameOf(s, k)).join(' & '), n: top.games, here: keys.every((k) => here(s, k)), text: C.TIERS[C.tierOf(top.x)].name + ', ' + many(top.games, 'match', 'matches') };
+    }
+    // The nickname somebody wears in this career, or null.
+    function nick(s, key) {
+      const t = s.titles;
+      const q = t && t.v === 1 && t.on ? titleOf(t.on[key === 'captain' ? captainWho(s) : key]) : null;
+      return q ? { icon: q.icon, name: q.name } : null;
+    }
+
     // Who holds each of the crew's records. Nobody with nothing holds one, and the captain,
     // who plays every match, is nobody's favorite teammate but his own.
     function records(s) {
@@ -296,6 +373,9 @@
       best('derby', '🔥', 'DERBY HERO', (k) => (p.people[k] || {}).rg, (n) => many(n, 'goal') + ' against ' + them(s).name);
       best('fights', '🥊', 'HARDEST HEAD', (k) => st(s, k).fights, (n) => many(n, 'fight') + ' won');
       best('potm', '🏅', 'STAR MAN', (k) => st(s, k).potm, (n) => 'Best on the pitch ' + many(n, 'time'));
+      best('rivalwins', '⚔️', 'RIVAL BEATER', (k) => (p.people[k] || {}).rw, (n) => many(n, 'win') + ' over ' + them(s).name);
+      const duo = partners(s);
+      if (duo) out.push(duo);
       return out;
     }
     const cardOf = (s, k) => (k === 'captain' ? mine(s, k) : starCard(k, s.people[k]));
@@ -307,7 +387,7 @@
         return {
           key: k, name: nameOf(s, k), card: cardOf(s, k), here: here(s, k), captain: k === 'captain', how: howOf(s, k).text,
           games: count(t.games), goals: count(t.goals), assists: count(t.assists), saves: count(t.saves), cups: list(s.people[k].cups).length,
-          joined: q.j ? day(q.j.d) : '', left: q.l ? day(q.l.d) : '', titles: held.filter((r) => r.key === k).map((r) => ({ icon: r.icon, label: r.label })),
+          joined: q.j ? day(q.j.d) : '', left: q.l ? day(q.l.d) : '', titles: held.filter((r) => r.key === k).map((r) => ({ icon: r.icon, label: r.label })), nick: nick(s, k),
         };
       }).sort((a, b) => b.here - a.here || b.captain - a.captain || b.games - a.games || (a.name < b.name ? -1 : 1));
     }
@@ -339,7 +419,10 @@
       const p = past(s);
       const q = p.people[key] || {};
       const how = howOf(s, key);
+      // A captain's own deeds go with the captain who did them.
+      const own = deeds(s, (e) => e.key === key && (key !== 'captain' || e.who === captainWho(s)));
       const all = inOrder(momentsOf(s).filter((m) => {
+        if (m.news) return false;
         if (m.id === 'in:' + key || m.id === 'back:' + key || m.id === 'out:' + key || m.id === 'theirs:' + key) return true;
         if (key === 'captain' && m.id.startsWith('cap:')) return true;
         const v = m.match;
@@ -347,7 +430,7 @@
         // His own matches: he won it, starred in it, or was there on a great day.
         const big = m.tone === 'gold' || p.miles.some((e) => 'm' + e.n === v.id && e.w === key);
         return v.cast.some((c) => c.key === key) && (big || (v.winner && v.winner.key === key) || (v.best && v.best.key === key) || (v.keeper && v.keeper.key === key && v.keeper.saves >= 4) || v.goals.filter((g) => g.key === key).length >= 2);
-      }));
+      }).concat(own));
       // What the match was to him, in a few words.
       const role = (v) => {
         const g = v.goals.filter((c) => c.key === key).length;
@@ -362,7 +445,7 @@
         left: here(s, key) ? null : { text: q.l ? (count(q.l.g) ? 'Left after ' + many(q.l.g, 'match', 'matches') : 'Left before playing a match') : 'No longer in the crew', day: q.l ? day(q.l.d) : '' },
         titles: held.map((r) => ({ icon: r.icon, label: r.label, text: r.text })),
         derby: count(q.rn) ? { games: q.rn, wins: count(q.rw), goals: count(q.rg) } : null, winners: count(q.win), bosses: count(q.boss),
-        moments: all.map((m) => Object.assign(m, m.match && !m.match.old ? { role: role(m.match) } : { role: '' })).reverse(), bonds: bonds(s, key, facts),
+        moments: all.map((m) => plain(Object.assign(m, m.match && !m.match.old && !m.news ? { role: role(m.match) } : { role: '' }))).reverse(), bonds: bonds(s, key, facts),
         // Counted since the Passport began, when the career is older than it.
         partly: p.from.old !== '',
       };
