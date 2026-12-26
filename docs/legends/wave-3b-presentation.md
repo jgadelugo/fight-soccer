@@ -84,3 +84,33 @@ Reuse the [Passport history and match tickets](career-passport.md) and [Wave 2 p
 - Demonstrate all 22 characters and six captain personalities. Verify all eight title unlocks, hiding and equipping, identical names, transfers, keeper history, old share links and a fresh career. Compare seeded matches with cosmetics on and off for identical gameplay.
 - Run the [shared checks](start-wave-3.md#shared-instructions-for-both-leads), 3A regression checks, `node tools/passportcheck.js`, `node tools/passportroadcheck.js`, `node tools/passportviewcheck.js`, `node tools/legacyviewcheck.js`, creator and new title tests. Verify keyboard, touch, narrow layouts, sound off, static presentation, offline restart and old backup recovery.
 - Capture representative screenshots of the personality picker, earned title, card progression, busy result and Passport on desktop and narrow touch layouts. Supply the owner with a working synthetic preview, route to each scenario, actual results and gaps. Stop before Wave 4.
+
+## What was built
+
+Integrated on 26 December 2026, on 3A as it was. No playtest notes on 3A existed. Details: [interface](wave-3b-interface.md). To try it: [the 3B preview](start-wave-3.md#session-2--presentation).
+
+- **Characters.** All 22 stars have their own sign, celebration and lines, chosen without dice. In a match: four of yours introduced during the first countdown, a short bubble now and then, never over the ball or your own player.
+- **Your captain.** Six personalities and None, with a goal celebration of your choice, on the fourth step of the creator and under STYLE on the captain's card. An old captain starts at None.
+- **Cards.** Six frames from Rookie to Legend, each with its own name and icon as well as its color. The number and the rank come from the save.
+- **Full time.** One highlight at a time, the biggest first: championship, legendary move, rank, first success, nickname, best player. The others are listed, and one tap skips it.
+- **Nicknames.** The eight proposed ones at the proposed thresholds, free to wear or not, and kept on the device across careers.
+- **Passport.** Ranks, moves, first successes and nicknames stand with the match they came from. New records for best partnership and rivalry wins.
+
+Choices made here:
+
+- The Myth needs all five entries of a star's page, the level 5 upgrade among them. A captain needs a move from each of the four levels, because that is all he has.
+- Buttons at full time wait 0.6 seconds, as before, so that a button still held from the match does not skip the result.
+- Old careers get what their numbers prove, in silence. What was never counted, such as bicycle kicks, starts now, and the screen says so.
+
+## What was checked
+
+- Six seeded matches with characters on and off: same score, same events, same number of dice.
+- All eight nicknames right below, at and above the threshold. Same names, transfers, returning captains, restarted careers and repeated results.
+- Backup, restore, undo and a backup from before 3B: a nickname is never lost by any of them. A full device still shows the result and says it was not saved.
+- Weight: a career with everything won takes about 40,000 characters, 71,000 with every list full. The book of nicknames takes 6,000, and 76,000 with 200 captains of your own. A backup may have 900,000.
+- Offline, in a real browser with the server gone: the game opens, a nickname can be put on, and it is still there after another restart.
+- Looked at in a real browser at desktop size, at 740 × 360 and with reduced motion.
+
+- The whole project: 77 check programs on the final code. 75 passed in one run. `roomcheck` measured too few snapshots a second while eight programs ran side by side, and passed alone. `itemcheck` fails now and then on "a fireball sends him flying": 4 of 60 runs on `main` before 3B, 1 of 60 after it.
+
+How often the computer earns them, over six seeds: The Goal Machine around match 60 to 100, The Street King by the Tour if you fight a lot, The Untouchable near match 135, The Maestro at 150 to 200, The Immortal at the end of the Tour. **The Acrobat is out of its reach:** 0 to 4 of 15 bicycle kicks in 135 matches. A child who tries for them may do better. Only a playtest can tell.
