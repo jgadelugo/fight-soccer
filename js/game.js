@@ -1193,6 +1193,7 @@
         this.ole(o);
         return;
       }
+      if (this.mvs && FS.Moves.parry(this, p, o)) return; // zizou.counter
       if (o.perk.tough && o.eff.star <= 0 && !o.trick && Math.random() < o.perk.tough) {
         this.say('NOPE!', o.x, o.y, 100, '#ffffff', 28); // rides the tackle
         return;
@@ -1274,6 +1275,7 @@
         const dx = (o.x - p.x) * p.dir;
         if (dx < -8 || dx > 56 || Math.abs(o.y - p.y) > 28 || Math.abs(o.z - p.z) > 42) continue;
         p.hit = true;
+        if (this.mvs && FS.Moves.parry(this, p, o)) return; // zizou.counter
         if (o.eff.giant > 0) {
           this.say('CLANG!', o.x, o.y, 100, '#7cff6b', 32);
           this.knock(p, 0.8, -p.dir * 160, 0);

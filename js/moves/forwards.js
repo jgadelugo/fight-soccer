@@ -191,7 +191,7 @@
     return { x0: b.x, y0: b.y, x1: g.x, y1: ty, cx: (b.x + g.x) / 2, cy: (b.y + ty) / 2 + (bow * t) / 2, t, bow };
   }
   Mv.DEFS['becks.satellite'] = {
-    wind: 1.3,
+    wind: 1,
     pose: 'wind',
     shout: 'COUNTDOWN…',
     sig: { when: 'ball' },
@@ -220,7 +220,7 @@
     ai(m, p) {
       const g = m.goal(1 - p.team);
       const d = hyp(g.x - p.x, g.cy - p.y);
-      return d < 700 && d > 160 && !K.foes(m, p).some((o) => K.dist(o, p) - Math.max(0, ((p.x - o.x) * o.vx + (p.y - o.y) * o.vy) / (K.dist(o, p) || 1)) * 0.6 < 110) ? { mx: 0, my: 0 } : null;
+      return d < 700 && d > 160 && !K.foes(m, p).some((o) => K.dist(o, p) - Math.max(0, ((p.x - o.x) * o.vx + (p.y - o.y) * o.vy) / (K.dist(o, p) || 1)) * 0.6 < 78) ? { mx: 0, my: 0 } : null;
     },
   };
 })();

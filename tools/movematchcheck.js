@@ -3,7 +3,7 @@
 // every move that is built: it arms, goes off when it may, is refused when it may
 // not, its counter works, it is over after a whistle, and the computer uses it.
 // Seeded, so a failure repeats.
-//   node tools/movematchcheck.js [matches a move, for the computer's use of it]
+//   node tools/movematchcheck.js [matches a move, for the computer's use of it] [2/8: only the second eighth]
 const vm = require('vm');
 const game = require('./headless.js');
 const lib = require('./careermatchcheck.js');
@@ -31,7 +31,8 @@ const check = (ok, what) => {
 const BUILT = FS.MoveList.STARS.concat('captain')
   .reduce((a, k) => a.concat(FS.MoveList.of(k)), [])
   .map((q) => q.id)
-  .filter((id) => Mv.DEFS[id] || id === 'c.basic' || id === 'c.full');
+  .filter((id) => Mv.DEFS[id] || id === 'c.basic' || id === 'c.full')
+  .filter((id, i) => !process.argv[3] || i % Number(process.argv[3].split('/')[1]) === Number(process.argv[3].split('/')[0]) - 1);
 
 // A plan with this move on your side (t 0), and whoever it belongs to in it.
 function planFor(id, o) {
@@ -215,8 +216,8 @@ CASES['becks.satellite'] = () => {
   };
   let s = setup();
   fire(s, 0, 0, id);
-  run(s.m, 1.1);
-  check(s.m.ball.owner === s.p && effect(s.m, 'wind') && s.p.mvPose === 'wind', id + ': still winding up after a second');
+  run(s.m, 0.8);
+  check(s.m.ball.owner === s.p && effect(s.m, 'wind') && s.p.mvPose === 'wind', id + ': a long countdown');
   run(s.m, 0.35);
   check(s.m.ball.curve && s.m.isSpecial(), id + ': then a curling special shot');
   s = setup();

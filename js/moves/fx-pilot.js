@@ -448,7 +448,7 @@
   OVER.wind = (function (base) {
     return function (ctx, m, e, p) {
       if (p.sig.mv !== 'becks.satellite') return base(ctx, m, e, p);
-      const u = clamp(e.t / 1.3, 0, 1);
+      const u = clamp(e.t, 0, 1);
       const way = (p.team === 0 ? 1 : -1) * (FS.VIEW.flip ? -1 : 1);
       // It passes over the ground while he winds up, its beam on where he will hit.
       const sx = 640 + way * lerp(-330, 250, u);

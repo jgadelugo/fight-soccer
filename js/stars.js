@@ -1025,7 +1025,7 @@
       b.z = 0;
       if (q.ag && q.pg) {
         this.launch(p, g.cy + face * q.tu * (hw - 10), 66, 1200);
-        b.sure = b.kickId;
+        if (!p.sig.mv) b.sure = b.kickId; // magic.finale can be saved
         this.say('ABRACADABRA!', p.x, p.y, 130, '#c79bff', 44);
         this.puff('star', p.x, p.y, 60, 14, '#c79bff');
       } else if (q.ag || q.pg) {
@@ -1035,6 +1035,7 @@
         this.launch(p, g.cy + face * Math.sign(q.u || q.tu) * (hw + rand(30, 80)), g.h + 40, 900);
         this.say('THE TRICK WENT WRONG!', p.x, p.y, 120, '#ff8a7a', 30);
       }
+      if (p.sig.mv) FS.Moves.def(p).trick(this, p, q);
     },
 
     // The CPU spends its meter when the moment suits the move.
@@ -1042,8 +1043,8 @@
       // A switched move wants its exact moment, so he looks for it more often.
       if (this.meter[p.team] < 1 || Math.random() > (p.sig.k === 'move' ? 20 : 2.5) * dt || !this.canSignature(p)) return false;
       if (p.sig.k === 'move') return FS.Moves.ai(this, p);
-      // Somebody's chosen move comes first: the rest hold back a little.
-      if (this.players.some((q) => q.team === p.team && q.sig && q.sig.mv && q.state !== 'bin') && Math.random() > 0.4) return false;
+      // Somebody's chosen move comes first: the rest mostly leave him the meter.
+      if (this.players.some((q) => q.team === p.team && q.sig && q.sig.k === 'move' && q.state !== 'bin') && Math.random() > 0.1) return false;
       if (p.sig.k === 'legend') return FS.Powers.ai(this, p) && this.signature(p, 0, 0);
       const g = this.goal(1 - p.team);
       const dG = hyp(g.x - p.x, g.cy - p.y);
