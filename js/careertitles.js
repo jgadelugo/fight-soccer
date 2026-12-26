@@ -31,7 +31,7 @@
     { id: 'acrobat', name: 'The Acrobat', icon: '🚲', need: 15, text: 'Score 15 bicycle kicks.' },
     { id: 'rival', name: 'The Rival Slayer', icon: '⚔️', need: 5, text: 'Play in 5 wins over your rival.' },
     { id: 'maestro', name: 'The Maestro', icon: '🎼', need: 100, text: 'Set up 100 goals.' },
-    { id: 'myth', name: 'The Myth', icon: '🐉', need: 4, text: 'Make a move from all 4 levels work.' },
+    { id: 'myth', name: 'The Myth', icon: '🐉', need: 5, text: 'Make every power on the album page work.' },
     { id: 'immortal', name: 'The Immortal', icon: '💎', need: 4, text: 'Win Rio, Buenos Aires, Paris and the Tour.' },
   ];
   const by = new Map(LIST.map((q) => [q.id, q]));
@@ -86,13 +86,16 @@
       return out;
     }
 
-    // Four powers, one of each level: a star's own four, and as many of a captain's,
-    // whose copies of one level do for each other.
+    // Everything on a star's page of the album: the four moves and the upgrade of level 5.
+    // A captain has no page. One of each of his four levels will do.
+    const needOf = (q, key) => (q.id === 'myth' && key === 'captain' ? FS.MoveList.SLOTS.length : q.need);
+    const textOf = (q, key) => (q.id === 'myth' && key === 'captain' ? 'Make a move from all 4 levels work.' : q.text);
     function mastered(s, t, key, who) {
       const moves = key === 'captain' ? tenure(s, t, who).moves : null;
       const use = moves ? null : uses(s);
       const done = (q) => (moves ? moves.includes(q.id) : !!(use[q.id] && use[q.id].foil));
-      return FS.MoveList.SLOTS.filter((slot) => FS.MoveList.of(key).some((q) => q.slot === slot && done(q))).length;
+      const n = FS.MoveList.SLOTS.filter((slot) => FS.MoveList.of(key).some((q) => q.slot === slot && done(q))).length;
+      return n + (key !== 'captain' && done({ id: FS.MoveList.evo(key) }) ? 1 : 0);
     }
     const cupsFor = (s, t, key, who) => (key === 'captain' ? tenure(s, t, who).cups : cupsOf(s, key));
     function value(s, t, key, who, id) {
@@ -199,22 +202,12 @@
       if (!past || (past.from || {}).old) t.partial = 1;
       return t;
     }
-    // A design nobody numbered gets its number as js/career.js would give it, so that what
-    // it has earned is under the same name from the start.
-    function number(s) {
-      const l = s.captain.kind === 'custom' && s.captain.legend;
-      if (!l || (typeof l.lid === 'string' && l.lid)) return;
-      let h = 2166136261;
-      for (const c of s.id + ':' + s.seq + ':' + JSON.stringify(l)) h = Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0;
-      l.lid = 'k' + h.toString(36).padStart(7, '0');
-    }
-
     // Puts down everything somebody has earned by now. stamp: when, or nothing when that
     // is not known.
     function earn(s, t, key, stamp) {
       const who = whoOf(s, key);
       for (const q of LIST) {
-        if (own(own(t.got, who), q.id) || !can(s, t, key, who, q.id) || value(s, t, key, who, q.id) < q.need) continue;
+        if (own(own(t.got, who), q.id) || !can(s, t, key, who, q.id) || value(s, t, key, who, q.id) < needOf(q, key)) continue;
         const mine = own(t.got, who) || (t.got[who] = {});
         mine[q.id] = Object.assign({}, stamp);
       }
@@ -223,7 +216,6 @@
 
     function read(s) {
       if (newer(s.titles)) return;
-      number(s);
       const who = whoOf(s, 'captain');
       const raw = obj(s.titles) && s.titles.v === 1 ? s.titles : null;
       const t = raw ? repair(raw, who) : old(s, who);
@@ -318,8 +310,9 @@
         const able = can(s, t, key, who, q.id);
         if (!able && !wear) continue; // nothing he could ever do
         const n = value(s, t, key, who, q.id);
+        const need = needOf(q, key);
         out.push({
-          id: q.id, name: q.name, icon: q.icon, text: q.text, n: got ? Math.max(n, q.need) : n, need: q.need,
+          id: q.id, name: q.name, icon: q.icon, text: textOf(q, key), n: got ? Math.max(n, need) : n, need,
           state: on && on.id === q.id ? 'on' : wear ? 'open' : 'locked', got, can: able, since: got || !able ? '' : since(t, key, who, q.id),
         });
       }

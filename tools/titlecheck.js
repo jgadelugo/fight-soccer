@@ -41,8 +41,8 @@ const play = (q, want) => B.play(ready(q), want);
 part('every nickname below, at and above its line');
 {
   const moves = game().FS.MoveList;
-  const foils = (key, n) => (s) => moves.SLOTS.slice(0, n).forEach((slot) => {
-    const id = moves.of(key).find((m) => m.slot === slot).id;
+  const foils = (key, n) => (s) => moves.SLOTS.concat(key === 'captain' ? [] : ['evo']).slice(0, n).forEach((slot) => {
+    const id = slot === 'evo' ? moves.evo(key) : moves.of(key).find((m) => m.slot === slot).id;
     s.powers.use[id] = { uses: 1, good: 1, goals: 0, assists: 0, saves: 0, wins: 0, first: {}, foil: {} };
   });
   const whoOf = (s, key) => (key === 'captain' ? 'r:' + s.captain.id : key);
@@ -53,7 +53,7 @@ part('every nickname below, at and above its line');
     ['acrobat', 'becks', 15, (n) => (s) => (s.titles.bici.becks = n)],
     ['rival', 'becks', 5, (n) => (s) => (s.titles.rw[whoOf(s, 'becks')] = n)],
     ['maestro', 'becks', 100, (n) => (s) => (s.people.becks.st.assists = n)],
-    ['myth', 'becks', 4, (n) => foils('becks', Math.min(4, n))],
+    ['myth', 'becks', 5, (n) => foils('becks', Math.min(5, n))],
     ['immortal', 'becks', 4, (n) => (s) => (s.people.becks.cups = ['rio', 'bue', 'par', 'tour'].slice(0, n))],
   ];
   for (const [id, key, need, set] of cases) {
