@@ -301,10 +301,13 @@
   // ---------------------------------------------------------------- the text
   const toText = (s) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   // FNV-1a. Each step can be undone, so one changed character always changes the sum.
+  const START = 2166136261;
+  const more = (h, s, i) => Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
+  const digits = (h) => h.toString(36).padStart(SUM, '0');
   function sum(s) {
-    let h = 2166136261;
-    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
-    return h.toString(36).padStart(SUM, '0');
+    let h = START;
+    for (let i = 0; i < s.length; i++) h = more(h, s, i);
+    return digits(h);
   }
   const adds = (body) => body.length > SUM && sum(body.slice(0, -SUM)) === body.slice(-SUM);
 
@@ -340,11 +343,14 @@
       // Where the code stops and the chat goes on is told by the checksum.
       let body = '';
       let found = '';
+      const sums = [START]; // of the first 0, 1, 2 ... characters, so that no piece is summed twice
       for (const part of parts) {
+        if (body.length + part.length > CODE_MAX) break;
+        for (let i = 0; i < part.length; i++) sums.push(more(sums[sums.length - 1], part, i));
         body += part;
-        if (body.length > CODE_MAX) break;
-        const t = body.replace(/[-_]+$/, ''); // _italics_ and the like
-        if (adds(t)) found = t;
+        let end = body.length; // without _italics_ and the like
+        while (end && '-_'.includes(body[end - 1])) end--;
+        if (end > SUM && digits(sums[end - SUM]) === body.slice(end - SUM, end)) found = body.slice(0, end);
       }
       if (found) return head + found;
       // Nothing adds up: hand on what is there, so that decode can say what is wrong.

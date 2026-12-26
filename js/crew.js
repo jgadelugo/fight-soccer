@@ -213,6 +213,7 @@
   // My Crew, of the career these four are from.
   function lineup(slot) {
     if (slot || !FS.Career.live || !FS.Career.live.exists()) FS.Road.open(slot);
+    else calm(FS.Career.live.view().chapter.venue); // full time has turned the music off
     if (FS.Career.live && FS.Career.live.exists()) FS.CareerView.on({ a: 'go', to: 'lineup' });
   }
 

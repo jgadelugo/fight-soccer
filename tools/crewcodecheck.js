@@ -300,6 +300,7 @@ const WANT = text(cx.challenge('madrid'));
     lines: cut(CODE, 40, '\n'),
     windows: cut(CODE, 33, '\r\n'),
     spaces: cut(CODE, 7, ' '),
+    letters: cut(CODE, 4, ' '),
     hidden: cut(CODE, 20, '\u200b'),
     head: 'F S - C 1 - ' + CODE.slice(6),
     broken: 'FS-\nC1-\n' + CODE.slice(6),
@@ -309,6 +310,14 @@ const WANT = text(cx.challenge('madrid'));
   };
   const lost = Object.keys(ways).filter((k) => !found(ways[k]));
   ok('a code is found in a link, a message and a broken-up paste (' + Object.keys(ways).length + ' ways)', !lost.length, lost);
+  // Text made to be slow to look through must not stop the page.
+  const slow = ['FS-C1-'.repeat(8) + 'a '.repeat(4900), 'FS-C1-'.repeat(8) + '-'.repeat(2000) + 'a' + ' a'.repeat(3900), 'FS-C1-'.repeat(1600), 'F '.repeat(4900)];
+  const took = slow.map((t) => {
+    const from = Date.now();
+    return CC.decode(t).ok ? 1e9 : Date.now() - from;
+  });
+  ok('text made to be slow is turned away at once', Math.max(...took) < 1000, took);
+  console.log('        the slowest took ' + Math.max(...took) + ' ms');
   ok('nothing like a code is nothing', ['', 'hello there', 'FS-1234', '#legend=abc', 'https://example.com/?join=ABCD', 'C1-abc'].every((t) => CC.find(t) === '' && CC.decode(t).why === 'empty'));
 }
 

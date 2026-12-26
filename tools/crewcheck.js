@@ -235,8 +235,13 @@ async function main() {
   same(A.FS.CrewCode.decode(A.copied).challenge.claim, { you: 1, them: 1, pens: [3, 2], name: 'Madrid' }, 'penalties in the return');
   ok(!Buffer.from(A.copied.slice(6), 'base64url').toString().includes('Gatos'), 'somebody else’s crew is in the return');
   await A.hit('back');
+  let tune = null; // full time is silent, My Crew is not
+  const { music } = A.FS.Audio;
+  A.FS.Audio.music = (k) => music.call(A.FS.Audio, (tune = k));
   await A.hit('done');
+  A.FS.Audio.music = music;
   at(A, 'career/lineup', 'DONE goes back to where it began');
+  ok(tune, 'My Crew is silent after a friendly');
   ok(shot(A) === saveA, 'A: something was written');
   section('2. there and back again, and both careers as they were');
 
