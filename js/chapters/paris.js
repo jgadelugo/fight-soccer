@@ -63,6 +63,8 @@
   const HELP_MORE = 4; // and before Gérard gives the flock the night off
   const GAIN = 1.4;
   const SLOW_WARN = 2.5; // the flock's warning once Gérard has talked
+  // Rookie: the trains come less often, and after each one the couriers are out of breath.
+  const ROOKIE_RUSH = { every: 22, warn: 2.4, secs: 3.5, tired: 6 };
   const STALE = [1, 0.5, 0.25, 0];
   const STRICT = [1, 0];
   const BOTH = ['roof', 'guests', 'ourlet', 'pigeon'];
@@ -536,6 +538,9 @@
     const helped = !replay && helping(s);
     const slow = !replay && bribed(s);
     const rules = Object.assign({ flair: flair(s, ctx, i, leg, helped) }, JSON.parse(JSON.stringify(f.rules)));
+    // Rookie: saves and clean tackles are flair, and new moves pay more. js/chapters/paris-flair.js
+    if (ctx.rookie) rules.flair.rookie = true;
+    if (ctx.rookie && rules.rush) Object.assign(rules.rush, ROOKIE_RUSH);
     if (slow) rules.boss.warn = SLOW_WARN;
     // The finale is the one place the sewn power is worn. Yours stays as it is.
     let captain = L.clean(ctx.you.captain);
