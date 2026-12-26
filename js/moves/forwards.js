@@ -427,6 +427,7 @@
   const RISK = 0.18;
   Mv.DEFS['diez.lawyer'] = {
     shout: 'OBJECTION!',
+    wind: 0.25,
     sig: { when: 'ball', risk: RISK },
     can: (m, p) => (ahead(m, p, 100) ? '' : 'Nobody close enough to argue with'),
     aim(m, p, mx, my) {
@@ -515,6 +516,7 @@
   // NUTMEG TUNNEL: through his legs, and loose on the far side.
   Mv.DEFS['pulga.nutmeg'] = {
     shout: 'NUTMEG!',
+    wind: 0.25,
     sig: { when: 'ball' },
     can: (m, p) => (ahead(m, p, 100) ? '' : 'No legs close enough'),
     aim: (m, p) => ({ who: m.players.indexOf(ahead(m, p, 100)) }),

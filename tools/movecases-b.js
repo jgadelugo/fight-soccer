@@ -241,6 +241,7 @@ module.exports = function (t) {
     check(e && Math.abs(s.p.y - 440) < 5, id + ': the shadow first');
     run(s.m, 0.3);
     check(e && Math.hypot(s.p.x - e.x, s.p.y - e.y) < 30 && effect(s.m, 'guard'), id + ': then he is there');
+    check(s.m.mvs.filter((o) => o.k === 'guard').length === 1, id + ': standing there once');
     s.m.pass(s.foes[0], s.m.players[e.to]);
     run(s.m, 1.2, () => s.m.ball.owner);
     check(s.m.ball.owner === s.p, id + ': and has the pass through it');
@@ -415,11 +416,14 @@ module.exports = function (t) {
     const setup = at(id, 600, 284, { foes: [[668, 286]], ball: 'me' });
     let s = setup();
     fire(s, 0, 0, id);
-    run(s.m, 0.45);
+    check(effect(s.m, 'wind') && s.m.ball.owner === s.p, id + ': he looks down at the feet first');
+    run(s.m, 0.65);
     check(s.m.ball.x > s.foes[0].x + 30 && !s.m.ball.owner, id + ': through, and loose beyond him');
     s = setup();
-    place(s.foes[1], 765, 288);
     fire(s, 0, 0, id);
+    run(s.m, 0.24);
+    place(s.foes[1], 765, 288);
+    run(s.m, 0.05); // off it goes
     run(s.m, 1, () => s.m.ball.owner);
     check(s.m.ball.owner === s.foes[1], id + ': a second man behind has it');
     basics(id, setup, (q) => place(q.foes[0], 900, 290), 'with no legs close');

@@ -50,7 +50,7 @@
     'diez.lawyer': ['Slips the ball past a tackle. The ref may blow.', 'Close to an opponent', 'He puts his arm out', 'He might get the whistle', 'Do not dive in. Stand off', 'He argues with his hips.'],
     'diez.divine': ['Jumps and flicks a sneaky high ball. The ref may not like it.', 'With the ball', 'A cloud and a ring show where it falls', 'The ref might see it', 'Keeper, stay back on your line', 'Falls from the heavens, mostly.'],
     'pulga.slalom': ['Glides past everyone for a moment. Slide tackles miss him.', 'With the ball', 'Snow sparkles at his feet', 'It runs out after a few seconds', 'Stay on your feet and block', 'Skiing without any snow.'],
-    'pulga.nutmeg': ['Slips the ball through one defender’s legs.', 'Close to an opponent', 'He has to be right up close', 'The ball is loose behind', 'Keep a second man behind', 'Close your legs!'],
+    'pulga.nutmeg': ['Slips the ball through one defender’s legs.', 'Close to an opponent', 'He looks down at your feet', 'The ball is loose behind', 'Keep a second man behind', 'Close your legs!'],
     'pulga.dime': ['Stops dead so a sliding defender shoots past him.', 'With the ball, near a slide', 'Brake marks as he stops', 'He loses all his speed', 'Do not slide. Jog up to him', 'Tiny brakes. Great brakes.'],
     'pulga.firefly': ['Short glowing cuts that twist past defenders.', 'With the ball', 'Little lights around his boots', 'Ends when he shoots or passes', 'Block the lane, not the man', 'A bug that lights up the dribble.'],
     'bicho.header': ['A huge leap and a bullet header.', 'With the ball', 'He crouches and looks up', 'He is up in the air a while', 'Tackle him before he jumps', 'His forehead has its own gym.'],

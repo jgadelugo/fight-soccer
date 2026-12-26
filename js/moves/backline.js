@@ -370,7 +370,7 @@
       K.add(m, p, 'guard', { own: true, dur: 2, x: e.x, y: e.y, to: e.to, from: e.from, r: 66, v: 260 });
       p.mvPose = 'guard';
       p.mvDo = { lock: true, vx: 0, vy: 0 };
-      return true;
+      return false; // once
     },
   };
 
