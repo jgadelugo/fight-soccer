@@ -39,4 +39,4 @@ Three Wave 4 sessions run at once. The bench runs at low priority with 4 threads
 
 ## What the suite has to give
 
-Each owner's tool is `node tools/w4<area>.js <part> [n] [--seeds hold] [--json file]`, prints plain tables with n and intervals, and exits 0. Each owner's check is `node tools/w4<area>check.js`: fast, seeded, with bounds wide enough that only a real change breaks it. `node tools/balance.js` runs all of them.
+Each owner's tool is `node tools/w4<area>.js <part> [n] [--seeds hold] [--json file]`, prints plain tables with n and intervals, and exits 0. Each owner's check is `node tools/w4<area>check.js`: fast, seeded, with bounds wide enough that only a real change breaks it. `node tools/balance.js` runs all of them. `node tools/balance.js report` prints every table at the size the balance report uses; `--quick` only shows that they work.
