@@ -57,6 +57,7 @@ check(five.every((s) => s && s.sig && s.price === FS.STARS[id('oscar')].price &&
 console.log('NIGHTMARE (Juancho):');
 {
   const { m, d, k } = match('juancho', 'chipi');
+  clear(m, [k]); // or somebody scores while he is scared, and the clock stops
   m.meter[0] = 1;
   m.give(k);
   check(m.signature(d, 0, 0) && k.scared === 2.5, 'the other keeper is scared for 2.5 seconds');

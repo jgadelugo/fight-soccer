@@ -164,13 +164,19 @@
     const rulebook = ven.kind === 'patio' ? press('patio') : ven.kind === 'salto' ? salto() : trick === 'cabina' ? cabina() : trick === 'rayo' ? press('rayo') : trick === 'viento' ? viento() : trick === 'foto' ? foto() : trick === 'pase' ? pase() : null;
     if (!rulebook) return m;
 
+    // ---- the stars that are counted
+    const NEEDS = FS.VenezuelaTrack.NEEDS;
+    let saves = 0; // your keeper's
+    const so = { beat: () => seen().tactic_beaten, block: () => seen().photo.saved + seen().photo.blocked, save: () => saves };
+
     // ---- the one star that matters now
     const scorers = new Set();
     function objective() {
       const id = rulebook.star();
       const s = id && !ven.got[id] && ven.stars.find((q) => q.id === id);
       // How far along: 'text · 1 of 3', for the one that is counted.
-      const text = s && s.text + (id === 'keep' ? ' · ' + rulebook.kept() + ' of ' + FS.VenezuelaTrack.KEEPS : '');
+      const of = id === 'keep' ? FS.VenezuelaTrack.KEEPS : NEEDS[id];
+      const text = s && s.text + (of ? ' · ' + (id === 'keep' ? rulebook.kept() : so[id]()) + ' of ' + of : '');
       if (!s) ven.goal = null;
       else if (!ven.goal || ven.goal.text !== text) ven.goal = { id: s.id, text, got: false };
     }
@@ -273,6 +279,7 @@
     };
 
     function got(id) {
+      if (so[id] && so[id]() < NEEDS[id]) return; // not often enough yet
       if (ven.stars.some((s) => s.id === id)) ven.got[id] = true;
     }
 
@@ -1336,7 +1343,10 @@
         control: nothing,
         heard(p, what) {
           if (p.team === 1 && (what === 'steal' || what === 'block' || what === 'save')) hole = 0;
-          if (p.team === 0 && what === 'save') got('save');
+          if (p.team === 0 && what === 'save') {
+            saves++;
+            got('save');
+          }
         },
         passed(p, c) {
           to = q && q.phase === 'lure' && p === who && c && c.team === 0 && c.role !== 'gk' ? c : null;

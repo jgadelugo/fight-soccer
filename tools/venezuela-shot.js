@@ -82,7 +82,7 @@ async function browser(door0) {
     // Waits until js is true, at most so many seconds. false when it never was.
     p.until = async (js, secs) => {
       for (let i = 0; i < (secs || 20) * 10; i++) {
-        if (await p.run('!!(' + js + ')').catch(() => false)) return true;
+        if (await p.run('(async () => !!(await (' + js + ')))()').catch(() => false)) return true; // js may be a promise
         await wait(0.1);
       }
       return false;

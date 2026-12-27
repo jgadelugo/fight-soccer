@@ -23,6 +23,7 @@
   const GIVE_UP = 30; // seconds of silence before the match ends
   const GIVE_UP_AWAY = 90; // the same, when the other player said their game is in the background
   const BACKLOG = 3000; // bytes waiting to leave before the host skips a snapshot
+  const OTHER_GAME = 'You and your friend have different versions of the game. Both reload the page, then try again.';
   const KEYS = ['shoot', 'pass', 'punch', 'jump'];
   const r1 = (v) => Math.round(v * 10) / 10;
   const r2 = (v) => Math.round(v * 100) / 100;
@@ -47,6 +48,31 @@
     ev: [], // sounds, shouts and puffs since the last snapshot
     onEvent: null, // set by main.js: (type, message)
   });
+
+  Net.VERSION = VERSION;
+
+  // Two games with the same messages can still disagree: a star, a street or a power-up is
+  // only ever sent as its place in a list, and each side works out for itself what a design
+  // is worth. This is one short word for all of that, said once with the hello.
+  // Only what a list says, never what a match did with it. docs/legends/play-live-interface.md
+  let print = '';
+  Net.print = function () {
+    if (print) return print;
+    const L = FS.Legends;
+    const R = FS.CareerRules;
+    const U = FS.UI;
+    const pts = (o) => Object.keys(o).map((k) => [k, o[k].pts]);
+    const all = [
+      FS.VENUE_ORDER, FS.TEAMS.map((t) => t.short), FS.ITEM_KEYS,
+      (FS.STARS || []).map((s) => [s.id, s.pos, s.stats, s.price]),
+      U ? [U.LENS, U.ENDS.map((e) => e.key), U.FIGHTS.map((f) => [f.style, f.wide]), U.DRAFTS.length] : 0,
+      L ? [L.BUDGET, L.MAX_POWER, L.LOW, L.HIGH, pts(L.ACTS), pts(L.FX), pts(L.COSTS), L.SIZES.map((s) => s && s.k), Object.keys(L.PERKS), L.HAIRS, Object.keys(L.ACCS)] : 0,
+      R ? [R.POINTS, R.LOW, R.HIGH, R.TOPS] : 0,
+    ];
+    let h = 2166136261;
+    for (const c of JSON.stringify(all)) h = Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0;
+    return (print = h.toString(36));
+  };
 
   // ------------------------------------------------------------------ host side
   let hooked = false;
@@ -94,6 +120,202 @@
     return d;
   }
 
+  // ------------------------------------------------------------------ switched moves and duos
+  // What a match with either has on the pitch besides the players, for the guest's screen.
+  // No other match gets a field more. docs/legends/wave-4c-multiplayer.md
+  const hasMoves = (m) => !!m.mvs || m.players.some((p) => p.sig && p.sig.mv);
+
+  // An effect as plain data, numbers to two places. A copy: never a live object, and nothing
+  // of the host's is touched. seen, what the computer has noticed, stays with the host.
+  function plain(v, m, deep) {
+    if (typeof v === 'number') return Number.isFinite(v) ? r2(v) : undefined;
+    if (typeof v === 'boolean' || typeof v === 'string') return v;
+    if (!v || typeof v !== 'object' || deep > 4 || v === m || m.players.includes(v)) return undefined;
+    if (Array.isArray(v)) return v.map((q) => plain(q, m, deep + 1));
+    const out = {};
+    for (const k of Object.keys(v)) {
+      const q = k === 'seen' ? undefined : plain(v[k], m, deep + 1);
+      if (q !== undefined) out[k] = q;
+    }
+    return out;
+  }
+
+  // [poses, effects, trails, more], or null when there is nothing to say. more is what the
+  // drawing reads besides: { b: the ball, p: who is busy with a move, mb: a bend it is on }.
+  function moves(m) {
+    const P = m.players;
+    const b = m.ball;
+    const fx = (m.mvs || []).filter(Boolean);
+    const poses = P.map((p) => p.mvPose || '');
+    const trails = [];
+    const busy = [];
+    P.forEach((p, i) => {
+      if (p.mvTrail) trails.push([i, p.mvTrail.map((q) => [r2(q.x), r2(q.y), r2(q.t)])]);
+      if (!p.sig || !p.sig.mv) return;
+      const goal = p.powGoal > m.time;
+      if (!(p.mvPose || p.eff.star > 0 || p.trick === FS.Match.TRICK.SPECIAL || goal || m.shotBy === p || fx.some((e) => e.pi === i))) return;
+      busy.push([i, r1(p.vx), r1(p.vy), r2(p.faceX), r2(p.faceY), goal ? r2(p.powGoal) : 0]);
+    });
+    // A shot still coming back out of the sky, with nothing else left of the move.
+    const k = b.lastKicker;
+    const falling = !!(b.shot && !b.owner && b.curve && b.curve.id === b.kickId && k && k.sig && k.sig.mv === 'becks.satellite');
+    if (!fx.length && !trails.length && !busy.length && !falling && !poses.some(Boolean)) return null;
+    const curve = b.curve && b.curve.id === b.kickId ? r1(b.curve.a) : 0;
+    const more = { b: [b.kickId, b.shot ? 1 : 0, r1(b.vy), r1(b.vz), curve, P.indexOf(k)] };
+    if (busy.length) more.p = busy;
+    if (m.mvBall) more.mb = plain(m.mvBall, m, 0);
+    return [poses, fx.map((e) => plain(e, m, 0)), trails, more];
+  }
+
+  // [[[fired, wait, on, hint, lit, most], ...], photo, speeds]. lit: a bit for each player it
+  // is working on. speeds: of those it makes faster, for what is left behind them.
+  function duos(m) {
+    const P = m.players;
+    const c = m.chem;
+    const fast = [];
+    const list = c.duos.map((d) => {
+      let lit = 0;
+      for (const p of d.lit) {
+        const i = P.indexOf(p);
+        lit |= 1 << i;
+        if ((d.id === 'engines' || d.id === 'force') && d.on > 0 && !fast.some((q) => q[0] === i)) fast.push([i, r1(p.vx), r1(p.vy)]);
+      }
+      return [d.fired, r2(d.wait), r2(d.on), r2(d.hint), lit, d.max.wait];
+    });
+    const f = c.photo;
+    const out = [list, f ? c.duos.findIndex((d) => d.team === f.team && d.a === f.a && d.b === f.b) : -1];
+    if (fast.length) out.push(fast);
+    return out;
+  }
+
+  // Guest: nothing that arrives is trusted to be what it should. Whatever cannot be drawn is
+  // left out, never an error: an exception while drawing stops the whole game.
+  const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+  const list = (v) => (Array.isArray(v) ? v : []);
+  const fin = (v) => (Number.isFinite(v) && Math.abs(v) < 1e6 ? v : 0);
+  // Some numbers are held to what a pitch can show: a place far off it, or a size below 0,
+  // is a radius below 0 to the screen, and that one does throw.
+  const PLACES = ['x', 'y', 'x0', 'y0', 'x1', 'y1', 'x2', 'y2', 'sx', 'sy', 'ex', 'ey', 'cx', 'cy', 'ax', 'ay', 'bx', 'by', 'wx', 'wy', 'gx', 'gy', 'ox', 'oy'];
+  const SIZES = ['r', 'catchR', 'half', 'top', 'len'];
+  const TIMES = ['t', 'dur', 'fall', 'T', 'rise', 'born'];
+  const AIMS = ['nx', 'ny', 'dx', 'dy', 'ux', 'uy', 'hx', 'hy'];
+  const place = (v) => FS.clamp(fin(v), -600, 1900);
+  function number(v, key) {
+    if (PLACES.includes(key)) return place(v);
+    if (SIZES.includes(key)) return FS.clamp(fin(v), 0, 1000);
+    if (TIMES.includes(key)) return Math.max(0, fin(v));
+    return AIMS.includes(key) ? FS.clamp(fin(v), -1, 1) : fin(v);
+  }
+  function safe(v, key, deep) {
+    if (typeof v === 'number') return number(v, key);
+    if (typeof v === 'boolean') return v;
+    if (typeof v === 'string') return v.slice(0, 40);
+    if (!v || typeof v !== 'object' || deep > 4) return undefined;
+    if (Array.isArray(v)) return v.slice(0, 64).map((q) => safe(q, '', deep + 1));
+    const out = {};
+    for (const k of Object.keys(v).slice(0, 40)) {
+      if (k === '__proto__') continue;
+      const q = safe(v[k], k, deep + 1);
+      if (q !== undefined) out[k] = q;
+    }
+    return out;
+  }
+  // What the drawing cannot do without, by kind. @: a player. []: a list of spots. {}: more data.
+  const NEEDS = {
+    guard: ['from@', 'to@'], bull: ['who@'], law: ['who@'], taxi: ['to@'], wind: ['plan{}'],
+    inferno: ['lava[]'], firefly: ['trail[]'], parade: ['trail[]'], bolt: ['pts[]'], carnival: ['marks[]'], verse: ['fakes[]'],
+  };
+  const spot = (q) => !!q && typeof q === 'object' && Number.isFinite(q.x) && Number.isFinite(q.y);
+  function effect(m, raw) {
+    const Mv = FS.Moves;
+    const who = (i) => Number.isInteger(i) && i >= 0 && i < m.players.length;
+    if (!raw || typeof raw !== 'object' || !has(Mv.KINDS, raw.k) || !who(raw.pi)) return null;
+    const FX = Mv.FX;
+    if (FX && (FX.UNDER[raw.k] || FX.OVER[raw.k]) && !m.players[raw.pi].sig) return null;
+    const e = safe(raw, '', 0);
+    for (const need of NEEDS[e.k] || []) {
+      const key = need.replace(/\W+$/, '');
+      const v = e[key];
+      if (need.endsWith('@')) {
+        if (!who(v)) return null;
+      } else if (need.endsWith('[]')) {
+        if (!Array.isArray(v)) return null;
+        e[key] = v.filter(spot);
+      } else if (!v || typeof v !== 'object') return null;
+    }
+    // The crater's ring grows from the moment it lands.
+    if (e.k === 'meteor' && e.hit) e.fall = Math.min(e.fall || 0, e.t || 0);
+    return e;
+  }
+  function applyMoves(m, mo) {
+    if (!FS.Moves || (!mo && !m.sawMoves)) return;
+    m.sawMoves = !!mo;
+    const P = m.players;
+    const b = m.ball;
+    const [poses, effects, trails, more] = list(mo);
+    const fits = Array.isArray(poses) && poses.length === P.length;
+    P.forEach((p, i) => {
+      const q = fits ? poses[i] : '';
+      p.mvPose = typeof q === 'string' && /^[a-z]{1,12}$/.test(q) && !(q in {}) ? q : '';
+      p.mvTrail = null;
+      p.vx = p.vy = p.powGoal = 0;
+    });
+    m.mvs = list(effects).slice(0, 40).map((e) => effect(m, e)).filter(Boolean);
+    for (const t of list(trails)) {
+      const p = Array.isArray(t) ? P[t[0]] : null;
+      if (p && Number.isInteger(t[0])) {
+        p.mvTrail = list(t[1]).slice(-20).filter((q) => Array.isArray(q) && q.length === 3 && q.every(Number.isFinite)).map((q) => ({ x: place(q[0]), y: place(q[1]), t: q[2] }));
+      }
+    }
+    const x = more && typeof more === 'object' ? more : {};
+    for (const q of list(x.p)) {
+      const p = Array.isArray(q) && Number.isInteger(q[0]) ? P[q[0]] : null;
+      if (!p) continue;
+      p.vx = fin(q[1]);
+      p.vy = fin(q[2]);
+      p.faceX = fin(q[3]);
+      p.faceY = fin(q[4]);
+      p.powGoal = fin(q[5]);
+    }
+    const q = list(x.b);
+    b.kickId = fin(q[0]);
+    b.shot = !!q[1];
+    b.vy = FS.clamp(fin(q[2]), -3000, 3000);
+    b.vz = FS.clamp(fin(q[3]), -3000, 3000);
+    b.curve = q[4] ? { id: b.kickId, a: FS.clamp(fin(q[4]), -5000, 5000), steer: false } : null;
+    b.lastKicker = (Number.isInteger(q[5]) && P[q[5]]) || null;
+    m.mvBall = x.mb && typeof x.mb === 'object' ? safe(x.mb, '', 0) : null;
+  }
+  function applyDuos(m, ch) {
+    const c = m.chem;
+    if (!c || (!ch && !m.sawDuos)) return;
+    m.sawDuos = !!ch;
+    const P = m.players;
+    const [all, photo, fast] = list(ch);
+    // Speeds given here before are taken back, unless the moves set them again just now.
+    if (!m.sawMoves) for (const p of m.fast || []) p.vx = p.vy = 0;
+    const fits = Array.isArray(all) && all.length === c.duos.length;
+    c.duos.forEach((d, i) => {
+      const q = fits && Array.isArray(all[i]) && all[i].length === 6 && all[i].every(Number.isFinite) ? all[i] : [0, 0, 0, 0, 0, 0];
+      d.fired = fin(q[0]);
+      d.wait = Math.max(0, fin(q[1]));
+      d.on = Math.max(0, fin(q[2]));
+      d.hint = FS.clamp(fin(q[3]), 0, 1);
+      d.lit = P.filter((p, k) => q[4] & (1 << k));
+      d.max.wait = Math.max(0, fin(q[5]));
+    });
+    const f = Number.isInteger(photo) ? c.duos[photo] : null;
+    c.photo = f ? { a: f.a, b: f.b, team: f.team } : null;
+    m.fast = [];
+    for (const q of list(fast)) {
+      const p = Array.isArray(q) && Number.isInteger(q[0]) ? P[q[0]] : null;
+      if (!p) continue;
+      p.vx = fin(q[1]);
+      p.vy = fin(q[2]);
+      m.fast.push(p);
+    }
+  }
+
   const MOODS = ['fetch', 'carry', 'sit', 'leave'];
   let seq = 0;
   Net.encode = function (m, paused) {
@@ -134,7 +356,13 @@
     if (m.pens) s.pk = [m.pens.team, r1(m.pens.t), m.pens.n, m.pens.m, m.pens.res];
     if (m.banner) s.bn = [m.banner.txt, m.banner.color, r2(m.banner.t), m.banner.dur, m.banner.team];
     if (m.goalInfo) s.gi = [m.goalInfo.team, m.goalInfo.name, m.goalInfo.own ? 1 : 0, m.goalInfo.star, m.goalInfo.len];
-    if (m.stars) s.mt = [r2(m.meter[0]), r2(m.meter[1])];
+    if (m.stars) {
+      s.mt = [r2(m.meter[0]), r2(m.meter[1])];
+      // Time fills a meter to 0.999, which goes out as 1: in a match with moves, a bit for each
+      // that is not full after all.
+      const nearly = !hasMoves(m) ? 0 : (s.mt[0] >= 1 && m.meter[0] < 1 ? 1 : 0) | (s.mt[1] >= 1 && m.meter[1] < 1 ? 2 : 0);
+      if (nearly) s.mn = nearly;
+    }
     if (f) {
       s.f = [
         idx(f.a), idx(f.d), r2(f.t), f.phase, r2(f.bar), idx(f.winner), idx(f.loser), f.red ? 1 : 0, f.binned ? 1 : 0,
@@ -160,6 +388,9 @@
     if (away) s.aw = away;
     if (calling) s.cl = calling;
     if (Net.hold) s.wa = [Net.hold, r1(Net.count)];
+    const mo = hasMoves(m) ? moves(m) : null;
+    if (mo) s.mo = mo;
+    if (m.chem) s.ch = duos(m);
     if (Net.ev.length) {
       s.e = Net.ev;
       Net.ev = [];
@@ -494,7 +725,7 @@
       const q = s.st[t];
       m.stats[t] = { shots: q[0], steals: q[1], fights: q[2], yellow: q[3], red: q[4], saves: q[5], skills: q[6] };
     }
-    if (s.mt) m.meter = s.mt;
+    if (s.mt) m.meter = [0, 1].map((t) => ((s.mn || 0) & (1 << t) ? 0.999 : s.mt[t]));
     m.period = s.pd ? s.pd[0] : 0;
     m.brk = s.pd ? s.pd[1] : '';
     m.half = s.pd ? s.pd[2] : 1;
@@ -515,6 +746,8 @@
     }
     m.trip = s.tr ? { p: at(s.tr[0]), r: s.tr[1], gone: s.tr[2], shot: s.tr[3] ? { id: s.tr[3][0], x0: s.tr[3][1], d: s.tr[3][2] } : null } : null;
     applyMagic(m, s.mg, at);
+    applyMoves(m, s.mo);
+    applyDuos(m, s.ch);
     if (s.e) {
       for (const e of s.e) {
         if (e[0] === 'a') FS.Audio.sfx(e[1]);
@@ -549,6 +782,16 @@
     stepMagic(m, dt);
     if (lerpT > 0.25) return; // nothing new from the host: hold still
     m.time += dt;
+    if (m.sawMoves) {
+      for (const e of m.mvs) e.t += dt;
+      if (m.mvBall) m.mvBall.t += dt;
+    }
+    if (m.sawDuos) {
+      for (const d of m.chem.duos) {
+        d.wait = Math.max(0, d.wait - dt);
+        d.on = Math.max(0, d.on - dt);
+      }
+    }
     for (const t of m.throws) {
       t.x += t.vx * dt;
       t.y += t.vy * dt;
@@ -631,6 +874,9 @@
     fail(msg);
   }
 
+  // What the host wants to play cannot be played here: better no match than two different ones.
+  Net.refuse = () => drop('rules', OTHER_GAME);
+
   function loadLib(cb) {
     if (window.Peer) return cb();
     const my = gen;
@@ -670,7 +916,7 @@
         idleRemote();
         FS.Input.remote = remote;
       }
-      Net.send({ t: 'hello', v: VERSION });
+      Net.send({ t: 'hello', v: VERSION, r: Net.print() });
       emit('open');
     });
     conn.on('data', (msg) => {
@@ -694,12 +940,14 @@
   function handle(msg) {
     switch (msg.t) {
       case 'hello':
-        if (msg.v !== VERSION) fail('You and your friend have different versions of the game. Both reload the page, then try again.');
+        // r: left out by a game from before there was one, which is let in as it always was.
+        if (msg.v !== VERSION || (msg.r !== undefined && msg.r !== Net.print())) fail(OTHER_GAME);
         break;
       case 'bye':
         fail(
           msg.why === 'lost' ? 'Your friend lost the connection to you.'
             : msg.why === 'error' ? "Your friend's game hit a problem. Try again."
+            : msg.why === 'rules' ? OTHER_GAME
               : 'Your friend left the match.'
         );
         break;
@@ -732,6 +980,12 @@
         const d = msg.d;
         remote.mx = FS.clamp(+d[0] || 0, -1, 1);
         remote.my = FS.clamp(+d[1] || 0, -1, 1);
+        // Both at once is no faster: a changed game could send 1, 1. An honest 0.71, 0.71 is left be.
+        const push = Math.hypot(remote.mx, remote.my);
+        if (push > 1.02) {
+          remote.mx /= push;
+          remote.my /= push;
+        }
         KEYS.forEach((k, i) => {
           remote[k] = !!(d[2] & (1 << i));
           if (d[3] & (1 << i)) remote.edge[k] = true;
@@ -741,6 +995,10 @@
         remote.charge = Number.isFinite(d[5]) ? d[5] : -1;
         break;
       }
+      case 'dpick':
+        // A place in FS.STARS and nothing else: 'constructor' is found in any list.
+        if (Number.isInteger(msg.i)) emit('dpick', msg);
+        break;
       default:
         emit(msg.t, msg);
     }

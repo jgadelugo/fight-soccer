@@ -59,7 +59,8 @@
   };
   D.can = function (d, i) {
     const t = D.side(d);
-    return t >= 0 && d.hold <= 0 && !!FS.STARS[i] && D.owner(d, i) < 0 && slotFor(d, t, i) >= 0 && D.afford(d, t, i);
+    // A whole number only: a pick may come from the other device, and FS.STARS['length'] is there too.
+    return t >= 0 && d.hold <= 0 && Number.isInteger(i) && !!FS.STARS[i] && D.owner(d, i) < 0 && slotFor(d, t, i) >= 0 && D.afford(d, t, i);
   };
   // who: the id of the person picking, in the family room. The first outfield
   // player somebody picks is the one they play as (d.own).

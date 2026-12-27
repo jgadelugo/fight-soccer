@@ -6,7 +6,7 @@
 (function () {
   const FS = window.FS;
   const G = FS.CareerGrowth;
-  const Col = (FS.Collection = { KEY: 'fightsoccer.collection.v1' });
+  const Col = (FS.Collection = { KEY: 'fightsoccer.collection.v1', VERSION: 1 });
 
   const obj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
   const word = (s) => typeof s === 'string' && s !== '' && s.length <= 60;
@@ -105,13 +105,18 @@
   Col.read = (raw) => Col.merge(raw, null);
   Col.count = (data) => Object.keys(data.stars).filter((k) => !!star(k)).length;
 
-  const parse = (text) => {
+  const json = (text) => {
     try {
-      return Col.read(JSON.parse(text));
+      return JSON.parse(text);
     } catch (e) {
-      return Col.read(null);
+      return undefined;
     }
   };
+  // An album from a newer game is used where it can be read, and never written over.
+  const later = (o) => obj(o) && Number(o.v) > Col.VERSION;
+  // Text that would not survive being written again: damaged, or with more in it than
+  // this game keeps.
+  const smaller = (o) => !obj(o) || !FS.Legends.covers(o, Col.read(o));
 
   // ---------------------------------------------------------------- the album
   Col.open = function (storage) {
@@ -127,16 +132,21 @@
     // Takes in whatever is stored now: another tab may have added to it.
     al.load = () => {
       const text = stored();
-      if (text) held = Col.merge(held, parse(text));
+      if (text) held = Col.merge(held, json(text));
       return held;
     };
     // Reads first, then adds, then writes: two tabs only ever add.
     function write(add) {
       al.load();
       held = Col.merge(held, add);
+      const before = stored();
+      const o = before === null ? undefined : json(before);
+      if (later(o)) return (al.saved = false);
       const text = JSON.stringify(held);
-      if (text === stored()) return (al.saved = true);
+      if (text === before) return (al.saved = true);
       try {
+        // Put aside first: if that does not fit, nothing is written over it.
+        if (before !== null && smaller(o)) storage.setItem(Col.KEY + '.bad', before);
         storage.setItem(Col.KEY, text);
         al.saved = true;
       } catch (e) {
@@ -205,8 +215,11 @@
         careers: Object.keys(held.careers).length,
       };
     };
-    // The newest text there is, for a backup.
-    al.data = () => JSON.stringify(al.load());
+    // The newest text there is, for a backup. A newer game's text as it stands.
+    al.data = () => {
+      const text = stored();
+      return text !== null && later(json(text)) ? text : JSON.stringify(al.load());
+    };
     return al;
   };
 })();

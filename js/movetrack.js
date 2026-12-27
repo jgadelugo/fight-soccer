@@ -41,6 +41,10 @@
     const is = (i, key) => lines[i].key === key;
     const late = () => m.golden || m.clock <= 30;
 
+    // The first moves that do their job at once leave no eff.star behind to tell by:
+    // THE WALL, JUNGLE ROAR, NIGHTMARE and HEADBUTT. Each is looked for on its own.
+    const first = (i, k) => !all[i].sig.mv && all[i].sig.k === k;
+    const lately = (i, secs) => m.time - state[i].used <= secs;
     function use(i) {
       const s = state[i];
       lines[i].uses++;
@@ -137,6 +141,10 @@
         if (is(i, 'chipi')) tag(i, lines[i].id);
       }
       captain(i);
+      // NIGHTMARE: his side scored while their keeper was still frozen.
+      for (let j = 0; j < all.length; j++) {
+        if (all[j].team === p.team && first(j, 'spook') && lately(j, 3)) good(j);
+      }
       if (is(i, 'bala') && bounced === kick) feat(i);
       if (is(i, 'rei') && s.volley === kick) feat(i);
       if (is(i, 'josedelu') && s.first === kick) feat(i);
@@ -174,7 +182,10 @@
         received(i, q.from);
         shooting(i, q);
       } else if (what === 'skill') s.skill = m.time;
-      else if (what === 'fight') s.fight = m.time;
+      else if (what === 'fight') {
+        s.fight = m.time;
+        if (first(i, 'headbutt') && lately(i, 8)) good(i);
+      }
       else if (what === 'save') {
         onTarget();
         if (p.eff.star > 0) {
@@ -190,7 +201,7 @@
         }
       } else if (what === 'steal' || what === 'block') {
         line.recoveries++;
-        if (!p.sig.mv && p.eff.star > 0) {
+        if ((!p.sig.mv && p.eff.star > 0) || (what === 'steal' && first(i, 'wall') && lately(i, 2))) {
           line.wins++;
           good(i);
         }
@@ -276,6 +287,11 @@
     m.knock = function (p, dur, x, y, sure) {
       const shooter = p.charging || p.trick === FS.Match.TRICK.SPECIAL || (m.ball.owner === p && Math.abs(p.x - m.goal(1 - p.team).x) < 420);
       const down = knock.call(this, p, dur, x, y, sure);
+      // JUNGLE ROAR knocks them over in the very step he calls it.
+      if (down && !over()) {
+        const j = all.findIndex((q, i) => q.team !== p.team && first(i, 'roar') && lately(i, 0));
+        if (j >= 0) good(j);
+      }
       if (down && shooter && !over() && late()) {
         const j = all.findIndex((q, i) => q.team !== p.team && is(i, 'tarzan') && m.time - state[i].used <= 1.5);
         if (j >= 0) once(j);
@@ -308,7 +324,11 @@
     m.magicEnd = function () {
       const q = m.magic;
       magicEnd.call(this);
-      if (q && q.ag && q.pg && !over()) feat(at(q.p));
+      if (!q || over()) return;
+      // HOCUS POCUS takes longer than the few seconds a move has, so the shot is noted:
+      // a goal or a save of it is the trick's.
+      if (!q.p.sig.mv) state[at(q.p)].shot = m.ball.kickId;
+      if (q.ag && q.pg) feat(at(q.p));
     };
 
     m.moveLines = lines;

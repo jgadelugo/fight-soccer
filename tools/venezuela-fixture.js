@@ -64,10 +64,10 @@
     patio: [['win', 'Win the match'], ['assist', 'Score from an assist'], ['two', 'Score with two players']],
     cabina: [['win', 'Win the match'], ['cross', 'Score from a cross-field pass'], ['def', 'Get a defender assist']],
     rayo: [['win', 'Win the match'], ['keep', 'Keep the ball through three presses'], ['quick', 'Beat a press, score within 5 seconds']],
-    viento: [['win', 'Win the match'], ['switch', 'Switch wings before a goal'], ['chip', 'Score a chip']],
-    foto: [['win', 'Win the match'], ['block', 'Save or block his special'], ['late', 'Score in the final 15 seconds']],
-    pase: [['win', 'Win the match'], ['relay', 'Assist with the last scorer'], ['save', 'Your keeper makes a save']],
-    derbi: [['win', 'Win the match'], ['beat', 'Beat their tactic once'], ['clean', 'Keep a clean sheet']],
+    viento: [['win', 'Win the match'], ['switch', 'Switch wings before a goal'], ['chip', 'Chip one in: tap shoot']],
+    foto: [['win', 'Win the match'], ['block', 'Save or block 3 of his specials'], ['late', 'Score in the final 15 seconds']],
+    pase: [['win', 'Win the match'], ['relay', 'Assist with the last scorer'], ['save', 'Your keeper makes 4 saves']],
+    derbi: [['win', 'Win the match'], ['beat', 'Beat their tactic 3 times'], ['clean', 'Keep a clean sheet']],
     salto: [['win', 'Win the match'], ['cut', 'Break a full sequence before the shot'], ['trio', 'Score after all three outfielders touch it']],
   };
   const starsOf = (e) => STARS[e].map(([id, text]) => ({ id, text }));
@@ -196,7 +196,7 @@
       lines: [{ who: foeOf(e), text: won ? 'Take the sticker. I had two of it anyway.' : 'You ran a lot. It was nice to watch.' }, { who: 'kid', text: won ? 'I am going to need more glue.' : 'Losing stickers are worth more. That is a rule I just made.' }],
       foe: q.foe, rewards: won && e === 'salto' ? [{ kind: 'trophy', name: TROPHY.name, icon: TROPHY.icon, text: TROPHY.text }] : [],
       meeting: e === 'derbi', moved: e !== 'salto' || !!won, next: e === 'patio' || nth === 0 ? 'post' : e === 'foto' ? 'reveal' : e === 'salto' && won ? 'champion' : 'map',
-      sticker: { id: e, e, state, title: q.title, text: MEMORY[i] }, memory: MEMORY[i], tactic: e === 'derbi' ? { id: t.id, name: t.name, beaten: won ? 1 : 0 } : null, coach: !!o.coach,
+      sticker: { id: e, e, state, title: q.title, text: MEMORY[i] }, memory: MEMORY[i], tactic: e === 'derbi' ? { id: t.id, name: t.name, beaten: won ? 1 : 0, turned: !!won } : null, coach: !!o.coach,
     };
   }
 

@@ -64,7 +64,7 @@ const copy = (v) => JSON.parse(JSON.stringify(v));
 let seq = 0;
 const ALL = () => ({
   goals: [fx.goal({ by: 'captain', assist: 'chipi', trio: true, switch: true, chip: true, cross: true, def: true, quick: true, relay: true, late: true }), fx.goal({ by: 'chipi', assist: 'captain' })],
-  saves: 2, photo: fx.photo({ taken: 2, saved: 1, blocked: 1 }),
+  saves: 4, photo: fx.photo({ taken: 3, saved: 1, blocked: 2 }),
   tactic_beaten: 3, kept: 3, conceded: 0, seq: fx.seq({ full: 1, cut: 1, runs: 1 }),
 });
 // how: 'won' | 'lost' | 'pens' | 'penslost' | 'big' | 'all' (won with every star)
@@ -201,6 +201,19 @@ function checkWords() {
   ok(named.outcome.memory.includes(b.you.captain.n + ' got the winner'), named.outcome.memory);
   const beat = play(full, at('derbi', b), b, 'derbi', 'all').outcome;
   ok(beat.sticker.state === 'got' && beat.tactic.beaten === 3 && /upside down/.test(said(beat)), 'the tactic beaten is said');
+  // The card, the words and the album say the same about the sticker on your rival's bag.
+  for (const [how, n, turned] of [['lost', 0, false], ['lost', 1, false], ['lost', 2, false], ['lost', 3, true], ['won', 0, true], ['won', 1, true]]) {
+    const at0 = at('derbi', b);
+    const q = full.plan(at0, b, 'turn');
+    const x = ended(q, how);
+    const { state: s, outcome: o } = full.finish(at0, b, q, x.r, Object.assign(x.facts, { tactic_beaten: n, conceded: 1 }));
+    const bag = full.view(s, b).stickers.find((k) => k.state === 'flipped' || k.state === 'taken');
+    const what = how + ', beaten ' + n;
+    ok((bag.state === 'flipped') === turned, what + ': the album has it ' + bag.state);
+    ok(o.tactic.turned === turned, what + ': the card says the same');
+    ok(/upside down/.test(said(o)) === turned && /upright/.test(said(o)) === !turned, what + ': so does Barajita');
+    ok(!/trick once/.test(said(o)), what + ': nobody says that once is enough');
+  }
   const boss = FS.Ladder.BOSSES.find((q) => q.id === 'angel');
   ok(JSON.stringify(FS.VenezuelaCast.legend('selfie').look) === JSON.stringify(boss.legend.look) && FS.VenezuelaCast.legend('selfie').n === boss.legend.n, 'Saint Selfie is the one from the ladder');
   for (const [e, who] of [['foto', 'selfie'], ['pase', 'ribera']]) {
@@ -448,15 +461,32 @@ function checkState() {
   same(stars('rayo', 'post', { kept: 2, escapes: 5, goals: [fx.goal({ quick: true })] }), [true, false, true], 'two kept are not three: only the quick one');
   same(stars('viento', 'post', { goals: [fx.goal({ switch: true }), fx.goal({ team: 1, chip: true })] }), [true, true, false], 'your switch, their chip');
   same(stars('viento', 'post', { goals: [fx.goal({ chip: true })] }, 'lost'), [false, false, true], 'a chip counts in a defeat');
-  same(stars('foto', 'foto', { photo: fx.photo({ taken: 1, blocked: 1 }) }, 'lost'), [false, true, false], 'a photo spoilt counts in a defeat');
+  same(stars('foto', 'foto', { photo: fx.photo({ taken: 3, blocked: 2, saved: 1 }) }, 'lost'), [false, true, false], 'three photos spoilt count in a defeat');
+  same(stars('foto', 'foto', { photo: fx.photo({ taken: 3, blocked: 2 }) }, 'lost'), [false, false, false], 'two are not three');
   same(stars('foto', 'foto', { photo: fx.photo({ taken: 1, goals: 1 }), goals: [fx.goal({ late: true }), fx.goal({ team: 1, late: true })] }), [true, false, true], 'a late goal of yours');
   same(stars('foto', 'foto', { photo: fx.photo({ taken: 1, goals: 1 }), goals: [fx.goal({}), fx.goal({ team: 1, late: true })] }), [true, false, false], 'a late goal of theirs is not');
   same(stars('pase', 'pase', { goals: [fx.goal({ relay: true })] }), [true, true, false], 'an assist by the last scorer');
-  same(stars('pase', 'pase', { saves: 1, goals: [fx.goal({ team: 1, relay: true })] }, 'lost'), [false, false, true], 'a save counts in a defeat, their assist never');
+  same(stars('pase', 'pase', { saves: 4, goals: [fx.goal({ team: 1, relay: true })] }, 'lost'), [false, false, true], 'four saves count in a defeat, their assist never');
+  same(stars('pase', 'pase', { saves: 3 }), [true, false, false], 'three saves are not four');
   same(stars('derbi', 'derbi', { tactic_beaten: 0, conceded: 1 }), [true, false, false], 'derby: neither');
-  same(stars('derbi', 'derbi', { tactic_beaten: 1, conceded: 0 }, 'big'), [true, true, true], 'derby: both');
+  same(stars('derbi', 'derbi', { tactic_beaten: 3, conceded: 0 }, 'big'), [true, true, true], 'derby: both');
+  same(stars('derbi', 'derbi', { tactic_beaten: 2, conceded: 1 }), [true, false, false], 'derby: beaten twice is not three times');
   same(stars('salto', 'salto', { seq: fx.seq({ cut: 1 }), goals: [fx.goal({ team: 1, trio: true })] }, 'lost'), [false, true, false], 'a cut counts in a defeat, their trio never');
   same(stars('salto', 'salto', { seq: fx.seq(), goals: [fx.goal({ trio: true })] }), [true, false, true], 'trio');
+
+  // A star earned when once was enough stays earned: the stop again, with nothing to show.
+  for (const [e, from, k] of [['derbi', 'derbi', 1], ['foto', 'foto', 1], ['pase', 'pase', 2]]) {
+    const go = (state, how) => {
+      const p = full.plan(state, ctx, 'k' + ++seq, { e });
+      const x = ended(p, how);
+      return full.finish(state, ctx, p, x.r, Object.assign(x.facts, { saves: 0, tactic_beaten: 0, photo: fx.photo() })).state;
+    };
+    const old = go(at(from, ctx), 'won');
+    ok(!old.events[e].stars[k], e + ': nothing done, no star');
+    old.events[e].stars[k] = true; // as the old rule left it, after one of each
+    ok(full.read(copy(old)), e + ': the old save still reads');
+    ok(go(old, 'lost').events[e].stars[k], e + ': and the star stays');
+  }
 
   section('squads and kits');
   for (const home of HOMES) {

@@ -26,19 +26,19 @@
     }),
     event('viento', 'EL YAQUE', 'A FAVOR DEL VIENTO', '🪁', 'yaque', 'local', {
       venue: 'yaq', twist: 'The kites give their wing away',
-      stars: [win(), star('switch', 'Switch wings before a goal'), star('chip', 'Score a chip')],
+      stars: [win(), star('switch', 'Switch wings before a goal'), star('chip', 'Chip one in: tap shoot')],
     }),
     event('foto', 'CARACAS', '¡UNA FOTO!', '📸', 'selfie', 'local', {
       venue: 'azo', duration: 90, twist: 'He frames his shot before he takes it',
-      stars: [win(), star('block', 'Save or block his special'), star('late', 'Score in the final 15 seconds')],
+      stars: [win(), star('block', 'Save or block 3 of his specials'), star('late', 'Score in the final 15 seconds')],
     }),
     event('derbi', 'CARACAS', 'LA QUE FALTA', '🃏', 'rival', 'derby', {
       venue: 'ccn', twist: 'A trick from the town you skipped',
-      stars: [win(), star('beat', 'Beat their tactic once'), star('clean', 'Keep a clean sheet')],
+      stars: [win(), star('beat', 'Beat their tactic 3 times'), star('clean', 'Keep a clean sheet')],
     }),
     event('pase', 'CANAIMA', 'PASE DE ENTRADA', '🛶', 'ribera', 'local', {
       venue: 'can', twist: 'They mark whoever scored last',
-      stars: [win(), star('relay', 'Assist with the last scorer'), star('save', 'Your keeper makes a save')],
+      stars: [win(), star('relay', 'Assist with the last scorer'), star('save', 'Your keeper makes 4 saves')],
     }),
     event('salto', 'CANAIMA', 'LA CASCADA', '🌊', 'valeria', 'boss', {
       venue: 'sal', items: [], twist: 'Three passes, then the waterfall', reward: 'The last sticker',
@@ -189,7 +189,7 @@
       win: () => won,
       assist: () => goals.some((g) => !!g.assist),
       two: () => new Set(goals.map((g) => g.by).filter(Boolean)).size >= 2,
-      beat: () => facts.tactic_beaten >= 1,
+      beat: () => facts.tactic_beaten >= FS.VenezuelaTrack.NEEDS.beat,
       clean: () => facts.conceded === 0 && r.score[1] === 0,
       cross: () => goals.some((g) => g.cross === true),
       def: () => goals.some((g) => g.def === true),
@@ -199,10 +199,10 @@
       trio: () => goals.some((g) => g.trio === true),
       switch: () => goals.some((g) => g.switch === true),
       chip: () => goals.some((g) => g.chip === true),
-      block: () => (facts.photo || {}).saved + (facts.photo || {}).blocked >= 1,
+      block: () => (facts.photo || {}).saved + (facts.photo || {}).blocked >= FS.VenezuelaTrack.NEEDS.block,
       late: () => goals.some((g) => g.late === true),
       relay: () => goals.some((g) => g.relay === true),
-      save: () => facts.saves >= 1,
+      save: () => facts.saves >= FS.VenezuelaTrack.NEEDS.save,
     };
     return BY[e].stars.map((t) => !!test[t.id]());
   }
@@ -302,6 +302,8 @@
     const scene = (e, when, about) => list(FS.VenezuelaCast.scene(e, when, about)).map((q) => ({ who: q.who, text: q.text }));
 
     // ---- the screens
+    // Your rival's sticker is upside down in the album: a derby won, or their tactic beaten often enough.
+    const turned = (s) => !!s.events.derbi && (s.events.derbi.stars[0] || s.events.derbi.stars[1]);
     // Where the sticker for a stop or an event is.
     function sticker(s, id) {
       const q = BY[id];
@@ -310,8 +312,7 @@
       if (!REGIONS.includes(id)) return slot('empty', id);
       const taken = T.tactic(s) === id;
       if (!taken) return slot('empty', id);
-      const d = s.events.derbi;
-      const beaten = !!d && (d.stars[0] || d.stars[1]);
+      const beaten = turned(s);
       return slot(beaten ? 'flipped' : 'taken', id, beaten ? 'Upside down, so they know.' : 'On your rival’s bag.');
     }
     const stickers = (s) => IDS.map((id) => sticker(s, id));
@@ -476,7 +477,7 @@
       const about = info(s, ctx, {
         won, score: match.score.slice(), pens: match.pens && match.pens.slice(), replay, lost, coach: rules.coach === true,
         scorers: scorersOf(facts, ctx), scorer: scorerName(scorer ? { by: scorer } : null, captainName(ctx)),
-        beaten: facts.tactic_beaten || 0, clean: facts.conceded === 0, cut: (facts.seq && facts.seq.cut) || 0,
+        beaten: facts.tactic_beaten || 0, turned: turned(s), clean: facts.conceded === 0, cut: (facts.seq && facts.seq.cut) || 0,
         trio: mine(facts).some((g) => g.trio === true), cross: mine(facts).some((g) => g.cross === true),
         kept: facts.kept || 0, quick: mine(facts).some((g) => g.quick === true),
         photos: facts.photo ? facts.photo.saved + facts.photo.blocked : 0, late: mine(facts).some((g) => g.late === true),
@@ -493,7 +494,7 @@
         meeting: !replay && e === 'derbi',
         moved, next: moved && T.to(s, e) ? T.to(s, e) : 'map',
         sticker: { id: e, e, state: at.state, title: at.title, text: memory }, memory,
-        tactic: t ? { id: t.id, name: t.name, beaten: facts.tactic_beaten || 0 } : null, coach: rules.coach === true,
+        tactic: t ? { id: t.id, name: t.name, beaten: facts.tactic_beaten || 0, turned: turned(s) } : null, coach: rules.coach === true,
       };
       return { state: s, outcome, grants };
     }

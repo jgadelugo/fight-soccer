@@ -135,10 +135,10 @@ Plain JSON, fresh every time, `null` when the match was not watched. The shootou
 | `patio` | `win` Win the match | `assist` Score from an assist | `two` Score with two players |
 | `cabina` | `win` | `cross` Score from a cross-field pass | `def` Get a defender assist |
 | `rayo` | `win` | `keep` Keep the ball through three presses | `quick` Beat a press, score within 5 seconds |
-| `viento` | `win` | `switch` Switch wings before a goal | `chip` Score a chip |
-| `foto` | `win` | `block` Save or block his special | `late` Score in the final 15 seconds |
-| `derbi` | `win` | `beat` Beat that tactic once | `clean` Keep a clean sheet |
-| `pase` | `win` | `relay` Assist with the last scorer | `save` Your keeper makes a save |
+| `viento` | `win` | `switch` Switch wings before a goal | `chip` Chip one in: tap shoot |
+| `foto` | `win` | `block` Save or block 3 of his specials | `late` Score in the final 15 seconds |
+| `derbi` | `win` | `beat` Beat their tactic 3 times | `clean` Keep a clean sheet |
+| `pase` | `win` | `relay` Assist with the last scorer | `save` Your keeper makes 4 saves |
 | `salto` | `win` | `cut` Interrupt a full sequence before the shot | `trio` Score after all three outfielders touch the ball in one possession |
 
 ## View model (A gives, C draws)

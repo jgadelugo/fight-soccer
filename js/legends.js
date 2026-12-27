@@ -110,14 +110,16 @@
   };
 
   // ---------------------------------------------------------------- checking one
-  const HEX = /^#[0-9a-f]{6}$/i;
+  // Text only: an array would pass the test as its own words and then have no toLowerCase.
+  const HEX = { test: (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) };
   const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
   const int = (v, lo, hi, d) => (Number.isInteger(v) && v >= lo && v <= hi ? v : d);
   // Names and shouts reach other people's screens: letters, digits and simple
   // marks only, short, and nothing js/words.js objects to.
   L.text = function (s, max, d) {
     if (typeof s !== 'string') return d;
-    const t = s.normalize('NFC').replace(/[^\p{L}\p{M}\p{N} !?¡¿.,'’&+-]/gu, '').replace(/\s+/g, ' ').trim();
+    // NFC again: what is taken out may leave a letter and its accent side by side.
+    const t = s.normalize('NFC').replace(/[^\p{L}\p{M}\p{N} !?¡¿.,'’&+-]/gu, '').normalize('NFC').replace(/\s+/g, ' ').trim();
     const cut = Array.from(t).slice(0, max).join('').trim();
     return cut && !(FS.Words && FS.Words.bad(cut)) ? cut : d;
   };
@@ -125,6 +127,10 @@
     if (typeof s !== 'string' || s.length > 8) return '⭐';
     return /^\p{Extended_Pictographic}[\p{Extended_Pictographic}\p{M}\u200d\ufe0f\u{1f3fb}-\u{1f3ff}]*$/u.test(s) ? s : '⭐';
   }
+
+  // Capitals before the check, not after: ß turns into SS, which is longer and may spell
+  // something, so the next check would give another name.
+  const shouted = (s) => (typeof s === 'string' ? s.toUpperCase() : s);
 
   // Any object in, a power that is allowed out.
   L.cleanPower = function (o) {
@@ -134,8 +140,8 @@
       fx: has(L.FX, o.fx) ? o.fx : 'push',
       size: int(o.size, 1, 3, 1),
       cost: has(L.COSTS, o.cost) ? o.cost : 'none',
-      name: L.text(o.name, 18, 'MYSTERY MOVE').toUpperCase(),
-      shout: L.text(o.shout, 16, '').toUpperCase(),
+      name: L.text(shouted(o.name), 18, 'MYSTERY MOVE'),
+      shout: L.text(shouted(o.shout), 16, ''),
       color: HEX.test(o.color) ? o.color.toLowerCase() : L.COLORS[0],
       icon: icon(o.icon),
       by: L.text(o.by, 12, ''), // who invented it
@@ -333,6 +339,22 @@
   L.WON_POWERS = 20; // room on top of that for powers won in a career, so none pushes an older one out
   L.NEED = 5; // wins in a row that open the power forge
   const count = (v) => (Number.isInteger(v) && v >= 0 ? v : 0);
+  const plain = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
+  // Whether everything in `was`, as parsed text, is still in `now`, in any order. The
+  // album asks this too: what reading would lose is put aside before it is written over.
+  L.covers = function (was, now) {
+    if (Array.isArray(was)) {
+      if (!Array.isArray(now)) return false;
+      const rest = now.slice();
+      return was.every((q) => {
+        const i = rest.findIndex((x) => L.covers(q, x));
+        if (i >= 0) rest.splice(i, 1);
+        return i >= 0;
+      });
+    }
+    if (!plain(was)) return was === now;
+    return plain(now) && Object.keys(was).every((k) => has(now, k) && L.covers(was[k], now[k]));
+  };
   L.cleanStore = function (o) {
     o = o && typeof o === 'object' ? o : {};
     const all = [].concat(Array.isArray(o.list) ? o.list : [], Array.isArray(o.spare) ? o.spare : []).map(L.clean).filter(Boolean);
@@ -348,20 +370,38 @@
       powers: (Array.isArray(o.powers) ? o.powers : []).filter((w) => w && typeof w === 'object').map(L.cleanPower).slice(0, L.MAX_POWERS + L.WON_POWERS),
     };
     if (all.length > L.MAX) out.spare = all.slice(L.MAX, L.MAX + SPARES);
-    return out;
+    return plain(o) ? Object.assign(out, extras(o)) : out;
   };
+  // What a newer game keeps beside the shelf goes on being kept.
+  const OURS = ['list', 'spare', 'cur', 'streak', 'best', 'beaten', 'forge', 'accs', 'powers'];
+  function extras(o) {
+    return Object.keys(o).reduce((q, k) => {
+      if (!OURS.includes(k) && k !== '__proto__') q[k] = o[k];
+      return q;
+    }, {});
+  }
   // Another tab may have saved since this page read the shelf. base is what this page
   // held when it last read or wrote, so what was changed here since then can be told
   // from what was changed there.
   let base = '';
+  // { text, o, store }: what is stored, the same parsed, and as this game reads it.
+  // store is null when there is nothing this game can read.
   function read() {
+    const got = { text: null, o: undefined, store: null };
     try {
-      const o = JSON.parse(localStorage.getItem(KEY));
-      return o && typeof o === 'object' ? L.cleanStore(o) : null;
+      got.text = localStorage.getItem(KEY);
+      got.o = JSON.parse(got.text);
+      if (plain(got.o)) got.store = L.cleanStore(got.o);
     } catch (e) {
-      return null; // nothing saved, broken, or private browsing
+      // nothing saved, broken, or private browsing
     }
+    return got;
   }
+  // A shelf from a newer game is used where it can be read, and never written over.
+  const later = (o) => plain(o) && o.v > 1;
+  // Text that would not survive being written again: damaged, or with more in it than
+  // this game keeps. Where the shelf points is not worth keeping a copy for.
+  const smaller = (got) => !got.store || !L.covers(Object.assign({}, got.o, { cur: 0 }), Object.assign({}, got.store, { cur: 0 }));
   // a without b, one for one: the same Legend may be on a shelf twice.
   function minus(a, b) {
     const rest = b.slice();
@@ -400,7 +440,7 @@
     const added = mine.powers.filter((p) => !was.powers.some((q) => samePower(p, q)));
     return {
       changed,
-      store: L.cleanStore({
+      store: L.cleanStore(Object.assign(extras(theirs), {
         list: all.map((q) => JSON.parse(q)),
         cur,
         streak: mine.streak !== was.streak ? mine.streak : theirs.streak,
@@ -409,7 +449,7 @@
         forge: mine.forge || theirs.forge,
         accs: union(theirs.accs, mine.accs),
         powers: once(added.concat(theirs.powers, mine.powers)),
-      }),
+      })),
     };
   }
   // Takes the merged shelf into memory, in place: screens hold on to L.store. The
@@ -425,15 +465,22 @@
     else delete s.spare;
   }
   L.load = function () {
-    L.store = read() || L.cleanStore({});
+    const stored = read();
+    L.newer = later(stored.o); // true: the stored shelf is a newer game's
+    L.store = stored.store || L.cleanStore({});
     base = JSON.stringify(L.store);
   };
   L.save = function () {
-    const theirs = read();
+    const stored = read();
+    L.newer = later(stored.o);
+    if (L.newer) return false; // it stays as it is: what changes here lasts until the page closes
+    const theirs = stored.store;
     let got = null;
     if (theirs && JSON.stringify(theirs) !== base) got = merge(JSON.parse(base), L.cleanStore(L.store), theirs);
     else if (L.store.spare) got = { changed: true, store: L.cleanStore(L.store) }; // room may have opened
     try {
+      // Put aside first: if that does not fit, nothing is written over it.
+      if (stored.text !== null && smaller(stored)) localStorage.setItem(KEY + '.bad', stored.text);
       localStorage.setItem(KEY, JSON.stringify(got ? got.store : L.store));
     } catch (e) {
       return false; // private browsing or full: he lasts until the page closes

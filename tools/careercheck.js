@@ -45,9 +45,10 @@ function seeded(seed) {
   };
 }
 function box(text) {
-  const st = { text: text === undefined ? null : text, writes: 0 };
-  st.getItem = (k) => (k === KEY ? st.text : null);
+  const st = { text: text === undefined ? null : text, writes: 0, bad: null };
+  st.getItem = (k) => (k === KEY ? st.text : k === KEY + '.bad' ? st.bad : null);
   st.setItem = (k, v) => {
+    if (k === KEY + '.bad') return (st.bad = String(v)); // what cannot be read is put aside first
     if (k !== KEY) throw new Error('wrote ' + k);
     st.text = String(v);
     st.writes++;
@@ -643,7 +644,7 @@ part('bad saves', () => {
   const st = box('{');
   const c = make(st);
   c.load();
-  ok('a new career replaces a broken save', c.start('madrid') && reload(st).view().origin.id === 'madrid');
+  ok('a new career replaces a broken save, which is put aside first', c.start('madrid') && reload(st).view().origin.id === 'madrid' && st.bad === '{');
   c.start('brazil');
   ok('a new career replaces an old one', reload(st).view().origin.id === 'brazil' && reload(st).view().fixture.n === 1);
 });

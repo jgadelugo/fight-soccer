@@ -842,6 +842,15 @@
     c.end = int(o.end, UI.ENDS.length, c.end);
   }
 
+  // Guest: is what the host starts really what this screen would show? A choice this game
+  // does not have is left as it was, and squads that do not fit would become the crews.
+  const CHOICES = ['venue', 't1', 't2', 'len', 'fight', 'stars', 'items', 'replay', 'end'];
+  function sameMatch(msg) {
+    const c = App.cfg;
+    if (CHOICES.some((k) => msg.c[k] !== c[k])) return false;
+    return c.stars ? D.squadsFit(msg.squads, c.stars === 3) : !msg.squads;
+  }
+
   // Messages and events from the other player.
   N.onEvent = function (type, msg) {
     const c = App.cfg;
@@ -898,7 +907,8 @@
         if (N.role === 'guest' && msg.c) {
           takeCfg(msg.c);
           callIn(msg.l);
-          App.startMatch(msg.seeds, FS.squadsOk(msg.squads) ? msg.squads : undefined);
+          if (!sameMatch(msg)) return N.refuse();
+          App.startMatch(msg.seeds, msg.squads);
         }
         break;
       case 's':

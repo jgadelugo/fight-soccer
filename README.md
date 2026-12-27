@@ -57,7 +57,7 @@ The online copy is this repository's `main` branch served by GitHub Pages, so pu
 
 Legends, powers, the career and your practice streak are kept by the browser, on that device only. A browser can clear them: Safari may after seven days of use without opening the game, unless the game is on the home screen. So keep a copy.
 
-**SAVES** on the title screen (or `B`) makes one, as a small text file or as a code to paste in a note or a message. The same screen takes a copy back, on the same device or another one. It shows what is in the copy first, replaces only what the copy has, and can undo it.
+**SAVES** on the title screen (or `B`) makes one, as a small text file or as a code to paste in a note or a message. The same screen takes a copy back, on the same device or another one. It shows what is in the copy first, replaces only what the copy has, and can undo it. An undo can be undone too. A career that a new one replaced, or that could not be read, is kept there as well.
 
 On an iPhone, the home screen app does not see what you saved in Safari. Make a code in Safari, then paste it in the app.
 
@@ -80,7 +80,7 @@ How it works, and what to expect:
 - The same happens if either player's game goes to the background (a phone call, switching apps). After 30 seconds of silence the match ends (90 seconds if the other device said it was going to the background). QUIT MATCH on the waiting screen leaves at once.
 - A SLOW CONNECTION note under the scoreboard means the joiner's picture is running half a second or more late.
 - Either player can pause; it pauses for both.
-- Both players need the same version of the game. After an update, both reload the page; otherwise the code is not found.
+- Both players need the same version of the game. After an update, both reload the page; otherwise the code is not found, or both are told that the versions differ.
 
 ## Play as a family (up to 8 people)
 
@@ -445,6 +445,14 @@ tools/tacticbalance.js, tools/citybalance.js, tools/pacing.js
                   Road to Legend: what a plan costs, how hard each match is, and how fast a career gets to level 10
 tools/w3kit.js, tools/w3careers.js
                   Road to Legend: whole careers played by the computer, and the made-up ones the checks and the preview use
+tools/verify.js   every check there is, in one go; the ones that measure real time run alone
+tools/wave4-playtest.js  Wave 4: one page of scenes to try, with made-up careers and a friend's device next to it
+tools/w4d-upgradecheck.js, tools/w4d-gameplaystarcheck.js
+                  updating from old versions, also when the line drops; the counted stars of Venezuela, on the pitch and in the career
+tools/balance.js  checks the balance in about a minute; `report` measures everything again (docs/legends/wave-4a-balance.md)
+tools/w4kit.js, tools/w4powers.js, tools/w4engine.js, tools/w4campaign.js
+                  the parts of it: the bench, the powers, the engine, the career. Each has a check of its own
+tools/wave4a-preview.js  a place to try what the balance report leaves open, away from your own saves
 tools/wave3a-preview.js  Road to Legend: a place to try the plans, the cities and the Tour, away from your own saves
 tools/careershowcheck.js, tools/personacheck.js, tools/cardcheck.js
                   Road to Legend: the highlight and backups, the characters, the card frames
@@ -464,6 +472,11 @@ tools/rivalcheck.js   Road to Legend: the rival over reloads, chapters, two tabs
 tools/tallycheck.js   Road to Legend: who did what, and that repeating it does not pay
 tools/chem*check.js  Road to Legend: bonds and duos: the rules, the match, the screens. tools/chembalance.js is what they are worth
 tools/careersavecheck.js  Road to Legend: old careers, two tabs and a browser that cannot save
+tools/compat-*.js  Saves that last: old saves, damage, no room, undo, two tabs, nothing earned twice. compat-verify.js runs them all
+tools/compatkit.js, tools/compatmake.js, tools/compatsaves.json  made-up saves of ten old versions, made by those versions
+tools/compat-preview.js  Saves that last: a place to try it, away from your own saves
+docs/legends/wave-4b-compatibility.md  what keeps a save safe, and the rules for changing one
+docs/legends/wave-4-release.md  Wave 4 put together: what was checked, what is open, and how to try it
 tools/roadcheck.js  Road to Legend from end to end: eight whole careers with a reload after every step
 LEGENDS.md        how the parts of Legends fit together
 tools/legend21check.js  Road to Legend from the Legends menu through Buenos Aires and back: prizes, record, old saves
@@ -473,12 +486,20 @@ tools/venezuela-*.js  Road to Legend: Venezuela, the same. venezuela-joincheck.j
 docs/legends/career-interface.md  how the parts of Road to Legend fit together
 docs/legends/bring-your-crew.md, docs/legends/crew-interface.md  Challenge a Friend, and what is in a code
 docs/legends/chemistry.md         team chemistry and signature duos
+docs/legends/wave-4c-multiplayer.md, docs/legends/play-live-interface.md  what is fair among friends, and what Play Live can build on
 docs/legends/career-passport.md   the Career Passport and what a career remembers
 tools/passportcheck.js  Road to Legend: the career's memory: old saves, repeats, two tabs, damage, years of matches
 tools/passportroadcheck.js  Road to Legend: in and out of the Passport through the whole game
 tools/passportviewcheck.js, tools/legacyviewcheck.js  Road to Legend: the Passport, the profiles and the rivalry's past, with no browser
 tools/seatcheck.js  several people a team: who controls whom, bins, fights, shootouts, snapshots
 tools/roomcheck.js  the family server with real connections, bad data and strangers (about 90 seconds)
+tools/peercheck.js  two whole devices playing each other: every draft, rematches, other versions, made-up messages, lost lines, with no internet
+tools/peermovecheck.js  switched specials and duos on the other player's screen (about a minute)
+tools/faircheck.js  the same budget for a new Legend and an old one, and nothing gets past it
+tools/roomfaircheck.js  the family room: who may do what, and that every phone sees the server's match
+tools/friendlycheck.js  a game among friends wins nothing: every write to a save is watched
+tools/peerkit.js, tools/fairfixture.js  two devices in one program, and made-up Legends, for these checks
+tools/peer-preview.js  two friends online on one computer, away from your own saves and the internet
 tools/lagcheck.js  the family room on a slow line: your own player answers at once and ends up where the server has him
 DESIGN.md         the brainstorm: ideas, what is in, what could come next
 ```

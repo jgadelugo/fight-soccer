@@ -86,7 +86,7 @@
   const BLANK = {
     home: '', you: '', crew: '', rival: '', captain: '', rivalCaptain: '', record: { w: 0, l: 0 }, last: null,
     tactic: '', route: 0, done: [], won: false, score: [0, 0], pens: null, replay: false,
-    scorers: [], scorer: '', beaten: 0, clean: false, cut: 0, trio: false, cross: false, kept: 0, quick: false, switched: false, chip: false, photos: 0, late: false, relay: false, saves: 0, lost: 0, coach: false, stars: 0, max: 0, cleared: false,
+    scorers: [], scorer: '', beaten: 0, turned: false, clean: false, cut: 0, trio: false, cross: false, kept: 0, quick: false, switched: false, chip: false, photos: 0, late: false, relay: false, saves: 0, lost: 0, coach: false, stars: 0, max: 0, cleared: false,
   };
   const read = (info) => {
     const v = Object.assign({}, BLANK, info);
@@ -438,8 +438,8 @@
           : blowout(v.score) ? say('kid', won ? 'That was not a match. That was a whole album page.' : 'I will trade that score to nobody.')
             : say('kid', won ? 'Scorers on top, keeper in the middle. Perfect page.' : 'Close. Close counts half a sticker.'),
         v.beaten > 0 ? say('chela', 'You got through their trick. I saw ' + v.rivalCaptain + ' see you.')
-          : say('chela', won ? 'Trick or no trick, the score says enough.' : 'Next time, beat their trick once. Pass early.'),
-        won || v.beaten > 0 ? say('kid', 'Their trick goes in upside down. So they know.') : say('kid', 'Their trick goes in upright. For now.')
+          : say('chela', won ? 'Trick or no trick, the score says enough.' : 'Next time, beat their trick three times. Pass early.'),
+        v.turned ? say('kid', 'Their trick goes in upside down. So they know.') : say('kid', 'Their trick goes in upright. For now.')
       );
     }
     if (e === 'salto') {
