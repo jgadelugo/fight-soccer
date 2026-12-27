@@ -22,11 +22,11 @@ const WAVE4 = [
   ['compat-history'], ['compat-history-damage'], ['compat-history-newer'], ['compat-recovery'], ['compat-recovery-panel'], // saves
   ['compat-togethercheck'], ['compat-oldercheck'], ['compat-progress-cases'], ['compat-progress-size'], ['compat-progress'],
   ['faircheck'], ['peercheck'], ['peermovecheck'], ['roomfaircheck'], ['friendlycheck'], ['crewhooks'], // among friends
-  ['wave4a-preview', 'check'], ['wave5/check'], ['w4d-upgradecheck'], ['w4d-gameplaystarcheck'],
+  ['wave4a-preview', 'check'], ['w4d-upgradecheck'], ['w4d-gameplaystarcheck'],
 ];
 const BROWSER = parts('compat-browsercheck', ['eras', 'stop', 'copy', 'demo', 'start', 'back', 'full', 'tabs']);
 const all = VEN.concat(GAME, WAVE4);
-const ALONE = all.filter(([f]) => TIMED.includes(f)).concat(BROWSER);
+const ALONE = all.filter(([f]) => TIMED.includes(f)).concat(BROWSER, [['wave5/verify']]); // analytics: three browsers at a time
 const TRIPS = all.filter(([f]) => SLOW.includes(f));
 const TOGETHER = all.filter(([f]) => !TIMED.includes(f) && !SLOW.includes(f)).concat([['wave4-playtest', 'check']]);
 

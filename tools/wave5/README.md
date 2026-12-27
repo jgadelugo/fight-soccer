@@ -2,7 +2,7 @@
 
 A local report on matches: who led when, where shots came from, what followed a fight, and two builds side by side. It reads three kinds of matches and never mixes them: **invented** ones that show the sums are right (5A), **recorded** ones that somebody played, and **CPU** ones from the balance bench (both 5B).
 
-Plain Node and browser JavaScript, no packages to install. Nothing is sent anywhere. The page `index.html` does not load the recorder yet: see `docs/legends/wave-5b-report.md`.
+Plain Node and browser JavaScript, no packages to install. Nothing is sent anywhere. The game itself carries the recorder, off, and shows it only at an address ending in `?playtest`. What was done and proved: [the 5B report](../../docs/legends/wave-5b-report.md).
 
 ## Play, record, look
 
@@ -24,7 +24,7 @@ node tools/wave5/play.js
 
 ## CPU matches
 
-They need Wave 4A's bench, `tools/w4kit.js`. Until it is on main, name one with `--bench`.
+The computer plays both sides on Wave 4A's bench, `tools/w4kit.js`, with the recorder listening.
 
 ```powershell
 node tools/wave5/sim/run.js --out new.json --scenario crews,squads --pairs 10
