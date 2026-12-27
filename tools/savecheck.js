@@ -44,7 +44,7 @@ ok('a copy of a full shelf is under 40,000 characters', code.length < 40000, cod
 ok('the code reads back the same', same(S.fromText(code).data, data));
 ok('also inside a message, broken over lines', same(S.fromText('Fight Soccer save, 2026-12-25.\n' + code.replace(/(.{70})/g, '$1\r\n  ') + '\n\nSent from my phone').data, data));
 ok('a cut code says so', S.fromText(code.slice(0, -5)).why === 'short' && S.fromText(code.slice(0, 300)).why === 'short');
-ok('anything else is refused', S.fromText('').why === 'none' && S.fromText(null).why === 'none' && S.fromText('hello').why === 'none' && S.fromText('FS1.4.!!!!').why === 'bad' && S.fromText('FS1.4.bnVs').why === 'bad' && S.fromText('x'.repeat(1000000)).why === 'bad');
+ok('anything else is refused', S.fromText('').why === 'none' && S.fromText(null).why === 'none' && S.fromText('hello').why === 'none' && S.fromText('FS1.4.!!!!').why === 'bad' && S.fromText('FS1.4.bnVs').why === 'bad' && S.fromText('x'.repeat(2100000)).why === 'bad');
 const d = S.describe(data);
 ok('it says what is in it', d.bad.length === 0 && d.say[0] === '6 Legends, 40 powers, 1 boss beaten' && d.say.includes('best target streak 12'), d);
 ok('the career too', d.say.includes('Barcelona career, 1 of 5 matches'), d);
@@ -53,7 +53,8 @@ ok('an empty device has nothing', S.describe(S.collect(shelf())).say.length === 
 // Onto a new device.
 const fresh = shelf();
 ok('it goes onto a new device', S.restore(fresh, S.fromText(code).data) && snap(fresh) === snap(full), snap(fresh).slice(0, 200));
-ok('and can be undone, but the album stays', S.canUndo(fresh) && S.undo(fresh) && Object.keys(fresh.mem).join() === FS.Collection.KEY && !S.canUndo(fresh), fresh.mem);
+ok('and can be undone, but the album stays', S.canUndo(fresh) && S.undo(fresh) && Object.keys(fresh.mem).filter((k) => k !== K.u).join() === FS.Collection.KEY, Object.keys(fresh.mem));
+ok('and the undo can be undone', S.canUndo(fresh) && S.undo(fresh) && snap(fresh) === snap(full));
 
 // Over something else. Only what the copy has is replaced.
 const other = shelf({ [K.l]: JSON.stringify(L.cleanStore({ list: [legend('Old')] })), [K.c]: full.mem[K.c], 'fightsoccer.setup': '{"v":3}' });
@@ -67,7 +68,8 @@ S.restore(other, { legends: { list: [{ n: '<img src=x>', stats: { spd: 9999 } },
 const l = JSON.parse(other.mem[K.l]);
 ok('a made-up Legend is cleaned like any other', same(l, L.cleanStore(l)) && l.list.every((x) => L.STATS.every((s) => x.stats[s] <= L.HIGH)));
 S.undo(other);
-ok('nothing usable changes nothing', !S.restore(other, { v: 1 }) && !S.restore(other, { legends: 'x', practice: [] }) && snap(other) === before && !S.canUndo(other));
+const kept = other.mem[K.u];
+ok('nothing usable changes nothing', !S.restore(other, { v: 1 }) && !S.restore(other, { legends: 'x', practice: [] }) && snap(other) === before && other.mem[K.u] === kept);
 for (const v of [1, 2, 9]) {
   ok('a broken career (v ' + v + ') is left out and named', S.describe({ career: { v, origin: 'atlantis' } }).bad[0] === 'career' && !S.restore(other, { career: { v, origin: 'atlantis' } }) && snap(other) === before);
 }
@@ -81,7 +83,7 @@ for (let room = 0; room < 4; room++) {
     if (n++ === room) throw new Error('full');
     set(k, v);
   };
-  ok('full after ' + room + ' writes: all or nothing', !S.restore(tight, data) && snap(tight) === before && !S.canUndo(tight));
+  ok('full after ' + room + ' writes: all or nothing', !S.restore(tight, data) && snap(tight) === before && tight.mem[K.u] === kept);
 }
 const shut = { getItem() { throw new Error('no'); }, setItem() { throw new Error('no'); }, removeItem() { throw new Error('no'); } };
 ok('blocked storage never throws', !S.restore(shut, data) && !S.canUndo(shut) && !S.undo(shut) && S.describe(S.collect(shut)).say.length === 0);

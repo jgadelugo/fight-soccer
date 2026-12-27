@@ -157,14 +157,40 @@
   }
 
   // ---------------------------------------------------------------- version 2
+  // A newer game's picks and marks wait in `later` for a game that knows them.
   function person(raw) {
+    if (!obj(raw)) return null;
     try {
-      const p = G.read(raw);
-      return p && Object.assign({}, raw, p); // what this game does not know is kept
+      const more = obj(raw.later) ? raw.later : {};
+      // XP written as text or with a fraction is still his XP, and one that cannot be
+      // read costs him only the number, not what else he has done.
+      const xp = Number.isFinite(Number(raw.xp)) && raw.xp >= 0 ? Math.floor(Number(raw.xp)) : 0;
+      const all = { picks: list(raw.picks).concat(list(more.picks)), marks: list(raw.marks).concat(list(more.marks)) };
+      const p = G.read(Object.assign({}, raw, all, { xp }));
+      if (!p) return null;
+      const unknown = (k, q) => !G.read({ xp: 0, [k]: [q] })[k].length;
+      const picks = all.picks.filter((q) => obj(q) && Number.isInteger(q.l) && word(q.id) && unknown('picks', q)).slice(0, Save.LATER);
+      const marks = all.marks.filter((q) => obj(q) && word(q.k) && unknown('marks', q)).slice(0, Save.LATER);
+      const out = Object.assign({}, raw, p); // what this game does not know is kept
+      if (obj(raw.st)) out.st = Object.assign({}, raw.st, p.st);
+      delete out.later;
+      const rest = keep(more, { picks, marks });
+      if (rest) out.later = rest;
+      return out;
     } catch (e) {
       return null;
     }
   }
+  // `was` with these lists, the empty ones gone, or null when nothing is left.
+  function keep(was, lists) {
+    const out = Object.assign({}, was);
+    for (const k of Object.keys(lists)) {
+      if (lists[k].length) out[k] = lists[k];
+      else delete out[k];
+    }
+    return Object.keys(out).length ? out : null;
+  }
+  Save.LATER = 24; // the most of one kind that is set aside
 
   // How a ready captain behaves is kept beside his name, in a Rookie career only.
   function mannered(c, rookie) {
@@ -246,7 +272,14 @@
     if (!obj(v) || !keeper(v.gk) || !Array.isArray(v.out) || v.out.length !== 2 || !v.out.every(outfielder)) return null;
     if (twice(squad.concat(v.gk, v.out))) return null;
     if (!C.ready(v.captain)) v.captain = theirs;
-    v.bench = list(v.bench).filter((id, i, a) => outfielder(id) && a.indexOf(id) === i && !squad.includes(id) && !v.out.includes(id));
+    // What a newer game put here that this one cannot show is set aside in `later` (a card
+    // in a pack's `more`) and comes back where a game knows it. A game that knows neither
+    // carries both along as they are.
+    const later = obj(s.later) ? s.later : {};
+    const unknown = (id) => word(id) && !star(id);
+    const theirBench = list(v.bench).concat(list(later.bench));
+    v.bench = theirBench.filter((id, i, a) => outfielder(id) && a.indexOf(id) === i && !squad.includes(id) && !v.out.includes(id));
+    const benchLater = theirBench.filter((id, i, a) => unknown(id) && a.indexOf(id) === i).slice(0, Save.LATER);
     // Their bench holds two: the weakest go free.
     while (v.bench.length > Save.THEIR_BENCH) v.bench.splice(v.bench.indexOf(least(v.bench)), 1);
     const theirPeople = obj(v.people) ? v.people : {};
@@ -262,7 +295,8 @@
     // Everybody who was ever signed keeps his Person, on the pitch or not.
     const people = {};
     const raw = obj(s.people) ? s.people : {};
-    for (const k of Object.keys(raw)) if (k !== '__proto__') people[k] = person(raw[k]) || raw[k];
+    // Somebody who is not even a record has nothing to keep, and would stop the screens.
+    for (const k of Object.keys(raw)) if (k !== '__proto__' && obj(raw[k])) people[k] = person(raw[k]) || raw[k];
     for (const k of ['captain'].concat(squad)) people[k] = (has(people, k) && person(people[k])) || G.fresh({ k: k === 'captain' ? 'captain' : 'start' });
     s.people = people;
 
@@ -293,16 +327,24 @@
     const once = (id, i, a) => !!star(id) && a.indexOf(id) === i;
     const free = (id, i, a) => once(id, i, a) && !used.includes(id);
     const crew = (id, i, a) => once(id, i, a) && squad.includes(id);
-    s.packs = list(s.packs).filter((p) => obj(p) && word(p.id));
-    for (const p of s.packs) {
-      p.kind = Object.prototype.hasOwnProperty.call(FS.CareerScout.PACKS, p.kind) ? p.kind : 'scout';
+    const packs = list(s.packs).concat(list(later.packs)).filter((p) => obj(p) && word(p.id));
+    for (const p of packs) {
+      const cards = list(p.offer).concat(list(p.more));
+      const more = cards.filter((id, i, a) => unknown(id) && a.indexOf(id) === i).slice(0, Save.LATER);
+      const dealt = Array.isArray(p.offer) || more.length > 0;
+      // A newer kind of pack keeps its name while it has cards to open.
+      if (!has(FS.CareerScout.PACKS, p.kind) && !(word(p.kind) && dealt)) p.kind = 'scout';
       p.must = p.must === true;
-      p.offer = Array.isArray(p.offer) ? p.offer.filter(p.kind === 'training' ? crew : free).slice(0, 3) : null;
+      p.offer = dealt ? cards.filter(p.kind === 'training' ? crew : free).slice(0, 3) : null;
+      delete p.more;
+      if (more.length) p.more = more;
       p.themes = Array.isArray(p.themes) && p.themes.length === 3 && p.themes.every(word) ? p.themes : null;
       p.theme = word(p.theme) ? p.theme : null;
     }
     // A pack still waiting for its theme has no cards yet. Any other needs some.
-    s.packs = s.packs.filter((p) => (p.offer ? p.offer.length : !!p.themes));
+    const open = (p) => (p.offer ? p.offer.length > 0 : !!p.themes);
+    s.packs = packs.filter(open);
+    const packsLater = packs.filter((p) => !open(p) && p.more).slice(0, Save.LATER);
     s.packN = count(s.packN);
     s.wins = count(s.wins); // for the victory pack
     s.scouted = count(s.scouted); // scouting matches since the last story match
@@ -325,7 +367,12 @@
     if (s.passed === undefined) s.passed = sound ? g.rival : null;
     s.passed = theirs2.includes(s.passed) ? s.passed : null;
     const theirStar = (id) => theirs2.includes(id);
-    s.rivalSigned = list(s.rivalSigned).filter((q) => obj(q) && !!star(q.id) && word(q.how)).slice(-Save.SIGNINGS);
+    const signed = list(later.signed).concat(list(s.rivalSigned)).filter((q) => obj(q) && word(q.id) && word(q.how));
+    const last = signed.filter((q, i) => signed.findIndex((x) => x.id === q.id) === i);
+    s.rivalSigned = last.filter((q) => !!star(q.id)).slice(-Save.SIGNINGS);
+    const rest = keep(later, { bench: benchLater, packs: packsLater, signed: last.filter((q) => !star(q.id)).slice(-Save.SIGNINGS) });
+    if (rest) s.later = rest;
+    else delete s.later;
     const tried = obj(s.stakeTries) ? s.stakeTries : {};
     s.stakeTries = {};
     for (const k of Object.keys(tried)) if (k !== '__proto__' && count(tried[k])) s.stakeTries[k] = tried[k];
@@ -375,13 +422,35 @@
   Save.parse = parse;
 
   // ---------------------------------------------------------------- the box
+  // Where a text that must not be lost can go: base, or base.2 and so on. It never takes
+  // the place of another text. null when there is no place left.
+  Save.PLACES = 20;
+  Save.spare = (storage, base, text) => {
+    for (let i = 1; i <= Save.PLACES; i++) {
+      const key = i > 1 ? base + '.' + i : base;
+      const there = storage.getItem(key);
+      if (there === null || there === undefined || there === text) return key;
+    }
+    return null;
+  };
+  // Keeps text this game cannot read, under key + '.bad'. false when it would not keep it.
+  function keepBad(storage, key, t) {
+    const at = Save.spare(storage, key + '.bad', t);
+    if (!at) return false;
+    storage.setItem(at, t);
+    return storage.getItem(at) === t;
+  }
+  // Has a match of it ever come to an end? One that was only started has nothing to lose.
+  // Not by rev or seq: a new career carries those on from the one before.
+  Save.played = (s) => !!s && (Object.keys(s.chapters).length > 0 || s.meetings.length > 0 || Object.values(s.people).some((q) => q.xp > 40));
+
   // The only thing that touches storage. It remembers what it last saw there, so it
   // can tell when another tab (or a restore) has been at it since.
   Save.open = function (storage, slot) {
     slot = slot || Rules.CLASSIC;
     const KEY = Save.keyOf(slot);
     let seen = null; // [version 2 text, version 1 text] as last read or written
-    let unwritten = null; // { id, rev } of progress that would not store
+    let unwritten = null; // { id, rev, text } of progress that would not store
     const peek = () => both(storage, slot);
 
     // What somebody else has stored since, as { now, s }, or null. s is null when it
@@ -438,7 +507,7 @@
         if (newer(true)) return 'newer';
         s.rev = count(s.rev) + 1;
         const failed = () => {
-          unwritten = { id: s.id, rev: s.rev };
+          unwritten = { id: s.id, rev: s.rev, text: JSON.stringify(s) };
           return 'failed';
         };
         const t = JSON.stringify(s);
@@ -458,13 +527,29 @@
         unwritten = null;
         return 'ok';
       },
-      // Before a new career takes the place of a Rookie one: the old one is kept as it was.
-      // false when it would not fit, and then nothing may be replaced.
+      // Before a new career takes the place of this one. A Rookie one that was played is
+      // kept beside it, as it was; one that was never played does not push a played one
+      // out; one this game cannot read goes under .bad. false when it would not fit, and
+      // then nothing may be replaced.
       putAside() {
-        if (slot !== Rules.ROOKIE) return true;
         try {
-          const was = text(peek());
+          let was = text(peek());
           if (was === null) return true;
+          let s = parse(was, slot);
+          if (!s) return keepBad(storage, KEY, was);
+          if (slot !== Rules.ROOKIE) return true;
+          // Progress that would not store is further on than what is stored.
+          if (unwritten && unwritten.id === s.id && s.rev < unwritten.rev) {
+            was = unwritten.text;
+            s = parse(was, slot) || s;
+          }
+          const old = storage.getItem(Save.ASIDE);
+          if (old !== null && old !== was) {
+            const q = parse(old, slot);
+            if (!q) {
+              if (!keepBad(storage, KEY, old)) return false;
+            } else if (Save.played(q) && !Save.played(s)) return true;
+          }
           storage.setItem(Save.ASIDE, was);
           return storage.getItem(Save.ASIDE) === was;
         } catch (e) {
