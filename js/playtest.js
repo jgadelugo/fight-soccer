@@ -213,7 +213,8 @@
     #playtest { position: fixed; z-index: 7; left: 50%; top: calc(env(safe-area-inset-top) + 4px); transform: translateX(-50%); font: 15px/1.35 Arial, sans-serif; color: #fff; text-align: left; touch-action: manipulation; }
     #playtest .tab { display: block; margin: 0 auto; min-height: 30px; padding: 4px 12px; border-radius: 15px; border: 1px solid #ffffff66; background: #15121fdd; color: #fff; font: 13px Arial, sans-serif; cursor: pointer; }
     #playtest.quiet .tab { min-height: 0; padding: 1px 8px; border-color: transparent; opacity: 0.55; font-size: 11px; }
-    #playtest.quiet { pointer-events: none; }
+    #playtest.quiet { pointer-events: none; top: auto; bottom: calc(env(safe-area-inset-bottom) + 2px); }
+    #playtest.quiet.off { display: none; }
     #playtest .tab b { color: #ff6b5e; }
     #playtest .in { width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 60px); overflow: auto; box-sizing: border-box; margin-top: 6px; padding: 12px 14px; border-radius: 12px; border: 2px solid #ffe600; background: #15121f; box-shadow: 0 6px 30px #000b; }
     #playtest h2 { margin: 0 0 6px; font: italic 20px Impact, 'Arial Black', sans-serif; color: #ffe600; }
@@ -252,6 +253,7 @@
     frameUp();
     if (!box) return;
     box.hidden = false;
+    box.classList.toggle('off', !P.on);
     const at = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.k : '';
     const n = known ? known.matches : 0;
     const press = (text, k, fn, cls, off) => {
@@ -293,13 +295,16 @@
         }, '', !n)
       );
       p.append(row);
-      const link = make('a', 'Open the report');
-      link.href = REPORT;
-      link.target = '_blank';
-      link.rel = 'noopener';
-      const l = make('p');
-      l.append(link);
-      p.append(l);
+      // A family server has the game only, not the tools.
+      if (document.body.dataset.room !== '1') {
+        const link = make('a', 'Open the report');
+        link.href = REPORT;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        const l = make('p');
+        l.append(link);
+        p.append(l);
+      }
       parts.push(p);
     }
     box.replaceChildren(...parts);
@@ -308,7 +313,8 @@
       if (again) again.focus({ preventScroll: true });
     }
   }
-  // Out of the way while the ball is rolling: small, and a finger goes through it.
+  // Out of the way during a match: under the pitch, small, and a finger goes through it.
+  // Nothing at all when nothing is recorded.
   let was = null;
   function show() {
     const App = FS.App;

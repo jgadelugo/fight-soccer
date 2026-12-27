@@ -1,8 +1,51 @@
-# Wave 5A · Match analytics, offline
+# Wave 5 · Match analytics, offline
 
-A local report on matches: who led when, where shots came from, what followed a fight, and two builds side by side. Everything in it today is **invented**. It shows that the sums are right. It says nothing about players or balance.
+A local report on matches: who led when, where shots came from, what followed a fight, and two builds side by side. It reads three kinds of matches and never mixes them: **invented** ones that show the sums are right (5A), **recorded** ones that somebody played, and **CPU** ones from the balance bench (both 5B).
 
-The game is not touched: nothing here is loaded by `index.html`, and nothing here loads the game. Plain Node and browser JavaScript, no packages to install.
+Plain Node and browser JavaScript, no packages to install. Nothing is sent anywhere. The page `index.html` does not load the recorder yet: see `docs/legends/wave-5b-report.md`.
+
+## Play, record, look
+
+```powershell
+node tools/wave5/play.js
+```
+
+1. Open `http://127.0.0.1:8985/?playtest`. It is the real game, with storage of its own: no family save is near.
+2. Press **playtest recording: off** at the top, then **Turn on**. It is off until somebody does.
+3. Play. During a match a small mark under the pitch says that it records.
+4. Open `http://127.0.0.1:8985/report`, or **Open the report** in the panel. Reload it after the next match.
+
+**Save to a file** gives a file the report and `analyze.js` take. **Delete all** asks once more. **Turn off** forgets the match being played and keeps the others.
+
+- **Recorded:** matches against the computer, career, friendly with a crew on this device, two on one device. **Never:** practice, the title screen, online, the family room.
+- **In a record:** goals, shots with their place and the keeper's, fights, cards, who was off and when, penalties, the ending, and whether keys, touch or a pad were used. **Not in it:** names, teams, buttons pressed, addresses, dates, anything from a save.
+- **Kept:** the last 100 matches or 8 MB, whichever comes first; then the oldest goes. In the browser's IndexedDB as `fightsoccer-playtests`, apart from every save. The browser may clear it: save a file to be sure.
+- **A page closed in the middle** leaves the match as it stood at the last goal, break or pause. It counts as interrupted, not as a loss, once its mark is 10 minutes old.
+
+## CPU matches
+
+They need Wave 4A's bench, `tools/w4kit.js`. Until it is on main, name one with `--bench`.
+
+```powershell
+node tools/wave5/sim/run.js --out new.json --scenario crews,squads --pairs 10
+```
+
+```powershell
+node tools/wave5/sim/join.js old.json new.json --out both.json
+```
+
+- Scenarios: `crews`, `squads` (drafted stars with specials), `tight` (short, often extra time and penalties). A pair is one seed played twice with the sides swapped. 40 matches at most without `--many`.
+- `--root FOLDER` measures another checkout of the game. One run measures one build. Files go to `tools/wave5/exports/`, which Git ignores.
+- Open the file under **Data and definitions**, choose **CPU simulation** as the source, then **Compare builds**.
+- Two builds often give the same match. That is a real answer: what changed did not come up.
+
+## Check it
+
+```powershell
+node tools/wave5/verify.js
+```
+
+Everything of 5A and 5B at once, in about a minute. The rest of this page is 5A.
 
 ## Run it
 
@@ -54,6 +97,11 @@ Repeatable filters: `--source --build --mode --ruleset --difficulty --control --
 | `report/` | the page |
 | `recount.js` | counts again, a millisecond at a time, to check `metrics/` |
 | `check.js`, `contract-check.js`, `*/check.js` | the checks |
+| `capture.md` | 5B: what every recorded word means, and who does what |
+| `../../js/playlog.js`, `playstore.js`, `playtest.js` | 5B: the recorder, the store, the switch and its panel |
+| `play.js`, `playcheck.js` | 5B: the game to play with the recorder, and its check in a browser |
+| `sim/` | 5B: CPU matches from the balance bench |
+| `verify.js` | every check at once |
 
 ## Limits
 
@@ -63,11 +111,11 @@ Repeatable filters: `--source --build --mode --ruleset --difficulty --control --
 - Intervals in a comparison leave out one seed pair at a time. Under 10 pairs there is none. They cover chance in the sample, not whether the computer plays like a person.
 - Pairs that all agree have no spread, so the page shows no interval for them. That is not certainty.
 - What follows a fight is an association. Whoever picks fights may differ in other ways.
-- Real matches are not here yet. Keep exports in `tools/wave5/exports/`, which Git ignores.
+- Keep exports in `tools/wave5/exports/`, which Git ignores.
 
-## For 5B
+## For an adapter
 
-An adapter turns one finished match into one record of `contract.md` and passes `validateMatch`. What it has to get right:
+What 5B's recorder follows. An adapter turns one finished match into one record of `contract.md` and passes `validateMatch`. What it has to get right:
 
 - **Live time.** `t` counts only while the ball is in play, and goes on through golden goal, where the game's own clock stands at 0.
 - **Coordinates.** Side 0 attacks right in the game. Turn side 1 half round: `1 − x/W, 1 − y/H`, with the size from `FS.onPitch`. Clamp to 0–1.

@@ -22,30 +22,35 @@ const HEADERS = { 'cache-control': 'no-store', 'x-content-type-options': 'nosnif
 const GAME = "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'";
 const PAGE = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-// index.html with the recorder's scripts, whether or not it has them itself.
-function game() {
+// index.html with the recorder's scripts, whether or not it has them itself. copy: leave in what
+// keeps the game for offline play.
+function game(copy) {
   let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const main = /<script src="js\/main\.js(\?v=[^"]*)?"><\/script>/.exec(html);
   if (!main) throw new Error('index.html has no js/main.js');
   const missing = SCRIPTS.filter((f) => !html.includes('src="' + f));
   html = html.replace(main[0], main[0] + missing.map((f) => '\n<script src="' + f + (main[1] || '') + '"></script>').join(''));
-  // No kept copy of the game for offline play: it would hide what was just edited.
+  if (copy) return html;
+  // No kept copy here: it would hide what was just edited.
   return html.replace(/<script src="js\/offline\.js[^"]*"><\/script>/, '').replace('<title>', '<title>Playtest · ');
 }
 
-function serve(port) {
+// o, for the checks: { offline: true } with the kept copy of the game, { down: true } answers nobody.
+function serve(port, o = {}) {
   const server = http.createServer((req, res) => {
     const send = (code, type, body, more) => {
       res.writeHead(code, { ...HEADERS, 'content-type': type, ...more });
       res.end(req.method === 'HEAD' ? undefined : body);
     };
+    if (o.down) return req.socket.destroy();
     try {
       // Another site that points its own name at this computer gets nothing.
       if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '')) return send(403, 'text/plain', 'only from this computer');
       if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, 'text/plain', 'read only');
       const url = decodeURIComponent(req.url.split('?')[0]);
-      if (url === '/' || url === '/index.html') return send(200, TYPE['.html'], game(), { 'content-security-policy': GAME });
+      if (url === '/' || url === '/index.html') return send(200, TYPE['.html'], game(o.offline), { 'content-security-policy': GAME });
       if (url === '/report' || url === '/report/') return send(302, 'text/plain', '', { location: REPORT + '?device' });
+      if (url === '/sw.js' && o.offline) return send(200, TYPE['.js'], fs.readFileSync(path.join(root, 'sw.js')));
       const rel = path.posix.normalize(url).slice(1);
       const type = TYPE[path.extname(rel)];
       const file = path.join(root, rel);
