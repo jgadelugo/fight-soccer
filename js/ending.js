@@ -19,10 +19,11 @@
   // take the ball off the runner's feet, and how quickly he does (a second).
   // wise: how often he does not fall for a skill move. read, react: he is ready
   // for a shot, so he guesses right more often and moves sooner than in a match.
+  // good: a keeper who reads this many shots anyway gets neither.
   // calm: how much of its usual bad timing the CPU keeps, with nobody chasing it.
   // spot: how far out the CPU stops to shoot, before the keeper gets to it. skill, chip:
   // how often it tries to go round him, or over him, instead.
-  const PEN = { kicks: 5, time: 5, from: 520, late: 1.5, ready: 1.7, miss: 1.5, smother: 40, rate: 9, wise: 0.92, read: 0.1, react: 0.85, calm: 0.65, spot: [320, 380], skill: 0.05, chip: 0.05 };
+  const PEN = { kicks: 5, time: 5, from: 520, late: 1.5, ready: 1.7, miss: 1.5, smother: 40, rate: 9, wise: 0.92, read: 0.1, react: 0.85, good: 0.3, calm: 0.65, spot: [320, 380], skill: 0.05, chip: 0.05 };
   Match.ET = ET;
   Match.PEN = PEN;
 

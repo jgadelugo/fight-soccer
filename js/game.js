@@ -84,10 +84,11 @@
   // him (pens: the same depth in a shootout). reach: how near he has to get to take the
   // ball. trick: how much of his chance is left against a skill move. set: somebody
   // winding up a shot has to be this near, or he stays where he covers the corners.
-  const RUSH = { depth: 130, side: 60, pens: 230, reach: 40, trick: 0.85, set: 75 };
-  // A shot from beside the goal. depth, side: from how near the goal line and how far
-  // from the middle. slip: how often a keeper who did not read a chip misjudges it.
-  const TIGHT = { depth: 150, side: 90, slip: 0.15 };
+  // star: seconds after a switched special is set off in which he cannot take the ball.
+  const RUSH = { depth: 130, side: 60, pens: 230, reach: 40, trick: 0.85, set: 75, star: 2.5 };
+  // A shot from beside the goal. side: how far from the middle at least. depth: how near
+  // the goal line, or wide times as near as he is from the middle if that is more. slip: how often a keeper who did not read a chip misjudges it.
+  const TIGHT = { depth: 150, side: 90, wide: 1.3, slip: 0.15 };
   // The fireball. hold: seconds to use it. from: how close to the goal it has to be
   // hit to burn (further out it is an ordinary shot). save: how often a keeper who gets
   // to it beats it away; otherwise it takes him along.
@@ -1016,7 +1017,8 @@
       b.owner = null; b.shot = true; b.fire = fire; b.passTo = null;
       b.lastTeam = p.team; b.lastKicker = p; b.kickId++;
       if (chip) b.lob = b.kickId;
-      if (Math.abs(g.x - b.x) < TIGHT.depth && Math.abs(b.y - g.cy) > TIGHT.side) b.tight = b.kickId;
+      const wide = Math.abs(b.y - g.cy);
+      if (wide > TIGHT.side && Math.abs(g.x - b.x) < Math.max(TIGHT.depth, wide * TIGHT.wide)) b.tight = b.kickId;
       if (p.eff.star > 0) {
         // Scored in the middle of a special. An Oscarzilla is no surprise: the
         // keeper sees him coming, and it is only an ordinary shot.
@@ -1785,7 +1787,7 @@
         if (across || (t > 0 && t < (lob ? 1.6 : 1))) {
           if (p.ai.shotId !== b.kickId) {
             p.ai.shotId = b.kickId;
-            const pen = this.pens && !this.stars ? Match.PEN : null; // the stars are good enough already
+            const pen = this.pens && !this.stars && kd.read < Match.PEN.good ? Match.PEN : null; // the stars and the hard ones are good enough already
             const read = Math.random() < kd.read + (pen ? pen.read : 0) + (p.perk.read || 0) + (lob ? 0.35 - (b.lastKicker.perk.chip || 0) : 0); // sometimes he guesses right
             p.ai.react = rand(kd.react[0], kd.react[1]) * (read ? 0.15 : 1) * (this.pens ? 1 : p.perk.react || 1) * (pen ? pen.react : 1);
             if (this.mvs) p.ai.react += FS.Moves.fog(this, p);
@@ -1840,7 +1842,7 @@
       const o = b.owner;
       const depth = Math.abs(b.x - g.x);
       const beside = Math.abs(b.y - g.cy) - (g.y1 - g.cy); // how far outside the posts
-      if (o && o.team !== p.team && o.z < 20 && depth < (this.pens ? RUSH.pens : RUSH.depth) && beside < RUSH.side && (!o.charging || hyp(o.x - p.x, o.y - p.y) < RUSH.set)) {
+      if (o && o.team !== p.team && o.z < 20 && depth < (this.pens ? RUSH.pens : RUSH.depth) && beside < RUSH.side && o.trick !== TRICK.SPECIAL && (!o.charging || hyp(o.x - p.x, o.y - p.y) < RUSH.set)) {
         // Running straight at him: come and take it off his feet.
         if (!this.pens && this.smother(p, o, kd, dt)) return;
         const x = o.x - out * 14; // goal side of him
@@ -1863,7 +1865,7 @@
     // and a giant are too much for him; a shootout has its own rule (js/ending.js).
     smother(k, o, kd, dt) {
       if (k.noBallT > 0 || k.dizzy > 0 || o.eff.star > 0 || o.eff.giant > 0 || o.trick === TRICK.SPECIAL) return false;
-      if (hyp(k.x - o.x, k.y - o.y) > RUSH.reach) return false;
+      if (this.time - o.mvAt < RUSH.star || hyp(k.x - o.x, k.y - o.y) > RUSH.reach) return false;
       if (Math.random() > kd.grab * (o.trick ? RUSH.trick : 1) * dt) return false;
       this.give(k);
       o.noBallT = 0.6;

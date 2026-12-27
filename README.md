@@ -123,7 +123,7 @@ Hold shoot and a power bar fills over your player in about a second. A marker on
 | Green | **Sweet spot.** The hardest and most accurate shot |
 | Red | **Too much.** It always goes high or wide. A completely full bar shoots by itself |
 
-The keeper comes out to meet a player who is close enough to shoot. From beside the goal he stays on his line instead, and a chip from there hardly ever goes in. Corners are the best place to aim, but he gets to some of them. The CPU uses the same bar and overcharges now and then. With the ball in the air and nobody holding it, the same button is still an instant volley or bicycle kick, with no bar.
+The keeper comes out to meet a player who is close enough to shoot. From out wide he stays on his line instead, and a chip from there hardly ever goes in. Corners are the best place to aim, but he gets to some of them. The CPU uses the same bar and overcharges now and then. With the ball in the air and nobody holding it, the same button is still an instant volley or bicycle kick, with no bar.
 
 ## Skill moves
 

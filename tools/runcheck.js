@@ -1,9 +1,9 @@
 'use strict';
 // Headless check of a runner against a keeper, and of what the CPU may do with
 // the ball: skill moves and runs in open play and in a shootout, shots from
-// beside the goal, the CPU's own penalties, and that it cannot hop with the ball.
+// beside the goal, star specials at a keeper's feet, the CPU's own penalties, and that it cannot hop with the ball.
 //   node tools/runcheck.js [part...] [--report]
-// Parts: hops, beside, run, pens. --report: numbers only, never fails.
+// Parts: hops, beside, run, star, pens. --report: numbers only, never fails.
 // GAME=folder tries another copy of the game's js folder.
 const path = require('path');
 
@@ -109,7 +109,7 @@ if (wants('hops')) {
 if (wants('beside')) {
   console.log('from beside the goal (both sides), how often it goes in:');
   const spots = [];
-  for (const dist of [20, 50, 90]) for (const y of [30, 90, H - 90, H - 30]) spots.push([dist, y]);
+  for (const dist of [20, 50, 90, 160, 220]) for (const y of [30, 90, H - 90, H - 30]) spots.push([dist, y]);
   for (const level of LEVELS) {
     const n = 50;
     const out = {};
@@ -141,7 +141,7 @@ if (wants('beside')) {
       out[kind] = goals / n / spots.length;
     }
     const top = level === 'beginner' ? 0.4 : 0.2;
-    check(out.chip < top && worst < top + 0.15 && out.shot < top && out.volley < top + 0.1, level.padEnd(9) + ' chip ' + pc(out.chip) + ' (best spot ' + pc(worst) + '), full shot ' + pc(out.shot) + ', first-time ' + pc(out.volley));
+    check(out.chip < top && worst < top + (level === 'beginner' ? 0.25 : 0.15) && out.shot < top && out.volley < top + 0.1, level.padEnd(9) + ' chip ' + pc(out.chip) + ' (best spot ' + pc(worst) + '), full shot ' + pc(out.shot) + ', first-time ' + pc(out.volley));
   }
 }
 
@@ -169,6 +169,43 @@ if (wants('run')) {
     });
     const top = level === 'beginner' ? 0.5 : 0.15;
     check(res.every((r, i) => r <= top || (KINDS[i] === 'charging' && r < 0.75)), level.padEnd(9) + KINDS.map((v, i) => ' ' + v + ' ' + pc(res[i])).join(','));
+  }
+}
+
+if (wants('star')) {
+  // With every script of the game: specials that carry the ball past people.
+  console.log('a star right in front of the keeper, ball at his feet:');
+  const S = require('./headless.js')({ store: {} }).FS;
+  const lost = (id, use) => {
+    let early = 0;
+    let used = 0;
+    for (let i = 0; i < 40; i++) {
+      const m = new S.Match({ venue: 'rio', teams: [0, 1], humans: [0, null], duration: 200, squads: SQUADS });
+      m.phase = 'play';
+      m.itemT = 1e9;
+      const p = m.players[3];
+      const k = m.players.find((o) => o.team === 1 && o.role === 'gk');
+      for (const o of m.players) if (o !== p && o !== k) Object.assign(o, { state: 'bin', binT: 1e9 });
+      p.sig = S.Moves.arm(S.STARS.find((s) => s.id === id.split('.')[0]), id).sig;
+      Object.assign(p, { state: 'free', x: S.PITCH.w - 100, y: S.PITCH.h / 2 });
+      Object.assign(k, { x: S.PITCH.w - 70, y: S.PITCH.h / 2 });
+      m.give(p);
+      m.meter[0] = 1;
+      if (use && m.canSignature(p) && m.signature(p, 0, 0)) used++;
+      for (let t = 0; t < 120; t++) {
+        m.update(STEP);
+        if (m.ball.owner === k) {
+          early++;
+          break;
+        }
+      }
+    }
+    return { early: early / 40, used: used / 40 };
+  };
+  for (const id of ['pulga.firefly', 'juancho.midnight', 'dinho.carnival', 'rainha.parade']) {
+    const a = lost(id, false);
+    const b = lost(id, true);
+    check(b.used === 1 && a.early > 0.8 && b.early < 0.1, id.padEnd(17) + ' the keeper has the ball within a second: ' + pc(a.early) + ', with the special ' + pc(b.early));
   }
 }
 

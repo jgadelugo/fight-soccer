@@ -64,6 +64,9 @@ function oldGame() {
   put('index.html');
   put('tools/headless.js');
   for (const s of fs.readFileSync(path.join(dir, 'index.html'), 'utf8').match(/<script src="[^"]+"/g)) put(s.slice(13, -1).split('?')[0]);
+  // How players and keepers play has changed since, for everybody and on purpose. With
+  // today's play in both, whatever still differs is the career's doing.
+  for (const f of ['js/game.js', 'js/ending.js']) fs.copyFileSync(path.join(root, f), path.join(dir, f));
   const w = require(path.join(dir, 'tools/headless.js'))({ store: {} });
   fs.rmSync(dir, { recursive: true, force: true });
   return { w, FS: w.FS };

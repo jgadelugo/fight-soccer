@@ -286,6 +286,7 @@
     const d = def(p);
     const c = p.sig.color || '#ffe94a';
     const txt = p.sig.shout || d.shout;
+    p.mvAt = m.time; // a keeper leaves him the ball for a moment (js/game.js smother)
     if (txt) m.say(txt, p.x, p.y, 140, c, 36);
     const plan = d.aim ? d.aim(m, p, mx, my) : {};
     if (!d.wind) return d.fire(m, p, plan);
