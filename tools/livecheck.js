@@ -9,7 +9,8 @@
 //   refused  bad codes, older and newer games, other ratings, no career
 //   lines    leaving and a cut or silent line at every step, on both sides
 //   usual    the ordinary online modes are what they were
-//   node tools/livecheck.js [part ...]     all of them unless told
+//   node tools/livecheck.js [part ...]     all of them unless told. pairs takes names of pairings
+//                                          too, crossing and made take host or guest
 const kitOf = require('./peerkit.js');
 const fixture = require('./livefixture.js');
 
@@ -150,10 +151,12 @@ function play(w, what, pens) {
     m.score = pens ? [2, 2] : [2, 1];
     w.kit.hurry(w.host, 0.3);
   }
-  // In a shootout both people have to shoot, so somebody presses now and then.
+  // In a shootout both people have to shoot. These two only tap, which never goes in, so
+  // after one kick each the computer takes the rest.
   let n = 0;
   w.until(() => {
     m.skipReplay();
+    if (m.pens && m.pens.m[0].length && m.pens.m[1].length) for (const s of m.seats) m.setAway(s.i, true);
     if (pens && n++ % 12 === 0) for (const d of w.both) for (const e of ['keydown', 'keyup']) d.fire(e, { code: 'KeyJ', key: '', repeat: false, preventDefault() {} });
     return w.both.every((d) => where(d) === 'live/result');
   }, 30 * 240);
@@ -169,6 +172,9 @@ function play(w, what, pens) {
   same(a.duos.map((q) => [q.id, q.n, q.team]), b.duos.map((q) => [q.id, q.n, 1 - q.team]), what + ': duos');
   ok(w.both.every((d) => d.FS.legendStars.every((s) => !s)), what + ': a captain stayed behind');
 }
+
+const words = process.argv.slice(2);
+const SIDES = ['host', 'guest'].filter((q) => !words.some((o) => o === 'host' || o === 'guest') || words.includes(q));
 
 const PARTS = {
   pairs(only) {
@@ -289,7 +295,7 @@ const PARTS = {
   // Both ready, and then somebody would rather do something else, at every moment there is.
   crossing() {
     const seen = {};
-    for (const who of ['host', 'guest']) {
+    for (const who of SIDES) {
       for (const id of ['usual', 'repick', 'leave', 'ready']) {
         for (let wait = 0; wait < 22; wait++) {
           const w = two('barcelona', 'madrid');
@@ -323,6 +329,7 @@ const PARTS = {
   // Anything at all may arrive, from a friend with a changed game: never an exception, never a
   // match nobody agreed to, and never something written. js/liveagree.js has its own check.
   made() {
+    // One side at a time takes under a minute: livecheck made host
     const junk = [null, undefined, -1, 99, 1e308, 0.5, '', '3', 'constructor', '__proto__', true, [], [null], {}, { length: 4 }, 'A'.repeat(9000)];
     const all = [].concat(...junk.map((v) => [
       { t: 'crew', code: v, game: v, formats: v }, { t: 'crewbad', why: v, sum: v }, { t: 'crewcfg', rev: v, format: v, venue: v, host: v, guest: v, print: v },
@@ -333,7 +340,7 @@ const PARTS = {
     const STEPS = { pick: () => {}, lobby: (w, t) => bring(w, t), match: (w, t) => (bring(w, t), kickoff(w, t)), result: (w, t) => (bring(w, t), kickoff(w, t), play(w, t)) };
     let ended = 0;
     for (const step of Object.keys(STEPS)) {
-      for (const from of ['host', 'guest']) {
+      for (const from of SIDES) {
         const t = 'made up by the ' + from + ' at ' + step;
         let w = null;
         const again = () => {
@@ -488,6 +495,11 @@ const PARTS = {
           at(other, 'live/trouble', t);
           ok(other.FS.Net.why === end.kind, t + ': the other one reads why: ' + other.FS.Net.why);
           if (how === 'leaves') at(w[who], 'live/start', t);
+          else {
+            // The one whose line it was hears nothing more, and gives up after a while.
+            w.frames(30 * 33);
+            at(w[who], 'live/trouble', t);
+          }
           for (const d of w.both) {
             ok(!d.FS.Live.on && d.FS.Net.role === null && !d.FS.Input.remote && d.FS.App.cfg.mode !== 2, t + ': nothing is left of it on the ' + d.device);
             ok(d.FS.legendStars.every((s) => !s), t + ': a captain stayed behind');
@@ -587,7 +599,6 @@ const PARTS = {
   },
 };
 
-const words = process.argv.slice(2);
 const parts = Object.keys(PARTS).filter((p) => !words.some((q) => PARTS[q]) || words.includes(p));
 for (const p of parts) {
   const t0 = Date.now();

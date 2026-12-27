@@ -25,7 +25,7 @@ const WAVE4 = [
   ['wave4a-preview', 'check'], ['w4d-upgradecheck'], ['w4d-gameplaystarcheck'],
 ];
 const BROWSER = parts('compat-browsercheck', ['eras', 'stop', 'copy', 'demo', 'start', 'back', 'full', 'tabs']);
-const LIVE = parts('livecheck', ['pairs', 'changes', 'crossing', 'made', 'refused', 'lines', 'usual']);
+const LIVE = parts('livecheck', ['pairs', 'changes', 'refused', 'lines', 'usual']).concat(['crossing', 'made'].flatMap((p) => [['livecheck', p, 'host'], ['livecheck', p, 'guest']]));
 const LIVEWEB = parts('live-browsercheck', ['pairs', 'whole', 'changes', 'refused', 'lines']); // two browsers, at the speed of a person
 const all = VEN.concat(GAME, WAVE4, LIVE);
 const ALONE = all.filter(([f]) => TIMED.includes(f)).concat(BROWSER, LIVEWEB, [['wave5/verify']]); // analytics: three browsers at a time

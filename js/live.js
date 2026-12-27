@@ -56,6 +56,14 @@
     FS.Audio.crowd(0.6);
   }
 
+  // Ends the talk about a match. S goes first: closing it says that something changed, and by
+  // then there is nothing of it to show.
+  function unagree() {
+    const was = S;
+    S = null;
+    if (was) was.close();
+  }
+
   const VM = {
     pick(q) {
       return { you: team(q.you || st.you), slots: q.you ? [] : st.slots, sent: !!q.you, them: team(q.them), bad: q.bad, signal: st.signal };
@@ -204,8 +212,7 @@
     if (!Live.on && !Live.want) return false;
     // Typing a code: that screen says what was wrong and lets them try again.
     if (Live.want && App.state === 'online' && App.sub === 'join') return true;
-    if (S) S.close();
-    S = null;
+    unagree();
     Live.on = Live.want = false;
     App.noLegends();
     App.cfg.mode = 0;
@@ -225,8 +232,7 @@
   // ---------------------------------------------------------------- the ways out
   // Hangs up and forgets who was there. Our own four are still chosen.
   function stop() {
-    if (S) S.close();
-    S = null;
+    unagree();
     Live.on = Live.want = false;
     if (N.role) N.leave();
     if (st && st.match) M().end();
@@ -243,15 +249,15 @@
   };
   // js/main.js is on its way to the title, and has hung up.
   Live.left = function () {
-    if (S) S.close();
-    S = st = null;
+    unagree();
+    st = null;
     Live.on = Live.want = false;
     if (V().screen) V().close();
   };
   // Both go on to the ordinary setup screen, still connected.
   function usual() {
-    if (S) S.close();
-    S = st = null;
+    unagree();
+    st = null;
     Live.on = Live.want = false;
     V().close();
     App.usual();

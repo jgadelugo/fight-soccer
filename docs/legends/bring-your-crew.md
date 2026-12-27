@@ -4,7 +4,7 @@ Design, what is built and what is next · [Road to Legend](road-to-legend.md) ·
 
 **Send the four you actually play with.** Your cousin opens your challenge, sees your keeper, captain and two outfield stars, and picks their own career lineup to take you on. Both of you can start the same keeper. Yours might be a level 9 Dibu with a different move from theirs.
 
-**Status, December 2026.** Phase 1 (everything up to "Next releases") is built, on `main`, and live since v35. Play Live is next: [the interface to build on](play-live-interface.md). See [What is built](#what-is-built).
+**Status, December 2026.** Phase 1 (everything up to "Next releases") is built, on `main`, and live since v35. Phase 2, [Play Live](play-live.md), is built on the branch `claude/play-live` and waits for a playtest: two people, two devices, both crews, one match. See [What is built](#what-is-built).
 
 ## The first match
 
@@ -102,7 +102,9 @@ Done on 26 December 2026 on `codex/bring-your-crew`, with Waves 3A and 3B in it:
 
 Still to do on two real phones: the share sheet, long press to paste, a link from a chat app while the game is open, the installed app, and airplane mode with a pasted code.
 
-### Play Live: the interface to build on
+### Play Live: how it was planned
+
+**Built since: [play-live.md](play-live.md)** has the messages as they are.
 
 Wave 4C has settled this: [play-live-interface.md](play-live-interface.md) is what to build from, and wins where the two differ. The snapshots of step 4 are done, and `VERSION` stays 18.
 
