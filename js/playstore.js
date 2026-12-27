@@ -202,7 +202,8 @@
     const emptyBook = () => ({ list: [], evicted: 0, lost: [] }); // list: { id, bytes, recovered, cut }, oldest first
     const readBook = (t, next) => t.then(t.store('meta').get('ledger'), (book) => next(book || emptyBook()));
     const writeBook = (t, book) => t.store('meta').put(book, 'ledger');
-    const readOn = (t, next) => t.then(t.store('meta').get('on'), (on) => next(on === true));
+    // On until somebody says no. That no is kept, and counts from then on.
+    const readOn = (t, next) => t.then(t.store('meta').get('on'), (on) => next(on !== false));
     const entryOf = (book, id) => book.list.find((e) => e.id === id);
     const forgetLost = (book, id) => (book.lost = book.lost.filter((x) => x !== id));
 

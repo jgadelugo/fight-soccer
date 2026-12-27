@@ -18,14 +18,14 @@ const PlayStore = load();
 const NAME = 'fightsoccer-playtests';
 const MINUTE = 60000;
 
-// A store on a database of its own, with a clock the check moves. Recording is on unless off is asked.
+// A store on a database of its own, with a clock the check moves. fresh: nobody has touched the switch.
 async function setup(o) {
   o = o || {};
   const idb = o.idb || fake();
   const time = { t: Date.UTC(2026, 11, 27, 12) };
   const open = (more) => PlayStore.open(Object.assign({ indexedDB: idb, now: () => time.t, limits: o.limits }, more));
   const s = open();
-  if (!o.off) assert.deepStrictEqual(await s.setOn(true), { ok: true, on: true });
+  if (!o.fresh) assert.deepStrictEqual(await s.setOn(true), { ok: true, on: true });
   return { s, idb, time, open };
 }
 const play = async (s, n, over) => {
@@ -44,10 +44,14 @@ const stored = (how, evicted) => ({ ok: true, stored: how, evicted: evicted || 0
 const checks = [];
 const check = (name, run) => checks.push({ name, run });
 
-check('off until somebody turns it on; on and off are kept in the database', async () => {
-  const { s, open } = await setup({ off: true });
+check('on until somebody says no; on and off are kept in the database', async () => {
+  const { s, open } = await setup({ fresh: true });
   const st = await s.status();
-  assert.deepStrictEqual(st, { ok: true, on: false, matches: 0, bytes: 0, limits: { matches: 100, bytes: 8000000 }, playing: 0, interrupted: 0, evicted: 0, durable: false });
+  assert.deepStrictEqual(st, { ok: true, on: true, matches: 0, bytes: 0, limits: { matches: 100, bytes: 8000000 }, playing: 0, interrupted: 0, evicted: 0, durable: false });
+  await s.setOn(false);
+  assert.strictEqual((await open().status()).on, false); // the no is there for the next page too
+  await s.erase();
+  assert.strictEqual((await s.status()).on, false); // and deleting the matches does not take it back
   assert.deepStrictEqual(await s.begin(id(1)), no('off'));
   assert.deepStrictEqual(await s.checkpoint(halfway(1)), no('off'));
   assert.deepStrictEqual(await s.finish(record(1)), no('off'));
@@ -376,7 +380,7 @@ check('closes for another tab, and reopens after closing by itself or vanishing'
   }
   await s.begin(id(2));
   assert.strictEqual(idb.deleteDatabase(NAME), 0); // nothing left holding it
-  assert.deepStrictEqual(await s.finish(record(2)), no('off')); // a new, empty one
+  assert.deepStrictEqual(await s.finish(record(2)), no('not-started')); // a new, empty one
   assert.strictEqual((await s.status()).matches, 0);
 });
 

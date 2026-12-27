@@ -978,6 +978,10 @@
           FS.Save.open();
           break;
         }
+        if (UI.hit('settings', x, y)) {
+          FS.Playtest.open();
+          break;
+        }
         if (UI.hit('legends', x, y)) {
           FS.Workshop.open();
           break;
@@ -1125,6 +1129,7 @@
     else if (App.state === 'title' && e.code === 'KeyL') FS.Workshop.open();
     else if (App.state === 'title' && e.code === 'KeyT') App.startPractice();
     else if (App.state === 'title' && e.code === 'KeyB') FS.Save.open();
+    else if (App.state === 'title' && e.code === 'KeyS') FS.Playtest.open();
     else if (inPractice()) {
       const i = itemOf(e.code);
       if (i >= 0) App.practiceAct(FS.ITEM_KEYS[i]);
@@ -1167,7 +1172,7 @@
       case 'title':
         App.match.update(dt);
         if (App.match.done) newAttract();
-        if (M.ok && !FS.Save.isOpen) {
+        if (M.ok && !FS.Save.isOpen && !(FS.Playtest && FS.Playtest.isOpen)) {
           App.state = 'setup';
           App.t = 0;
           FS.Audio.sfx('ok');

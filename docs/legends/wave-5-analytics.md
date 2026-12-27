@@ -47,7 +47,7 @@ Also cover a scoreless shootout, a nonzero start, golden goal, a quit, a double 
 
 ## 5B · Record once, locally
 
-Built: [report](wave-5b-report.md).
+Built: [report](wave-5b-report.md). Since then the owner has decided that recording is on until somebody turns it off, so step 4's "off by default" no longer holds.
 
 1. Trace the merged game paths. Start with `js/game.js`, `js/ending.js`, `js/tally.js`, `js/movetrack.js`, `js/rivaltrack.js`, `js/chemmatch.js`, `js/careermatch.js` and `js/crewmatch.js`. Preserve existing listeners and their order. The career scrapbook deliberately selects highlights. Use a separate record for each attempt.
 2. Listen to actual events. Keep the recorder outside progression, physics, random draws and network snapshots. Reconcile ordinary shots reported before a kick and specials reported after it. Keep events in memory during play and defer expensive work. Test identical outcomes and random state on matched seeds with recording on and off.

@@ -66,7 +66,7 @@ Nothing personal: no player, team or Legend names, no star ids, no `m.career`, `
 const s = FS.PlayStore.open({ indexedDB, name, limits, now })   // all optional; gives the store at once, opens on first use
 // every method gives a promise that never rejects: { ok: true, … } or { ok: false, reason }
 s.status()            // { on, matches, bytes, limits: { matches, bytes }, playing, interrupted, evicted, durable }
-s.setOn(yes)          // the permission to record. Off until somebody turns it on
+s.setOn(yes)          // the switch. On until somebody says no; that no is kept
 s.begin(matchId)      // a start marker. Refused with 'off' when recording is off
 s.checkpoint(record)  // the match so far, kept with its marker
 s.finish(record)      // keeps the match, takes the marker away. { stored: 'new' | 'duplicate' | 'replaced', evicted }
@@ -116,7 +116,7 @@ S.matchId(meta)                    // 'sim-…', the same for the same build, sc
 
 ## Lead · session, preview, joining
 
-- `js/playtest.js`, `FS.Playtest`: looks at `FS.App` once a frame and changes nothing in it. A new match that may be recorded and the switch on → `newId`, `watch`, `begin`. A checkpoint at each goal, each break and when the page is hidden. Full time → `finish`. The match gone before that → `quit`. A small panel: on and off, how many matches, export, erase. Shown only with `?playtest` in the address or while recording is on.
+- `js/playtest.js`, `FS.Playtest`: looks at `FS.App` once a frame and changes nothing in it. A new match that may be recorded and the switch on → `newId`, `watch`, `begin`. A checkpoint at each goal, each break and when the page is hidden. Full time → `finish`. The match gone before that → `quit`. A small panel: on and off, how many matches, export, erase. It is in SETTINGS on the title screen; `?playtest` in the address adds a tab with the same panel and a mark during play. Recording is on until somebody turns it off (the owner's decision, 27 December 2026), and the title says so while it is on.
 - `tools/wave5/play.js`: the real game with the three scripts put in, and the dashboard on the same address, so it can read what was recorded. A port of its own, a sandbox that no family save is near.
 - The dashboard gets one button: matches recorded on this device.
 - `tools/wave5/playcheck.js`: the whole way in a real browser. A match is recorded, exported, opened in the dashboard; saves are byte for byte the same; no request leaves; storage that fails does not stop a match.
