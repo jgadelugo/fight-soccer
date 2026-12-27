@@ -21,7 +21,10 @@ const tactics = require('./tacticbalance.js');
 const pacing = require('./pacing.js');
 const { isMainThread } = require('worker_threads');
 
-const STYLES = ['beginner', 'easy', 'normal', 'strong', 'passing', 'combine', 'brawling', 'defensive'];
+// The computer at 'beginner' also runs at three quarters of the pace, which no person
+// does. 'child' chooses as badly and runs like anybody.
+K.STYLES.child = { base: 'beginner', d: { speed: 1 } };
+const STYLES = ['beginner', 'child', 'easy', 'normal', 'strong', 'passing', 'combine', 'brawling', 'defensive'];
 const ORIGINS = ['barcelona', 'madrid', 'brazil', 'argentina'];
 const STUCK = 10; // tries at one event before the career is given up
 const ORDER = ['rio:first', 'rio:pickup', 'rio:turbo', 'rio:rematch', 'rio:salsa', 'bue:dirt', 'bue:enforcers', 'bue:scout', 'bue:uninvited', 'bue:short', 'bue:cup-semi', 'bue:cup-final', 'bue:revenge', 'bue:moo',
@@ -197,7 +200,7 @@ function weaknessJob(q) {
 // ---------------------------------------------------------------- Capt. Salsa
 // What the coached try changes, one thing at a time.
 const PARTS = { speed: ['speed'], keeper: ['dive', 'grab', 'read', 'react'], shooting: ['err', 'hold', 'aim', 'shootR'], defending: ['tackle', 'punch'], deciding: ['dec', 'habit'] };
-const COACHES = ['none', 'easy', 'beginner'].concat(Object.keys(PARTS).map((k) => 'only ' + k));
+const COACHES = ['none', 'easy', 'half', 'beginner'].concat(Object.keys(PARTS).map((k) => 'only ' + k));
 function salsaJob(q) {
   const g = open(q.seed, saves().salsa.save);
   const FS = g.FS;
@@ -209,6 +212,11 @@ function salsaJob(q) {
     g.dice(i);
     const m = FS.CareerMatch.start(plan, { fight: 0, replay: false });
     if (q.coach === 'easy') m.diff = FS.DIFF.easy;
+    else if (q.coach === 'half') {
+      // Halfway from easy to beginner: not in the game, only to show what there is between.
+      const [a, b] = [FS.DIFF.easy, FS.DIFF.beginner];
+      m.diff = Object.keys(a).reduce((o, k) => ((o[k] = Array.isArray(a[k]) ? a[k].map((v, n) => (v + b[k][n]) / 2) : (a[k] + b[k]) / 2), o), {});
+    }
     else if (q.coach.slice(0, 5) === 'only ') {
       const d = Object.assign({}, FS.DIFF.normal);
       for (const k of PARTS[q.coach.slice(5)]) d[k] = FS.DIFF.beginner[k];
@@ -316,7 +324,7 @@ function venueJob(q) {
     K.play(m);
     const f = ch.report(m);
     chipGoals = f.goals.filter((x) => x.team === 0 && x.chip).length;
-    out.push({ won: m.winner === 0 ? 1 : 0, stars: starsOf(FS, q.e, f).map((b) => (b ? 1 : 0)), chips: tapped, chipGoals, beaten: f.tactic_beaten, saves: f.saves, photos: f.photo.saved + f.photo.blocked });
+    out.push({ won: m.winner === 0 ? 1 : 0, stars: starsOf(FS, q.e, f).map((b) => (b ? 1 : 0)), chips: tapped, chipGoals, beaten: f.tactic_beaten, saves: f.saves, photos: f.photo.saved + f.photo.blocked, cut: f.seq.cut });
     FS.CareerMatch.end();
     run.c.quit(plan.attempt);
   }
@@ -495,7 +503,7 @@ async function salsa(o, n) {
   const of = (coach, style) => flat(got.filter((_, i) => jobs[i].coach === coach && jobs[i].style === style));
   console.log('\nCapt. Salsa won, the save of somebody who lost twice, ' + n + ' matches a cell, the same dice down a column');
   table(['the try'].concat(styles), COACHES.map((coach) => [coach].concat(styles.map((s) => won(of(coach, s))))));
-  console.log('"only ...": normal Salsa with that one part taken from beginner.');
+  console.log('half: halfway from easy to beginner, which the game has no name for. "only ...": normal Salsa with that one part taken from beginner.');
   return { cells: COACHES.map((coach) => ({ coach, by: styles.map((s) => ({ style: s, won: of(coach, s).map((x) => x.won) })) })) };
 }
 

@@ -146,12 +146,14 @@ function job(q) {
     out.gf += m.score[0];
     out.ga += m.score[1];
     out.fights += m.fightCount;
+    // For a pair of dice against the same dice: each match by itself.
+    if (q.each) (out.each || (out.each = [])).push({ won: m.winner === 0 ? 1 : 0, d: m.score[0] - m.score[1] });
     FS.CareerMatch.end();
   }
   return out;
 }
 
-module.exports = { setup, makePlan, probe, PAIRS };
+module.exports = { setup, makePlan, probe, PAIRS, job };
 
 if (require.main === module && !K.serve(job)) {
   const ids = process.argv[2] ? process.argv[2].split(',') : Object.keys(PAIRS);
