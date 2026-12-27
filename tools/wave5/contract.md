@@ -118,6 +118,8 @@ Every event has `{ id, seq, type, period, t, side, slot }`. `id` is a code, once
 - A departing slot is on the pitch and a returning one is the one that left, not yet back (checked when presence is complete). Leaving without returning is fine: the bin was still open at the whistle, or the shootout came.
 - Kicks complete: kicks scored = `result.pens`.
 - A match with `pens` null has no kicks.
+- A golden period needs ruleset golden, and et1 and et2 ruleset extra, finished or not. `pens` needs ruleset pens or extra and a level score. A score never falls. An event's period never goes back.
+- `foeSlot` may be null. Not checked, because a recorder can be right and still break it: `difficulty` null without a CPU, a second yellow without a first.
 
 Never work out a dismissal from a card. A full bench keeps a loser on, and a second yellow can take the winner off.
 
@@ -129,10 +131,11 @@ Never work out a dismissal from a card. A full bench keeps a loser on, and a sec
   diagnostics: [{ severity, code, file, index, matchId, path, message }] }
 ```
 
-- A file that is not JSON, or has the wrong format or version, gives one error and reads nothing (`index` null). A bad file never stops the others.
+- A file that is not JSON, or has the wrong format or version, or has another key at its top, gives one error and reads nothing (`index` null). A bad file never stops the others.
 - Records are compared by `canonical()`: key order does not matter. An exact copy of an accepted record is counted in `duplicates` and left out (`info`).
 - Two valid records with one ID and different content: **every** record with that ID is left out and counted in `conflicts` (`error` for each). So the order of the files never matters.
 - An invalid record counts once in `rejected`, whatever its number of errors. It takes no part in duplicates or conflicts.
+- A record lists at most 20 errors, then one line with how many more. Of exact copies in different key order, the one kept does not depend on file order.
 - `severity`: `error`, `warning`, `info`. `code`: `bad-json`, `bad-format`, `bad-version`, `too-large`, `unexpected-field`, `missing-field`, `bad-value`, `bad-time`, `bad-order`, `bad-reference`, `bad-score`, `bad-result`, `bad-coverage`, `duplicate`, `conflict`.
 - `path` is like `events[3].origin.x`. **A message never repeats a refused value**, and an unexpected key is shown cut to 40 characters. `matchId` is null unless it has the right form.
 
