@@ -107,6 +107,25 @@
     use(V.addFiles(state.files, more));
   }
 
+  // What js/playlog.js recorded in this browser, at this address. It goes through the importer like any file.
+  const DEVICE = 'recorded on this device';
+  const store = root.FS && root.FS.PlayStore;
+  async function useDevice() {
+    notes = [];
+    const s = store.open();
+    const r = await s.exportFile();
+    s.close();
+    if (r.ok && r.matches) {
+      // Only his own matches: invented ones next to them would only confuse.
+      state.source = 'human-playtest';
+      state.chosen = V.noFilter();
+      use([{ name: DEVICE, text: r.text }]);
+      return true;
+    }
+    notes.push(r.ok ? 'No matches are recorded on this device at this address.' : 'The recordings on this device could not be read (' + r.reason + ').');
+    return false;
+  }
+
   function dataView() {
     const c = imported.counts;
     const fixtures = W5.fixtures.list();
@@ -130,6 +149,7 @@
         h('section', {}, h('h2', { text: 'Load data' }),
           h('p', { class: 'note', text: 'Files are read by this page only and kept in memory. Nothing is sent or saved; reloading the page forgets them.' }),
           h('p', {}, h('label', { class: 'field' }, 'Your JSON files (or drop them anywhere) ', input)),
+          store ? h('p', {}, h('button', { type: 'button', 'data-focus': 'device', text: 'Matches recorded on this device', onclick: async () => { if (!(await useDevice())) problem(notes.join(' ')); } })) : null,
           h('div', { class: 'row' }, h('label', { class: 'field' }, 'Synthetic example ', pickFixture),
             h('button', { type: 'button', 'data-focus': 'addfix', text: 'Add example', onclick: () => { notes = []; use(V.addFiles(state.files, W5.fixtures.get(pickFixture.value))); } })),
           about,
@@ -284,6 +304,8 @@
       notes.push('The demo data could not be built: ' + err.message + '.');
     }
     demo = files;
+    // Opened from the game's panel: his own matches first.
+    if (store && /[?&]device\b/.test(location.search) && (await useDevice())) return;
     if (!loads) use(files);
   })();
 })(typeof globalThis !== 'undefined' ? globalThis : window);

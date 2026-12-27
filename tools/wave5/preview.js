@@ -18,6 +18,8 @@ const HEADERS = {
 function assets() {
   const out = new Map();
   for (const f of ['contract.js', 'example.json']) out.set('/' + f, path.join(__dirname, f));
+  // The game's own store, for the button that reads this device's matches. At this address there are none.
+  out.set('/js/playstore.js', path.join(__dirname, '..', '..', 'js', 'playstore.js'));
   for (const dir of ['input', 'fixtures', 'metrics', 'report']) {
     for (const f of fs.readdirSync(path.join(__dirname, dir))) {
       if (f !== 'check.js' && TYPE[path.extname(f)]) out.set('/' + dir + '/' + f, path.join(__dirname, dir, f));
@@ -57,7 +59,7 @@ if (require.main === module) {
     process.exitCode = 2;
   } else {
     serve(port).then(
-      (s) => console.log('Wave 5A report (synthetic data): http://127.0.0.1:' + s.address().port + '/\nStop with Ctrl+C.'),
+      (s) => console.log('Match report (starts with synthetic data): http://127.0.0.1:' + s.address().port + '/\nStop with Ctrl+C.'),
       (e) => {
         console.error(e.code === 'EADDRINUSE' ? 'Port ' + port + ' is taken. Without a number a free one is picked: node tools/wave5/preview.js' : String(e));
         process.exitCode = 1;

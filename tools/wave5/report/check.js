@@ -152,7 +152,7 @@ test('the page has no inline script or style, and loads the scripts in order', (
   assert.ok(!/\son[a-z]+=/i.test(html));
   assert.ok(!/<script(?![^>]*\ssrc=)/i.test(html));
   const order = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
-  assert.deepStrictEqual(order, ['../contract.js', '../input/input.js', '../fixtures/fixtures.js', '../metrics/metrics.js',
+  assert.deepStrictEqual(order, ['../contract.js', '../input/input.js', '../fixtures/fixtures.js', '../metrics/metrics.js', '../../../js/playstore.js',
     'view.js', 'charts.js', 'sections.js', 'app.js']);
 });
 
