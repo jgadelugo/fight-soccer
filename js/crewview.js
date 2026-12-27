@@ -900,4 +900,16 @@
       sfx('menu');
     }
   };
+
+  // What the Play Live screens (js/liveview.js) draw with, so that the two look like one game.
+  // lineup steps in by this screen's own clock: theirs is lent to it for the drawing.
+  V.kit = {
+    item, big, paint, toward, slotButton, table, twins, powerStrip,
+    lineup: (ctx, team, o, t) => {
+      const was = S.t;
+      S.t = t;
+      lineup(ctx, team, o);
+      S.t = was;
+    },
+  };
 })();

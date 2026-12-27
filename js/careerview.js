@@ -592,6 +592,9 @@
     S.done = true;
     send({ a: 'lineup', gk, out });
   }
+  // PLAY LIVE (js/crew.js) stands in the bottom row too, left of the coach's word. The two
+  // buttons at the ends give it the room.
+  const liveHere = () => !!FS.Live && FS.Live.offered();
   function lineupItems() {
     const t = S.vm.team;
     const fresh = freshId();
@@ -637,8 +640,9 @@
       else out.push(item('no', 944, 628, 320, 80, 'CANCEL', cancel, { size: 32 }));
     } else {
       const same = wanted(t.suggested.gk, t.suggested.out) === wanted(t.gk.id, starters);
-      out.push(item('suggested', 16, 628, 340, 80, same ? '✓ BEST CREW ON' : '⚡ SUGGESTED', () => arrange(t.suggested.gk, t.suggested.out.slice()), { off: same, fill: '#1f7a4c', size: 34 }));
-      out.push(main('done', 944, 628, 320, 80, 'DONE', back, { first: !t.bench.length }));
+      const live = liveHere();
+      out.push(item('suggested', 16, 628, live ? 240 : 340, 80, same ? '✓ BEST CREW ON' : '⚡ SUGGESTED', () => arrange(t.suggested.gk, t.suggested.out.slice()), { off: same, fill: '#1f7a4c', size: live ? 28 : 34 }));
+      out.push(main('done', live ? 1030 : 944, 628, live ? 234 : 320, 80, 'DONE', back, { first: !t.bench.length }));
       // What they have won and may wear: one more tap takes it off again.
       (S.vm.emblems || []).slice(0, 1).forEach((q) => {
         out.push(item('emblem', 994, 10, 270, 64, q.name, () => send({ a: 'wear', id: q.worn ? null : q.id }), {
@@ -656,6 +660,7 @@
     const t = S.vm.team;
     const fresh = freshId();
     const coming = t.bench.find((c) => c.id === (S.sel || fresh));
+    const mid = liveHere() ? 750 : 650; // of the coach's word
     backdrop(ctx);
     title(ctx, coming ? 'WHO MAKES ROOM?' : 'MY CREW', 520);
     if (coming) say(ctx, coming.n + ' is coming on. Tap who sits.', 1264, 44, 28, '#19e6ff', 540, { align: 'right', font: SANS });
@@ -666,8 +671,8 @@
       say(ctx, 'EMPTY', b[0] + b[2] / 2, b[1] + b[3] / 2, 22, 'rgba(255,255,255,0.4)', 160);
     }
     if (coming && !fresh) wrap(ctx, 'Keepers swap with keepers.', 748, 655, 22, SOFT, 360, 2);
-    else if (!coming && S.vm.tactic) wrap(ctx, S.vm.tactic.icon + ' ' + S.vm.tactic.warn + ' ' + S.vm.tactic.weak, 650, 655, 22, '#ffd7a8', 540, 2);
-    else if (!coming) wrap(ctx, t.suggested.why, 650, lines(ctx, t.suggested.why, 22, 540, 2).out.length > 1 ? 655 : 668, 22, SOFT, 540, 2);
+    else if (!coming && S.vm.tactic) wrap(ctx, S.vm.tactic.icon + ' ' + S.vm.tactic.warn + ' ' + S.vm.tactic.weak, mid, 655, 22, '#ffd7a8', 540, 2);
+    else if (!coming) wrap(ctx, t.suggested.why, mid, lines(ctx, t.suggested.why, 22, 540, 2).out.length > 1 ? 655 : 668, 22, SOFT, 540, 2);
   }
 
   function lineupOver(ctx) {

@@ -1,6 +1,6 @@
 # Fight Soccer · Rookie to Legend
 
-Implementation plan and handoff · Waves 1 to 4 built and integrated · nobody has playtested Waves 3 and 4 yet · next is Bring Your Crew: Play Live
+Implementation plan and handoff · Waves 1 to 4 built and integrated · nobody has playtested Waves 3 and 4 yet · Bring Your Crew: [Play Live](play-live.md) is built and waits for a playtest
 
 **[Release report for Wave 4](wave-4-release.md)** · [Start Wave 3 and copy the prompts](start-wave-3.md) · [3A gameplay](wave-3a-gameplay.md) · [3B presentation](wave-3b-presentation.md) · [Verification](#verification)
 

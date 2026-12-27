@@ -21,13 +21,24 @@ const WAVE4 = [
   ['w4kitcheck'], ['w4enginecheck'], ['w4powercheck'], ['w4campaigncheck'], // balance
   ['compat-history'], ['compat-history-damage'], ['compat-history-newer'], ['compat-recovery'], ['compat-recovery-panel'], // saves
   ['compat-togethercheck'], ['compat-oldercheck'], ['compat-progress-cases'], ['compat-progress-size'], ['compat-progress'],
-  ['faircheck'], ['peercheck'], ['peermovecheck'], ['roomfaircheck'], ['friendlycheck'], ['crewhooks'], // among friends
+  ['faircheck'], ['peercheck'], ['liveagreecheck'], ['liveviewcheck'], ['peermovecheck'], ['roomfaircheck'], ['friendlycheck'], ['crewhooks'], // among friends
   ['wave4a-preview', 'check'], ['w4d-upgradecheck'], ['w4d-gameplaystarcheck'],
 ];
 const BROWSER = parts('compat-browsercheck', ['eras', 'stop', 'copy', 'demo', 'start', 'back', 'full', 'tabs']);
-const all = VEN.concat(GAME, WAVE4);
+const LIVEPAIRS = ['rookies', 'classics', 'mixed', 'mixedback', 'level', 'uneven', 'mirror', 'twins', 'captains', 'powers', 'duos'];
+const LIVE = parts('livecheck', ['pairs', 'changes', 'refused', 'lines', 'usual']).concat(
+  ['crossing', 'made'].flatMap((p) => [['livecheck', p, 'host'], ['livecheck', p, 'guest']]),
+  [['livematchcheck', 'rules']],
+  [LIVEPAIRS.slice(0, 4), LIVEPAIRS.slice(4, 8), LIVEPAIRS.slice(8)].flatMap((q) => [['livematchcheck'].concat(q), ['livematchcheck'].concat(q.map((n) => 'screens:' + n))])
+);
+// Two real browsers each, at the speed of a person: long, but light.
+const LIVEWEB = [
+  ...LIVEPAIRS.map((n) => ['pairs', n]),
+  ['whole'], ['changes'], ['refused'], ['lines'],
+].map((q) => ['live-browsercheck'].concat(q));
+const all = VEN.concat(GAME, WAVE4, LIVE);
 const ALONE = all.filter(([f]) => TIMED.includes(f)).concat(BROWSER, [['wave5/verify']]); // analytics: three browsers at a time
-const TRIPS = all.filter(([f]) => SLOW.includes(f));
+const TRIPS = all.filter(([f]) => SLOW.includes(f)).concat(LIVEWEB);
 const TOGETHER = all.filter(([f]) => !TIMED.includes(f) && !SLOW.includes(f)).concat([['wave4-playtest', 'check']]);
 
 const words = process.argv.slice(2);

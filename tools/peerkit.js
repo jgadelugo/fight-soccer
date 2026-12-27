@@ -8,6 +8,7 @@
 //   kit.frames(30, a, b);                         // a second, on both at once
 //   kit.log                                       // every message: { from, to, msg, bytes }
 //   kit.delay = 80                                // milliseconds each way
+//   kit.late = 200                                // the host hears this much later that the line is open
 //   kit.edit = (msg, from) => msg                 // changes a message on its way, null loses it
 //   kit.hurry(a, 5)                               // the host's match has 5 seconds to go
 //   kit.cut(a) / kit.silence = true               // the line closes / says nothing more
@@ -19,7 +20,7 @@ const FRAME = 1000 / 30;
 const plain = (v) => JSON.parse(JSON.stringify(v === undefined ? null : v));
 
 module.exports = function () {
-  const kit = { log: [], delay: 0, silence: false, edit: null, clock: 0 };
+  const kit = { log: [], delay: 0, late: 0, silence: false, edit: null, clock: 0 };
   const peers = {};
   let post = []; // [when, what to do]
   let timers = [];
@@ -92,7 +93,8 @@ module.exports = function () {
           here.open = there.open = true;
           host.fire('connection', there);
           later(() => {
-            there.fire('open');
+            if (kit.late) later(() => there.fire('open'), kit.late);
+            else there.fire('open');
             here.fire('open');
           });
         });

@@ -230,10 +230,32 @@
       });
   }
 
+  // The shirts of both: yours as it is, theirs another one when the two look alike. A keeper
+  // changes when he could be taken for the other keeper, or for one of the other side's players.
+  function dressed(sides) {
+    const Ch = FS.CareerChapters;
+    const [mine, theirs] = sides.map((q) => q.kit);
+    const a = Object.assign({}, mine);
+    const b = Object.assign({}, Ch.kit(theirs, mine));
+    // An away shirt with your colour in it still looks like yours from far off: dark or
+    // white bands and shorts, whichever stands out more.
+    if (b.c1 !== theirs.c1 && Ch.apart(b.c2, a.c1) < 100) {
+      const out = (c) => Math.min(Ch.apart(c, b.c1), Ch.apart(c, a.c1));
+      b.c2 = b.shorts = out('#14141c') >= out('#ffffff') ? '#14141c' : '#ffffff';
+    }
+    const glove = (kit, others) => {
+      const room = (c) => Math.min(...others.map((o) => Ch.apart(c, o)));
+      if (room(kit.gk) < 100) kit.gk = GLOVES.reduce((x, y) => (room(y) > room(x) ? y : x));
+    };
+    if (Ch.apart(a.gk, b.c1) < 100) glove(a, [b.c1, a.c1]);
+    if (Math.min(Ch.apart(b.gk, a.gk), Ch.apart(b.gk, a.c1)) < 100) glove(b, [a.gk, a.c1, b.c1]);
+    return [a, b];
+  }
+
   // Two crews with one name, or one shirt, must still be two sides. Gives back their names.
   function dressTeams(m, sides) {
-    const Ch = FS.CareerChapters;
     const mine = sides[0];
+    const kits = dressed(sides);
     return m.teams.map((team, t) => {
       const side = sides[t];
       const twin = (field) => !!t && side[field].toUpperCase() === mine[field].toUpperCase();
@@ -241,18 +263,7 @@
       const name = second('name', NAME_MAX);
       const short = twin('short') ? Array.from(side.short).slice(0, 2).join('') + '2' : side.short;
       const def = (team.def = Object.assign({}, team.def, { name: name.toUpperCase(), short, full: second('full', 18), stripes: false }));
-      const kit = Object.assign({}, t ? Ch.kit(side.kit, mine.kit) : side.kit);
-      // An away shirt with your colour in it still looks like yours from far off: dark or
-      // white bands and shorts, whichever stands out more.
-      if (t && kit.c1 !== side.kit.c1 && Ch.apart(kit.c2, mine.kit.c1) < 100) {
-        const out = (c) => Math.min(Ch.apart(c, kit.c1), Ch.apart(c, mine.kit.c1));
-        kit.c2 = kit.shorts = out('#14141c') >= out('#ffffff') ? '#14141c' : '#ffffff';
-      }
-      if (t && Ch.apart(kit.gk, mine.kit.gk) < 100) {
-        const room = (c) => Math.min(Ch.apart(c, mine.kit.gk), Ch.apart(c, mine.kit.c1), Ch.apart(c, kit.c1));
-        kit.gk = GLOVES.reduce((a, b) => (room(b) > room(a) ? b : a));
-      }
-      for (const k of KIT) def[k] = kit[k];
+      for (const k of KIT) def[k] = kits[t][k];
       return name;
     });
   }
