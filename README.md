@@ -57,7 +57,7 @@ The online copy is this repository's `main` branch served by GitHub Pages, so pu
 
 Legends, powers, the career and your practice streak are kept by the browser, on that device only. A browser can clear them: Safari may after seven days of use without opening the game, unless the game is on the home screen. So keep a copy.
 
-**SAVES** on the title screen (or `B`) makes one, as a small text file or as a code to paste in a note or a message. The same screen takes a copy back, on the same device or another one. It shows what is in the copy first, replaces only what the copy has, and can undo it.
+**SAVES** on the title screen (or `B`) makes one, as a small text file or as a code to paste in a note or a message. The same screen takes a copy back, on the same device or another one. It shows what is in the copy first, replaces only what the copy has, and can undo it. An undo can be undone too. A career that a new one replaced, or that could not be read, is kept there as well.
 
 On an iPhone, the home screen app does not see what you saved in Safari. Make a code in Safari, then paste it in the app.
 
@@ -464,6 +464,10 @@ tools/rivalcheck.js   Road to Legend: the rival over reloads, chapters, two tabs
 tools/tallycheck.js   Road to Legend: who did what, and that repeating it does not pay
 tools/chem*check.js  Road to Legend: bonds and duos: the rules, the match, the screens. tools/chembalance.js is what they are worth
 tools/careersavecheck.js  Road to Legend: old careers, two tabs and a browser that cannot save
+tools/compat-*.js  Saves that last: old saves, damage, no room, undo, two tabs, nothing earned twice. compat-verify.js runs them all
+tools/compatkit.js, tools/compatmake.js, tools/compatsaves.json  made-up saves of ten old versions, made by those versions
+tools/compat-preview.js  Saves that last: a place to try it, away from your own saves
+docs/legends/wave-4b-compatibility.md  what keeps a save safe, and the rules for changing one
 tools/roadcheck.js  Road to Legend from end to end: eight whole careers with a reload after every step
 LEGENDS.md        how the parts of Legends fit together
 tools/legend21check.js  Road to Legend from the Legends menu through Buenos Aires and back: prizes, record, old saves

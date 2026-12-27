@@ -23,9 +23,9 @@ const code = (name) => {
 
 // id: { t: title, say: what to do and see, dev: the device, but: changes its storage }
 const SHOW = {
-  old: { t: 'A save from before Rookie', dev: 'v30/champion', say: ['Open LEGENDS. The Classic career is there, with Paris won.', 'Play a match, or just look around. Come back here and press the green button.'] },
+  old: { t: 'A save from before Rookie', dev: 'v30/champion', say: ['Open LEGENDS. The Classic career is there, with Paris won.', 'Play a match, or just look around. Come back to this page (/try after the address) and press the green button.'] },
   back: { t: 'Bring back a career that was replaced', dev: 'w1/both', say: ['On the title screen open SAVES. Next to “Kept from before” is the Rookie career that was there before.', 'Press BRING IT BACK. The two change places. Press it again and they change back.'] },
-  undo: { t: 'Put a copy back, then change your mind', dev: 'ven/veteran', copy: 'v30/champion', say: ['Copy the code below. Open SAVES on the title screen, paste it, press USE CODE and say yes.', 'Come back here: the button lists what the copy replaced.', 'In SAVES press UNDO LAST RESTORE. Now the button says nothing is missing.'] },
+  undo: { t: 'Put a copy back, then change your mind', dev: 'ven/veteran', copy: 'v30/champion', say: ['Copy the code below. Open SAVES on the title screen, paste it, press USE CODE and say yes.', 'Come back to this page (/try after the address): the green button lists what the copy replaced.', 'In SAVES press UNDO LAST RESTORE. Back here, the green button says nothing is missing.'] },
   broken: { t: 'A career that got damaged', dev: 'crew/both', but: (s) => (s[ROOKIE] = s[ROOKIE].slice(0, -200)), say: ['Open LEGENDS. The Classic career still works. The Rookie one says that it cannot be read.', 'It is not thrown away and nothing is written over it.'] },
   full: { t: 'A phone with no room left', dev: 'ven/trip', copy: 'ven/veteran', full: true, say: ['Copy the code below and try to put it back in SAVES. There is no room for it.', 'The game says so, and the career that was there is still there.'] },
 };
