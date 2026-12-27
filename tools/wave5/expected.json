@@ -1,0 +1,1532 @@
+{
+ "resultVersion": 1,
+ "schemaVersion": 1,
+ "filter": {
+  "sources": null,
+  "builds": null,
+  "modes": null,
+  "rulesets": null,
+  "difficulties": null,
+  "controls": null,
+  "venues": null,
+  "statuses": null,
+  "scenarios": null,
+  "matchIds": null
+ },
+ "thresholds": {
+  "lateMs": 10000,
+  "fightWindowMs": 15000,
+  "whistleMs": 5000,
+  "checkpoints": [
+   0.25,
+   0.5,
+   0.75
+  ],
+  "intervalUnits": 10,
+  "sparse": {
+   "share": 30,
+   "timeShare": 600000,
+   "perMinute": 600000,
+   "perMatch": 20
+  }
+ },
+ "matchCount": 1,
+ "sources": [
+  {
+   "source": "synthetic",
+   "builds": [
+    "syn-example"
+   ],
+   "authorities": [
+    "fixture"
+   ],
+   "matchIds": [
+    "syn-example-comeback"
+   ],
+   "completion": {
+    "total": 1,
+    "completed": 1,
+    "quit": 0,
+    "disconnect": 0,
+    "interrupted": 0,
+    "unknown": 0,
+    "share": {
+     "kind": "share",
+     "num": 1,
+     "den": 1,
+     "value": 1,
+     "sparse": true
+    }
+   },
+   "coverage": {
+    "goals": {
+     "complete": 1,
+     "partial": 0,
+     "absent": 0
+    },
+    "shots": {
+     "complete": 1,
+     "partial": 0,
+     "absent": 0
+    },
+    "fights": {
+     "complete": 1,
+     "partial": 0,
+     "absent": 0
+    },
+    "cards": {
+     "complete": 1,
+     "partial": 0,
+     "absent": 0
+    },
+    "presence": {
+     "complete": 1,
+     "partial": 0,
+     "absent": 0
+    },
+    "kicks": {
+     "complete": 1,
+     "partial": 0,
+     "absent": 0
+    }
+   },
+   "flow": {
+    "eligible": 1,
+    "excluded": 0,
+    "firstGoal": {
+     "matches": 1,
+     "medianMs": 10000,
+     "scorerWon": {
+      "kind": "share",
+      "num": 0,
+      "den": 1,
+      "value": 0,
+      "sparse": true
+     }
+    },
+    "leadChanges": {
+     "kind": "perMatch",
+     "num": 1,
+     "den": 1,
+     "value": 1,
+     "sparse": true
+    },
+    "tied": {
+     "kind": "timeShare",
+     "num": 55000,
+     "den": 90000,
+     "value": 0.6111111111111112,
+     "sparse": true
+    },
+    "comebacks": {
+     "kind": "share",
+     "num": 1,
+     "den": 1,
+     "value": 1,
+     "sparse": true
+    },
+    "lateGoals": {
+     "kind": "share",
+     "num": 1,
+     "den": 3,
+     "value": 0.3333333333333333,
+     "sparse": true
+    },
+    "overtime": {
+     "kind": "share",
+     "num": 0,
+     "den": 1,
+     "value": 0,
+     "sparse": true
+    },
+    "extraGoals": 0,
+    "shootouts": 0,
+    "rematches": 0,
+    "results": {
+     "side0": 0,
+     "side1": 1,
+     "draws": 0,
+     "pens0": 0,
+     "pens1": 0
+    },
+    "checkpoints": [
+     {
+      "fraction": 0.25,
+      "tied": 0,
+      "side0": 1,
+      "side1": 0,
+      "unavailable": 0
+     },
+     {
+      "fraction": 0.5,
+      "tied": 1,
+      "side0": 0,
+      "side1": 0,
+      "unavailable": 0
+     },
+     {
+      "fraction": 0.75,
+      "tied": 1,
+      "side0": 0,
+      "side1": 0,
+      "unavailable": 0
+     }
+    ]
+   },
+   "shots": {
+    "eligible": 1,
+    "excluded": 0,
+    "all": {
+     "attempts": 6,
+     "unresolved": 0,
+     "unlocated": 0,
+     "conversion": {
+      "kind": "share",
+      "num": 3,
+      "den": 6,
+      "value": 0.5,
+      "sparse": true
+     }
+    },
+    "byType": {
+     "ordinary": {
+      "attempts": 4,
+      "unresolved": 0,
+      "unlocated": 0,
+      "conversion": {
+       "kind": "share",
+       "num": 2,
+       "den": 4,
+       "value": 0.5,
+       "sparse": true
+      }
+     },
+     "chip": {
+      "attempts": 1,
+      "unresolved": 0,
+      "unlocated": 0,
+      "conversion": {
+       "kind": "share",
+       "num": 1,
+       "den": 1,
+       "value": 1,
+       "sparse": true
+      }
+     },
+     "timed": {
+      "attempts": 1,
+      "unresolved": 0,
+      "unlocated": 0,
+      "conversion": {
+       "kind": "share",
+       "num": 0,
+       "den": 1,
+       "value": 0,
+       "sparse": true
+      }
+     },
+     "volley": {
+      "attempts": 0,
+      "unresolved": 0,
+      "unlocated": 0,
+      "conversion": {
+       "kind": "share",
+       "num": 0,
+       "den": 0,
+       "value": null,
+       "sparse": true
+      }
+     },
+     "special": {
+      "attempts": 0,
+      "unresolved": 0,
+      "unlocated": 0,
+      "conversion": {
+       "kind": "share",
+       "num": 0,
+       "den": 0,
+       "value": null,
+       "sparse": true
+      }
+     },
+     "unclassified": {
+      "attempts": 0,
+      "unresolved": 0,
+      "unlocated": 0,
+      "conversion": {
+       "kind": "share",
+       "num": 0,
+       "den": 0,
+       "value": null,
+       "sparse": true
+      }
+     }
+    },
+    "byKeeper": {
+     "line": {
+      "attempts": 3,
+      "unresolved": 0,
+      "unlocated": 0,
+      "conversion": {
+       "kind": "share",
+       "num": 1,
+       "den": 3,
+       "value": 0.3333333333333333,
+       "sparse": true
+      }
+     },
+     "near": {
+      "attempts": 3,
+      "unresolved": 0,
+      "unlocated": 0,
+      "conversion": {
+       "kind": "share",
+       "num": 2,
+       "den": 3,
+       "value": 0.6666666666666666,
+       "sparse": true
+      }
+     },
+     "out": {
+      "attempts": 0,
+      "unresolved": 0,
+      "unlocated": 0,
+      "conversion": {
+       "kind": "share",
+       "num": 0,
+       "den": 0,
+       "value": null,
+       "sparse": true
+      }
+     },
+     "unknown": {
+      "attempts": 0,
+      "unresolved": 0,
+      "unlocated": 0,
+      "conversion": {
+       "kind": "share",
+       "num": 0,
+       "den": 0,
+       "value": null,
+       "sparse": true
+      }
+     }
+    },
+    "bySide": [
+     {
+      "attempts": 2,
+      "unresolved": 0,
+      "unlocated": 0,
+      "conversion": {
+       "kind": "share",
+       "num": 1,
+       "den": 2,
+       "value": 0.5,
+       "sparse": true
+      }
+     },
+     {
+      "attempts": 4,
+      "unresolved": 0,
+      "unlocated": 0,
+      "conversion": {
+       "kind": "share",
+       "num": 2,
+       "den": 4,
+       "value": 0.5,
+       "sparse": true
+      }
+     }
+    ],
+    "byZone": [
+     {
+      "x": 1,
+      "y": 1,
+      "attempts": 1,
+      "unresolved": 0,
+      "unlocated": 0,
+      "conversion": {
+       "kind": "share",
+       "num": 0,
+       "den": 1,
+       "value": 0,
+       "sparse": true
+      }
+     },
+     {
+      "x": 2,
+      "y": 2,
+      "attempts": 1,
+      "unresolved": 0,
+      "unlocated": 0,
+      "conversion": {
+       "kind": "share",
+       "num": 0,
+       "den": 1,
+       "value": 0,
+       "sparse": true
+      }
+     },
+     {
+      "x": 3,
+      "y": 2,
+      "attempts": 2,
+      "unresolved": 0,
+      "unlocated": 0,
+      "conversion": {
+       "kind": "share",
+       "num": 1,
+       "den": 2,
+       "value": 0.5,
+       "sparse": true
+      }
+     },
+     {
+      "x": 4,
+      "y": 0,
+      "attempts": 1,
+      "unresolved": 0,
+      "unlocated": 0,
+      "conversion": {
+       "kind": "share",
+       "num": 1,
+       "den": 1,
+       "value": 1,
+       "sparse": true
+      }
+     },
+     {
+      "x": 4,
+      "y": 2,
+      "attempts": 1,
+      "unresolved": 0,
+      "unlocated": 0,
+      "conversion": {
+       "kind": "share",
+       "num": 1,
+       "den": 1,
+       "value": 1,
+       "sparse": true
+      }
+     }
+    ],
+    "list": [
+     {
+      "matchId": "syn-example-comeback",
+      "build": "syn-example",
+      "id": "s1",
+      "t": 9400,
+      "period": "reg",
+      "side": 0,
+      "slot": "fwdA",
+      "origin": {
+       "x": 0.82,
+       "y": 0.4
+      },
+      "keeper": {
+       "x": 0.97,
+       "y": 0.5
+      },
+      "flags": {
+       "chip": false,
+       "timed": false,
+       "volley": false,
+       "special": false
+      },
+      "deflected": false,
+      "move": null,
+      "outcome": "goal",
+      "zone": {
+       "x": 3,
+       "y": 2
+      },
+      "keeperBand": "line",
+      "players": [
+       4,
+       4
+      ]
+     },
+     {
+      "matchId": "syn-example-comeback",
+      "build": "syn-example",
+      "id": "s2",
+      "t": 20000,
+      "period": "reg",
+      "side": 1,
+      "slot": "fwdA",
+      "origin": {
+       "x": 0.7,
+       "y": 0.55
+      },
+      "keeper": {
+       "x": 0.98,
+       "y": 0.5
+      },
+      "flags": {
+       "chip": false,
+       "timed": false,
+       "volley": false,
+       "special": false
+      },
+      "deflected": false,
+      "move": null,
+      "outcome": "save",
+      "zone": {
+       "x": 2,
+       "y": 2
+      },
+      "keeperBand": "line",
+      "players": [
+       4,
+       4
+      ]
+     },
+     {
+      "matchId": "syn-example-comeback",
+      "build": "syn-example",
+      "id": "s3",
+      "t": 39300,
+      "period": "reg",
+      "side": 1,
+      "slot": "fwdB",
+      "origin": {
+       "x": 0.86,
+       "y": 0.14
+      },
+      "keeper": {
+       "x": 0.9,
+       "y": 0.45
+      },
+      "flags": {
+       "chip": true,
+       "timed": false,
+       "volley": false,
+       "special": false
+      },
+      "deflected": false,
+      "move": null,
+      "outcome": "goal",
+      "zone": {
+       "x": 4,
+       "y": 0
+      },
+      "keeperBand": "near",
+      "players": [
+       4,
+       3
+      ]
+     },
+     {
+      "matchId": "syn-example-comeback",
+      "build": "syn-example",
+      "id": "s4",
+      "t": 52000,
+      "period": "reg",
+      "side": 0,
+      "slot": "fwdA",
+      "origin": {
+       "x": 0.76,
+       "y": 0.6
+      },
+      "keeper": {
+       "x": 0.98,
+       "y": 0.5
+      },
+      "flags": {
+       "chip": false,
+       "timed": false,
+       "volley": false,
+       "special": false
+      },
+      "deflected": false,
+      "move": null,
+      "outcome": "off",
+      "zone": {
+       "x": 3,
+       "y": 2
+      },
+      "keeperBand": "line",
+      "players": [
+       4,
+       4
+      ]
+     },
+     {
+      "matchId": "syn-example-comeback",
+      "build": "syn-example",
+      "id": "s5",
+      "t": 66000,
+      "period": "reg",
+      "side": 1,
+      "slot": "fwdA",
+      "origin": {
+       "x": 0.62,
+       "y": 0.3
+      },
+      "keeper": {
+       "x": 0.92,
+       "y": 0.48
+      },
+      "flags": {
+       "chip": false,
+       "timed": true,
+       "volley": false,
+       "special": false
+      },
+      "deflected": false,
+      "move": null,
+      "outcome": "save",
+      "zone": {
+       "x": 1,
+       "y": 1
+      },
+      "keeperBand": "near",
+      "players": [
+       4,
+       4
+      ]
+     },
+     {
+      "matchId": "syn-example-comeback",
+      "build": "syn-example",
+      "id": "s6",
+      "t": 84200,
+      "period": "reg",
+      "side": 1,
+      "slot": "fwdA",
+      "origin": {
+       "x": 0.88,
+       "y": 0.52
+      },
+      "keeper": {
+       "x": 0.94,
+       "y": 0.5
+      },
+      "flags": {
+       "chip": false,
+       "timed": false,
+       "volley": false,
+       "special": false
+      },
+      "deflected": false,
+      "move": null,
+      "outcome": "goal",
+      "zone": {
+       "x": 4,
+       "y": 2
+      },
+      "keeperBand": "near",
+      "players": [
+       4,
+       4
+      ]
+     }
+    ]
+   },
+   "manpower": {
+    "eligible": 1,
+    "excluded": 0,
+    "both": {
+     "states": [
+      {
+       "own": 4,
+       "opp": 4,
+       "exposureMs": 150000,
+       "goalsFor": {
+        "kind": "perMinute",
+        "num": 2,
+        "den": 150000,
+        "value": 0.8,
+        "sparse": true
+       },
+       "goalsAgainst": {
+        "kind": "perMinute",
+        "num": 2,
+        "den": 150000,
+        "value": 0.8,
+        "sparse": true
+       },
+       "shotsFor": {
+        "kind": "perMinute",
+        "num": 5,
+        "den": 150000,
+        "value": 2,
+        "sparse": true
+       },
+       "shotsAgainst": {
+        "kind": "perMinute",
+        "num": 5,
+        "den": 150000,
+        "value": 2,
+        "sparse": true
+       }
+      },
+      {
+       "own": 4,
+       "opp": 3,
+       "exposureMs": 15000,
+       "goalsFor": {
+        "kind": "perMinute",
+        "num": 1,
+        "den": 15000,
+        "value": 4,
+        "sparse": true
+       },
+       "goalsAgainst": {
+        "kind": "perMinute",
+        "num": 0,
+        "den": 15000,
+        "value": 0,
+        "sparse": true
+       },
+       "shotsFor": {
+        "kind": "perMinute",
+        "num": 1,
+        "den": 15000,
+        "value": 4,
+        "sparse": true
+       },
+       "shotsAgainst": {
+        "kind": "perMinute",
+        "num": 0,
+        "den": 15000,
+        "value": 0,
+        "sparse": true
+       }
+      },
+      {
+       "own": 3,
+       "opp": 4,
+       "exposureMs": 15000,
+       "goalsFor": {
+        "kind": "perMinute",
+        "num": 0,
+        "den": 15000,
+        "value": 0,
+        "sparse": true
+       },
+       "goalsAgainst": {
+        "kind": "perMinute",
+        "num": 1,
+        "den": 15000,
+        "value": 4,
+        "sparse": true
+       },
+       "shotsFor": {
+        "kind": "perMinute",
+        "num": 0,
+        "den": 15000,
+        "value": 0,
+        "sparse": true
+       },
+       "shotsAgainst": {
+        "kind": "perMinute",
+        "num": 1,
+        "den": 15000,
+        "value": 4,
+        "sparse": true
+       }
+      }
+     ],
+     "rollup": {
+      "up": {
+       "own": null,
+       "opp": null,
+       "exposureMs": 15000,
+       "goalsFor": {
+        "kind": "perMinute",
+        "num": 1,
+        "den": 15000,
+        "value": 4,
+        "sparse": true
+       },
+       "goalsAgainst": {
+        "kind": "perMinute",
+        "num": 0,
+        "den": 15000,
+        "value": 0,
+        "sparse": true
+       },
+       "shotsFor": {
+        "kind": "perMinute",
+        "num": 1,
+        "den": 15000,
+        "value": 4,
+        "sparse": true
+       },
+       "shotsAgainst": {
+        "kind": "perMinute",
+        "num": 0,
+        "den": 15000,
+        "value": 0,
+        "sparse": true
+       }
+      },
+      "level": {
+       "own": null,
+       "opp": null,
+       "exposureMs": 150000,
+       "goalsFor": {
+        "kind": "perMinute",
+        "num": 2,
+        "den": 150000,
+        "value": 0.8,
+        "sparse": true
+       },
+       "goalsAgainst": {
+        "kind": "perMinute",
+        "num": 2,
+        "den": 150000,
+        "value": 0.8,
+        "sparse": true
+       },
+       "shotsFor": {
+        "kind": "perMinute",
+        "num": 5,
+        "den": 150000,
+        "value": 2,
+        "sparse": true
+       },
+       "shotsAgainst": {
+        "kind": "perMinute",
+        "num": 5,
+        "den": 150000,
+        "value": 2,
+        "sparse": true
+       }
+      },
+      "down": {
+       "own": null,
+       "opp": null,
+       "exposureMs": 15000,
+       "goalsFor": {
+        "kind": "perMinute",
+        "num": 0,
+        "den": 15000,
+        "value": 0,
+        "sparse": true
+       },
+       "goalsAgainst": {
+        "kind": "perMinute",
+        "num": 1,
+        "den": 15000,
+        "value": 4,
+        "sparse": true
+       },
+       "shotsFor": {
+        "kind": "perMinute",
+        "num": 0,
+        "den": 15000,
+        "value": 0,
+        "sparse": true
+       },
+       "shotsAgainst": {
+        "kind": "perMinute",
+        "num": 1,
+        "den": 15000,
+        "value": 4,
+        "sparse": true
+       }
+      }
+     }
+    },
+    "sides": [
+     {
+      "states": [
+       {
+        "own": 4,
+        "opp": 4,
+        "exposureMs": 75000,
+        "goalsFor": {
+         "kind": "perMinute",
+         "num": 1,
+         "den": 75000,
+         "value": 0.8,
+         "sparse": true
+        },
+        "goalsAgainst": {
+         "kind": "perMinute",
+         "num": 1,
+         "den": 75000,
+         "value": 0.8,
+         "sparse": true
+        },
+        "shotsFor": {
+         "kind": "perMinute",
+         "num": 2,
+         "den": 75000,
+         "value": 1.6,
+         "sparse": true
+        },
+        "shotsAgainst": {
+         "kind": "perMinute",
+         "num": 3,
+         "den": 75000,
+         "value": 2.4,
+         "sparse": true
+        }
+       },
+       {
+        "own": 3,
+        "opp": 4,
+        "exposureMs": 15000,
+        "goalsFor": {
+         "kind": "perMinute",
+         "num": 0,
+         "den": 15000,
+         "value": 0,
+         "sparse": true
+        },
+        "goalsAgainst": {
+         "kind": "perMinute",
+         "num": 1,
+         "den": 15000,
+         "value": 4,
+         "sparse": true
+        },
+        "shotsFor": {
+         "kind": "perMinute",
+         "num": 0,
+         "den": 15000,
+         "value": 0,
+         "sparse": true
+        },
+        "shotsAgainst": {
+         "kind": "perMinute",
+         "num": 1,
+         "den": 15000,
+         "value": 4,
+         "sparse": true
+        }
+       }
+      ],
+      "rollup": {
+       "up": {
+        "own": null,
+        "opp": null,
+        "exposureMs": 0,
+        "goalsFor": {
+         "kind": "perMinute",
+         "num": 0,
+         "den": 0,
+         "value": null,
+         "sparse": true
+        },
+        "goalsAgainst": {
+         "kind": "perMinute",
+         "num": 0,
+         "den": 0,
+         "value": null,
+         "sparse": true
+        },
+        "shotsFor": {
+         "kind": "perMinute",
+         "num": 0,
+         "den": 0,
+         "value": null,
+         "sparse": true
+        },
+        "shotsAgainst": {
+         "kind": "perMinute",
+         "num": 0,
+         "den": 0,
+         "value": null,
+         "sparse": true
+        }
+       },
+       "level": {
+        "own": null,
+        "opp": null,
+        "exposureMs": 75000,
+        "goalsFor": {
+         "kind": "perMinute",
+         "num": 1,
+         "den": 75000,
+         "value": 0.8,
+         "sparse": true
+        },
+        "goalsAgainst": {
+         "kind": "perMinute",
+         "num": 1,
+         "den": 75000,
+         "value": 0.8,
+         "sparse": true
+        },
+        "shotsFor": {
+         "kind": "perMinute",
+         "num": 2,
+         "den": 75000,
+         "value": 1.6,
+         "sparse": true
+        },
+        "shotsAgainst": {
+         "kind": "perMinute",
+         "num": 3,
+         "den": 75000,
+         "value": 2.4,
+         "sparse": true
+        }
+       },
+       "down": {
+        "own": null,
+        "opp": null,
+        "exposureMs": 15000,
+        "goalsFor": {
+         "kind": "perMinute",
+         "num": 0,
+         "den": 15000,
+         "value": 0,
+         "sparse": true
+        },
+        "goalsAgainst": {
+         "kind": "perMinute",
+         "num": 1,
+         "den": 15000,
+         "value": 4,
+         "sparse": true
+        },
+        "shotsFor": {
+         "kind": "perMinute",
+         "num": 0,
+         "den": 15000,
+         "value": 0,
+         "sparse": true
+        },
+        "shotsAgainst": {
+         "kind": "perMinute",
+         "num": 1,
+         "den": 15000,
+         "value": 4,
+         "sparse": true
+        }
+       }
+      }
+     },
+     {
+      "states": [
+       {
+        "own": 4,
+        "opp": 4,
+        "exposureMs": 75000,
+        "goalsFor": {
+         "kind": "perMinute",
+         "num": 1,
+         "den": 75000,
+         "value": 0.8,
+         "sparse": true
+        },
+        "goalsAgainst": {
+         "kind": "perMinute",
+         "num": 1,
+         "den": 75000,
+         "value": 0.8,
+         "sparse": true
+        },
+        "shotsFor": {
+         "kind": "perMinute",
+         "num": 3,
+         "den": 75000,
+         "value": 2.4,
+         "sparse": true
+        },
+        "shotsAgainst": {
+         "kind": "perMinute",
+         "num": 2,
+         "den": 75000,
+         "value": 1.6,
+         "sparse": true
+        }
+       },
+       {
+        "own": 4,
+        "opp": 3,
+        "exposureMs": 15000,
+        "goalsFor": {
+         "kind": "perMinute",
+         "num": 1,
+         "den": 15000,
+         "value": 4,
+         "sparse": true
+        },
+        "goalsAgainst": {
+         "kind": "perMinute",
+         "num": 0,
+         "den": 15000,
+         "value": 0,
+         "sparse": true
+        },
+        "shotsFor": {
+         "kind": "perMinute",
+         "num": 1,
+         "den": 15000,
+         "value": 4,
+         "sparse": true
+        },
+        "shotsAgainst": {
+         "kind": "perMinute",
+         "num": 0,
+         "den": 15000,
+         "value": 0,
+         "sparse": true
+        }
+       }
+      ],
+      "rollup": {
+       "up": {
+        "own": null,
+        "opp": null,
+        "exposureMs": 15000,
+        "goalsFor": {
+         "kind": "perMinute",
+         "num": 1,
+         "den": 15000,
+         "value": 4,
+         "sparse": true
+        },
+        "goalsAgainst": {
+         "kind": "perMinute",
+         "num": 0,
+         "den": 15000,
+         "value": 0,
+         "sparse": true
+        },
+        "shotsFor": {
+         "kind": "perMinute",
+         "num": 1,
+         "den": 15000,
+         "value": 4,
+         "sparse": true
+        },
+        "shotsAgainst": {
+         "kind": "perMinute",
+         "num": 0,
+         "den": 15000,
+         "value": 0,
+         "sparse": true
+        }
+       },
+       "level": {
+        "own": null,
+        "opp": null,
+        "exposureMs": 75000,
+        "goalsFor": {
+         "kind": "perMinute",
+         "num": 1,
+         "den": 75000,
+         "value": 0.8,
+         "sparse": true
+        },
+        "goalsAgainst": {
+         "kind": "perMinute",
+         "num": 1,
+         "den": 75000,
+         "value": 0.8,
+         "sparse": true
+        },
+        "shotsFor": {
+         "kind": "perMinute",
+         "num": 3,
+         "den": 75000,
+         "value": 2.4,
+         "sparse": true
+        },
+        "shotsAgainst": {
+         "kind": "perMinute",
+         "num": 2,
+         "den": 75000,
+         "value": 1.6,
+         "sparse": true
+        }
+       },
+       "down": {
+        "own": null,
+        "opp": null,
+        "exposureMs": 0,
+        "goalsFor": {
+         "kind": "perMinute",
+         "num": 0,
+         "den": 0,
+         "value": null,
+         "sparse": true
+        },
+        "goalsAgainst": {
+         "kind": "perMinute",
+         "num": 0,
+         "den": 0,
+         "value": null,
+         "sparse": true
+        },
+        "shotsFor": {
+         "kind": "perMinute",
+         "num": 0,
+         "den": 0,
+         "value": null,
+         "sparse": true
+        },
+        "shotsAgainst": {
+         "kind": "perMinute",
+         "num": 0,
+         "den": 0,
+         "value": null,
+         "sparse": true
+        }
+       }
+      }
+     }
+    ]
+   },
+   "fights": {
+    "eligible": 1,
+    "excluded": 0,
+    "total": 1,
+    "unknownWinner": 0,
+    "initiatorWins": {
+     "kind": "share",
+     "num": 1,
+     "den": 1,
+     "value": 1,
+     "sparse": true
+    },
+    "cards": {
+     "eligible": 1,
+     "yellow": 1,
+     "red": 0,
+     "initiator": 1,
+     "foe": 0
+    },
+    "dismissals": {
+     "eligible": 1,
+     "fights": 1,
+     "loserOut": 1,
+     "winnerOut": 0,
+     "nobodyOut": 0
+    },
+    "bySituation": {
+     "trailing": {
+      "fights": 1,
+      "initiatorWins": {
+       "kind": "share",
+       "num": 1,
+       "den": 1,
+       "value": 1,
+       "sparse": true
+      },
+      "windowMs": 15000,
+      "goalsFor": {
+       "kind": "perMinute",
+       "num": 1,
+       "den": 15000,
+       "value": 4,
+       "sparse": true
+      },
+      "goalsAgainst": {
+       "kind": "perMinute",
+       "num": 0,
+       "den": 15000,
+       "value": 0,
+       "sparse": true
+      },
+      "shotsFor": {
+       "kind": "perMinute",
+       "num": 1,
+       "den": 15000,
+       "value": 4,
+       "sparse": true
+      },
+      "shotsAgainst": {
+       "kind": "perMinute",
+       "num": 0,
+       "den": 15000,
+       "value": 0,
+       "sparse": true
+      }
+     },
+     "level": {
+      "fights": 0,
+      "initiatorWins": {
+       "kind": "share",
+       "num": 0,
+       "den": 0,
+       "value": null,
+       "sparse": true
+      },
+      "windowMs": 0,
+      "goalsFor": {
+       "kind": "perMinute",
+       "num": 0,
+       "den": 0,
+       "value": null,
+       "sparse": true
+      },
+      "goalsAgainst": {
+       "kind": "perMinute",
+       "num": 0,
+       "den": 0,
+       "value": null,
+       "sparse": true
+      },
+      "shotsFor": {
+       "kind": "perMinute",
+       "num": 0,
+       "den": 0,
+       "value": null,
+       "sparse": true
+      },
+      "shotsAgainst": {
+       "kind": "perMinute",
+       "num": 0,
+       "den": 0,
+       "value": null,
+       "sparse": true
+      }
+     },
+     "leading": {
+      "fights": 0,
+      "initiatorWins": {
+       "kind": "share",
+       "num": 0,
+       "den": 0,
+       "value": null,
+       "sparse": true
+      },
+      "windowMs": 0,
+      "goalsFor": {
+       "kind": "perMinute",
+       "num": 0,
+       "den": 0,
+       "value": null,
+       "sparse": true
+      },
+      "goalsAgainst": {
+       "kind": "perMinute",
+       "num": 0,
+       "den": 0,
+       "value": null,
+       "sparse": true
+      },
+      "shotsFor": {
+       "kind": "perMinute",
+       "num": 0,
+       "den": 0,
+       "value": null,
+       "sparse": true
+      },
+      "shotsAgainst": {
+       "kind": "perMinute",
+       "num": 0,
+       "den": 0,
+       "value": null,
+       "sparse": true
+      }
+     },
+     "unknown": {
+      "fights": 0,
+      "initiatorWins": {
+       "kind": "share",
+       "num": 0,
+       "den": 0,
+       "value": null,
+       "sparse": true
+      },
+      "windowMs": 0,
+      "goalsFor": {
+       "kind": "perMinute",
+       "num": 0,
+       "den": 0,
+       "value": null,
+       "sparse": true
+      },
+      "goalsAgainst": {
+       "kind": "perMinute",
+       "num": 0,
+       "den": 0,
+       "value": null,
+       "sparse": true
+      },
+      "shotsFor": {
+       "kind": "perMinute",
+       "num": 0,
+       "den": 0,
+       "value": null,
+       "sparse": true
+      },
+      "shotsAgainst": {
+       "kind": "perMinute",
+       "num": 0,
+       "den": 0,
+       "value": null,
+       "sparse": true
+      }
+     }
+    },
+    "list": [
+     {
+      "matchId": "syn-example-comeback",
+      "build": "syn-example",
+      "id": "f1",
+      "t": 30000,
+      "period": "reg",
+      "side": 1,
+      "slot": "def",
+      "foeSlot": "fwdB",
+      "winnerSide": 1,
+      "marginBefore": -1,
+      "situation": "trailing",
+      "windowEndMs": 45000,
+      "cards": [
+       {
+        "side": 1,
+        "slot": "def",
+        "color": "yellow"
+       }
+      ],
+      "departures": [
+       {
+        "side": 0,
+        "slot": "fwdB",
+        "reason": "fight-loss",
+        "fromMs": 30000,
+        "toMs": 45000,
+        "open": false
+       }
+      ],
+      "after": {
+       "goalsFor": 1,
+       "goalsAgainst": 0,
+       "shotsFor": 1,
+       "shotsAgainst": 0
+      }
+     }
+    ]
+   },
+   "matches": [
+    {
+     "matchId": "syn-example-comeback",
+     "build": "syn-example",
+     "status": "completed",
+     "ending": "regulation",
+     "durationMs": 90000,
+     "liveMs": 90000,
+     "startScore": [
+      0,
+      0
+     ],
+     "finalScore": [
+      1,
+      2
+     ],
+     "winner": 1,
+     "pens": null,
+     "coverage": {
+      "goals": "complete",
+      "shots": "complete",
+      "fights": "complete",
+      "cards": "complete",
+      "presence": "complete",
+      "kicks": "complete"
+     },
+     "flow": {
+      "firstGoal": {
+       "t": 10000,
+       "side": 0
+      },
+      "leadChanges": 1,
+      "comeback": true,
+      "lateGoals": 1,
+      "extraGoals": 0,
+      "tiedMs": 55000,
+      "leadMs": [
+       30000,
+       5000
+      ],
+      "checkpoints": [
+       {
+        "fraction": 0.25,
+        "t": 22500,
+        "score": [
+         1,
+         0
+        ],
+        "margin": 1
+       },
+       {
+        "fraction": 0.5,
+        "t": 45000,
+        "score": [
+         1,
+         1
+        ],
+        "margin": 0
+       },
+       {
+        "fraction": 0.75,
+        "t": 67500,
+        "score": [
+         1,
+         1
+        ],
+        "margin": 0
+       }
+      ]
+     },
+     "scoreline": [
+      {
+       "t": 0,
+       "score": [
+        0,
+        0
+       ]
+      },
+      {
+       "t": 10000,
+       "score": [
+        1,
+        0
+       ]
+      },
+      {
+       "t": 40000,
+       "score": [
+        1,
+        1
+       ]
+      },
+      {
+       "t": 85000,
+       "score": [
+        1,
+        2
+       ]
+      }
+     ],
+     "manpower": [
+      {
+       "fromMs": 0,
+       "toMs": 30000,
+       "players": [
+        4,
+        4
+       ]
+      },
+      {
+       "fromMs": 30000,
+       "toMs": 45000,
+       "players": [
+        3,
+        4
+       ]
+      },
+      {
+       "fromMs": 45000,
+       "toMs": 90000,
+       "players": [
+        4,
+        4
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

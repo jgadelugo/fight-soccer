@@ -1,0 +1,42 @@
+{
+  "format": "fight-soccer-analytics",
+  "schemaVersion": 1,
+  "matches": [
+    {
+      "matchId": "syn-example-comeback",
+      "build": "syn-example",
+      "source": "synthetic",
+      "authority": "fixture",
+      "pairing": null,
+      "setup": {
+        "mode": "cpu",
+        "ruleset": "golden",
+        "venue": "rio",
+        "difficulty": "normal",
+        "durationMs": 90000,
+        "sides": [
+          { "control": "touch", "humans": 1, "cpus": 3, "activeSlots": ["gk", "def", "fwdA", "fwdB"] },
+          { "control": "cpu", "humans": 0, "cpus": 4, "activeSlots": ["gk", "def", "fwdA", "fwdB"] }
+        ]
+      },
+      "periods": [{ "period": "reg", "fromMs": 0, "toMs": 90000 }],
+      "result": { "status": "completed", "ending": "regulation", "startScore": [0, 0], "finalScore": [1, 2], "winner": 1, "pens": null, "liveMs": 90000 },
+      "coverage": { "goals": "complete", "shots": "complete", "fights": "complete", "cards": "complete", "presence": "complete", "kicks": "complete" },
+      "events": [
+        { "id": "s1", "seq": 1, "type": "shot", "period": "reg", "t": 9400, "side": 0, "slot": "fwdA", "origin": { "x": 0.82, "y": 0.4 }, "keeper": { "x": 0.97, "y": 0.5 }, "flags": { "chip": false, "timed": false, "volley": false, "special": false }, "deflected": false, "move": null, "outcome": "goal", "reboundOf": null },
+        { "id": "g1", "seq": 2, "type": "goal", "period": "reg", "t": 10000, "side": 0, "slot": "fwdA", "ownGoal": false, "shotId": "s1" },
+        { "id": "s2", "seq": 3, "type": "shot", "period": "reg", "t": 20000, "side": 1, "slot": "fwdA", "origin": { "x": 0.7, "y": 0.55 }, "keeper": { "x": 0.98, "y": 0.5 }, "flags": { "chip": false, "timed": false, "volley": false, "special": false }, "deflected": false, "move": null, "outcome": "save", "reboundOf": null },
+        { "id": "f1", "seq": 4, "type": "fight", "period": "reg", "t": 30000, "side": 1, "slot": "def", "foeSlot": "fwdB", "winnerSide": 1 },
+        { "id": "c1", "seq": 5, "type": "card", "period": "reg", "t": 30000, "side": 1, "slot": "def", "color": "yellow", "fightId": "f1" },
+        { "id": "d1", "seq": 6, "type": "depart", "period": "reg", "t": 30000, "side": 0, "slot": "fwdB", "reason": "fight-loss", "fightId": "f1" },
+        { "id": "s3", "seq": 7, "type": "shot", "period": "reg", "t": 39300, "side": 1, "slot": "fwdB", "origin": { "x": 0.86, "y": 0.14 }, "keeper": { "x": 0.9, "y": 0.45 }, "flags": { "chip": true, "timed": false, "volley": false, "special": false }, "deflected": false, "move": null, "outcome": "goal", "reboundOf": null },
+        { "id": "g2", "seq": 8, "type": "goal", "period": "reg", "t": 40000, "side": 1, "slot": "fwdB", "ownGoal": false, "shotId": "s3" },
+        { "id": "r1", "seq": 9, "type": "return", "period": "reg", "t": 45000, "side": 0, "slot": "fwdB", "departId": "d1" },
+        { "id": "s4", "seq": 10, "type": "shot", "period": "reg", "t": 52000, "side": 0, "slot": "fwdA", "origin": { "x": 0.76, "y": 0.6 }, "keeper": { "x": 0.98, "y": 0.5 }, "flags": { "chip": false, "timed": false, "volley": false, "special": false }, "deflected": false, "move": null, "outcome": "off", "reboundOf": null },
+        { "id": "s5", "seq": 11, "type": "shot", "period": "reg", "t": 66000, "side": 1, "slot": "fwdA", "origin": { "x": 0.62, "y": 0.3 }, "keeper": { "x": 0.92, "y": 0.48 }, "flags": { "chip": false, "timed": true, "volley": false, "special": false }, "deflected": false, "move": null, "outcome": "save", "reboundOf": null },
+        { "id": "s6", "seq": 12, "type": "shot", "period": "reg", "t": 84200, "side": 1, "slot": "fwdA", "origin": { "x": 0.88, "y": 0.52 }, "keeper": { "x": 0.94, "y": 0.5 }, "flags": { "chip": false, "timed": false, "volley": false, "special": false }, "deflected": false, "move": null, "outcome": "goal", "reboundOf": null },
+        { "id": "g3", "seq": 13, "type": "goal", "period": "reg", "t": 85000, "side": 1, "slot": "fwdA", "ownGoal": false, "shotId": "s6" }
+      ]
+    }
+  ]
+}
