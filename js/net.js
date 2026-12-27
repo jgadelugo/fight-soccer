@@ -23,6 +23,7 @@
   const GIVE_UP = 30; // seconds of silence before the match ends
   const GIVE_UP_AWAY = 90; // the same, when the other player said their game is in the background
   const BACKLOG = 3000; // bytes waiting to leave before the host skips a snapshot
+  const OTHER_GAME = 'You and your friend have different versions of the game. Both reload the page, then try again.';
   const KEYS = ['shoot', 'pass', 'punch', 'jump'];
   const r1 = (v) => Math.round(v * 10) / 10;
   const r2 = (v) => Math.round(v * 100) / 100;
@@ -47,6 +48,31 @@
     ev: [], // sounds, shouts and puffs since the last snapshot
     onEvent: null, // set by main.js: (type, message)
   });
+
+  Net.VERSION = VERSION;
+
+  // Two games with the same messages can still disagree: a star, a street or a power-up is
+  // only ever sent as its place in a list, and each side works out for itself what a design
+  // is worth. This is one short word for all of that, said once with the hello.
+  // Only what a list says, never what a match did with it. docs/legends/play-live-interface.md
+  let print = '';
+  Net.print = function () {
+    if (print) return print;
+    const L = FS.Legends;
+    const R = FS.CareerRules;
+    const U = FS.UI;
+    const pts = (o) => Object.keys(o).map((k) => [k, o[k].pts]);
+    const all = [
+      FS.VENUE_ORDER, FS.TEAMS.map((t) => t.short), FS.ITEM_KEYS,
+      (FS.STARS || []).map((s) => [s.id, s.pos, s.stats, s.price]),
+      U ? [U.LENS, U.ENDS.map((e) => e.key), U.FIGHTS.map((f) => [f.style, f.wide]), U.DRAFTS.length] : 0,
+      L ? [L.BUDGET, L.MAX_POWER, L.LOW, L.HIGH, pts(L.ACTS), pts(L.FX), pts(L.COSTS), L.SIZES.map((s) => s && s.k), Object.keys(L.PERKS), L.HAIRS, Object.keys(L.ACCS)] : 0,
+      R ? [R.POINTS, R.LOW, R.HIGH, R.TOPS] : 0,
+    ];
+    let h = 2166136261;
+    for (const c of JSON.stringify(all)) h = Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0;
+    return (print = h.toString(36));
+  };
 
   // ------------------------------------------------------------------ host side
   let hooked = false;
@@ -631,6 +657,9 @@
     fail(msg);
   }
 
+  // What the host wants to play cannot be played here: better no match than two different ones.
+  Net.refuse = () => drop('rules', OTHER_GAME);
+
   function loadLib(cb) {
     if (window.Peer) return cb();
     const my = gen;
@@ -670,7 +699,7 @@
         idleRemote();
         FS.Input.remote = remote;
       }
-      Net.send({ t: 'hello', v: VERSION });
+      Net.send({ t: 'hello', v: VERSION, r: Net.print() });
       emit('open');
     });
     conn.on('data', (msg) => {
@@ -694,12 +723,14 @@
   function handle(msg) {
     switch (msg.t) {
       case 'hello':
-        if (msg.v !== VERSION) fail('You and your friend have different versions of the game. Both reload the page, then try again.');
+        // r: left out by a game from before there was one, which is let in as it always was.
+        if (msg.v !== VERSION || (msg.r !== undefined && msg.r !== Net.print())) fail(OTHER_GAME);
         break;
       case 'bye':
         fail(
           msg.why === 'lost' ? 'Your friend lost the connection to you.'
             : msg.why === 'error' ? "Your friend's game hit a problem. Try again."
+            : msg.why === 'rules' ? OTHER_GAME
               : 'Your friend left the match.'
         );
         break;
