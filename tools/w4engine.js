@@ -237,6 +237,7 @@ const FINISH = {
   'square across the box': { at: beside(150, 150), mate: (r) => [rnd(r, 120, 180), rnd(r, -70, 70)], do: cutback(0.45) },
 };
 
+const ARM = 45; // px: nearer than this the keeper takes a chip as it leaves the foot
 function finish(g, job) {
   const q = FINISH[job.name];
   g.dice(job.seed);
@@ -249,18 +250,22 @@ function finish(g, job) {
   c.r = r;
   const st = { n: 0 };
   let goal = 0;
+  let gap = 0; // how far the keeper was when the ball left his foot
+  const id = c.m.ball.kickId;
   for (let t = 0; t < 120 * 7; t++) {
     Object.assign(inp, press());
     q.do(inp, c, st);
     // The ball has gone: he stops pressing shoot, or he would slide after his own shot.
     if (!q.follow && c.m.ball.owner !== c.m.teams[0].ctrl && !inp.passP) inp.shoot = inp.shootP = false;
     c.m.update(1 / 120);
+    if (!gap && c.m.ball.kickId !== id) gap = hyp(c.k.x - c.p.x, c.k.y - c.p.y);
     if (c.m.phase === 'goal') goal = c.m.goalInfo.team === 0 ? 1 : 0;
     if (c.m.phase !== 'play' || c.m.ball.owner === c.k) break;
   }
   const out = { [job.name]: [goal, 1] };
   // A chip the keeper misread: all he can do is watch it, so it should never end in his hands.
-  if (/chip/.test(job.name) && c.k.ai.caught) out[job.name + ', fooled and still saved'] = [c.m.ball.owner === c.k ? 1 : 0, 1];
+  // Not one from inside his reach: that ball he takes off the foot, fooled or not.
+  if (/chip/.test(job.name) && c.k.ai.caught && gap > ARM) out[job.name + ', fooled and still saved'] = [c.m.ball.owner === c.k ? 1 : 0, 1];
   return out;
 }
 
