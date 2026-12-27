@@ -481,7 +481,7 @@ tools/passportviewcheck.js, tools/legacyviewcheck.js  Road to Legend: the Passpo
 tools/seatcheck.js  several people a team: who controls whom, bins, fights, shootouts, snapshots
 tools/roomcheck.js  the family server with real connections, bad data and strangers (about 90 seconds)
 tools/peercheck.js  two whole devices playing each other: every draft, rematches, other versions, made-up messages, lost lines, with no internet
-tools/peermovecheck.js  switched specials and duos on the other player's screen (about 2 minutes)
+tools/peermovecheck.js  switched specials and duos on the other player's screen (about a minute)
 tools/faircheck.js  the same budget for a new Legend and an old one, and nothing gets past it
 tools/roomfaircheck.js  the family room: who may do what, and that every phone sees the server's match
 tools/friendlycheck.js  a game among friends wins nothing: every write to a save is watched
