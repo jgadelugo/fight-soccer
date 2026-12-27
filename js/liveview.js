@@ -522,7 +522,7 @@
     rules: ['🧐', 'THAT CREW CANNOT PLAY', 'One of the crews is not one a career could build.', 'Pick another crew, or play the usual way.'],
     broken: ['🧩', 'A MESSAGE GOT MUDDLED', 'Something arrived that the game could not read.', 'Try again.'],
     match: ['🛠️', 'THE MATCH WOULD NOT START', 'Not your fault!', 'Try again, or play the usual way.'],
-    nocode: ['🔍', 'NO GAME WITH THAT CODE', 'Nobody is waiting with that code.', 'Check the letters with your friend and try again.'],
+    nocode: ['🔍', 'NO GAME WITH THAT CODE', 'Nobody is waiting with that code.', 'Check the numbers with your friend and try again.'],
     full: ['🚪', 'THAT GAME IS FULL', 'Two players are in it already.', 'Ask your friend to host a new one.'],
     other: ['🤔', 'SOMETHING STOPPED IT', '', 'Try again.'],
   };
