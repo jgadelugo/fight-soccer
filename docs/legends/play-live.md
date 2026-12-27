@@ -85,6 +85,7 @@ In the pairings the clock is cut short after about nine seconds and the score se
 - USUAL GAME pressed in the same moment as the start left the host in a match alone.
 - The score disappeared when the friend went home after the final whistle.
 - A keeper could wear nearly the colour of the other side's players, in 38 of 484 pairs of career shirts. Also put right for Challenge a Friend, which shares the code.
+- PLAY LIVE lay on top of the coach's word at the bottom of My Crew. They now stand side by side, and SUGGESTED and DONE are a little narrower.
 - The line between the two players of a duo was drawn from the wrong end on the screen of the one who joined.
 
 ## What it does not do
