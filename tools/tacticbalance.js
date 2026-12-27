@@ -125,8 +125,8 @@ function job(q) {
       plan.tactic = tactic;
       if (tactic.swap) plan.sides[1].mv = Object.assign({}, plan.sides[1].mv, { [tactic.swap.key]: tactic.swap.id });
     }
-    g.dice(777000 + i * 7919);
-    dice = K.seeded(5000 + i * 104729);
+    g.dice((q.base || 777000) + i * 7919);
+    dice = K.seeded((q.base || 0) + 5000 + i * 104729);
     const m = FS.CareerMatch.start(plan, { fight: 0, replay: false });
     if (!m) throw new Error('no match');
     if (s.chapter.dress) s.chapter.dress(m, plan);
