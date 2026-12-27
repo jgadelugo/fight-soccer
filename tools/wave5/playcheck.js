@@ -2,7 +2,7 @@
 // Wave 5B: the whole way, in a real browser: the game, the switch, matches, the file, the report,
 // the delete button, and a browser that will not keep anything.
 //   node tools/wave5/playcheck.js [folder] [part]    folder: leaves pictures there, - for none
-// Parts (same, keep, cut, cpu, refused, offline, phone), each in a headless Chrome of its own with a new, empty
+// Parts (same, keep, cut, career, cpu, refused, offline, phone), each in a headless Chrome of its own with a new, empty
 // profile and a free port, three at a time. No real save is ever near.
 const assert = require('assert');
 const { execFile } = require('child_process');
@@ -56,7 +56,8 @@ const KIT = `window.T5 = {
     T5.seed(o.seed);
     Object.assign(A.cfg, { mode: o.two ? 1 : 0, venue: 0, t1: 0, t2: 1, diff: 2, len: 0, fight: 0, stars: 0, replay: 0, end: o.end || 0 });
     FS.Playtest.frame();
-    A.startMatch(null, o.squads);
+    if (o.begin) o.begin(A);
+    else A.startMatch(null, o.squads);
     FS.Playtest.frame();
     const m = A.match;
     let i = 0;
@@ -82,6 +83,18 @@ const KIT = `window.T5 = {
     for (const code of [...held]) key(code, false);
     Math.random = T5.real;
     return { state: A.state, i, draws: T5.draws, score: m.score, winner: m.winner, stats: m.stats, time: m.time, clock: m.clock, pens: m.pens && m.pens.n, people: m.players.map((p) => [p.x, p.y, p.z, p.state, p.stamina, p.yellow]), ball: [m.ball.x, m.ball.y, m.ball.z, m.ball.kickId] };
+  },
+  // A new Rookie career, from the title to the kick-off of its first match, with Enter alone.
+  career(A) {
+    FS.Road.open('rookie');
+    for (let i = 0; i < 6000 && !(A.state === 'match' && A.match.career); i++) {
+      if (i % 24 === 0) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', bubbles: true }));
+      if (i % 24 === 2) window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Enter', bubbles: true }));
+      A.tick(1 / 30, 1000 + i * 33);
+      FS.Playtest.frame();
+    }
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Enter', bubbles: true }));
+    if (!A.match.career) throw new Error('no career match: ' + A.state);
   },
   // Lets the store finish what it was given.
   async settle() { await new Promise((r) => setTimeout(r, 300)); return FS.Playtest.status(); },
@@ -265,6 +278,34 @@ const PARTS = {
       await p.run('FS.App.toTitle(), FS.Playtest.frame()');
       const s = await p.run('T5.settle()');
       assert.deepEqual([s.matches, s.on, s.playing], [1, false, 0]);
+    });
+    assert.deepEqual(p.errors, []);
+  },
+
+  // A career writes its save at full time: the same bytes, whether anybody records or not.
+  async career({ b, ready }) {
+    const p = await b.page('?playtest');
+    await ready(p);
+    await ok('a career match and its save come out the same, and a rematch is a match of its own', async () => {
+      const plain = await p.run('T5.go({ seed: 81, begin: T5.career })');
+      const saved = JSON.parse(await p.run('T5.store()'));
+      assert.equal(plain.state, 'result');
+      assert.ok(Object.keys(saved).some((k) => /career/i.test(k)), 'no career was saved: ' + Object.keys(saved));
+      await p.run('localStorage.clear()');
+      await ready(p, '/?playtest');
+      await p.run('FS.Playtest.turn(true)');
+      assert.deepEqual(await p.run('T5.go({ seed: 81, begin: T5.career })'), plain);
+      assert.deepEqual(JSON.parse(await p.run('T5.store()')), saved);
+      assert.equal((await p.run('T5.settle()')).matches, 1);
+      await p.run('T5.go({ seed: 82 }), T5.settle()');
+      await p.run('T5.go({ seed: 83, begin: (A) => { A.startMatch(); FS.Playtest.frame(); A.kick(true); } }), T5.settle()');
+      const file = await p.run('FS.PlayStore.open().exportFile()');
+      const got = input.importFiles([{ name: file.name, text: file.text }]);
+      assert.deepEqual(got.diagnostics, []);
+      assert.deepEqual(got.matches.map((m) => m.setup.mode + ' ' + m.result.status).sort(), ['career completed', 'cpu completed', 'cpu completed', 'cpu quit']);
+      assert.equal(new Set(got.matches.map((m) => m.matchId)).size, 4);
+      // Nothing of the career itself: no word of its save in the file.
+      for (const w of ['attempt', 'fixture', 'xp', 'roster', 'context', 'name']) assert.ok(!file.text.includes('"' + w + '"'), w);
     });
     assert.deepEqual(p.errors, []);
   },

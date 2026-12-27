@@ -47,6 +47,8 @@ Also cover a scoreless shootout, a nonzero start, golden goal, a quit, a double 
 
 ## 5B · Record once, locally
 
+Built: [report](wave-5b-report.md).
+
 1. Trace the merged game paths. Start with `js/game.js`, `js/ending.js`, `js/tally.js`, `js/movetrack.js`, `js/rivaltrack.js`, `js/chemmatch.js`, `js/careermatch.js` and `js/crewmatch.js`. Preserve existing listeners and their order. The career scrapbook deliberately selects highlights. Use a separate record for each attempt.
 2. Listen to actual events. Keep the recorder outside progression, physics, random draws and network snapshots. Reconcile ordinary shots reported before a kick and specials reported after it. Keep events in memory during play and defer expensive work. Test identical outcomes and random state on matched seeds with recording on and off.
 3. Adapt the landed Wave 4A results through the same validator. Preserve actual field meanings. Distance and absolute width alone cannot recover which touchline a shot came from. Show partial coverage where necessary. Compare shared counters against the bench on a small paired run before scaling.
