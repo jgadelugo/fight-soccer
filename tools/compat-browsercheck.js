@@ -107,6 +107,9 @@ const PARTS = {
     await paste(p, copied);
     await shot(p, 'use-this-copy');
     ok('on an empty device it asks first', /USE THIS COPY/.test(await panel(p)));
+    await press(p, 'CANCEL');
+    ok('CANCEL leaves the keys on the button that asked', (await p.run('document.activeElement.textContent')) === 'USE CODE', await p.run('document.activeElement.outerHTML.slice(0, 80)'));
+    await paste(p, copied);
     ok('and puts everything there', await pressOver(p, 'USE IT'));
     const there = await stored(p);
     ok('nothing is missing on the new device', !brought(mine, there).length, brought(mine, there));

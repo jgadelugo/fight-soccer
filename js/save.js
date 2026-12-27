@@ -598,6 +598,8 @@
   #saves p { margin: 6px 0; }
   #saves .have { color: #6dfc9a; }
   #saves .dim { color: #c9c9d6; font-size: 13px; }
+  #saves .kept { margin-top: 10px; border-top: 1px solid #3a3650; }
+  #saves .kept + p { margin-top: 10px; padding-top: 6px; border-top: 1px solid #3a3650; }
   #saves .msg { min-height: 20px; margin: 6px 0 0; color: #ffe600; }
   #saves .msg.bad { color: #ff9a8a; }
   #saves button { min-height: 46px; padding: 0 16px; border: 3px solid #111; border-radius: 8px; font: 18px Impact, 'Arial Black', sans-serif; background: #2a2a3a; color: #fff; cursor: pointer; touch-action: manipulation; }
@@ -634,7 +636,7 @@
     const keptRow = (q, i) => {
       const kind = q.slot === 'rookie' ? 'Rookie' : 'Classic';
       const what = q.say ? 'Kept from before: <span class="have">' + safe(q.say) + '</span>' : 'A ' + kind + ' career is kept here that this game cannot read. An update may read it.';
-      return '<p>' + what + '</p><div class="row"><button class="swap" data-i="' + i + '">' + (q.say ? 'BRING IT BACK' : 'PUT IT BACK') + '</button><span class="dim">The ' + kind + ' career you have now is kept in its place.</span></div>';
+      return '<div class="kept"><p>' + what + '</p><div class="row"><button class="swap" data-i="' + i + '">' + (q.say ? 'BRING IT BACK' : 'PUT IT BACK') + '</button><span class="dim">The ' + kind + ' career you have now is kept in its place.</span></div></div>';
     };
     const standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches);
     frame(
@@ -703,6 +705,11 @@
     if (S.undo(box())) again(redo ? 'redone' : 'undone');
     else failed('undo');
   }
+  // CANCEL: the list again, with the button that asked still chosen for whoever has only keys.
+  function back(q) {
+    home();
+    ($(q) || $('.x')).focus();
+  }
   // Something has been earned since: show what changes before it does.
   function askUndo(info) {
     const span = (text) => '<span class="have">' + safe(text) + '</span>';
@@ -714,7 +721,7 @@
         '<div class="row"><button class="go yes">' + (info.redo ? 'PUT IT BACK' : 'UNDO IT') + '</button><button class="no">CANCEL</button></div>'
     );
     on('.yes', () => undo(info.redo));
-    on('.no', home);
+    on('.no', () => back('.undo'));
     $('.no').focus();
   }
   function download(name, text) {
@@ -748,7 +755,7 @@
       if (S.restore(box(), r.data)) again('done');
       else failed('restore');
     });
-    on('.no', home);
+    on('.no', () => back('.use'));
     $('.no').focus();
   }
   // Every file reads its saves when the page starts, so start it again.
