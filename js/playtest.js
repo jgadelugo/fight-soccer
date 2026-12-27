@@ -1,20 +1,21 @@
 'use strict';
-// Fight Soccer — records matches on this device for the balance lab, if somebody asks it to.
-// tools/wave5/capture.md. Off by default, and nothing is ever sent anywhere.
-//   index.html?playtest     shows the panel: on and off, save to a file, delete
+// Fight Soccer — records matches on this device for the balance lab, and the SETTINGS panel
+// that turns it off. tools/wave5/capture.md. On until somebody says no, and nothing is ever
+// sent anywhere.
+//   index.html?playtest     also shows a tab with the same panel, and a mark while it records
 // It looks at the game once a frame and changes nothing in it. js/playlog.js listens to the
 // match, js/playstore.js keeps what it heard, apart from every save. Whatever goes wrong
 // here, the game plays on.
 (function () {
   const FS = window.FS;
-  const P = (FS.Playtest = { on: false, last: '' });
+  const P = (FS.Playtest = { on: false, last: '', isOpen: false });
   const asked = /[?&]playtest(?:[=&]|$)/.test(location.search);
   const CALM = 10000; // ms between two notes of the match so far, taken while the ball rests
-  const NAME = 'fightsoccer-playtests';
 
   let store = null;
   let cur = null; // the match being recorded: { m, rec, id, goals, brk, at, used }
   let known = null; // what the store said last
+  let declined = false; // he said no: that holds here even if it could not be written down
   const seen = new WeakSet(); // matches already looked at
 
   const now = () => performance.now();
@@ -114,17 +115,25 @@
   // ---------------------------------------------------------------- the switch, the file, the bin
   P.turn = async function (yes) {
     if (!wake()) return { ok: false, reason: 'unavailable' };
-    const r = await store.setOn(!!yes);
-    note(r);
-    if (r.ok) P.on = !!yes;
-    if (!yes && cur) {
+    let id = null;
+    if (!yes) {
       // Off means now: the match being played is forgotten too.
-      const id = cur.id;
-      cur.rec.stop();
-      cur = null;
-      await store.discard(id);
+      declined = true;
+      P.on = false;
+      if (cur) {
+        id = cur.id;
+        cur.rec.stop();
+        cur = null;
+      }
     }
+    const r = await store.setOn(!!yes);
+    if (r.ok) P.on = !(declined = !yes);
+    if (id) await store.discard(id);
     await refresh();
+    if (!r.ok) {
+      P.last = yes ? r.reason : 'only-now';
+      draw();
+    }
     return r;
   };
   P.save = async function () {
@@ -163,7 +172,7 @@
     const s = await store.status();
     if (s.ok) {
       known = s;
-      P.on = !!s.on;
+      P.on = !!s.on && !declined;
     } else note(s);
     draw();
   }
@@ -202,11 +211,12 @@
 
   // ---------------------------------------------------------------- the panel
   const WORDS = {
-    off: 'Recording is off.', unavailable: 'This browser does not let the game keep recordings.', blocked: 'Another tab is holding the recordings. Close it and try again.',
+    off: '', 'only-now': 'Off for now. The game could not write that down, so it may be on again next time.', unavailable: 'This browser does not let the game keep recordings.', blocked: 'Another tab is holding the recordings. Close it and try again.',
     quota: 'There is no room left on this device.', 'too-large': 'That match was too long to keep.', 'not-started': '', 'bad-record': 'The last match could not be kept.', failed: 'The last match could not be kept.',
   };
   const REPORT = 'tools/wave5/report/index.html?device';
-  let box = null;
+  let box = null; // the tab of ?playtest
+  let sheet = null; // SETTINGS
   let open = false;
   let sure = false; // the delete button has been pressed once
   const CSS = `
@@ -216,16 +226,20 @@
     #playtest.quiet { pointer-events: none; top: auto; bottom: calc(env(safe-area-inset-bottom) + 2px); }
     #playtest.quiet.off { display: none; }
     #playtest .tab b { color: #ff6b5e; }
-    #playtest .in { width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 60px); overflow: auto; box-sizing: border-box; margin-top: 6px; padding: 12px 14px; border-radius: 12px; border: 2px solid #ffe600; background: #15121f; box-shadow: 0 6px 30px #000b; }
-    #playtest h2 { margin: 0 0 6px; font: italic 20px Impact, 'Arial Black', sans-serif; color: #ffe600; }
-    #playtest p { margin: 6px 0; }
-    #playtest .bad { color: #ffb0a5; }
-    #playtest .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-    #playtest .row button { min-height: 44px; padding: 0 14px; border-radius: 8px; border: 2px solid #5a5a78; background: #2a2a3a; color: #fff; font: 15px Arial, sans-serif; cursor: pointer; }
-    #playtest .row button.go { background: #ffe600; color: #111; border-color: #111; }
-    #playtest .row button:disabled { opacity: 0.45; cursor: default; }
-    #playtest a { color: #7fe9ff; }
-    #playtest button:focus-visible, #playtest a:focus-visible { outline: 3px solid #5cc8ff; outline-offset: 2px; }`;
+    #settings { position: fixed; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center; background: #000a; font: 15px/1.35 Arial, sans-serif; color: #fff; text-align: left; touch-action: manipulation; }
+    #playtest .in, #settings .in { width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 60px); overflow: auto; box-sizing: border-box; margin-top: 6px; padding: 12px 14px; border-radius: 12px; border: 2px solid #ffe600; background: #15121f; box-shadow: 0 6px 30px #000b; }
+    #settings .in { max-height: calc(100vh - 16px); margin: 0; }
+    #settings h3 { margin: 8px 0 4px; font: bold 17px Arial, sans-serif; }
+    #playtest h2, #settings h2 { margin: 0 0 6px; font: italic 20px Impact, 'Arial Black', sans-serif; color: #ffe600; }
+    #playtest p, #settings p { margin: 6px 0; }
+    #playtest .bad, #settings .bad { color: #ffb0a5; }
+    #playtest .row, #settings .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    #settings .top { justify-content: space-between; align-items: center; margin: 0; }
+    #playtest .row button, #settings .row button { min-height: 44px; padding: 0 14px; border-radius: 8px; border: 2px solid #5a5a78; background: #2a2a3a; color: #fff; font: 15px Arial, sans-serif; cursor: pointer; }
+    #playtest .row button.go, #settings .row button.go { background: #ffe600; color: #111; border-color: #111; }
+    #playtest .row button:disabled, #settings .row button:disabled { opacity: 0.45; cursor: default; }
+    #playtest a, #settings a { color: #7fe9ff; }
+    #playtest button:focus-visible, #playtest a:focus-visible, #settings button:focus-visible, #settings a:focus-visible { outline: 3px solid #5cc8ff; outline-offset: 2px; }`;
   const make = (tag, text, cls, fn) => {
     const el = document.createElement(tag);
     if (text) el.textContent = text;
@@ -233,11 +247,17 @@
     if (fn) el.addEventListener('click', fn);
     return el;
   };
-  function frameUp() {
-    if (box || !document.body) return;
+  let styled = false;
+  function style() {
+    if (styled) return;
+    styled = true;
     const css = document.createElement('style');
     css.textContent = CSS;
     document.head.appendChild(css);
+  }
+  function frameUp() {
+    if (box || !document.body) return;
+    style();
     box = make('div');
     box.id = 'playtest';
     // What is pressed here is not a press in the game.
@@ -245,24 +265,26 @@
     document.body.appendChild(box);
   }
   const size = (n) => (n < 1000000 ? Math.ceil(n / 1000) + ' KB' : (n / 1000000).toFixed(1) + ' MB');
+  const press = (text, k, fn, cls, off) => {
+    const b = make('button', text, cls, fn);
+    b.type = 'button';
+    b.dataset.k = k;
+    b.disabled = !!off;
+    return b;
+  };
+  // New contents, with the button that was chosen still chosen for whoever has only keys.
+  function fill(host, parts) {
+    const at = document.activeElement && host.contains(document.activeElement) ? document.activeElement.dataset.k : '';
+    host.replaceChildren(...parts);
+    const again = at && [...host.querySelectorAll('button')].find((b) => b.dataset.k === at && !b.disabled);
+    if (again) again.focus({ preventScroll: true });
+  }
   function draw() {
-    if (!asked && !P.on) {
-      if (box) box.hidden = true;
-      return;
-    }
+    if (P.isOpen) fill(sheet, [panel(true)]);
+    if (!asked) return;
     frameUp();
     if (!box) return;
-    box.hidden = false;
     box.classList.toggle('off', !P.on);
-    const at = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.k : '';
-    const n = known ? known.matches : 0;
-    const press = (text, k, fn, cls, off) => {
-      const b = make('button', text, cls, fn);
-      b.type = 'button';
-      b.dataset.k = k;
-      b.disabled = !!off;
-      return b;
-    };
     const tab = press('', 'tab', () => {
       open = !open;
       sure = false;
@@ -271,47 +293,86 @@
     tab.setAttribute('aria-expanded', String(open));
     if (P.on) tab.append(make('b', '● '), 'recording matches');
     else tab.append('playtest recording: off');
-    const parts = [tab];
-    if (open) {
-      const word = P.last ? WORDS[P.last] : '';
-      const p = make('div', '', 'in');
-      p.append(
-        make('h2', 'Playtest recording'),
-        make('p', P.on
-          ? 'On. Each match against the computer, in a career or with two on this device is kept here: goals, shots, fights, cards and when they happened.'
-          : 'Off. Nothing is recorded.'),
-        make('p', 'No names, no buttons you pressed and nothing from your saves. Online and family room matches are never recorded. It stays on this device until you save it to a file.'),
-        make('p', known ? n + (n === 1 ? ' match kept, ' : ' matches kept, ') + size(known.bytes) + '. At most ' + known.limits.matches + ': after that the oldest goes.' : 'Looking…')
-      );
-      if (word) p.append(make('p', word, 'bad'));
-      const row = make('div', '', 'row');
-      row.append(
-        press(P.on ? 'Turn off' : 'Turn on', 'turn', () => P.turn(!P.on), P.on ? '' : 'go'),
-        press('Save to a file', 'save', () => P.save(), '', !n),
-        press(sure ? 'Really delete ' + (n === 1 ? 'it' : 'all ' + n) + '?' : 'Delete all', 'erase', () => {
-          if (sure) P.erase();
-          sure = !sure;
-          draw();
-        }, '', !n)
-      );
-      p.append(row);
-      // A family server has the game only, not the tools.
-      if (document.body.dataset.room !== '1') {
-        const link = make('a', 'Open the report');
-        link.href = REPORT;
-        link.target = '_blank';
-        link.rel = 'noopener';
-        const l = make('p');
-        l.append(link);
-        p.append(l);
-      }
-      parts.push(p);
+    fill(box, open ? [tab, panel(false)] : [tab]);
+  }
+  // What there is to say and to press, in the tab and in SETTINGS alike.
+  function panel(settings) {
+    const n = known ? known.matches : 0;
+    const word = P.last ? WORDS[P.last] : '';
+    const p = make('div', '', 'in');
+    if (settings) {
+      const top = make('div', '', 'row top');
+      const h = make('h2', 'SETTINGS');
+      h.id = 'setT';
+      top.append(h, press('Close', 'close', close));
+      p.append(top);
     }
-    box.replaceChildren(...parts);
-    if (at) {
-      const again = [...box.querySelectorAll('button')].find((b) => b.dataset.k === at && !b.disabled);
-      if (again) again.focus({ preventScroll: true });
+    p.append(
+      make(settings ? 'h3' : 'h2', 'Match recording: ' + (P.on ? 'on' : 'off')),
+      make('p', P.on
+        ? 'Each match against the computer, in a career or with two on this device is kept here, to help balance the game: goals, shots, fights, cards and when they happened.'
+        : 'Nothing is recorded.'),
+      make('p', 'No names, no buttons you pressed and nothing from your saves. Online and family room matches are never recorded. It stays on this device until you save it to a file.'),
+      make('p', known ? n + (n === 1 ? ' match kept, ' : ' matches kept, ') + size(known.bytes) + '. At most ' + known.limits.matches + ': after that the oldest goes.' : P.last ? '' : 'Looking…')
+    );
+    if (word) p.append(make('p', word, 'bad'));
+    const row = make('div', '', 'row');
+    row.append(
+      press(P.on ? 'Turn off' : 'Turn on', 'turn', () => P.turn(!P.on), P.on ? '' : 'go'),
+      press('Save to a file', 'save', () => P.save(), '', !n),
+      press(sure ? 'Really delete ' + (n === 1 ? 'it' : 'all ' + n) + '?' : 'Delete all', 'erase', () => {
+        if (sure) P.erase();
+        sure = !sure;
+        draw();
+      }, '', !n)
+    );
+    p.append(row);
+    // A family server has the game only, not the tools.
+    if (document.body.dataset.room !== '1') {
+      const link = make('a', 'Open the report');
+      link.href = REPORT;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      const l = make('p');
+      l.append(link);
+      p.append(l);
     }
+    return p;
+  }
+
+  // SETTINGS, over the title screen. Keys and taps stay in it, as in SAVES.
+  let shownAt = 0;
+  function keys(e) {
+    e.stopPropagation();
+    if (e.type === 'keydown' && e.key === 'Escape') close();
+  }
+  P.open = function () {
+    if (P.isOpen) return;
+    style();
+    if (!sheet) {
+      sheet = make('div');
+      sheet.id = 'settings';
+      sheet.setAttribute('role', 'dialog');
+      sheet.setAttribute('aria-modal', 'true');
+      sheet.setAttribute('aria-labelledby', 'setT');
+      sheet.addEventListener('pointerdown', (e) => e.stopPropagation());
+      // Not the tap that opened it.
+      sheet.addEventListener('click', (e) => performance.now() - shownAt < 400 && e.stopPropagation(), true);
+    }
+    P.isOpen = true;
+    sure = false;
+    shownAt = performance.now();
+    if (wake()) refresh();
+    else P.last = 'unavailable';
+    document.body.appendChild(sheet);
+    for (const k of ['keydown', 'keyup']) window.addEventListener(k, keys, true);
+    draw();
+    sheet.querySelector('button').focus();
+  };
+  function close() {
+    P.isOpen = sure = false;
+    sheet.remove();
+    for (const k of ['keydown', 'keyup']) window.removeEventListener(k, keys, true);
   }
   // Out of the way during a match: under the pitch, small, and a finger goes through it.
   // Nothing at all when nothing is recorded.
@@ -328,14 +389,7 @@
   }
 
   // ---------------------------------------------------------------- the start
-  // Whoever never asked for this gets no database either.
   async function begin() {
-    if (!FS.PlayLog || !FS.PlayStore) return;
-    try {
-      if (!asked && indexedDB.databases && !(await indexedDB.databases()).some((d) => d.name === NAME)) return;
-    } catch (e) {
-      if (!asked) return;
-    }
     if (!wake()) return;
     await store.recover(); // what a closed page left behind
     await refresh();

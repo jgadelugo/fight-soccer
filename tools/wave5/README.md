@@ -2,7 +2,7 @@
 
 A local report on matches: who led when, where shots came from, what followed a fight, and two builds side by side. It reads three kinds of matches and never mixes them: **invented** ones that show the sums are right (5A), **recorded** ones that somebody played, and **CPU** ones from the balance bench (both 5B).
 
-Plain Node and browser JavaScript, no packages to install. Nothing is sent anywhere. The game itself carries the recorder, off, and shows it only at an address ending in `?playtest`. What was done and proved: [the 5B report](../../docs/legends/wave-5b-report.md).
+Plain Node and browser JavaScript, no packages to install. Nothing is sent anywhere. The game itself records on the device it is played on, until somebody turns that off under **SETTINGS** on the title screen. What was done and proved: [the 5B report](../../docs/legends/wave-5b-report.md).
 
 ## Play, record, look
 
@@ -10,10 +10,11 @@ Plain Node and browser JavaScript, no packages to install. Nothing is sent anywh
 node tools/wave5/play.js
 ```
 
-1. Open `http://127.0.0.1:8985/?playtest`. It is the real game, with storage of its own: no family save is near.
-2. Press **playtest recording: off** at the top, then **Turn on**. It is off until somebody does.
-3. Play. During a match a small mark under the pitch says that it records.
-4. Open `http://127.0.0.1:8985/report`, or **Open the report** in the panel. Reload it after the next match.
+1. Open `http://127.0.0.1:8985/`. It is the real game, with storage of its own: no family save is near.
+2. Play. It records from the start, and the title says so.
+3. Open `http://127.0.0.1:8985/report`, or **Open the report** in SETTINGS. Reload it after the next match.
+
+On, off, the file and the delete button are under **SETTINGS** (`S`) on the title screen. An address ending in `?playtest` adds a tab with the same panel, and a small mark under the pitch while it records. Each device keeps its own matches: to look at somebody else's, they save a file and send it.
 
 **Save to a file** gives a file the report and `analyze.js` take. **Delete all** asks once more. **Turn off** forgets the match being played and keeps the others.
 

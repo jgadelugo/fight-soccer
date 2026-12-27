@@ -147,8 +147,9 @@ async function run() {
     const before = await a.run('saves()');
     const requests = asked.length;
 
-    await check('off at first; on and off survive a reload', async () => {
-      assert.strictEqual((await a.run('s.status()')).on, false);
+    await check('on at first; on and off survive a reload', async () => {
+      assert.strictEqual((await a.run('s.status()')).on, true);
+      await a.run('s.setOn(false)');
       assert.deepStrictEqual(await a.run('s.begin(' + json(id(1)) + ')'), { ok: false, reason: 'off' });
       await a.run('s.setOn(true)');
       await a.load();
@@ -227,7 +228,7 @@ async function run() {
         q.onblocked = () => go('blocked');
       })`);
       assert.strictEqual(r, 'deleted');
-      assert.strictEqual((await a.run('s.status()')).on, false);
+      assert.strictEqual((await a.run('s.status()')).matches, 0);
     });
 
     await check('a database left by a later version is unavailable and not destroyed', async () => {

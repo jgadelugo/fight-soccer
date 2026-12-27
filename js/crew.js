@@ -171,7 +171,7 @@
   const BUSY = ['origin', 'captain', 'pack', 'train', 'news', 'chemnews'];
   // Never into a match, a draft, a room or a connection.
   function free() {
-    if (!App || (FS.Room && FS.Room.on) || (FS.Net && FS.Net.role) || (FS.Save && FS.Save.isOpen)) return false;
+    if (!App || (FS.Room && FS.Room.on) || (FS.Net && FS.Net.role) || (FS.Save && FS.Save.isOpen) || (FS.Playtest && FS.Playtest.isOpen)) return false;
     if (App.state === 'title' || App.state === 'setup' || App.state === 'crew') return true;
     return App.state === 'career' && ((FS.RoadChapter && FS.RoadChapter.on) || !BUSY.includes(FS.CareerView.screen));
   }

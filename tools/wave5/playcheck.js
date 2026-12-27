@@ -126,14 +126,20 @@ async function part(name, body) {
   };
   // A real press in the middle of one of the panel's buttons.
   const press = async (p, words) => {
-    const at = await p.run(`(() => { const q = [...document.querySelectorAll('#playtest button')].find((x) => x.textContent.includes(${JSON.stringify(words)}) && !x.disabled); if (!q) return null; const r = q.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+    const at = await p.run(`(() => { const q = [...document.querySelectorAll('#playtest button, #settings button')].find((x) => x.textContent.includes(${JSON.stringify(words)}) && !x.disabled); if (!q) return null; const r = q.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
     assert.ok(at, 'no button ' + words);
     for (const type of ['mousePressed', 'mouseReleased']) await p.say('Input.dispatchMouseEvent', { type, x: at[0], y: at[1], button: 'left', clickCount: 1 });
     await wait(0.35);
   };
+  // A real press on one of the title's own buttons, which are painted.
+  const tap = async (p, name) => {
+    const at = await p.run(`(() => { const r = document.querySelector('canvas').getBoundingClientRect(); const q = FS.UI.BTN['${name}']; return [r.left + ((q[0] + q[2] / 2) / FS.W) * r.width, r.top + ((q[1] + q[3] / 2) / FS.H) * r.height]; })()`);
+    for (const type of ['mousePressed', 'mouseReleased']) await p.say('Input.dispatchMouseEvent', { type, x: at[0], y: at[1], button: 'left', clickCount: 1 });
+    await wait(0.6);
+  };
 
   try {
-    await body({ b, shot, go, ready, press });
+    await body({ b, shot, go, ready, press, tap });
   } finally {
     await b.close();
   }
@@ -141,40 +147,54 @@ async function part(name, body) {
 
 // The longest first.
 const PARTS = {
-  async same({ b, shot, ready, press }) {
+  async same({ b, shot, ready, press, tap }) {
     const p = await b.page('');
     await ready(p);
-    let plain;
+    let on;
     let saved;
-    await ok('somebody who never asked gets no panel, no recording and no database', async () => {
-      plain = await p.run('T5.go({ seed: 71 })');
-      assert.equal(plain.state, 'result');
+    await ok('recording is on for somebody who touched nothing; the title says so and nothing hangs over the game', async () => {
+      assert.ok(await p.until('FS.Playtest.on', 10), 'recording is not on');
+      await shot(p, '1-title');
+      on = await p.run('T5.go({ seed: 71 })');
+      assert.equal(on.state, 'result');
       saved = await p.run('T5.store()');
-      assert.deepEqual(await p.run("[FS.Playtest.on, !!document.getElementById('playtest')]"), [false, false]);
-      assert.equal(await p.run('indexedDB.databases().then((d) => d.length)'), 0);
+      assert.equal((await p.run('T5.settle()')).matches, 1);
+      assert.equal(await p.run("!!document.getElementById('playtest')"), false);
     });
 
     await p.run('localStorage.clear()');
-    await ready(p, '/?playtest');
-    await ok('with ?playtest the panel is there, and recording is still off', async () => {
+    await ready(p, '/');
+    await ok('SETTINGS on the title turns it off, and it stays off the next time', async () => {
+      await tap(p, 'settings');
+      assert.match(await p.run("document.getElementById('settings').innerText"), /Match recording: on[^]*1 match kept/);
+      await shot(p, '2-settings-on');
+      await press(p, 'Turn off');
       assert.equal(await p.run('FS.Playtest.on'), false);
-      await press(p, 'playtest recording: off');
-      assert.match(await p.run("document.getElementById('playtest').innerText"), /Nothing is recorded/);
-      await shot(p, '1-panel-off');
-      await p.run('T5.go({ seed: 71 })');
-      assert.equal((await p.run('T5.settle()')).matches, 0);
+      assert.match(await p.run("document.getElementById('settings').innerText"), /Match recording: off[^]*Nothing is recorded/);
+      await shot(p, '2-settings-off');
+      // No key gets past it, and Escape closes it.
+      const key = (code) => p.run("for (const t of ['keydown', 'keyup']) document.activeElement.dispatchEvent(new KeyboardEvent(t, { code: '" + code + "', key: '" + code + "', bubbles: true })); FS.App.state + ' ' + FS.Playtest.isOpen");
+      assert.equal(await key('Enter'), 'title true');
+      assert.equal(await key('Escape'), 'title false');
+      assert.equal(await key('KeyS'), 'title true');
+      await wait(0.5);
+      await press(p, 'Close');
+      assert.equal(await p.run("FS.Playtest.isOpen || !!document.getElementById('settings')"), false);
+      await ready(p, '/');
+      await p.run('T5.settle()');
+      assert.equal(await p.run('FS.Playtest.on'), false);
     });
-    await p.run('localStorage.clear()');
-    await ready(p, '/?playtest');
-    await ok('switched on with a press, the same match plays out exactly the same, and the saves too', async () => {
+    await ok('switched off, the same match plays out exactly the same, the saves too, and nothing is kept', async () => {
+      assert.deepEqual(await p.run('T5.go({ seed: 71 })'), on);
+      assert.equal(await p.run('T5.store()'), saved);
+      assert.equal((await p.run('T5.settle()')).matches, 1);
+    });
+    await ok('on again from the tab of ?playtest', async () => {
+      await ready(p, '/?playtest');
+      await p.run('T5.settle()');
       await press(p, 'playtest recording: off');
       await press(p, 'Turn on');
       assert.equal(await p.run('FS.Playtest.on'), true);
-      await shot(p, '2-panel-on');
-      const same = await p.run('T5.go({ seed: 71 })');
-      assert.deepEqual(same, plain);
-      assert.equal(await p.run('T5.store()'), saved);
-      assert.equal((await p.run('T5.settle()')).matches, 1);
     });
     assert.deepEqual(p.errors, []);
   },
@@ -286,6 +306,7 @@ const PARTS = {
   async career({ b, ready }) {
     const p = await b.page('?playtest');
     await ready(p);
+    await p.run('FS.Playtest.turn(false)');
     await ok('a career match and its save come out the same, and a rematch is a match of its own', async () => {
       const plain = await p.run('T5.go({ seed: 81, begin: T5.career })');
       const saved = JSON.parse(await p.run('T5.store()'));
@@ -375,6 +396,8 @@ const PARTS = {
         await q.run('localStorage.clear()');
         await ready(q, '/?playtest');
         await q.run('FS.Playtest.turn(true)');
+        await q.run('FS.Playtest.turn(false)');
+        assert.equal(await q.run('FS.Playtest.on'), false, 'a no that cannot be written down still counts');
         await q.run('FS.Playtest.on = true'); // as if it had been on and then gone wrong
         assert.deepEqual(await q.run('T5.go({ seed: 71 })'), plain);
         await wait(0.4);
@@ -408,7 +431,7 @@ const PARTS = {
     });
   },
 
-  async phone({ b, shot, ready }) {
+  async phone({ b, shot, ready, tap }) {
     const phone = await b.page('?playtest', { w: 844, h: 390, scale: 2, phone: true });
     await ok('on a phone the panel fits, and during play there is only a small mark under the pitch', async () => {
       await ready(phone);
@@ -418,6 +441,7 @@ const PARTS = {
       const r = await phone.run("(() => { const r = document.querySelector('#playtest .in').getBoundingClientRect(); return [r.left, r.top, innerWidth - r.right, innerHeight - r.bottom]; })()");
       assert.ok(r.every((x) => x >= 0), String(r));
       await shot(phone, '5-phone-panel');
+      await phone.run('FS.Playtest.turn(false)');
       await phone.run('T5.go({ seed: 77, until: (m, i) => i > 200 })');
       assert.equal(await phone.run("getComputedStyle(document.getElementById('playtest')).display"), 'none');
       await phone.run('FS.App.toTitle(), FS.Playtest.turn(true)');
@@ -428,6 +452,13 @@ const PARTS = {
       assert.equal(await phone.run("!!document.querySelector('#playtest .in')"), false);
       await wait(0.2);
       await shot(phone, '6-phone-play');
+      await ready(phone, '/');
+      await phone.run('T5.settle()');
+      await shot(phone, '6-phone-title');
+      await tap(phone, 'settings');
+      const s = await phone.run("(() => { const r = document.querySelector('#settings .in').getBoundingClientRect(); return [r.left, r.top, innerWidth - r.right, innerHeight - r.bottom]; })()");
+      assert.ok(s.every((x) => x >= 0), 'SETTINGS does not fit: ' + s);
+      await shot(phone, '6-phone-settings');
       assert.deepEqual(phone.errors, []);
     });
   },

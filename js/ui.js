@@ -45,6 +45,7 @@
     practice: [470, 620, 270, 58],
     online: [760, 620, 380, 58],
     saves: [1076, 22, 144, 56],
+    settings: [60, 22, 190, 56],
     pBall: [664, 300, 270, 64],
     pFight: [950, 300, 270, 64],
     pPlay: [170, 566, 220, 64],
@@ -225,6 +226,9 @@
     const online = document.body.dataset.room === '1' ? 'PLAY TOGETHER' : 'PLAY A FRIEND ONLINE';
     button(ctx, 'online', touch() ? online : online + '  ·  O', '#5cc8ff', '#111111', 26);
     button(ctx, 'saves', touch() ? 'SAVES' : 'SAVES  ·  B', '#2a2a3a', '#ffffff', 24);
+    button(ctx, 'settings', touch() ? 'SETTINGS' : 'SETTINGS  ·  S', '#2a2a3a', '#ffffff', 24);
+    // Nobody is recorded without a word about it.
+    if (FS.Playtest && FS.Playtest.on) txt(ctx, '● Matches are recorded, on this device only', 62, 96, 15, 'rgba(255,255,255,0.85)', { stroke: false, align: 'left', font: SANS });
     txt(ctx, 'live CPU match playing behind this screen  ·  M to mute', 640, 696, 14, 'rgba(255,255,255,0.55)', { stroke: false, font: SANS });
   };
 

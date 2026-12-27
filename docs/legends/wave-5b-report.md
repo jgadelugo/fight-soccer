@@ -2,7 +2,7 @@
 
 [Plan](wave-5-analytics.md) · [How to use it](../../tools/wave5/README.md) · [What every recorded word means](../../tools/wave5/capture.md) · [Release of Wave 4](wave-4-release.md)
 
-27 December 2026. The game can record its own matches on the device, if somebody turns that on, and the 5A report opens them. So does it open CPU matches from Wave 4A's bench. It is built on the landed Wave 4 (`6b14fd2`). **Not pushed, published or deployed.**
+27 December 2026. The game records its own matches on the device, until somebody turns that off, and the 5A report opens them. So does it open CPU matches from Wave 4A's bench. It is built on the landed Wave 4 (`6b14fd2`). **Not pushed, published or deployed.**
 
 ## Try it
 
@@ -10,11 +10,11 @@
 node tools/wave5/play.js
 ```
 
-Open `http://127.0.0.1:8985/?playtest`, press **playtest recording: off**, then **Turn on**, and play. Then open `http://127.0.0.1:8985/report`.
+Open `http://127.0.0.1:8985/` and play. Then open `http://127.0.0.1:8985/report`.
 
 ## In short
 
-- **Off by default.** Without `?playtest` in the address, or somebody having turned it on, there is no panel, no database and nothing is heard.
+- **On until somebody turns it off**, under **SETTINGS** on the title screen, which is new. The title says that matches are recorded. It was built off by default; the owner changed that the same day. A no is kept, also when the matches are deleted, and forgets the match being played.
 - **The game plays the same.** Same seed, same keys: same score, same players and ball to the last digit, same number of random draws, same bytes in the saves, with recording on and off.
 - **It stays on the device.** No upload exists. A file leaves only when somebody presses **Save to a file**.
 - **Nobody has played with it yet.** The recorded matches here were played by a script pressing keys in Chrome. No real phone was used.
@@ -25,12 +25,12 @@ Open `http://127.0.0.1:8985/?playtest`, press **playtest recording: off**, then 
 | --- | --- |
 | Recorder: listens to one match, writes one record of the 5A format | `js/playlog.js` |
 | Store: IndexedDB of its own, the last 100 matches or 8 MB | `js/playstore.js` |
-| Switch, panel, and when a match starts and ends | `js/playtest.js` |
+| SETTINGS with the switch, and when a match starts and ends | `js/playtest.js`, the button in `js/ui.js` and `js/main.js` |
 | CPU matches from the bench, two builds side by side | `tools/wave5/sim/` |
 | The game to play with, and the report beside it | `tools/wave5/play.js` |
 | A button in the report: matches recorded on this device | `tools/wave5/report/` |
 
-In the game only `index.html` changed: three script lines after `js/main.js`. The 5A format did not change. The scripts stay at `?v=38`, because v38 has never been published. If it goes out before this lands, raise the number.
+In the game `index.html` has three script lines more, after `js/main.js`, and the title has the SETTINGS button. The 5A format did not change. The scripts stay at `?v=38`, because v38 has never been published. If it goes out before this lands, raise the number.
 
 ## Evidence
 
@@ -39,7 +39,7 @@ Windows 11, Node 24, headless Chrome with empty profiles.
 | What | Result |
 | --- | --- |
 | `node tools/wave5/verify.js`, everything of 5A and 5B | All 5 parts passed, in about 35 seconds |
-| `node tools/verify.js`, every check of the project, on the connected build | **147 of 149.** The two others fail on untouched `main` too: [below](#two-checks-that-fail-now-and-then) |
+| `node tools/verify.js`, every check of the project, with SETTINGS and recording on | **148 of 149**, and the last one passed when run again: [below](#checks-that-failed-now-and-then) |
 | Recorder on whole computer matches: crews, drafted squads, rookie careers, all four endings | Final state and number of draws the same with and without it. Counts match the engine's own |
 | A real browser, seeded, played by key presses | The same match with recording off, on, with storage missing, refused and full. Saves the same byte for byte |
 | A career from its first screen to full time in a browser | The same match and the same career save, recorded or not. A rematch is a record of its own |
@@ -70,12 +70,13 @@ This shows that the comparison works, and that few matches of this kind meet wha
 - **The mark lay over the scoreboard during play.** Now it is under the pitch, and gone when nothing is recorded.
 - **One browser comparison failed on a busy computer.** Not the recorder: the check started a match right after the page had loaded, and the game's first frame can leave a step too few. Forcing one step too few gave the same odd match to the last digit. The check starts from a fixed point now. The game is as it was: it is one step of the title screen.
 
-## Two checks that fail now and then
+## Checks that failed now and then
 
-Both failed once in the full run, and neither has to do with recording. They throw new dice each time.
+None had to do with recording. The first two threw new dice each time, and are mended.
 
-- **`buenosaires-check`, "a lost scout match offers somebody else".** Of 40 seeds one failed (26), on `main` and here alike: whoever loses the scout match is offered the star he lost after all. Probably `dealt` in `js/chapters/buenosaires.js`: when the card on the table is no longer free, it takes the best one who is, and does not leave out the scout's man. A small fault in the game, there before. Not changed here.
-- **`scoutcheck`.** It judges 60 matches a star. Pulga's mission is met in about 15% of matches and must reach 8%; Capitano's in 83% and must stay under 91%. Each is a false alarm in about 4 of 100 runs. More matches or known seeds would end that.
+- **`buenosaires-check`, "a lost scout match offers somebody else".** A small fault in the game: when your rival signed the star on the table, the best one still free took the place, and that could be the very man you had just failed to win. 1 of 40 seeds showed it, now none. The check plays that case every time.
+- **`scoutcheck`** judged 60 matches a star with new dice, and failed by bad luck. Now it plays 150 with dice that repeat: two runs give the same numbers. Its limits are the same.
+- **`venezuela-smoke keys`** failed once in the last full run. The choice of a town ignores presses in its first quarter second, and the check presses by the real clock: when a busy computer shows that screen 0.8 s late, the arrows are lost and the wrong town is picked. Holding the screen back does it every time, on `main` before this too. Not mended.
 
 ## What a record does not say
 
@@ -90,5 +91,5 @@ Both failed once in the full run, and neither has to do with recording. They thr
 ## Left for later
 
 - **A person playing with it on**, best together with the [Wave 4 playtest](wave-4-release.md#playtest): five matches, save the file, look whether the report tells what happened.
-- **A real phone:** what recording costs there. In Node it costs about 5 ms for a whole match.
+- **A real phone:** what recording costs there, now that it is on for everybody. In Node it costs about 5 ms for a whole match.
 - **Wave 5C has not been started.**

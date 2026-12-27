@@ -53,6 +53,10 @@ Open the online link above in Safari or Chrome, then use **Share → Add to Home
 
 The online copy is this repository's `main` branch served by GitHub Pages, so pushing to `main` updates it a minute or two later.
 
+## Settings
+
+**SETTINGS** on the title screen (or `S`) turns match recording off and on. It is on at first: matches against the computer, in a career or with two on one device leave goals, shots, fights and cards on this device, the last 100 of them, to help balance the game. There are no names in it, and nothing is sent anywhere. A file leaves only when you save one.
+
 ## Saves
 
 Legends, powers, the career and your practice streak are kept by the browser, on that device only. A browser can clear them: Safari may after seven days of use without opening the game, unless the game is on the home screen. So keep a copy.
