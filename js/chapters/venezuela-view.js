@@ -535,7 +535,7 @@
     const k = still() ? 1 : FS.clamp((S.t - 0.25) / 0.4, 0, 1);
     pasted(ctx, o, 100, 130, 300, 400, k);
     a.wrap(ctx, o.memory || (o.sticker && o.sticker.text) || '', 250, 582, 22, c.ink, 370, 3, { mid: true, italic: true, font: a.HEAD, weight: 'normal' });
-    if (o.tactic && o.tactic.beaten) {
+    if (o.tactic && o.tactic.turned) {
       // Their trick, upside down in the album.
       a.sticker(ctx, o.tactic.id, 66, 612, 62, 76, { flipped: true });
       a.say(ctx, o.tactic.name + ': BEATEN', 140, 650, 19, c.green, 300, { align: 'left' });

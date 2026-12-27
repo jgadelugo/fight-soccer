@@ -302,6 +302,8 @@
     const scene = (e, when, about) => list(FS.VenezuelaCast.scene(e, when, about)).map((q) => ({ who: q.who, text: q.text }));
 
     // ---- the screens
+    // Your rival's sticker is upside down in the album: a derby won, or their tactic beaten often enough.
+    const turned = (s) => !!s.events.derbi && (s.events.derbi.stars[0] || s.events.derbi.stars[1]);
     // Where the sticker for a stop or an event is.
     function sticker(s, id) {
       const q = BY[id];
@@ -310,8 +312,7 @@
       if (!REGIONS.includes(id)) return slot('empty', id);
       const taken = T.tactic(s) === id;
       if (!taken) return slot('empty', id);
-      const d = s.events.derbi;
-      const beaten = !!d && (d.stars[0] || d.stars[1]);
+      const beaten = turned(s);
       return slot(beaten ? 'flipped' : 'taken', id, beaten ? 'Upside down, so they know.' : 'On your rival’s bag.');
     }
     const stickers = (s) => IDS.map((id) => sticker(s, id));
@@ -476,7 +477,7 @@
       const about = info(s, ctx, {
         won, score: match.score.slice(), pens: match.pens && match.pens.slice(), replay, lost, coach: rules.coach === true,
         scorers: scorersOf(facts, ctx), scorer: scorerName(scorer ? { by: scorer } : null, captainName(ctx)),
-        beaten: facts.tactic_beaten || 0, clean: facts.conceded === 0, cut: (facts.seq && facts.seq.cut) || 0,
+        beaten: facts.tactic_beaten || 0, turned: turned(s), clean: facts.conceded === 0, cut: (facts.seq && facts.seq.cut) || 0,
         trio: mine(facts).some((g) => g.trio === true), cross: mine(facts).some((g) => g.cross === true),
         kept: facts.kept || 0, quick: mine(facts).some((g) => g.quick === true),
         photos: facts.photo ? facts.photo.saved + facts.photo.blocked : 0, late: mine(facts).some((g) => g.late === true),
@@ -493,7 +494,7 @@
         meeting: !replay && e === 'derbi',
         moved, next: moved && T.to(s, e) ? T.to(s, e) : 'map',
         sticker: { id: e, e, state: at.state, title: at.title, text: memory }, memory,
-        tactic: t ? { id: t.id, name: t.name, beaten: facts.tactic_beaten || 0 } : null, coach: rules.coach === true,
+        tactic: t ? { id: t.id, name: t.name, beaten: facts.tactic_beaten || 0, turned: turned(s) } : null, coach: rules.coach === true,
       };
       return { state: s, outcome, grants };
     }

@@ -196,7 +196,7 @@
       lines: [{ who: foeOf(e), text: won ? 'Take the sticker. I had two of it anyway.' : 'You ran a lot. It was nice to watch.' }, { who: 'kid', text: won ? 'I am going to need more glue.' : 'Losing stickers are worth more. That is a rule I just made.' }],
       foe: q.foe, rewards: won && e === 'salto' ? [{ kind: 'trophy', name: TROPHY.name, icon: TROPHY.icon, text: TROPHY.text }] : [],
       meeting: e === 'derbi', moved: e !== 'salto' || !!won, next: e === 'patio' || nth === 0 ? 'post' : e === 'foto' ? 'reveal' : e === 'salto' && won ? 'champion' : 'map',
-      sticker: { id: e, e, state, title: q.title, text: MEMORY[i] }, memory: MEMORY[i], tactic: e === 'derbi' ? { id: t.id, name: t.name, beaten: won ? 1 : 0 } : null, coach: !!o.coach,
+      sticker: { id: e, e, state, title: q.title, text: MEMORY[i] }, memory: MEMORY[i], tactic: e === 'derbi' ? { id: t.id, name: t.name, beaten: won ? 1 : 0, turned: !!won } : null, coach: !!o.coach,
     };
   }
 

@@ -201,6 +201,19 @@ function checkWords() {
   ok(named.outcome.memory.includes(b.you.captain.n + ' got the winner'), named.outcome.memory);
   const beat = play(full, at('derbi', b), b, 'derbi', 'all').outcome;
   ok(beat.sticker.state === 'got' && beat.tactic.beaten === 3 && /upside down/.test(said(beat)), 'the tactic beaten is said');
+  // The card, the words and the album say the same about the sticker on your rival's bag.
+  for (const [how, n, turned] of [['lost', 0, false], ['lost', 1, false], ['lost', 2, false], ['lost', 3, true], ['won', 0, true], ['won', 1, true]]) {
+    const at0 = at('derbi', b);
+    const q = full.plan(at0, b, 'turn');
+    const x = ended(q, how);
+    const { state: s, outcome: o } = full.finish(at0, b, q, x.r, Object.assign(x.facts, { tactic_beaten: n, conceded: 1 }));
+    const bag = full.view(s, b).stickers.find((k) => k.state === 'flipped' || k.state === 'taken');
+    const what = how + ', beaten ' + n;
+    ok((bag.state === 'flipped') === turned, what + ': the album has it ' + bag.state);
+    ok(o.tactic.turned === turned, what + ': the card says the same');
+    ok(/upside down/.test(said(o)) === turned && /upright/.test(said(o)) === !turned, what + ': so does Barajita');
+    ok(!/trick once/.test(said(o)), what + ': nobody says that once is enough');
+  }
   const boss = FS.Ladder.BOSSES.find((q) => q.id === 'angel');
   ok(JSON.stringify(FS.VenezuelaCast.legend('selfie').look) === JSON.stringify(boss.legend.look) && FS.VenezuelaCast.legend('selfie').n === boss.legend.n, 'Saint Selfie is the one from the ladder');
   for (const [e, who] of [['foto', 'selfie'], ['pase', 'ribera']]) {
