@@ -71,7 +71,7 @@ const play = (c, won) => {
   ok('with no room to put it aside nothing is replaced', t.start('argentina') === false && text(tight.mem) === before && t.view().origin.id === 'barcelona' && /room/.test(t.notice()));
   const torn = shelf({ [ROOKIE]: '{"v":9,"rules":"rookie"}' });
   const b = make(torn, 'rookie');
-  ok('one that cannot be read is put aside too', b.load() === 'broken' && b.start('brazil') && torn.mem[ASIDE] === '{"v":9,"rules":"rookie"}');
+  ok('one that cannot be read is put aside too, under .bad', b.load() === 'broken' && b.start('brazil') && torn.mem[ROOKIE + '.bad'] === '{"v":9,"rules":"rookie"}' && !(ASIDE in torn.mem));
 }
 
 // ---------------------------------------------------------------- writing

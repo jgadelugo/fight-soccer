@@ -375,13 +375,35 @@
   Save.parse = parse;
 
   // ---------------------------------------------------------------- the box
+  // Where a text that must not be lost can go: base, or base.2 and so on. It never takes
+  // the place of another text. null when there is no place left.
+  Save.PLACES = 20;
+  Save.spare = (storage, base, text) => {
+    for (let i = 1; i <= Save.PLACES; i++) {
+      const key = i > 1 ? base + '.' + i : base;
+      const there = storage.getItem(key);
+      if (there === null || there === undefined || there === text) return key;
+    }
+    return null;
+  };
+  // Keeps text this game cannot read, under key + '.bad'. false when it would not keep it.
+  function keepBad(storage, key, t) {
+    const at = Save.spare(storage, key + '.bad', t);
+    if (!at) return false;
+    storage.setItem(at, t);
+    return storage.getItem(at) === t;
+  }
+  // Has a match of it ever come to an end? One that was only started has nothing to lose.
+  // Not by rev or seq: a new career carries those on from the one before.
+  Save.played = (s) => !!s && (Object.keys(s.chapters).length > 0 || s.meetings.length > 0 || Object.values(s.people).some((q) => q.xp > 40));
+
   // The only thing that touches storage. It remembers what it last saw there, so it
   // can tell when another tab (or a restore) has been at it since.
   Save.open = function (storage, slot) {
     slot = slot || Rules.CLASSIC;
     const KEY = Save.keyOf(slot);
     let seen = null; // [version 2 text, version 1 text] as last read or written
-    let unwritten = null; // { id, rev } of progress that would not store
+    let unwritten = null; // { id, rev, text } of progress that would not store
     const peek = () => both(storage, slot);
 
     // What somebody else has stored since, as { now, s }, or null. s is null when it
@@ -438,7 +460,7 @@
         if (newer(true)) return 'newer';
         s.rev = count(s.rev) + 1;
         const failed = () => {
-          unwritten = { id: s.id, rev: s.rev };
+          unwritten = { id: s.id, rev: s.rev, text: JSON.stringify(s) };
           return 'failed';
         };
         const t = JSON.stringify(s);
@@ -458,13 +480,29 @@
         unwritten = null;
         return 'ok';
       },
-      // Before a new career takes the place of a Rookie one: the old one is kept as it was.
-      // false when it would not fit, and then nothing may be replaced.
+      // Before a new career takes the place of this one. A Rookie one that was played is
+      // kept beside it, as it was; one that was never played does not push a played one
+      // out; one this game cannot read goes under .bad. false when it would not fit, and
+      // then nothing may be replaced.
       putAside() {
-        if (slot !== Rules.ROOKIE) return true;
         try {
-          const was = text(peek());
+          let was = text(peek());
           if (was === null) return true;
+          let s = parse(was, slot);
+          if (!s) return keepBad(storage, KEY, was);
+          if (slot !== Rules.ROOKIE) return true;
+          // Progress that would not store is further on than what is stored.
+          if (unwritten && unwritten.id === s.id && s.rev < unwritten.rev) {
+            was = unwritten.text;
+            s = parse(was, slot) || s;
+          }
+          const old = storage.getItem(Save.ASIDE);
+          if (old !== null && old !== was) {
+            const q = parse(old, slot);
+            if (!q) {
+              if (!keepBad(storage, KEY, old)) return false;
+            } else if (Save.played(q) && !Save.played(s)) return true;
+          }
           storage.setItem(Save.ASIDE, was);
           return storage.getItem(Save.ASIDE) === was;
         } catch (e) {

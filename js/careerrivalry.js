@@ -202,8 +202,10 @@
   // S.extra.replace: that career, by name. The Classic one is never among what goes.
   const goes = () => 'This replaces ' + S.extra.replace + ': its crew, levels and story.';
   const stays = () => 'Your album, your cups and your Legends stay' + (S.extra.classic ? ', and so does your Classic career.' : '.');
+  // gone: an older one, kept since the start before this, that now goes for good.
+  const gone = () => 'Gone for good: ' + S.extra.gone + ' that you replaced before.';
   const start = () =>
-    S.extra.broken ? 'Your saved Rookie career could not be read. A new one takes its place, and it is put aside.' : S.extra.replace ? goes() + ' ' + stays()
+    S.extra.broken ? 'Your saved Rookie career could not be read. A new one takes its place, and it is put aside.' : S.extra.replace ? goes() + ' ' + (S.extra.gone ? gone() : stays())
       : S.extra.classic === 'broken' ? 'Your Classic career could not be read. It stays as it is, and this one goes beside it.' : S.extra.classic ? 'A new Rookie career. Your Classic career stays as it is.' : '';
   function originBg(ctx) {
     backdrop(ctx, '#ff7a1a');
@@ -230,7 +232,7 @@
     if (S.pick.bring) {
       shout(ctx, 'BRING A FRIEND?', 640, 84, 58, 1000);
       say(ctx, 'One star from your album can start with you. Tap one, or go alone.', 640, 136, 24, '#ffffff', 1100, { font: SANS });
-      if (S.extra.replace) say(ctx, goes() + ' ' + stays(), 640, 572, 22, PINK, 1120, { font: SANS });
+      if (S.extra.replace) say(ctx, goes() + ' ' + (S.extra.gone ? gone() : stays()), 640, 572, 22, PINK, 1120, { font: SANS });
       return;
     }
     if (S.pick.i < 0) {
@@ -257,7 +259,7 @@
     say(ctx, 'VS', 640, 270, 76, YELLOW, 100, { italic: true, stroke: '#111111' });
     if (S.extra.replace) {
       say(ctx, goes(), 640, 532, 24, PINK, 1100, { font: SANS });
-      say(ctx, stays(), 640, 562, 24, GREEN, 1100, { font: SANS });
+      say(ctx, S.extra.gone ? gone() : stays(), 640, 562, 24, S.extra.gone ? PINK : GREEN, 1100, { font: SANS });
     }
   }
   // Back goes up one step of the choosing.
