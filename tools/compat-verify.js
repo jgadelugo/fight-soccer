@@ -9,7 +9,7 @@ const { spawn } = require('child_process');
 const os = require('os');
 const path = require('path');
 
-const HEADLESS = [['compat-history'], ['compat-history-damage'], ['compat-history-newer'], ['compat-recovery'], ['compat-recovery-panel'], ['compat-togethercheck']];
+const HEADLESS = [['compat-history'], ['compat-history-damage'], ['compat-history-newer'], ['compat-recovery'], ['compat-recovery-panel'], ['compat-togethercheck'], ['compat-oldercheck']];
 const BROWSER = ['eras', 'stop', 'copy', 'demo', 'start', 'back', 'full', 'tabs'].map((part) => ['compat-browsercheck', part]);
 const what = process.argv[2] || '';
 const list = (what === 'browser' ? [] : HEADLESS).concat(what === 'headless' ? [] : BROWSER);
