@@ -377,13 +377,47 @@ function stage(id) {
     if (way !== 3 && m.canSignature(p)) m.signature(p, (n % 3) - 1, ((n % 5) - 2) / 2);
   };
 }
+// Three effects need one thing to happen and nothing else: a soft shot straight at a keeper who
+// is ready for it, or one of theirs standing right in front of a man who has the ball.
+function corner(id) {
+  return (m, n) => {
+    if (m.phase !== 'play' || m.fight || m.magic) return;
+    const p = m.players.find((q) => q.sig && q.sig.mv === id);
+    if (!p || p.state !== 'free') return;
+    const foe = m.players.find((q) => q.team !== p.team && q.role !== 'gk' && q.state !== 'bin');
+    const own = m.goal(p.team);
+    const dir = p.team === 0 ? 1 : -1;
+    const put = (q, x, y) => Object.assign(q, { x, y, z: 0, vx: 0, vy: 0, state: 'free', st: 0, trick: 0, dizzy: 0, frozen: 0, noBallT: 0 });
+    m.meter[0] = m.meter[1] = 1;
+    p.cdSig = 0;
+    if (p.role === 'gk') {
+      const far = 200 + (n % 5) * 60;
+      put(p, own.x + dir * 40, own.cy);
+      put(foe, own.x + dir * far, own.cy + ((n % 3) - 1) * 30);
+      m.give(foe);
+      m.shoot(foe, 0.45 + (n % 4) * 0.08, 0, 0);
+    } else {
+      put(p, own.x + dir * 500, own.cy);
+      put(foe, p.x + dir * 70, p.y);
+      m.give(p);
+      if (m.canSignature(p)) m.signature(p, dir, 0);
+    }
+  };
+}
 const moves = [];
 for (const s of MoveList.STARS) for (const q of MoveList.of(s)) if (Mv.DEFS[q.id]) moves.push(q.id);
 for (const q of MoveList.of('captain')) moves.push(q.id);
 moves.forEach((id, i) => play(id + ': ', oneMove(id), { seed: 500 + i, fire: 0.9, secs: 24, stage: stage(id) }));
+const RARE = { law: 'diez.lawyer', zzz: 'loco.nap', wheel: 'loco.circus' };
+Object.values(RARE).forEach((id, i) => {
+  const o = { seed: 700 + i, fire: 0.9, secs: 40, stage: corner(id) };
+  play(id + ', cornered: ', oneMove(id), o);
+  pictures += play('screens, ' + id + ', cornered: ', oneMove(id), Object.assign({ exact: true }, o)).pictures;
+});
 // And the screens again for every one, briefly.
 moves.forEach((id, i) => (pictures += play('screens, ' + id + ': ', oneMove(id), { seed: 900 + i, exact: true, fire: 0.9, secs: 8, stage: stage(id) }).pictures));
 const missed = Object.keys(Mv.KINDS).filter((k) => !seenKinds.has(k));
+ok(!missed.length, 'effect kinds that never came up, so were never compared: ' + missed.join(' '));
 console.log(moves.length + ' moves played on their own; effect kinds seen ' + (Object.keys(Mv.KINDS).length - missed.length) + ' of ' + Object.keys(Mv.KINDS).length + (missed.length ? ', never reached: ' + missed.join(' ') : ''));
 console.log(pictures + ' pictures of the two screens compared');
 console.log('duos: seen fired ' + duosSeen.fired + ', running ' + duosSeen.on + ', half done ' + duosSeen.hint + ', picture ' + duosSeen.photo);

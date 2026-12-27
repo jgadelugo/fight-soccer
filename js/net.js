@@ -302,7 +302,8 @@
       d.wait = Math.max(0, fin(q[1]));
       d.on = Math.max(0, fin(q[2]));
       d.hint = FS.clamp(fin(q[3]), 0, 1);
-      d.lit = P.filter((p, k) => q[4] & (1 << k));
+      // The host's order, a before b: the line between two is drawn from one to the other.
+      d.lit = [d.a, d.b].filter((p) => q[4] & (1 << P.indexOf(p)));
       d.max.wait = Math.max(0, fin(q[5]));
     });
     const f = Number.isInteger(photo) ? c.duos[photo] : null;
