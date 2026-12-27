@@ -359,17 +359,16 @@
   Crew.click = (x, y) => V().click(x, y);
   Crew.draw = (ctx) => V().draw(ctx);
 
-  // PLAY LIVE, js/live.js, between the two buttons at the bottom.
-  const liveButton = (K, C) => K.item('live', 372, 628, 556, 80, 'PLAY LIVE', () => {
+  // PLAY LIVE, js/live.js, in the bottom row: js/careerview.js leaves this place free.
+  const liveButton = (K, C) => K.item('live', 268, 628, 200, 80, 'PLAY LIVE', () => {
     FS.Audio.sfx('ok');
     FS.Live.open(K.S.vm.rules, 'lineup');
   }, {
     draw(ctx, b, hot) {
       C.box(ctx, b.x, b.y, b.w, b.h, '#ff7ad9', hot ? '#ffe600' : '#111111', 4);
-      FS.Render.emoji(ctx, '🎮', b.x + 48, b.y + 40, 44);
-      C.say(ctx, 'PLAY LIVE', b.x + 88, b.y + 42, 46, '#111111', 220, { align: 'left', italic: true });
-      C.say(ctx, 'you and a friend,', b.x + 320, b.y + 29, 21, '#111111', 226, { align: 'left' });
-      C.say(ctx, 'both crews, right now', b.x + 320, b.y + 53, 21, '#111111', 226, { align: 'left' });
+      FS.Render.emoji(ctx, '🎮', b.x + 32, b.y + 40, 38);
+      C.say(ctx, 'PLAY LIVE', b.x + 124, b.y + 29, 32, '#111111', 136, { italic: true });
+      C.say(ctx, 'with a friend', b.x + 124, b.y + 58, 21, '#111111', 136);
     },
   });
 
