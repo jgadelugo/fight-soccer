@@ -16,7 +16,7 @@ DAILY_BYTES = "4000000"
 [[d1_databases]]
 binding = "DB"
 database_name = "fight-soccer-playdata"
-database_id = "FILL-IN-YOUR-DATABASE-ID"
+database_id = "6aacc9c7-124d-4c65-b209-517bfabf25b1"
 migrations_dir = "migrations"
 
 # Requests a minute from one home. Cloudflare counts per location, roughly. Needs wrangler 4.36 or later.

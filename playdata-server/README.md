@@ -28,8 +28,8 @@ The checks:
 
     node playdata-server/check.js
 
-**Never tried: Cloudflare's real runtime and the real D1.** `dev.js` stands in for
-them. Rehearse with `wrangler dev` (step 4) before you put it online.
+**Online since 27 December 2026** (wrangler 4.177.0), after the rehearsal of step 4. Steps
+1 to 5 and 7 are done. Until a real match has arrived, receiving one there is untried.
 
 ## Put it online
 
@@ -41,11 +41,13 @@ limiter needs version 4.36 or later.
 
        npx wrangler@latest login
 
+   To approve it on a phone instead, add `--device`: it prints a page and a code.
+
 2. **Make the database.**
 
        npx wrangler@latest d1 create fight-soccer-playdata
 
-3. **Put its id in `wrangler.toml`**, in place of `FILL-IN-YOUR-DATABASE-ID`. The
+3. **Put its id in `wrangler.toml`**, as `database_id`. The
    id is not a secret. If wrangler offers to add the lines itself, say no: they are
    there.
 4. **Rehearse on your computer**, in Cloudflare's own runtime. Write a file
@@ -73,7 +75,10 @@ limiter needs version 4.36 or later.
 
        npx wrangler@latest secret put FAMILY_ORIGIN
 
-7. **Deploy.**
+   Both can also be set in the dashboard, once the server is deployed: Workers & Pages,
+   the server, Settings, Variables and Secrets, Add, type Secret, Deploy.
+
+7. **Deploy.** For a few minutes a new address may answer with errors 1042 and 1104.
 
        npx wrangler@latest deploy
 
