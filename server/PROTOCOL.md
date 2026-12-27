@@ -63,6 +63,14 @@ The same snapshots as the two-player mode, with:
 - `tr`: Chipi and her copies, `[player, her place 0-2, bit mask of popped copies, 0 or [kickId, x at the kick, [[place, offset, offset at the goal], ...]]]`. Every device works out where the copies are from where she is.
 - `mg`: Magic Juan's shot, `[player, seat or -1, phase, t, id, target, tolerance, green from, green to, fill time, tapped aim, aim right, tapped power, power right, showing the result, rt]`. The kicker's own device runs each tap on its own clock and sends it as an `h` message, exactly as in a fight.
 
+### Switched moves and duos (the two-player mode only)
+
+Only a match that has them sends these; the family room never has either, and every other snapshot is byte for byte what it was. The guest checks all of it: an unknown kind of effect, a player who is not there or a list of another length is left out, never drawn and never an error.
+
+- `mo`: `[poses, effects, trails, more]`, left out when there is nothing to say. `poses`: one word or `''` for each player. `effects`: `m.mvs` in order as plain data, numbers to two places, without `seen`. `trails`: `[[player, [[x, y, t], ...]], ...]`. `more`: what the drawing reads besides, `{ b, p, mb }`: `b` is the ball, `[kickId, 1 for a shot, vy, vz, bend, last kicker or -1]`; `p` (left out when empty) is `[player, vx, vy, faceX, faceY, powGoal]` for whoever is busy with a move; `mb` (left out when there is none) is `m.mvBall`.
+- `mn`: bit mask of teams whose star meter is sent as 1 and is not quite full (left out when 0, and only with moves).
+- `ch`: `[[[fired, wait, on, hint, lit, most], ...], photo, speeds]`, only when the match has duos. One entry a duo, in the order of `m.chem.duos`; `lit` is a bit mask of players, `most` is `max.wait`, `photo` the duo in the picture or -1. `speeds` (left out when empty): `[player, vx, vy]` for those a duo is making faster.
+
 ## HTTP
 
 `GET /` and the game's own files, from a fixed list of folders: `index.html`, `manifest.webmanifest`, `icons/`, `js/`. Anything else is 404. `index.html` is served with `<body data-room="1">` so the page knows it came from a family server and offers the family room instead of PeerJS. The link people share is `http://<address>:4747/#<code>`; the part after `#` never reaches a log, and the page takes it out of the address.
