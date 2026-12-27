@@ -52,7 +52,15 @@ const READ = {
     const bar = d.length === 6 ? d[5] : -1;
     if (!num(d[0]) || !num(d[1]) || !int(d[2], 0, 31) || !int(d[3], 0, 31) || !(d[4] === null || num(d[4])) || !num(bar)) return null;
     if (o.a !== undefined && !int(o.a, 0, Number.MAX_SAFE_INTEGER)) return null;
-    return { d: [clamp(d[0], -1, 1), clamp(d[1], -1, 1), d[2], d[3], d[4] === null ? null : clamp(d[4], -1, 1), clamp(bar, -1, 10)] };
+    let mx = clamp(d[0], -1, 1);
+    let my = clamp(d[1], -1, 1);
+    // A stick goes one unit far in any direction (js/core.js): more would be a faster diagonal.
+    const far = Math.hypot(mx, my);
+    if (far > 1.02) { // past what rounding to two places can make of a full stick
+      mx /= far;
+      my /= far;
+    }
+    return { d: [mx, my, d[2], d[3], d[4] === null ? null : clamp(d[4], -1, 1), clamp(bar, -1, 10)] };
   },
   h: (o) => {
     const mv = o.mv === undefined ? null : o.mv;
