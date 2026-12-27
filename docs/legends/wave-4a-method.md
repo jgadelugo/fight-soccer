@@ -11,7 +11,7 @@ Pinned on 27 December 2026, before any tuning. The results are in [the balance r
 - **Many comparisons.** Out of 88 moves four or five look special by chance. Screen on `tune`, confirm only what stands out on `hold`, and say how many were screened.
 - **How many.** 100 matches are good to about 10 points either way, 400 to 5, 1,600 to 2.5.
 - **Before and after.** `FS_ROOT=<folder>` measures another checkout with the same tools. The untouched baseline is `.claude/worktrees/wave4a-base`. Never edit it.
-- **Did play change at all?** `node tools/w4kit.js` prints a fingerprint of 24 matches. Baseline: `0742371f`.
+- **Did play change at all?** `node tools/w4kit.js` prints a fingerprint of 24 matches. Baseline: `0742371f`. Since the first moves count towards a foil the match report says more, and the same play prints `34133c4e`.
 
 ## What counts as fair
 

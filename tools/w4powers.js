@@ -8,6 +8,8 @@
 // being measured in place of a plain player. n is seeds: every seed is played twice with
 // the sides swapped, and the two matches count as one number. share: his side's wins.
 //   stars    the 22 named players, each with his first move
+//   versus   each named player against the others in the same place, a new one each seed:
+//            both named, both on the same level, both with their first move. 50% is even
 //   moves    every other move, beside the first one on the same seeds
 //   why      how the computer uses a move: when the meter is his, when he fires, what comes
 //            of it, and the same side with the move never used (off), used as soon as
@@ -46,13 +48,19 @@ function captain(g, preset) {
 // job: { key: star id | 'captain', mv, preset, level, policy, seed, swap, team, diag }
 function plan(g, job) {
   const { FS } = g;
+  const put = (s, id) => {
+    const pos = FS.STARS.find((q) => q.id === id).pos;
+    if (pos === 'gk') s.gk = id;
+    else s.out[pos === 'def' ? 0 : 1] = id;
+  };
   const side = (i, mine) => {
     const s = { gk: KEEPS[i], out: [OUTS[i * 2], OUTS[i * 2 + 1]], level: job.level || 10, captain: captain(g, mine && job.preset), mv: {} };
-    if (!mine) return s;
+    if (!mine) {
+      if (job.foe) put(s, job.foe);
+      return s;
+    }
     if (job.key !== 'captain') {
-      const star = FS.STARS.find((q) => q.id === job.key);
-      if (star.pos === 'gk') s.gk = job.key;
-      else s.out[star.pos === 'def' ? 0 : 1] = job.key;
+      put(s, job.key);
     }
     if (job.mv && job.mv !== FS.MoveList.first(job.key)) s.mv[job.key] = job.mv;
     return s;
@@ -181,7 +189,10 @@ async function run(rows) {
   const list = B.seeds(block, N);
   const jobs = [];
   for (const row of rows) {
-    for (const seed of list) for (const swap of [0, 1]) jobs.push(Object.assign({ level, team: !!args.team }, row.job, { seed, swap }));
+    list.forEach((seed, i) => {
+      const foe = row.field && row.field[i % row.field.length];
+      for (const swap of [0, 1]) jobs.push(Object.assign({ level, team: !!args.team }, row.job, { seed, swap, foe }));
+    });
   }
   const got = await B.pool(__filename, jobs);
   const out = {};
@@ -232,6 +243,8 @@ async function main() {
   const star = (id) => g.FS.STARS.find((q) => q.id === id);
   if (part === 'stars') {
     for (const id of stars.filter(want)) rows.push({ name: id, job: { key: id } });
+  } else if (part === 'versus') {
+    for (const id of stars.filter(want)) rows.push({ name: id, job: { key: id }, field: stars.filter((k) => k !== id && star(k).pos === star(id).pos) });
   } else if (part === 'moves' || part === 'keepers') {
     for (const id of stars) {
       if (part === 'keepers' && star(id).pos !== 'gk') continue;
@@ -275,7 +288,7 @@ async function main() {
     for (const r of rows) if (r.base && !rows.some((x) => x.name === r.base)) r.base = null;
     for (const r of rows) if (r.job.mv) r.job.preset = 'striker';
   } else {
-    console.log('parts: stars, moves, why (with --only ids), tackle, legends, keepers');
+    console.log('parts: stars, versus, moves, why (with --only ids), tackle, legends, keepers');
     return;
   }
   const t0 = Date.now();
