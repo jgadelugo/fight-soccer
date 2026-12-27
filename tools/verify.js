@@ -22,7 +22,7 @@ const WAVE4 = [
   ['compat-history'], ['compat-history-damage'], ['compat-history-newer'], ['compat-recovery'], ['compat-recovery-panel'], // saves
   ['compat-togethercheck'], ['compat-oldercheck'], ['compat-progress-cases'], ['compat-progress-size'], ['compat-progress'],
   ['faircheck'], ['peercheck'], ['peermovecheck'], ['roomfaircheck'], ['friendlycheck'], ['crewhooks'], // among friends
-  ['wave4a-preview', 'check'], ['wave5/check'], ['w4d-upgradecheck'],
+  ['wave4a-preview', 'check'], ['wave5/check'], ['w4d-upgradecheck'], ['w4d-gameplaystarcheck'],
 ];
 const BROWSER = parts('compat-browsercheck', ['eras', 'stop', 'copy', 'demo', 'start', 'back', 'full', 'tabs']);
 const all = VEN.concat(GAME, WAVE4);
