@@ -15,6 +15,8 @@
   }
 }
 * { box-sizing: border-box; }
+/* The page's scroll bar comes after the drawings are measured: keep its room free. */
+html { scrollbar-gutter: stable; }
 body { margin: 0; padding: 0 clamp(10px, 2.5vw, 28px) 40px; background: var(--page); color: var(--ink);
   font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; }
 h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; margin: 0; }
@@ -161,7 +163,7 @@ svg .zp { font-size: 10.5px; }
 .minibar .val { fill: var(--soft); }
 .minibar .none { fill: none; stroke: var(--axis); stroke-width: 1; stroke-dasharray: 3 3; }
 .groups td:nth-child(3) { width: 30%; min-width: 80px; }
-.rates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 4px 24px; margin-bottom: 10px; }
+.rates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 4px 24px; margin-bottom: 10px; }
 .raterow { display: grid; grid-template-columns: 92px minmax(40px, 1fr); gap: 0 8px; align-items: center; padding: 3px 0; font-size: 12.5px; }
 .raterow .figure { grid-column: 2; }
 .caution { border-left: 4px solid var(--soft); padding: 4px 10px; font-weight: 600; }
@@ -198,4 +200,6 @@ svg .zp { font-size: 10.5px; }
 @media (max-width: 500px) {
   th, td { padding: 4px 6px; }
 }
+/* On a phone the table scrolls sideways; without this the difference wraps into a very tall row. */
+.compare td:nth-child(5) { min-width: 210px; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }

@@ -37,9 +37,9 @@ Repeatable filters: `--source --build --mode --ruleset --difficulty --control --
 1. **Overview.** The banner says synthetic. Every number shows what it is out of.
 2. **Matches → `syn-example-comeback`.** Blue scores at 10 s. Red starts a fight at 30 s and wins it, Blue is a player down until 45 s, Red scores at 40 s and 85 s. Red wins 2–1.
 3. **Pick the chip** at 39.3 s, on the pitch or on the timeline: both light up. Pick the dismissal: 4 against 3 for 15 s.
-4. **Fights**, with only build `syn-example`: a player up, 1 goal in 15 s is 4 a minute.
-5. **Compare** `syn-a` and `syn-b`: chips go from 30/48 to 18/48, −25 points. Ordinary shots, the control, stay at 24/96. That change was written into the invented matches.
-6. **Load** the `duplicate` and `malformed` fixtures: counts do not grow, and each refused record says why.
+4. **Fights**, with Build set to `syn-example` and Show set to Red: a player up, 1 goal in 15 s is 4 a minute. Level, 1 in 75 s is 0.8.
+5. **Compare builds**, `syn-a` and `syn-b` (reset the filters first): chips go from 30/48 to 18/48, −25 points. Ordinary shots, the control, stay at 24/96. That change was written into the invented matches.
+6. **Data and definitions**: add the `duplicate` and `malformed` fixtures: counts do not grow, and each refused record says why.
 7. **Filter** down to nothing: an empty state, not zeros.
 
 ## What is where
@@ -61,6 +61,7 @@ Repeatable filters: `--source --build --mode --ruleset --difficulty --control --
 - An unknown field refuses the whole record. That is on purpose: it keeps names and codes out.
 - A rate uses only matches that recorded what it needs. The report says how many were left out.
 - Intervals in a comparison leave out one seed pair at a time. Under 10 pairs there is none. They cover chance in the sample, not whether the computer plays like a person.
+- Pairs that all agree have no spread, so the page shows no interval for them. That is not certainty.
 - What follows a fight is an association. Whoever picks fights may differ in other ways.
 - Real matches are not here yet. Keep exports in `tools/wave5/exports/`, which Git ignores.
 

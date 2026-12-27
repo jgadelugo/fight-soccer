@@ -72,6 +72,13 @@
   V.diff = (row) => (row.diff === null ? 'unavailable' : V.signed(row.diff, row.diffUnit) + ' ' + (V.UNIT[row.diffUnit] || row.diffUnit));
   V.interval = (row) => (!row.interval ? 'no interval'
     : V.signed(row.interval.lo, row.diffUnit) + ' to ' + V.signed(row.interval.hi, row.diffUnit));
+  // Under the difference. Units that all agree give an interval of no width: that is no spread to judge by, not certainty.
+  V.intervalLine = function (row) {
+    if (!row.interval) return 'no interval';
+    const units = ' (' + V.plural(row.interval.units, 'unit') + ')';
+    if (row.interval.hi - row.interval.lo < 1e-9) return 'the same difference in every unit' + units + ', so no interval';
+    return '95% interval ' + V.interval(row) + units;
+  };
   // How many matches a figure rests on.
   V.coverageLine = function (what, part) {
     const all = part.eligible + part.excluded;

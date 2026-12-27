@@ -14,6 +14,7 @@ function test(name, fn) {
   try {
     fn();
     done++;
+    console.log('  ok  ' + name);
   } catch (err) {
     console.error('FAIL ' + name + '\n' + err.message);
     process.exitCode = 1;
@@ -52,6 +53,10 @@ test('differences and intervals', () => {
   assert.strictEqual(V.signed(-0.001, 'perMatch'), '0.00');
   assert.strictEqual(V.diff({ diff: null, diffUnit: 'pp' }), 'unavailable');
   assert.strictEqual(V.interval({ interval: null }), 'no interval');
+  const line = (lo, hi) => V.intervalLine({ diffUnit: 'pp', interval: { lo, hi, units: 12 } });
+  assert.strictEqual(line(-31.24, -18.76), '95% interval −31.2 to −18.8 (12 units)');
+  assert.strictEqual(line(0, 0), 'the same difference in every unit (12 units), so no interval');
+  assert.strictEqual(V.intervalLine({ interval: null }), 'no interval');
   assert.strictEqual(V.diffExtent([row, { diff: 5, diffUnit: 'pp', interval: null }], 'pp'), 31.24);
   assert.strictEqual(V.diffExtent([], 'pp'), 1);
 });

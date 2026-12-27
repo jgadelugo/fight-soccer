@@ -144,7 +144,8 @@
     const rows = data.matches;
     let chosen = rows.find((m) => m.matchId === st.matchId);
     if (!chosen) {
-      chosen = rows[0];
+      // The game worked out by hand is the one to start with.
+      chosen = rows.find((m) => m.matchId === 'syn-example-comeback') || rows[0];
       st.matchId = chosen.matchId;
       st.eventKey = null;
     }
@@ -180,6 +181,13 @@
     };
     const pick = (key) => { st.eventKey = key; paint(); };
     ctx.after(paint);
+    // Drawing again puts the list back at its top: bring the picked match into it.
+    ctx.after(() => {
+      const box = ctx.view.querySelector('.matchlist');
+      const row = box.querySelector('tr.on');
+      const above = row.getBoundingClientRect().top - box.getBoundingClientRect().top;
+      if (above + row.offsetHeight > box.clientHeight) box.scrollTop += above - box.clientHeight / 2;
+    });
 
     const shots = model.events.filter((e) => e.type === 'shot').map((e) => Object.assign({}, e, { lines: shotLines(e) }));
     const unlocated = shots.filter((e) => !e.origin).length;
@@ -273,10 +281,10 @@
             ['Fights', String(f.total)], ['Winner unknown', String(f.unknownWinner)], ['Won by the side that started it', figure(f.initiatorWins)],
           ], 'num')),
         section('Cards and dismissals', 'Cards linked to a fight. A dismissal is a player leaving the pitch, never guessed from a card.',
-          table('Cards from fights (' + V.plural(f.cards.eligible, 'match', 'matches') + ' record cards)', ['Card', 'Number'],
+          table('Cards from fights (recorded in ' + V.plural(f.cards.eligible, 'match', 'matches') + ')', ['Card', 'Number'],
             [['Yellow', f.cards.yellow], ['Red', f.cards.red], ['To the starter', f.cards.initiator], ['To the other player', f.cards.foe]]
               .map(([k, v]) => [k, f.cards.eligible ? String(v) : 'unavailable']), 'num'),
-          table('Dismissals (' + V.plural(f.dismissals.eligible, 'match', 'matches') + ' record players on the pitch)', ['What happened', 'Fights'],
+          table('Dismissals (players on the pitch recorded in ' + V.plural(f.dismissals.eligible, 'match', 'matches') + ')', ['What happened', 'Fights'],
             [['Fights with a known winner', f.dismissals.fights], ['Loser left the pitch', f.dismissals.loserOut], ['Winner left the pitch', f.dismissals.winnerOut], ['Nobody left', f.dismissals.nobodyOut]]
               .map(([k, v]) => [k, f.dismissals.eligible ? String(v) : 'unavailable']), 'num'))));
     }
@@ -287,7 +295,7 @@
       const t = st.manSide === 'both' ? mp.both : mp.sides[Number(st.manSide)];
       const cards = RATES.map(([id, label]) => {
         const max = Math.max(0, ...Object.keys(ROLL).map((k) => t.rollup[k][id].value || 0)) || 1;
-        return h('div', { class: 'rate' }, h('h3', { text: label + ' a minute' }), Object.keys(ROLL).map((k) =>
+        return h('div', { class: 'rate' }, h('h3', { text: label + ', per minute' }), Object.keys(ROLL).map((k) =>
           h('div', { class: 'raterow' }, h('span', { text: ROLL[k] }), G.bar(t.rollup[k][id].value, max), figure(t.rollup[k][id]))));
       });
       out.push(section('Playing a player up or down', V.coverageLine('who is on the pitch', mp) + ' Rates are per live minute spent in that state.',
@@ -334,7 +342,7 @@
       const max = r.a.kind === 'share' || r.a.kind === 'timeShare' ? 1 : Math.max(r.a.value || 0, r.b.value || 0) * 1.15 || 1; // a little air past the larger dot
       return [V.MEASURE[r.id] || r.id, figure(r.a), figure(r.b), G.dots(r, max),
         h('span', { class: 'figure' }, h('b', { class: r.diff === null ? 'missing' : '', text: V.diff(r) }),
-          h('span', { class: 'of', text: r.interval ? '95% interval ' + V.interval(r) + ' (' + V.plural(r.interval.units, 'unit') + ')' : 'no interval' })), G.interval(r, extents[r.diffUnit])];
+          h('span', { class: 'of', text: V.intervalLine(r) })), G.interval(r, extents[r.diffUnit])];
     });
     return h('section', { class: 'stratum' }, head,
       table('A is ' + cmp.a + ', B is ' + cmp.b, ['Measure', 'A', 'B', 'A ● and B ■', 'B minus A', '◆ difference, │ zero'], rows, 'num compare'));
