@@ -111,6 +111,19 @@ section('the whole chapter on ENTER alone, from every home, reloading on the way
   const card = v.offer.cards[0].id;
   w = reload(w);
   same(H(w).view().offer.cards[0].id, card, 'the offer was rerolled');
+  // Your rival signs that very star first: another one takes the place, never the scout's man.
+  {
+    const mem = Object.assign({}, w.mem);
+    const o = JSON.parse(mem[KEY]);
+    const text = JSON.stringify(o);
+    const was = plain(H(w).save()).rival.out[0];
+    for (const k of Object.keys(mem)) if (typeof mem[k] === 'string') mem[k] = mem[k].split('"' + card + '"').join('"@"').split('"' + was + '"').join('"' + card + '"').split('"@"').join('"' + card + '"');
+    ok(text !== mem[KEY], 'the rival did not change');
+    const r = game('', mem);
+    const now = H(r).view();
+    ok(plain(H(r).save()).rival.out.includes(card), 'the rival has not signed ' + card);
+    ok(now.offer && now.offer.cards.length === 1 && now.offer.cards[0].id !== card && now.offer.cards[0].id !== now.offer.target, 'your rival signed ' + card + ': offered ' + (now.offer && now.offer.cards.map((c) => c.id)) + ', their man is ' + (now.offer && now.offer.target));
+  }
   w.FS.BueView.on({ a: 'sign', id: card });
   ok(crewOf(w).includes(card), 'the signing did not join');
   w = reload(w);

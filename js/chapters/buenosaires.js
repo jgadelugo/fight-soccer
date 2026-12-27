@@ -225,11 +225,12 @@
   }
 
   // The cards on the table. Somebody who has signed elsewhere since they were
-  // dealt gives the place to the best one still free; the rest never change.
+  // dealt gives the place to the best one still free; the rest never change. Never the
+  // scout's man in a lost match: he is on the table from the start, or not at all.
   function dealt(s, ctx) {
     const pool = free(ctx);
     const cards = s.offer.cards.filter((id) => pool.includes(id));
-    const next = pool.filter((id) => !cards.includes(id));
+    const next = pool.filter((id) => !cards.includes(id) && id !== s.offer.target);
     return s.offer.cards.map((id) => (cards.includes(id) ? id : next.shift())).filter(Boolean);
   }
 

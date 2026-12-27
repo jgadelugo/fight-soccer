@@ -3,12 +3,16 @@
 // 1. Packs and themes.  2. Who comes out, and how often.  3. A mission for every
 // star.  4. The fixtures are legal told fixtures.  5. When a mission is met.
 // Then every scouting match, CPU against a normal CPU on the player's side: how
-// often it is won, and won with its condition.
+// often it is won, and won with its condition. Every match has dice of its own that
+// repeat, so the same game gives the same answer. 150 a star, so that a change that only
+// shuffles them seldom looks like a broken mission.
 //   node tools/scoutcheck.js [matches a star] [crew level]
 const { fork } = require('child_process');
 const os = require('os');
+const vm = require('vm');
 const game = require('./headless.js');
 const { planner, cpu, play, quiet } = require('./careermatchcheck.js');
+const { seeded } = require('./w3kit.js');
 
 const CREW = { gk: ['loco', 'dibu'], out: ['tarzan', 'becks', 'bala', 'rainha'] };
 
@@ -47,11 +51,14 @@ function planOf(w, id, tries, level, which) {
 }
 
 if (process.argv[2] === 'worker') {
-  const [id, level, matches] = [process.argv[3], Number(process.argv[4]), Number(process.argv[5])];
+  const [id, level, from, to] = [process.argv[3]].concat(process.argv.slice(4).map(Number));
   const w = game({ console: quiet });
+  const M = vm.runInContext('Math', w);
+  const star = Array.from(w.FS.STARS, (s) => s.id).indexOf(id);
   const C = w.FS.CareerMatch;
   const out = { won: 0, met: 0, played: 0, stuck: 0 };
-  for (let i = 0; i < matches; i++) {
+  for (let i = from; i < to; i++) {
+    M.random = Math.random = seeded(9000000 + star * 10000 + i);
     const m = play(cpu(w, C.start(planOf(w, id, 0, level, i % 6), { fight: 0, replay: false })));
     const r = C.result(m);
     if (!r) out.stuck++;
@@ -231,20 +238,27 @@ section('44 fixtures pass the chapter checks and start a match');
 section('a mission needs a win and its condition; after ' + Sc.EASY + ' tries the win');
 
 // --------------------------------------------------------- the matches, played
-const N = Number(process.argv[2]) || 60;
+const N = Number(process.argv[2]) || 150;
+const PART = 50; // matches in one process
 const LEVEL = Number(process.argv[3]) || 3;
 const t0 = Date.now();
-const jobs = STARS.map((id) => ({ id }));
+const jobs = STARS.map((id) => ({ id, r: { won: 0, met: 0, played: 0, stuck: 0 } }));
+const parts = [];
+for (let from = 0; from < N; from += PART) for (const j of jobs) parts.push({ j, from, to: Math.min(N, from + PART) });
 let next = 0;
-const run = (j) =>
+const run = ({ j, from, to }) =>
   new Promise((done) => {
     let r = null;
-    fork(__filename, ['worker', j.id, String(LEVEL), String(N)])
+    fork(__filename, ['worker', j.id, String(LEVEL), String(from), String(to)])
       .on('message', (m) => (r = m))
-      .on('exit', () => done(Object.assign(j, { r })));
+      .on('exit', () => {
+        if (!r) j.r = null; // one that crashed counts for all of them
+        else if (j.r) for (const k in r) j.r[k] += r[k];
+        done();
+      });
   });
 const lane = async () => {
-  while (next < jobs.length) await run(jobs[next++]);
+  while (next < parts.length) await run(parts[next++]);
 };
 Promise.all(Array.from({ length: Math.max(2, os.cpus().length - 2) }, lane)).then(() => {
   console.log('     crew level ' + LEVEL + ', CPU at normal on your side: star, wins, wins with the mission');
@@ -256,7 +270,7 @@ Promise.all(Array.from({ length: Math.max(2, os.cpus().length - 2) }, lane)).the
     ok(!j.r.stuck, j.id + ': matches never finished');
     const pc = (v) => Math.round((v / j.r.played) * 100);
     console.log('     ' + j.id.padEnd(9) + String(pc(j.r.won)).padStart(3) + '%' + String(pc(j.r.met)).padStart(4) + '%  ' + Sc.mission(j.id).text);
-    // Loose: a few dozen matches wobble. A CPU does not aim for green, so Migueldinho's is judged by hand.
+    // Loose: matches wobble. A CPU does not aim for green, so Migueldinho's is judged by hand.
     ok(pc(j.r.won) >= 25, j.id + ': hardly ever won');
     ok(j.id === 'migue' || pc(j.r.met) >= 8, j.id + ': the mission is hardly ever met');
     ok(pc(j.r.met) <= 90, j.id + ': the mission is a gift');
