@@ -10,7 +10,7 @@ Branch `claude/wave4a-balance`, built on `main` at `7da63a3` (v37). Landed by Wa
 - **Three Venezuela stars were almost free.** They now ask for 3 saves or blocks, 3 beaten tactics and 4 saves, and show the count during the match.
 - **The 22 stars are close.** At level 10 every star is between 43% and 60% against the other stars, and no interval lies wholly outside 45 to 55%.
 - **The four difficulties are distinct.** No dominant trick, and no hidden help for the computer.
-- **The biggest open question is slow players.** A beginner who loses to Big Moo or in the Legend Final mostly keeps losing: 41 of 48 careers got stuck there. A second step of help brings that to 1 of 48. It is ready in the preview and recommended, but it is the owner's choice, so it is **not in the game yet**.
+- **The biggest open question is slow players.** A beginner who loses to Big Moo or in the Legend Final mostly keeps losing: 41 of 48 careers got stuck there. A second step of help brings that to 1 of 48. The owner chose it on 27 December 2026, and it is **in the game since v39**.
 - **XP is untouched:** 880 for level 9, 1,080 for level 10. No save, network or multiplayer change.
 
 ## What changed in the game
@@ -143,10 +143,7 @@ Whole careers on the same seeds:
 | Child, stuck | 19 of 24 | 0 of 24 |
 | Tries at Big Moo, on average (beginner / child) | 6.3 / 6.5, with 22 who gave up | 5.4 / 5.0, nobody gave up |
 
-Nothing changes before the fifth try, so nobody who is winning today would notice. To switch it on:
-
-- `js/chapters/tour.js`: `helped ? 'easy'` becomes `helped ? (s.finalLost >= 4 ? 'beginner' : 'easy')`
-- `js/chapters/buenosaires.js`: `s.mooLost >= HELP_AFTER ? 'easy'` becomes `s.mooLost >= HELP_AFTER ? (s.mooLost >= 4 ? 'beginner' : 'easy')`
+Nothing changes before the fifth try, so nobody who is winning today would notice. In the game since v39: `HELP_MORE` in `js/chapters/tour.js` and `js/chapters/buenosaires.js`. "Today" in these tables is before that.
 
 ### Capt. Salsa
 
@@ -244,7 +241,7 @@ Try them first: [the preview](#play-it).
 | Question | Choices | Suggestion |
 | --- | --- | --- |
 | Keepers close up | v37 as it is, or the gentler one | Play both. It is a matter of feel |
-| Help for Big Moo and the Final | One step, or a second after four defeats | **Add the second step.** 41 of 48 stuck careers become 1. The doubt is only whether a real child gets stuck the way the computer does |
+| Help for Big Moo and the Final | One step, or a second after four defeats | **Decided: the second step, in the game since v39.** 41 of 48 stuck careers become 1. The doubt is only whether a real child gets stuck the way the computer does |
 | The Acrobat | 15, 8 or 5 bicycle kicks | Decided by the owner before this report: it stays 15 |
 | Venezuela star counts | 3, 3 and 4, or 2, 2 and 3 | Keep 3, 3 and 4 unless a child gives up on them |
 | Capt. Salsa's help | As it is, firmer, or in two steps | As it is |
@@ -273,7 +270,7 @@ The Wave 3 playtest is still to be done, and nothing here replaces it.
 node tools/wave4a-preview.js
 ```
 
-Then open `http://localhost:8953/try`. Sixteen short scenes with made-up careers, on an address of its own. It never touches a real career. The purple buttons go back to the list, swap a setting during play, and win or lose at once. The gentler keeper, the firmer Salsa and the second step of help exist **only** in this preview.
+Then open `http://localhost:8953/try`. Nineteen short scenes with made-up careers, on an address of its own. It never touches a real career. The purple buttons go back to the list, swap a setting during play, and win or lose at once. The gentler keeper and the firmer Salsa exist **only** in this preview.
 
 ## Run it again
 

@@ -279,8 +279,23 @@ for (const home of fx.HOMES) {
   }
   same([C.plan(c.s, c.ctx, 'q').difficulty, C.view(c.s, c.ctx).events[7].help !== ''], ['easy', true], home + ' a sock in the bell');
   c.match(false);
+  same([c.s.mooLost, C.plan(c.s, c.ctx, 'q').difficulty], [3, 'easy'], home + ' three times');
+  c.match(true, {}, { e: 'dirt' });
+  c.match(false, {}, { e: 'dirt' });
+  same([c.s.mooLost, C.plan(c.s, c.ctx, 'q').difficulty], [3, 'easy'], home + ' a replay does not count');
+  c.match(false);
+  same([c.s.mooLost, C.plan(c.s, c.ctx, 'q').difficulty, C.plan(c.s, c.ctx, 'q', { e: 'dirt' }).difficulty], [4, 'beginner', 'easy'], home + ' four times, and only him');
+  ok(/cake/.test(C.view(c.s, c.ctx).events[7].help), 'and why');
+  same(C.read(JSON.parse(J(c.s))), c.s, home + ' reads back the same');
+  c.match(false);
+  same([c.s.mooLost, C.plan(c.s, c.ctx, 'q').difficulty], [5, 'beginner'], home + ' and stays so');
+  const had = Object.keys(c.grants).length;
   const end = c.match(true);
-  same([c.s.at, end.out.next, c.s.signed, c.s.cup.won, c.s.played], [8, 'champion', null, false, 13], home + ' worst luck still finishes');
+  same([c.s.at, end.out.next, c.s.signed, c.s.cup.won, c.s.played], [8, 'champion', null, false, 17], home + ' worst luck still finishes');
+  same([!!c.grants['bue:moo:power'], !!c.grants['bue:moo:title'], Object.keys(c.grants).length > had], [true, true, true], home + ' the same prize');
+  const again = C.plan(c.s, c.ctx, 'q', { e: 'moo' });
+  same([again.difficulty, C.view(c.s, c.ctx).events[7].help], ['normal', ''], home + ' himself again in a replay');
+  same(c.match(true, {}, { e: 'moo' }).grants.length, 0, home + ' and pays once');
 }
 section('whole chapter: won first, lost first, worst luck, saved after every step');
 
