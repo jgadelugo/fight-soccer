@@ -64,7 +64,7 @@ const copy = (v) => JSON.parse(JSON.stringify(v));
 let seq = 0;
 const ALL = () => ({
   goals: [fx.goal({ by: 'captain', assist: 'chipi', trio: true, switch: true, chip: true, cross: true, def: true, quick: true, relay: true, late: true }), fx.goal({ by: 'chipi', assist: 'captain' })],
-  saves: 2, photo: fx.photo({ taken: 2, saved: 1, blocked: 1 }),
+  saves: 4, photo: fx.photo({ taken: 3, saved: 1, blocked: 2 }),
   tactic_beaten: 3, kept: 3, conceded: 0, seq: fx.seq({ full: 1, cut: 1, runs: 1 }),
 });
 // how: 'won' | 'lost' | 'pens' | 'penslost' | 'big' | 'all' (won with every star)
@@ -448,13 +448,16 @@ function checkState() {
   same(stars('rayo', 'post', { kept: 2, escapes: 5, goals: [fx.goal({ quick: true })] }), [true, false, true], 'two kept are not three: only the quick one');
   same(stars('viento', 'post', { goals: [fx.goal({ switch: true }), fx.goal({ team: 1, chip: true })] }), [true, true, false], 'your switch, their chip');
   same(stars('viento', 'post', { goals: [fx.goal({ chip: true })] }, 'lost'), [false, false, true], 'a chip counts in a defeat');
-  same(stars('foto', 'foto', { photo: fx.photo({ taken: 1, blocked: 1 }) }, 'lost'), [false, true, false], 'a photo spoilt counts in a defeat');
+  same(stars('foto', 'foto', { photo: fx.photo({ taken: 3, blocked: 2, saved: 1 }) }, 'lost'), [false, true, false], 'three photos spoilt count in a defeat');
+  same(stars('foto', 'foto', { photo: fx.photo({ taken: 3, blocked: 2 }) }, 'lost'), [false, false, false], 'two are not three');
   same(stars('foto', 'foto', { photo: fx.photo({ taken: 1, goals: 1 }), goals: [fx.goal({ late: true }), fx.goal({ team: 1, late: true })] }), [true, false, true], 'a late goal of yours');
   same(stars('foto', 'foto', { photo: fx.photo({ taken: 1, goals: 1 }), goals: [fx.goal({}), fx.goal({ team: 1, late: true })] }), [true, false, false], 'a late goal of theirs is not');
   same(stars('pase', 'pase', { goals: [fx.goal({ relay: true })] }), [true, true, false], 'an assist by the last scorer');
-  same(stars('pase', 'pase', { saves: 1, goals: [fx.goal({ team: 1, relay: true })] }, 'lost'), [false, false, true], 'a save counts in a defeat, their assist never');
+  same(stars('pase', 'pase', { saves: 4, goals: [fx.goal({ team: 1, relay: true })] }, 'lost'), [false, false, true], 'four saves count in a defeat, their assist never');
+  same(stars('pase', 'pase', { saves: 3 }), [true, false, false], 'three saves are not four');
   same(stars('derbi', 'derbi', { tactic_beaten: 0, conceded: 1 }), [true, false, false], 'derby: neither');
-  same(stars('derbi', 'derbi', { tactic_beaten: 1, conceded: 0 }, 'big'), [true, true, true], 'derby: both');
+  same(stars('derbi', 'derbi', { tactic_beaten: 3, conceded: 0 }, 'big'), [true, true, true], 'derby: both');
+  same(stars('derbi', 'derbi', { tactic_beaten: 2, conceded: 1 }), [true, false, false], 'derby: beaten twice is not three times');
   same(stars('salto', 'salto', { seq: fx.seq({ cut: 1 }), goals: [fx.goal({ team: 1, trio: true })] }, 'lost'), [false, true, false], 'a cut counts in a defeat, their trio never');
   same(stars('salto', 'salto', { seq: fx.seq(), goals: [fx.goal({ trio: true })] }), [true, false, true], 'trio');
 

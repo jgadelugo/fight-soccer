@@ -12,6 +12,9 @@
   T.ACROSS = 170;
   // How many presses to come out of with the ball, for the lake's star.
   T.KEEPS = 3;
+  // And for the stars that once was enough for, which was in nearly every match: their
+  // tactic beaten, his special saved or blocked, a save by your keeper.
+  T.NEEDS = { beat: 3, block: 3, save: 4 };
   // How much of the pitch from a touchline is that wing.
   T.WING = 0.3;
   // The rooftop's last seconds on the clock.
