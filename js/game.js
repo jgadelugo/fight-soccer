@@ -79,6 +79,15 @@
   // away from him, and cannot touch his throw until it is out of there (or `cover`
   // seconds have passed). wait: how long a player has to pick a throw.
   const KEEPER = { zone: 150, push: 260, cover: 0.8, wait: 2, cpuWait: 0.75, early: 0.25 };
+  // A keeper against somebody running at him with the ball. depth, side: how near the
+  // goal line and how far outside the posts a runner may be when he comes out to meet
+  // him (pens: the same depth in a shootout). reach: how near he has to get to take the
+  // ball. trick: how much of his chance is left against a skill move. set: somebody
+  // winding up a shot has to be this near, or he stays where he covers the corners.
+  const RUSH = { depth: 130, side: 60, pens: 230, reach: 40, trick: 0.85, set: 75 };
+  // A shot from beside the goal. depth, side: from how near the goal line and how far
+  // from the middle. slip: how often a keeper who did not read a chip misjudges it.
+  const TIGHT = { depth: 150, side: 90, slip: 0.15 };
   // The fireball. hold: seconds to use it. from: how close to the goal it has to be
   // hit to burn (further out it is an ordinary shot). save: how often a keeper who gets
   // to it beats it away; otherwise it takes him along.
@@ -113,13 +122,14 @@
 
   // CPU tuning. react/dive are for the keeper, the rest for outfield players.
   // hold: how badly it times the power bar. read: how often the keeper guesses early.
+  // grab: how quickly (a second) a keeper takes the ball off a runner he has reached.
   // aim: how far off its duel taps are, in seconds; habit: how often it goes for
   // its favourite move.
   const DIFF = {
-    beginner: { react: [0.45, 0.8], dive: 175, err: 70, hold: 0.3, read: 0.04, dec: 0.85, tackle: 0.2, punch: 0.03, aim: 0.2, habit: 0.85, speed: 0.74, shootR: 250 },
-    easy: { react: [0.22, 0.42], dive: 250, err: 38, hold: 0.17, read: 0.15, dec: 0.4, tackle: 0.8, punch: 0.1, aim: 0.11, habit: 0.6, speed: 0.92, shootR: 370 },
-    normal: { react: [0.15, 0.36], dive: 290, err: 22, hold: 0.12, read: 0.2, dec: 0.27, tackle: 1.2, punch: 0.2, aim: 0.07, habit: 0.45, speed: 1, shootR: 430 },
-    hard: { react: [0.09, 0.25], dive: 325, err: 13, hold: 0.08, read: 0.32, dec: 0.18, tackle: 2.1, punch: 0.3, aim: 0.045, habit: 0.2, speed: 1.05, shootR: 470 },
+    beginner: { react: [0.45, 0.8], dive: 175, grab: 3, err: 70, hold: 0.3, read: 0.04, dec: 0.85, tackle: 0.2, punch: 0.03, aim: 0.2, habit: 0.85, speed: 0.74, shootR: 250 },
+    easy: { react: [0.22, 0.42], dive: 250, grab: 7, err: 38, hold: 0.17, read: 0.15, dec: 0.4, tackle: 0.8, punch: 0.1, aim: 0.11, habit: 0.6, speed: 0.92, shootR: 370 },
+    normal: { react: [0.15, 0.36], dive: 290, grab: 9, err: 22, hold: 0.12, read: 0.2, dec: 0.27, tackle: 1.2, punch: 0.2, aim: 0.07, habit: 0.45, speed: 1, shootR: 430 },
+    hard: { react: [0.09, 0.25], dive: 325, grab: 11, err: 13, hold: 0.08, read: 0.32, dec: 0.18, tackle: 2.1, punch: 0.3, aim: 0.045, habit: 0.2, speed: 1.05, shootR: 470 },
   };
   const HOME = { gk: [0.03, 0.5], def: [0.25, 0.5], fwdA: [0.41, 0.22], fwdB: [0.41, 0.78] };
   const SLOTS = ['gk', 'def', 'fwdA', 'fwdB'];
@@ -158,7 +168,7 @@
       for (let t = 0; t < 2; t++) for (let s = 0; s < 4; s++) this.players.push(this.makePlayer(t, s));
       this.ball = {
         x: W / 2, y: H / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: null, lastTeam: 0, lastKicker: null, passTo: null, passAt: -9, rollT: 0, rollX: 0, rollY: 0,
-        shot: false, fire: false, chicken: 0, beach: 0, chT: 0, squirmT: 1, spin: 0, kickId: 0, lob: -1, special: -1, specialName: '', curve: null, mega: 0, sure: -1, inNet: null,
+        shot: false, fire: false, chicken: 0, beach: 0, chT: 0, squirmT: 1, spin: 0, kickId: 0, lob: -1, tight: -1, special: -1, specialName: '', curve: null, mega: 0, sure: -1, inNet: null,
       };
       this.duration = o.duration || 150;
       this.clock = this.duration;
@@ -1006,6 +1016,7 @@
       b.owner = null; b.shot = true; b.fire = fire; b.passTo = null;
       b.lastTeam = p.team; b.lastKicker = p; b.kickId++;
       if (chip) b.lob = b.kickId;
+      if (Math.abs(g.x - b.x) < TIGHT.depth && Math.abs(b.y - g.cy) > TIGHT.side) b.tight = b.kickId;
       if (p.eff.star > 0) {
         // Scored in the middle of a special. An Oscarzilla is no surprise: the
         // keeper sees him coming, and it is only an ordinary shot.
@@ -1649,7 +1660,7 @@
         const sliding = near.state === 'slide' && nd < 64;
         if (sliding ? Math.random() < 7 * dt : nd < 56 && near.state === 'free' && !p.charging && Math.random() < 0.45 * dt) {
           const feint = Math.random() < 0.3; // no stick: an elastico straight ahead
-          if (!this.startTrick(p, feint ? 0 : p.ix, feint ? 0 : p.iy) && sliding) p.vz = 500;
+          this.startTrick(p, feint ? 0 : p.ix, feint ? 0 : p.iy); // not ready yet: he is tackled, like a person
           if (p.trick) return;
         }
       }
@@ -1768,16 +1779,17 @@
       // Incoming shot: read it after a short reaction delay, then shuffle or dive.
       const loose = !b.owner && !this.carried();
       const lob = loose && b.lob === b.kickId && b.vx * out < 0 && (b.vz > 0 || b.z > 30);
+      const across = lob && b.tight === b.kickId; // a chip from beside the goal flies along the line, not at him
       if (lob || (loose && b.vx * out < -260)) {
         const t = (p.x - b.x) / b.vx;
-        if (t > 0 && t < (lob ? 1.6 : 1)) {
+        if (across || (t > 0 && t < (lob ? 1.6 : 1))) {
           if (p.ai.shotId !== b.kickId) {
             p.ai.shotId = b.kickId;
             const pen = this.pens && !this.stars ? Match.PEN : null; // the stars are good enough already
             const read = Math.random() < kd.read + (pen ? pen.read : 0) + (p.perk.read || 0) + (lob ? 0.35 - (b.lastKicker.perk.chip || 0) : 0); // sometimes he guesses right
             p.ai.react = rand(kd.react[0], kd.react[1]) * (read ? 0.15 : 1) * (this.pens ? 1 : p.perk.react || 1) * (pen ? pen.react : 1);
             if (this.mvs) p.ai.react += FS.Moves.fog(this, p);
-            p.ai.caught = !read && Math.abs(p.x - g.x) > 44;
+            p.ai.caught = !read && (across ? Math.random() < TIGHT.slip : Math.abs(p.x - g.x) > 44);
             p.ai.seen = 0;
             p.ai.fake = this.trip ? this.fakeFor(p) : 0; // three balls coming: which one is it?
             if (this.stars && !this.pens) this.keeperSignature(p);
@@ -1791,6 +1803,10 @@
             const dy = yC - p.y;
             if (lob && p.ai.caught) {
               // Chipped while off his line: all he can do is watch it drop.
+            } else if (across) {
+              // Wait for it where it comes down.
+              const yG = b.y + (b.vy * (g.x - b.x)) / b.vx + p.ai.fake;
+              this.moveTo(p, g.x + out * 10, clamp(yG, g.y0 + 6, g.y1 - 6), true);
             } else if (zC > 102) {
               // Going over his head: scramble back towards the line.
               p.ix = Math.abs(p.x - g.x) > 20 ? -out * 0.7 : 0;
@@ -1821,14 +1837,42 @@
           return;
         }
       }
-      // Come off the line to narrow the angle on a shooter. That covers the
-      // corners better and leaves room for a chip.
       const o = b.owner;
+      const depth = Math.abs(b.x - g.x);
+      const beside = Math.abs(b.y - g.cy) - (g.y1 - g.cy); // how far outside the posts
+      if (o && o.team !== p.team && o.z < 20 && depth < (this.pens ? RUSH.pens : RUSH.depth) && beside < RUSH.side && (!o.charging || hyp(o.x - p.x, o.y - p.y) < RUSH.set)) {
+        // Running straight at him: come and take it off his feet.
+        if (!this.pens && this.smother(p, o, kd, dt)) return;
+        const x = o.x - out * 14; // goal side of him
+        this.moveTo(p, out > 0 ? Math.max(g.x + 8, x) : Math.min(g.x - 8, x), o.y, true);
+        return;
+      }
+      // Come off the line to narrow the angle on a shooter. That covers the
+      // corners better and leaves room for a chip. From beside the goal there is no
+      // angle to narrow: he stays on his line, and never further out than the ball.
       const near = o && o.team !== p.team ? clamp((490 - Math.abs(o.x - g.x)) / 200, 0, 1) : 0;
+      const angle = clamp(depth / (Math.max(0, beside) + 1) - 0.35, 0, 1);
       // In a shootout he comes a lot further, to meet the runner.
-      const tx = g.x + out * (26 + ((this.pens ? 95 : 36) + (p.perk.out || 0)) * near);
+      const off = 26 + ((this.pens ? 95 : 36) + (p.perk.out || 0)) * near * angle;
+      const tx = g.x + out * Math.min(off, Math.max(8, depth - 14));
       const ty = clamp(g.cy + (b.y - g.cy) * 0.45, g.y0 + 18, g.y1 - 18);
       this.moveTo(p, tx, ty, false);
+    }
+
+    // A keeper takes the ball off a runner's feet. A star in the middle of his special
+    // and a giant are too much for him; a shootout has its own rule (js/ending.js).
+    smother(k, o, kd, dt) {
+      if (k.noBallT > 0 || k.dizzy > 0 || o.eff.star > 0 || o.eff.giant > 0 || o.trick === TRICK.SPECIAL) return false;
+      if (hyp(k.x - o.x, k.y - o.y) > RUSH.reach) return false;
+      if (Math.random() > kd.grab * (o.trick ? RUSH.trick : 1) * dt) return false;
+      this.give(k);
+      o.noBallT = 0.6;
+      this.stats[k.team].steals++;
+      this.credit(k, 'steal');
+      this.fill(k.team, 'steal');
+      this.say('SMOTHERED!', k.x, k.y, 100, '#ffffff', 28);
+      FS.Audio.sfx('save');
+      return true;
     }
 
     // ------------------------------------------------------------ ball

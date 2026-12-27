@@ -20,7 +20,9 @@
   // wise: how often he does not fall for a skill move. read, react: he is ready
   // for a shot, so he guesses right more often and moves sooner than in a match.
   // calm: how much of its usual bad timing the CPU keeps, with nobody chasing it.
-  const PEN = { kicks: 5, time: 5, from: 520, late: 1.5, ready: 1.7, miss: 1.5, smother: 40, rate: 9, wise: 0.35, read: 0.1, react: 0.85, calm: 0.4 };
+  // spot: how far out the CPU stops to shoot, before the keeper gets to it. skill, chip:
+  // how often it tries to go round him, or over him, instead.
+  const PEN = { kicks: 5, time: 5, from: 520, late: 1.5, ready: 1.7, miss: 1.5, smother: 40, rate: 9, wise: 0.92, read: 0.1, react: 0.85, calm: 0.65, spot: [320, 380], skill: 0.05, chip: 0.05 };
   Match.ET = ET;
   Match.PEN = PEN;
 
@@ -222,12 +224,12 @@
       if (p.trick) return;
       const k = this.players.find((o) => o.team !== p.team && o.role === 'gk');
       const a = p.ai;
-      if (!a.plan) a.plan = { skill: Math.random() < 0.2, at: rand(270, 410), y: g.cy + rand(-90, 90) };
+      if (!a.plan) a.plan = { skill: Math.random() < PEN.skill, at: rand(PEN.spot[0], PEN.spot[1]), y: g.cy + rand(-60, 60) };
       const dG = Math.abs(g.x - p.x);
       const beaten = Math.abs(k.x - g.x) > dG || k.dizzy > 0;
       if (p.charging) {
+        // He stands still for it: every step nearer helps the keeper.
         const close = hyp(k.x - p.x, k.y - p.y);
-        if (close > 110) this.moveTo(p, g.x, p.y, false);
         p.charge += dt;
         const step = FS.Match.SHOT.slide * dt;
         p.aim += clamp(a.aim - p.aim, -step, step);
@@ -249,7 +251,7 @@
       }
       this.moveTo(p, g.x, a.plan.y, true);
       if (dG < a.plan.at || q.t < 1.4) {
-        if (dG > 170 && Math.random() < 0.15) this.aiCharge(p, rand(0.12, 0.22), rand(-0.6, 0.6));
+        if (dG > 170 && Math.random() < PEN.chip) this.aiCharge(p, rand(0.12, 0.22), rand(-0.6, 0.6));
         else this.aiCharge(p, this.aiHold({ hold: D.hold * PEN.calm }, 999), (k.y > g.cy ? -1 : 1) * rand(0.7, 1));
       }
     },

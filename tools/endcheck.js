@@ -279,7 +279,7 @@ console.log('a person shooting:');
       inp.my = -1;
     } else inp.my = k.x < p.x + 30 && p.y < 230 ? 0.4 : 0;
   }, 200);
-  check(r.rate > 0.3 && r.rate < 0.95 && !r.bads, 'a skill move round the keeper: ' + show(r));
+  check(r.rate < 0.2 && !r.bads, 'a skill move almost never gets round the keeper: ' + show(r));
   r = attempt((m, p) => ((inp.passP = inp.punchP = true)), 20);
   check(!r.bads, 'pass and punch do nothing');
 

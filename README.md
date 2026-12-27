@@ -123,7 +123,7 @@ Hold shoot and a power bar fills over your player in about a second. A marker on
 | Green | **Sweet spot.** The hardest and most accurate shot |
 | Red | **Too much.** It always goes high or wide. A completely full bar shoots by itself |
 
-The keeper comes out to meet a player who is close enough to shoot. Corners are the best place to aim, but he gets to some of them. The CPU uses the same bar and overcharges now and then. With the ball in the air and nobody holding it, the same button is still an instant volley or bicycle kick, with no bar.
+The keeper comes out to meet a player who is close enough to shoot. From beside the goal he stays on his line instead, and a chip from there hardly ever goes in. Corners are the best place to aim, but he gets to some of them. The CPU uses the same bar and overcharges now and then. With the ball in the air and nobody holding it, the same button is still an instant volley or bicycle kick, with no bar.
 
 ## Skill moves
 
@@ -135,7 +135,7 @@ Press the skill button while you have the ball. Which move you get depends on th
 | Up or down | **Roulette** | A spin away to that side |
 | Released | **Elastico** | A feint and a burst straight ahead |
 
-Every move is a short burst that a slide tackle cannot stop, and it leaves any defender right next to you dizzy for a moment (an OLÉ). A punch still lands on a player who is showing off. Moves cost a little stamina and need about a second between them. The CPU uses them too.
+Every move is a short burst that a slide tackle cannot stop, and it leaves any defender right next to you dizzy for a moment (an OLÉ). A punch still lands on a player who is showing off. Moves cost a little stamina and need about a second between them. The CPU uses them too. **Keepers almost never fall for them:** run at a keeper and he takes the ball off your feet, so shoot, chip or pass before you reach him.
 
 Without the ball the same button is a flip jump: it hops slide tackles and sets up a bicycle kick.
 
@@ -311,7 +311,7 @@ Leaving a match gives you nothing and costs you nothing: you play it again. The 
 - **Tied at full time?** You choose on the setup screen (IF TIED):
   - *Extra time, penalties*: extra time lasts 40% of the match, in two halves with a short half-time. Every goal counts and it is always played to the end. Still tied, it goes to penalties.
   - *Straight to penalties*, *Golden goal* (next goal wins) or *It is a draw*.
-- **Penalties** are the old American kind. Run at the keeper from far out: 5 seconds to score, rebounds included. Shoot, chip, or beat the keeper with a skill move, because running straight at the keeper loses the ball. The keeper always plays automatically. Best of 5, then sudden death. No power-ups, fights or star specials.
+- **Penalties** are the old American kind. Run at the keeper from far out: 5 seconds to score, rebounds included. Shoot or chip before the keeper reaches you: running at him loses the ball, and he almost never falls for a skill move. The best runs stop well short of him and pick a corner. The keeper always plays automatically. Best of 5, then sudden death. No power-ups, fights or star specials.
 - **Instant replay.** After every goal the build-up plays back, then the goal itself in slow motion with a close-up. Any button, or a tap, skips it. The 🎬 switch on the setup screen (key `V`) turns replays off. Practice has none.
 
 ## Power-ups
@@ -408,6 +408,7 @@ server/           the family server: `server.js` starts it, `rooms.js` starts an
 play-server.cmd   double-click to start the family server
 tools/smoke.js    plays CPU-vs-CPU matches with no browser, as a sanity check
 tools/keepercheck.js  keeper throws: how often they are stolen, and that you can aim them
+tools/runcheck.js  a runner against a keeper: skill moves, chips from beside the goal, penalties, and that the CPU cannot hop with the ball
 tools/passcheck.js  whether passes reach the team-mate, whatever your thumb is doing
 tools/shotcheck.js  one shooter against one keeper: how often each kind of shot scores
 tools/netcheck.js sends a whole match through the online snapshot code with no browser

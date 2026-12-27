@@ -1818,7 +1818,7 @@
       ht: ['HALF TIME', (FS.VIEW.swap ? 'You change ends.  ' : '') + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + ' to play. Everyone gets their breath back.'],
       extra: ['EXTRA TIME', 'Two halves of ' + half + ' seconds. Every goal counts.'],
       half: ['HALF TIME', 'Catch your breath. ' + half + ' seconds to go.'],
-      pens: ['PENALTIES', 'Run at the keeper: 5 seconds to score. Best of 5, then sudden death.'],
+      pens: ['PENALTIES', '5 seconds to score: shoot before the keeper gets to you. Best of 5, then sudden death.'],
     }[m.brk];
     if (!lines) return;
     const k = FS.easeOutBack(Math.min(1, (FS.Match.ET.card[m.brk] - m.phaseT) / 0.35));
