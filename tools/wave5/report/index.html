@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fight Soccer · Match analytics</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="title">
+      <h1>Fight Soccer <span>match analytics</span></h1>
+      <p id="loaded" class="quiet" aria-live="polite">Loading…</p>
+    </div>
+    <div class="actions">
+      <label class="field">Source <select id="source"></select></label>
+      <button type="button" id="export">Download analysis (JSON)</button>
+    </div>
+  </header>
+  <p id="banner" class="banner" role="note"></p>
+  <p id="problem" class="problem" role="alert" hidden></p>
+  <form id="filters" class="filters" aria-label="Filters for every view"></form>
+  <nav id="tabs" class="tabs" role="tablist" aria-label="Views"></nav>
+  <main id="view" role="tabpanel" tabindex="-1"></main>
+  <div id="tip" class="tip" role="presentation" hidden></div>
+  <div id="drop" class="drop" hidden><p>Drop JSON files to add them. They stay in this page's memory.</p></div>
+  <noscript>This page needs JavaScript.</noscript>
+  <script src="../contract.js"></script>
+  <script src="../input/input.js"></script>
+  <script src="../fixtures/fixtures.js"></script>
+  <script src="../metrics/metrics.js"></script>
+  <script src="view.js"></script>
+  <script src="charts.js"></script>
+  <script src="sections.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
