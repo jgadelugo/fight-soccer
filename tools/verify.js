@@ -28,8 +28,8 @@ const BROWSER = parts('compat-browsercheck', ['eras', 'stop', 'copy', 'demo', 's
 const LIVEPAIRS = ['rookies', 'classics', 'mixed', 'mixedback', 'level', 'uneven', 'mirror', 'twins', 'captains', 'powers', 'duos'];
 const LIVE = parts('livecheck', ['pairs', 'changes', 'refused', 'lines', 'usual']).concat(
   ['crossing', 'made'].flatMap((p) => [['livecheck', p, 'host'], ['livecheck', p, 'guest']]),
-  [['livematchcheck', 'rules'], ['livematchcheck'].concat(LIVEPAIRS)],
-  [LIVEPAIRS.slice(0, 6), LIVEPAIRS.slice(6)].map((q) => ['livematchcheck'].concat(q.map((n) => 'screens:' + n)))
+  [['livematchcheck', 'rules']],
+  [LIVEPAIRS.slice(0, 4), LIVEPAIRS.slice(4, 8), LIVEPAIRS.slice(8)].flatMap((q) => [['livematchcheck'].concat(q), ['livematchcheck'].concat(q.map((n) => 'screens:' + n))])
 );
 // Two real browsers each, at the speed of a person: long, but light.
 const LIVEWEB = [

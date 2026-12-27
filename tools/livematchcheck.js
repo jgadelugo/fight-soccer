@@ -235,7 +235,7 @@ function line(name, seed, exact) {
   if (!ok(kit.link(host, guest), name + ': the two devices did not meet')) return null;
   devs.forEach((d, i) => {
     hands(d, seed * 7 + i);
-    d.FS.Crew.finished = () => (d.FS.App.state = 'over'); // the lead's screens come here
+    d.FS.Live.finished = () => (d.FS.App.state = 'over'); // the lead's screens come here
     d.written = [];
     const set = d.localStorage.setItem;
     d.localStorage.setItem = (k, v) => (d.written.push(k), set.call(d.localStorage, k, v));
