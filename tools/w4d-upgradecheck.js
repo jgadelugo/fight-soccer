@@ -216,11 +216,45 @@ async function upgrade(q, newDir, NEW) {
   }
 }
 
+// The update after this one: a page of the next version whose script gets lost on the way must
+// not be given this version's script instead. The worker that decides is this version's own.
+async function next(NEW) {
+  const t = 'the next version: ';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-upg-'));
+  for (const f of ['js', 'icons', 'index.html', 'sw.js', 'manifest.webmanifest']) fs.cpSync(path.join(root, f), path.join(dir, f), { recursive: true });
+  const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+  fs.writeFileSync(path.join(dir, 'index.html'), html.replace(/[?]v=(\d+)"/g, (all, n) => '?v=' + (Number(n) + 1) + '"'));
+  const state = { dir: root };
+  const b = await browser(host(state));
+  try {
+    const p = await b.page('');
+    await p.until('navigator.serviceWorker.controller', 30);
+    const all = await copied(p, NEW);
+    ok(all.length === 1 && !missing(all[0].files, NEW).length, t + 'this version has its whole copy');
+    state.dir = dir;
+    state.break = /\/js\/save\.js$/;
+    await p.say('Network.clearBrowserCache');
+    await p.run('window.goingAway = 1');
+    await p.say('Page.navigate', { url: b.base });
+    await p.until("!window.goingAway && document.readyState === 'complete'", 30);
+    const got = await p.run("(async () => { const s = [...document.querySelectorAll('script[src]')].map((q) => q.src).find((q) => q.includes('/save.js')); return [s.split('?')[1], await fetch(s).then(() => 'an old one', () => 'none')]; })()");
+    ok(got[1] === 'none', t + 'a lost script is missing, not taken from this version', got);
+    // This version's own page, on the same bad line, still gets it from the copy.
+    state.dir = root;
+    ok(await open(p, b), t + 'a lost script of this version comes from the copy, and the game opens');
+    state.down = true;
+    ok(await open(p, b), t + 'and it still opens with no internet');
+  } finally {
+    await b.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 (async () => {
   const only = process.argv.slice(2);
   const list = only.length ? only.map((c) => OLD.find((q) => q.commit === c) || { commit: c, save: 'ven/veteran', about: 'asked for' }) : OLD;
   const NEW = manifest(root);
-  await Promise.all(list.map((q) => upgrade(q, root, NEW).catch((e) => ok(false, q.commit + ' stopped', String(e.stack || e)))));
+  await Promise.all(list.map((q) => upgrade(q, root, NEW).catch((e) => ok(false, q.commit + ' stopped', String(e.stack || e)))).concat(only.length ? [] : [next(NEW).catch((e) => ok(false, 'the next version stopped', String(e.stack || e)))]));
   console.log(bad ? bad + ' FAILED' : 'The update goes through from ' + list.map((q) => q.commit).join(', '));
   process.exitCode = bad ? 1 : 0;
 })();

@@ -86,9 +86,11 @@ async function page(e) {
 }
 // Its files: from the same place as the page.
 async function file(e) {
+  // By its whole address, version and all: a page from the web never gets an old script. One
+  // that is lost on the way is missing, and a reload brings it.
   const kept = async () => {
     const c = await copy();
-    return c && c.cache.match(e.request, { ignoreSearch: true });
+    return c && c.cache.match(e.request);
   };
   if (fromCopy.has(e.clientId)) return (await kept()) || fetch(e.request);
   try {
