@@ -258,7 +258,10 @@ function finish(g, job) {
     if (c.m.phase === 'goal') goal = c.m.goalInfo.team === 0 ? 1 : 0;
     if (c.m.phase !== 'play' || c.m.ball.owner === c.k) break;
   }
-  return { [job.name]: [goal, 1] };
+  const out = { [job.name]: [goal, 1] };
+  // A chip the keeper misread: all he can do is watch it, so it should never end in his hands.
+  if (/chip/.test(job.name) && c.k.ai.caught) out[job.name + ', fooled and still saved'] = [c.m.ball.owner === c.k ? 1 : 0, 1];
+  return out;
 }
 
 // ---------------------------------------------------------------- whole matches by hand
@@ -542,4 +545,5 @@ function compare(a, b) {
   return undefined;
 }
 
-if (!B.serve((job) => DO[job.kind](game || (game = B.open()), job))) main();
+module.exports = { FINISH, TRICKS, LEVELS };
+if (!B.serve((job) => DO[job.kind](game || (game = B.open()), job)) && require.main === module) main();
