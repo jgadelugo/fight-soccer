@@ -2,7 +2,70 @@
 
 [Bring Your Crew](bring-your-crew.md) · [Its interface](crew-interface.md) · [What Play Live stands on](play-live-interface.md) · [Wave 4C](wave-4c-multiplayer.md) · [The snapshots](../../server/PROTOCOL.md)
 
-Two people, two devices, each with the crew they trained, in one match. Everything under **pinned** changes only by the lead, in this file first.
+Two people, two devices, each with the crew they trained, in one match.
+
+**Status, 27 December 2026.** Built, on the branch `claude/play-live` (v39), and waiting for the owner's playtest. Not merged, not live. No real phone and no real matchmaker has seen it yet.
+
+- [What it does](#what-it-does) · [Try it](#try-it) · [How it was checked](#how-it-was-checked) · [What it does not do](#what-it-does-not-do)
+- For whoever changes it: [the rules](#the-rules-pinned) · [the messages](#the-messages-pinned) · [the files](#files-and-owners-pinned)
+
+## What it does
+
+1. **PLAY LIVE** in **MY CREW**, or **BRING YOUR CREWS** in **PLAY A FRIEND ONLINE**. It stands next to Challenge a Friend, which is what it was.
+2. One hosts and reads out four numbers, the other joins. A friend who joins the usual way, or by the host's link, comes along to the same screen.
+3. **BRING THIS CREW.** Until its owner presses that, no crew leaves a device. The screen says what the friend will see.
+4. The two crews side by side: keepers, captains and players against each other, with levels, ratings, moves and duos. The same star on both sides is marked TWINS.
+5. The host picks **As Trained** or **Level Field**, and the street. WHAT CHANGES? lists what Level Field takes away. A big gap is a tip, never a rule.
+6. Two **READY** lamps. Anything that changes puts both out and says what changed.
+7. A 90-second friendly with a person on each side, then penalties if it is level.
+8. The result from each one's own side, with highlights, and **REMATCH**: one press each. CHANGE SOMETHING goes back to the lobby.
+
+Somebody leaves, the line drops, the versions differ, there is no career here: each has its own words, and a button that leads on. If the friend goes home after the final whistle, the score stays.
+
+## Try it
+
+**Two real phones, at home.** They need the same Wi-Fi as this computer.
+
+1. In the folder of this branch: `node tools/live-preview.js --house`. Windows may ask whether Node may use the network: allow it for private networks.
+2. Open the address it prints on both phones. It has made-up careers and never touches a real save: each phone keeps its real game under another address.
+3. One takes **A**, the other **B** of the same pair. Then LEGENDS, the career, MY CREW, PLAY LIVE.
+4. `Ctrl C` stops it. Anybody on the Wi-Fi can open it while it runs, so only at home.
+
+**On this computer:** `node tools/live-preview.js`, then http://localhost:8941/both has the two next to each other.
+
+What to look for:
+
+| Try | Watch |
+| --- | --- |
+| Rookie against Rookie | Does a child find PLAY LIVE, HOST and JOIN alone? Do they understand what they are saying yes to? |
+| The host changes the street when both lamps are nearly green | Is it clear why READY has to be pressed again? |
+| The same four on both sides | Can you tell the teams apart on a phone? |
+| A veteran and a beginner, both ways | Is Level Field a real match? Is As Trained still fun for the one behind? |
+| A fight, and a special from each side | Does the one who joined feel late? Swap who hosts and compare |
+| Lock one phone for ten seconds, then switch its Wi-Fi off | The match waits, 3-2-1. Then the words when it is really gone |
+| REMATCH twice, then DONE | Back in My Crew, nothing won, nothing changed |
+
+This preview passes messages through the computer. The **real** road, two phones talking to each other through the public matchmaker, can only be tried once the branch is published somewhere: that is the first thing to test after a merge.
+
+## How it was checked
+
+@@EVIDENCE@@
+
+## What it does not do
+
+- **Real phones, the real matchmaker and mobile networks are untested.** The pretend one passes the same messages in the same order. It has no lost packets and no strict router.
+- **Not on the family server's page.** Its security rules do not let that page talk to the matchmaker. The server was not changed.
+- **Changing your four while connected.** You can take your crew back and bring your other career's. To swap players you leave, change them in My Crew and meet again.
+- **The host picks** the street and the way to play. The other one sees it and can say no by not pressing READY.
+- **The host has a small advantage**, as in every online match here: the one who joined sends controls and gets pictures.
+- **Always 90 seconds, the first way of fighting, replays on**, as in a friendly by link.
+- **No history.** Rivalries, two legs and a cousins' cup are the next phase. The result is gone when you leave the screen.
+- **The guest's replay after a goal** plays and shows the right players. It was not compared picture by picture with the host's.
+- **A host with a changed game can cheat**, as in the other online modes: that device runs the match. It can win a friendly that counts for nothing.
+
+---
+
+Everything under **pinned** changes only by the lead, in this file first.
 
 ## The rules (pinned)
 

@@ -591,6 +591,16 @@ const PARTS = {
     v.kit.type(v.guest, v.host.FS.Net.code);
     v.frames(20);
     for (const d of v.both) at(d, 'live/pick', 'a friend who joined the usual way');
+    // And by the host's link, on a device that has never opened anything else.
+    const h = two('barcelona', []);
+    careers(h);
+    hit(h, h.host, 'live', 'link');
+    hit(h, h.host, 'host', 'link');
+    h.frames(5);
+    const by = h.kit.device({ name: 'by link', seed: 5, store: lx.store('madrid'), search: '?join=' + h.host.FS.Net.code });
+    h.kit.frames(40, h.host, by);
+    for (const d of [h.host, by]) at(d, 'live/pick', 'a friend who came by the link');
+    ok(state(by).role === 'guest' && by.FS.Live.peek().st.you.name === lx.crew('madrid').name, 'the crew of the one who came by the link is there to bring');
     // On the family server's page it is not offered.
     const { FS } = v.guest;
     ok(FS.Live.offered(), 'usual: offered on the ordinary page');
