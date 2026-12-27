@@ -51,13 +51,16 @@ function checkout(commit) {
   return dir;
 }
 
-// One address whose contents can be swapped. state: { dir, down, slow (ms), break (RegExp), status }
+// One address whose contents can be swapped. state: { dir, down, slow (ms), break (RegExp), status,
+// cut (RegExp): never given to the worker while it makes its copy, only to the page }
 function host(state) {
   return (port) => {
     const server = http.createServer((req, res) => {
       const url = req.url.split('?')[0];
       if (state.down || (state.break && state.break.test(url))) return req.socket.destroy();
       if (state.status) return res.writeHead(state.status).end('no');
+      // The worker asks for its copy with no-cache (sw.js, get), and the browser says so.
+      if (state.cut && state.cut.test(url) && req.headers['cache-control']) return req.socket.destroy();
       const send = () => {
         const file = path.join(state.dir, url === '/' ? 'index.html' : url);
         if (!file.startsWith(state.dir + path.sep) || !TYPE[path.extname(file)] || !fs.existsSync(file)) return res.writeHead(404).end();
@@ -101,13 +104,18 @@ const RUNNING = `(async () => {
   }
   return out;
 })()`;
+// What an open page was made of, for when it does not work.
+const MADE = `(() => {
+  const own = performance.getEntriesByType('resource').filter((q) => q.name.includes('/js/'));
+  return { url: location.href, going: window.goingAway, up: !!(window.FS && FS.App), versions: [...new Set([...document.querySelectorAll('script[src]')].map((q) => q.src.split('?')[1]))], from: performance.getEntriesByType('navigation').map((q) => [q.transferSize, q.workerStart > 0]), lost: own.filter((q) => !q.decodedBodySize).map((q) => q.name).slice(0, 5) };
+})()`;
 const wrong = (got, want) => Object.keys(got).filter((k) => got[k] !== want[k]);
 const missing = (got, want) => Object.keys(want).filter((k) => !(k in got));
 
-async function open(p, b) {
+async function open(p, b, warm) {
   // The browser's own short-term memory is emptied, as on the next day, so that what answers
-  // without the server is the offline copy.
-  await p.say('Network.clearBrowserCache');
+  // without the server is the offline copy. warm: it is left as it is, as a minute later.
+  if (!warm) await p.say('Network.clearBrowserCache');
   await p.run('window.goingAway = 1').catch(() => {});
   await p.say('Page.navigate', { url: b.base });
   return p.until("!window.goingAway && document.readyState === 'complete' && window.FS && FS.App", 30);
@@ -142,18 +150,20 @@ async function upgrade(q, newDir, NEW) {
     const before = await storage(p);
 
     // ---- the update is cut half way: one script of the new version never arrives
+    // Cut before the new version is there: on a slow computer the copy may begin before the
+    // page is seen to be open, and would be whole.
+    state.cut = /\/js\/stars\.js$/;
     state.dir = newDir;
     ok(await open(p, b), t + 'the new page opens with internet');
-    state.break = /\/js\/stars\.js$/;
     await p.run("navigator.serviceWorker.ready.then((r) => r.active.postMessage('keep'))");
     await wait(7);
     all = await p.run(CACHES);
     ok(all.length === 1 && all[0].name === first && !wrong(all[0].files, OLDF).length && !missing(all[0].files, OLDF).length, t + 'cut half way: the old copy is as it was, and alone', all.map((c) => [c.name, c.whole, wrong(c.files, OLDF).slice(0, 3)]));
     // a copy left without its page, as a browser closed while writing would leave it
     await p.run("caches.open('fightsoccer-game-999999999999999').then((c) => c.put('js/core.js?v=99', new Response('broken')))");
-    state.break = null;
+    state.cut = null;
     state.down = true;
-    ok(await open(p, b), t + 'cut half way: with no internet the game opens');
+    ok(await open(p, b), t + 'cut half way: with no internet the game opens', await p.run(MADE).catch(String));
     let got = await p.run(RUNNING);
     ok(!wrong(got, OLDF).length && !missing(got, Object.fromEntries(Object.entries(OLDF).filter(([k]) => k.startsWith('/js/')))).length, t + 'cut half way: and it is the old version, every script', wrong(got, OLDF).slice(0, 4));
 
@@ -165,7 +175,7 @@ async function upgrade(q, newDir, NEW) {
     ok(!wrong(got, OLDF).length, t + 'the server fails: from the old copy', wrong(got, OLDF).slice(0, 4));
     state.status = 0;
     state.slow = 6000;
-    ok(await open(p, b), t + 'the server is slow: the game opens');
+    ok(await open(p, b), t + 'the server is slow: the game opens', await p.run(MADE).catch(String));
     got = await p.run(RUNNING);
     ok(!wrong(got, OLDF).length, t + 'the server is slow: from the old copy, not a mixture', wrong(got, OLDF).slice(0, 4));
     state.slow = 0;
@@ -231,12 +241,31 @@ async function next(NEW) {
     await p.until('navigator.serviceWorker.controller', 30);
     const all = await copied(p, NEW);
     ok(all.length === 1 && !missing(all[0].files, NEW).length, t + 'this version has its whole copy');
+    // It is published while the game is open, and the internet goes while it is being copied.
+    // The browser then holds the new page and most of its scripts for some minutes.
     state.dir = dir;
+    state.cut = /\/js\/stars\.js$/;
+    await p.run("navigator.serviceWorker.ready.then((r) => r.active.postMessage('keep'))");
+    await wait(3);
+    state.down = true;
+    ok(await open(p, b, true), t + 'cut off while copied, and opened at once with no internet: the game opens');
+    const had = await p.run(RUNNING).catch(String);
+    ok(typeof had === 'object' && Object.keys(had).length > 100 && !wrong(had, NEW).length, t + 'and it is this version, every script', typeof had === 'object' ? wrong(had, NEW).slice(0, 4) : had);
+    state.down = false;
+    state.cut = null;
     state.break = /\/js\/save\.js$/;
-    await p.say('Network.clearBrowserCache');
-    await p.run('window.goingAway = 1');
-    await p.say('Page.navigate', { url: b.base });
-    await p.until("!window.goingAway && document.readyState === 'complete'", 30);
+    // On a very busy computer the page can take longer than the worker waits, and then it is
+    // rightly this version's, from the copy. That says nothing about a lost script: once more.
+    for (let i = 0; i < 4; i++) {
+      await p.say('Network.clearBrowserCache');
+      await p.run('window.goingAway = 1');
+      await p.say('Page.navigate', { url: b.base });
+      await p.until("!window.goingAway && document.readyState === 'complete'", 30);
+      const [mine, ms] = await p.run("[[...document.querySelectorAll('script[src]')].some((q) => '/js/save.js' + new URL(q.src).search in " + JSON.stringify(NEW) + "), Math.round(performance.getEntriesByType('navigation')[0].responseStart)]");
+      if (!mine) break;
+      console.log('     ' + t + 'the page came from the copy after ' + ms + ' ms; opened again');
+      await wait(2);
+    }
     const got = await p.run("(async () => { const s = [...document.querySelectorAll('script[src]')].map((q) => q.src).find((q) => q.includes('/save.js')); return [s.split('?')[1], await fetch(s).then(() => 'an old one', () => 'none')]; })()");
     ok(got[1] === 'none', t + 'a lost script is missing, not taken from this version', got);
     // This version's own page, on the same bad line, still gets it from the copy.

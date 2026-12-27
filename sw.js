@@ -72,7 +72,9 @@ self.addEventListener('message', (e) => e.data === 'keep' && e.waitUntil(keep())
 
 // The page: the web, unless it fails or is too slow and there is a copy.
 async function page(e) {
-  const web = fetch(e.request);
+  // Always asks the server: the browser may still hold the page of an update that was cut off
+  // while it was being copied, and its scripts would be missing.
+  const web = fetch(e.request.url, { cache: 'no-cache' });
   web.catch(() => {}); // it may fail after the copy was used
   let timer;
   const slow = new Promise((r) => (timer = setTimeout(r, PATIENCE)));
