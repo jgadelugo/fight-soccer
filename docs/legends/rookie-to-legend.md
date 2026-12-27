@@ -16,6 +16,8 @@ Use the [two-session run guide](start-wave-3.md). After the Wave 2 playtest, run
 
 **Wave 4 is on local main** as v38: [balance](wave-4a-balance.md), [saves](wave-4b-compatibility.md), [multiplayer](wave-4c-multiplayer.md) and [the release report](wave-4-release.md) with the evidence, the risks and what the owner still has to decide. It was built and landed without the owner's playtest of Wave 3, which had not happened. Play Waves 3 and 4 together: `node tools/wave4-playtest.js`, then `http://localhost:8961/try`.
 
+**Release v39 is on local main:** Play Live, match recording and a second step of help for Big Moo and the Legend Final. [What is in it, how to put it live and how to go back](release-v39.md).
+
 **Goal.** Make a rookie fun in the first match. Earn a recognizable specialty, interchangeable powers and a memorable level 10 without forcing anyone to abandon a career. Keep the arcade controls, short matches, offline play and rewards earned through play.
 
 **Baseline.** Wave 1 landed on local main at `cc96563`. See [the implemented Rookie interface](rookie-interface.md) for separate Classic and Rookie careers, 75-overall custom rookies, creator compatibility, training, retraining, match projections and the measured keeper curve. Treat the Wave 1 sections below as design history and regression targets. Preserve the implemented behavior where it differs from early estimates. Leave potential grades for a later review.

@@ -4,7 +4,7 @@
 
 Two people, two devices, each with the crew they trained, in one match.
 
-**Status, 27 December 2026.** Built, on the branch `claude/play-live` (v39), and waiting for the owner's playtest. Not merged, not live. No real phone and no real matchmaker has seen it yet.
+**Status, 27 December 2026.** Part of [release v39](release-v39.md), on local `main`, and waiting for the owner's playtest. Not live. No real phone and no real matchmaker has seen it yet.
 
 - [What it does](#what-it-does) · [Try it](#try-it) · [How it was checked](#how-it-was-checked) · [What it does not do](#what-it-does-not-do)
 - For whoever changes it: [the rules](#the-rules-pinned) · [the messages](#the-messages-pinned) · [the files](#files-and-owners-pinned)
@@ -26,7 +26,7 @@ Somebody leaves, the line drops, the versions differ, there is no career here: e
 
 **Two real phones, at home.** They need the same Wi-Fi as this computer.
 
-1. In the folder of this branch: `node tools/live-preview.js --house`. Windows may ask whether Node may use the network: allow it for private networks.
+1. In the project folder: `node tools/live-preview.js --house`. Windows may ask whether Node may use the network: allow it for private networks.
 2. Open the address it prints on both phones. It has made-up careers and never touches a real save: each phone keeps its real game under another address.
 3. One takes **A**, the other **B** of the same pair. Then LEGENDS, the career, MY CREW, PLAY LIVE.
 4. `Ctrl C` stops it. Anybody on the Wi-Fi can open it while it runs, so only at home.
@@ -100,6 +100,9 @@ In the pairings the clock is cut short after about nine seconds and the score se
 - **Two crews in the same shirt** look the same in the lobby and on the result. On the pitch the one who joined changes shirt and gets a 2 behind the name.
 - **Always 90 seconds, the first way of fighting, replays on**, as in a friendly by link.
 - **Never recorded.** SETTINGS records matches on this device from the start, but not one played with a friend online.
+- **No coming back into a match.** A silence of up to 30 seconds (90 when the friend's game said it went to the background) is waited out, then 3-2-1 and play goes on. After that, or when a page is loaded again, there is no result: the host takes a new code and the friend joins again.
+- **A friend without a career** who joins Play Live is offered the usual game. The host is not told, and waits.
+- **A changed game** can end a match from either side, as leaving does.
 - **No history.** Rivalries, two legs and a cousins' cup are the next phase. The result is gone when you leave the screen.
 - **The guest's replay after a goal** plays and shows the right players. It was not compared picture by picture with the host's.
 - **A host with a changed game can cheat**, as in the other online modes: that device runs the match. It can win a friendly that counts for nothing.
