@@ -47,7 +47,7 @@ const HELP = `window.T = {
   },
   // Everything that shows during a match, kept as it goes by.
   watch() {
-    T.seen = { mv: {}, duo: {}, fight: 0, snaps: 0 };
+    T.seen = { mv: {}, duo: {}, power: {}, keeper: {} };
     if (T.on) return;
     T.on = true;
     const look = () => {
@@ -55,7 +55,7 @@ const HELP = `window.T = {
       if (m && FS.App.state === 'match') {
         for (const e of m.mvs || []) if (e) T.seen.mv[e.k] = 1;
         if (m.chem) m.chem.duos.forEach((d) => { if (d.on || d.fired) T.seen.duo[d.team + d.id] = 1; });
-        if (m.fight) T.seen.fight = 1;
+        for (const p of m.players) if (p.eff.star > 0) T.seen[p.role === 'gk' ? 'keeper' : 'power'][p.team + ' ' + p.name + ' ' + p.sig.name] = 1;
       }
       requestAnimationFrame(look);
     };
@@ -90,7 +90,10 @@ async function at(p, s, what, secs) {
 }
 async function hit(p, id, what) {
   await p.until('T.spot(' + json(id) + ')', 8);
-  await wait(0.85); // a button has to have been seen before it can be pressed
+  // A button has to have been seen before it can be pressed, in the game's own time: a busy
+  // computer draws fewer frames.
+  await p.run('new Promise((go) => { let n = 30; const f = () => (n-- ? requestAnimationFrame(f) : go(1)); f(); })');
+  await wait(0.4);
   const s = await p.run('T.spot(' + json(id) + ')');
   if (ok(s, what + ': no ' + id + ' for ' + p.name + ' at ' + (await where(p)))) await p.press(s[0], s[1]);
 }
@@ -158,15 +161,20 @@ async function kickoff(w, what, id) {
   ok(a.live && a.crew && a.counted && !a.career, what + ': a live friendly');
   return a;
 }
-// The specials of all eight in turn, by the host's own match, and both people pressing keys.
+// The specials of all eight, the keepers' moves and a duo, set off in the host's own match.
 async function specials(w, secs) {
   const t0 = Date.now();
   let i = 0;
   while (Date.now() - t0 < secs * 1000 && (await where(w.host)) === 'match') {
     await w.host.run(`(() => { const m = FS.App.match; m.skipReplay(); if (m.phase !== 'play' || m.fight || m.magic) return;
       m.meter[0] = m.meter[1] = 1;
+      const gk = m.players.filter((p) => p.role === 'gk')[${i} % 2];
+      if (m.time >= gk.cdSig) m.keeperSignature(gk);
+      // A ball won by the keeper's partner is what sets off BRICK WALL.
+      if (m.chem) for (const d of m.chem.duos) if (d.id === 'wall' && d.wait <= 0) m.credit(d.a.role === 'gk' ? d.b : d.a, 'steal');
       const can = m.players.filter((p) => p.sig && m.canSignature(p));
       if (can.length) m.signature(can[${i++} % can.length], 0.6, 0.2); })(); true`);
+    if (i % 4 === 0) await wait(0.7); // time for one to be seen before the next
     await w.host.key(['ArrowRight', 'KeyJ', 'KeyK', 'ArrowUp'][i % 4], 120);
   }
 }
@@ -177,7 +185,10 @@ async function finish(w, what, hurry) {
   }
   const t0 = Date.now();
   while (Date.now() - t0 < 200000 && (await where(w.host)) === 'match') {
-    await w.host.run('FS.App.match && FS.App.match.skipReplay(); true');
+    // Pressing one button does not win a match: after a while, or a kick each in a shootout,
+    // the computer plays for both.
+    const tired = !hurry && Date.now() - t0 > 25000;
+    await w.host.run('(() => { const m = FS.App.match; if (!m) return; m.skipReplay(); if (' + tired + ' || (m.pens && m.pens.m[0].length && m.pens.m[1].length)) for (const s of m.seats) m.setAway(s.i, true); })(); true');
     await w.host.key('KeyJ', 80);
     await wait(0.3);
   }
@@ -224,7 +235,13 @@ const PARTS = {
         const [a, b] = await Promise.all(w.both.map((q) => q.run('T.seen')));
         const missing = Object.keys(a.mv).filter((k) => !b.mv[k]);
         ok(missing.length <= 1, name + ': powers the guest did not see: ' + missing); // the newest may still be on its way
-        if (name === 'powers') ok(Object.keys(b.mv).length >= 2, name + ': switched powers on the guest: ' + Object.keys(b.mv));
+// A power lasts seconds and a picture comes every 33 ms: all but the newest were seen by both.
+        for (const kind of ['power', 'keeper']) {
+          const late = Object.keys(a[kind]).filter((k) => !b[kind][k]);
+          ok(late.length <= 1, name + ': the guest did not see ' + late);
+        }
+        ok(Object.keys(b.keeper).length >= 1, name + ': no keeper used a move on the guest');
+        if (name === 'powers') ok(Object.keys(b.keeper).length === 2 && Object.keys(b.mv).length >= 3, name + ': powers on the guest: ' + Object.keys(b.power).concat(Object.keys(b.keeper), Object.keys(b.mv)));
         if (name === 'duos') ok(Object.keys(b.duo).length >= 1, name + ': duos on the guest: ' + Object.keys(b.duo));
         const r = await finish(w, name, true);
         if (i % 4 === 0 && r) {
@@ -240,7 +257,7 @@ const PARTS = {
         for (const q of w.both) await at(q, i % 3 === 1 && q === w.guest ? 'title' : 'career', name + ', the way back');
         await unchanged(w, name + ', at the end');
         quiet(w, name);
-        console.log('  ' + name + ': ' + (r ? r.score.join('-') : '?') + ', powers seen by the guest: ' + Object.keys(b.mv).join(' ') + (Object.keys(b.duo).length ? ', duos: ' + Object.keys(b.duo).join(' ') : ''));
+        console.log('  ' + name + ': ' + (r ? r.score.join('-') : '?') + ', seen by the guest: ' + Object.keys(b.power).concat(Object.keys(b.keeper)).join(', ') + ', effects: ' + Object.keys(b.mv).join(' ') + (Object.keys(b.duo).length ? ', duos: ' + Object.keys(b.duo).join(' ') : ''));
       }
     } finally {
       await w.close();
@@ -354,7 +371,7 @@ const PARTS = {
       }
       const t = 'refused-old-game';
       await Promise.all([sit(w.host, ['barcelona']), sit(w.guest, ['madrid'], true)]);
-      await w.guest.run('FS.Live.hello = () => null; true');
+      await w.guest.run('FS.Live.hello = () => null; FS.Live.met = () => {}; true'); // a game from before Play Live
       await hit(w.host, 'live', t);
       await hit(w.host, 'host', t);
       await w.host.until('FS.Net.status === "waiting" && FS.Net.code', 15);

@@ -601,6 +601,30 @@ const PARTS = {
     h.kit.frames(40, h.host, by);
     for (const d of [h.host, by]) at(d, 'live/pick', 'a friend who came by the link');
     ok(state(by).role === 'guest' && by.FS.Live.peek().st.you.name === lx.crew('madrid').name, 'the crew of the one who came by the link is there to bring');
+    // The friend's first words are there before the host hears that the line is open. The host
+    // alone came with a crew, so each must still learn it from the other. And the usual way.
+    const l = two('barcelona', 'madrid');
+    l.kit.late = 200;
+    careers(l);
+    hit(l, l.host, 'live', 'late');
+    hit(l, l.host, 'host', 'late');
+    l.frames(5);
+    l.guest.FS.App.toTitle();
+    l.kit.press(l.guest, 'online');
+    l.kit.press(l.guest, 'join');
+    l.kit.type(l.guest, l.host.FS.Net.code);
+    l.frames(30);
+    for (const d of l.both) at(d, 'live/pick', 'a line that opens late');
+    for (const d of l.both) d.FS.App.toTitle();
+    l.frames(10);
+    l.kit.press(l.host, 'online');
+    l.kit.press(l.host, 'host');
+    l.frames(5);
+    l.kit.press(l.guest, 'online');
+    l.kit.press(l.guest, 'join');
+    l.kit.type(l.guest, l.host.FS.Net.code);
+    l.frames(30);
+    for (const d of l.both) at(d, 'setup', 'a line that opens late, the usual way');
     // On the family server's page it is not offered.
     const { FS } = v.guest;
     ok(FS.Live.offered(), 'usual: offered on the ordinary page');

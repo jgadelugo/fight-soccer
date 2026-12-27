@@ -909,6 +909,9 @@
   function wire(conn) {
     const my = gen;
     Net.conn = conn;
+    // Their first words can overtake the news that the line is open. They wait for it: who
+    // came with a crew is only known in that order.
+    let early = [];
     conn.on('open', () => {
       if (my !== gen || conn !== Net.conn) return;
       Net.status = 'connected';
@@ -922,8 +925,15 @@
       // What this game can do besides, and whether somebody here wants it. docs/legends/play-live.md
       Net.send(Object.assign({ t: 'hello', v: VERSION, r: Net.print() }, FS.Live ? FS.Live.hello() : null));
       emit('open');
+      const said = early || [];
+      early = null;
+      said.forEach(hear);
     });
     conn.on('data', (msg) => {
+      if (early && early.length < 50) early.push(msg);
+      else if (!early) hear(msg);
+    });
+    function hear(msg) {
       if (my !== gen || conn !== Net.conn || !msg) return;
       lastHeard = Net.now();
       Net.away = msg.t === 'away';
@@ -932,7 +942,7 @@
       } catch (err) {
         drop('error', 'The online match hit a problem. Try again.');
       }
-    });
+    }
     conn.on('close', () => {
       if (my !== gen || conn !== Net.conn) return;
       // A player who leaves says goodbye first, so a bare close is the line going.
