@@ -4,7 +4,7 @@
 //   node tools/balance.js                 the checks: is anything out of bounds? (about a minute)
 //   node tools/balance.js report          the checks, then every table into a folder in the temp folder
 //   node tools/balance.js report --against <another checkout>     the same tables for it, on the same seeds
-//   --out <folder>    --only powers,engine,campaign    --seeds hold
+//   --out <folder>    --only powers,engine,campaign    --seeds hold    --quick (tiny: says nothing about balance)
 // One table at a time, 4 threads at low priority (W4_THREADS). Exit 1 when a check fails.
 const { spawn } = require('child_process');
 const fs = require('fs');
@@ -12,11 +12,12 @@ const os = require('os');
 const path = require('path');
 const B = require('./w4kit.js');
 
-// Every table: [tool, part, matches or seeds]. The tools say what each number counts.
+// Every table and how many seeds (or careers, or matches a cell) it takes to say something.
+// The tools say what each number counts. --quick asks for their own few: only to see that they run.
 const PARTS = {
-  engine: ['levels', 'ladder', 'shots', 'finishing', 'pens', 'exploits'],
-  powers: ['stars', 'versus', 'moves', 'legends', 'keepers', 'tackle'],
-  campaign: ['cities', 'plans', 'weakness', 'salsa', 'final', 'venezuela', 'titles', 'bike', 'pace'],
+  engine: { levels: 200, ladder: 120, shots: 200, finishing: 160, pens: 80, exploits: 40 },
+  powers: { stars: 96, versus: 96, moves: 48, legends: 96, keepers: 96, tackle: 24 },
+  campaign: { cities: 8, plans: 0, weakness: 100, salsa: 96, final: 12, venezuela: 20, titles: 0, bike: 40, pace: 6 },
 };
 // These read the careers another table has just played, instead of playing them again.
 const FROM = { plans: 'cities', titles: 'cities' };
@@ -60,11 +61,12 @@ async function main() {
     const dir = path.join(out, name);
     fs.mkdirSync(dir, { recursive: true });
     for (const area of only) {
-      for (const part of PARTS[area] || []) {
+      for (const part of Object.keys(PARTS[area] || {})) {
         const file = path.join(dir, area + '-' + part);
         const played = FROM[part] && path.join(dir, area + '-' + FROM[part] + '.json');
         const extra = played ? ['--from', played] : ['--json', file + '.json'].concat(o.seeds ? ['--seeds', String(o.seeds)] : []);
-        const r = await run('w4' + area, [part].concat(extra), env);
+        const n = o.quick || !PARTS[area][part] ? [] : [String(PARTS[area][part])];
+        const r = await run('w4' + area, [part].concat(n, extra), env);
         fs.writeFileSync(file + '.txt', r.out);
         if (r.code) bad++;
         console.log((r.code ? 'FAIL ' : 'ok   ') + (name + ' ' + area + ' ' + part).padEnd(30) + String(r.secs).padStart(4) + ' s  ' + file + '.txt');

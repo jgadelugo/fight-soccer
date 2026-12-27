@@ -3,7 +3,7 @@
 // leaves this computer. A browser keeps a save for each address and port, so this one has
 // its own; if somebody has already played at it, the page touches nothing and says so.
 // Development only.
-// Two things can be switched between what the game does and what it could do. The other
+// Three things can be switched between what the game does and what it could do. The other
 // version exists only here: the files are changed while they are served, never on disk.
 //   node tools/wave4a-preview.js [port]     then open http://localhost:8953/try
 //   node tools/wave4a-preview.js check      the switches still fit the game, every scene can be made
@@ -32,6 +32,14 @@ const SWITCH = {
   firm: {
     now: 'SALSA, COACHED: as he is', other: 'SALSA, COACHED: firmer',
     edits: [['js/chapters/rio.js', "then shoot in the GREEN!', rules: { difficulty: 'beginner' }", "then shoot in the GREEN!', rules: { difficulty: 'easy' }"]],
+  },
+  // What Paris already does for Lady Pigeon, for the two that people get stuck at.
+  step: {
+    now: 'HELP: one step, after 2 defeats', other: 'HELP: a second step, after 4',
+    edits: [
+      ['js/chapters/tour.js', "difficulty: helped ? 'easy' : q.difficulty", "difficulty: helped ? (s.finalLost >= 4 ? 'beginner' : 'easy') : q.difficulty"],
+      ['js/chapters/buenosaires.js', "s.mooLost >= HELP_AFTER ? 'easy' : f.difficulty", "s.mooLost >= HELP_AFTER ? (s.mooLost >= 4 ? 'beginner' : 'easy') : f.difficulty"],
+    ],
   },
 };
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
@@ -73,26 +81,28 @@ const PARTS = [
   ['1 · Close to the keeper: which one feels right?', 'The biggest decision. Your three against a keeper, no defenders, and the ball comes back. Run at him, use a skill move, shoot from close, shoot from far, chip him. The purple button swaps the keeper and starts again.', [
     ['', 'keeper', '', 'The keeper as he is', 'Up close he takes the ball off your feet or smothers the shot. Beat him with a cutback, a pass, a chip or a shot from farther out.'],
     ['', 'keeper', 'soft', 'A gentler keeper', 'He waits a little longer. Running at him and shooting from close start to work.'],
-    ['', 'match', '', 'A whole match, the keeper as he is', ''],
-    ['', 'match', 'soft', 'A whole match, the gentler keeper', ''],
+    ['', 'match', '', 'A whole match, the keeper as he is', 'Opens the title screen. Start any match you like.'],
+    ['', 'match', 'soft', 'A whole match, the gentler keeper', 'The same, with him in both goals.'],
   ]],
   ['2 · Capt. Salsa, after two defeats', 'Press RUN IT BACK and take the coached try. Is it a rescue, or a present?', [
     ['salsa', '', '', 'The coached try as it is', 'He plays like a beginner.'],
     ['salsa', '', 'firm', 'A firmer coached try', 'He plays at EASY instead.'],
   ]],
-  ['3 · The Legend Final', 'The last match of the Tour. After two defeats the help comes by itself.', [
+  ['3 · The Legend Final and Big Moo', 'After two defeats the help comes by itself. Is that enough for the youngest player at home?', [
     ['final', '', '', 'Before the help, and with it', 'Play it once properly. Then press LOSE NOW until there are two defeats, and play it again with the help.'],
+    ['final', '', 'step', 'With a second step of help', 'The same, and after four defeats they play like beginners, as Lady Pigeon does in Paris. For a child who is stuck.'],
+    ['moo', '', '', 'Big Moo, the other place to get stuck', 'Buenos Aires. The purple button swaps the second step in and out.'],
   ]],
   ['4 · Venezuela: stars that have to be earned', 'Three stars came by themselves in nearly every match. They now take 3, 3 and 4. The pitch shows the count when that star is the one that matters.', [
     ['ven:foto', '', '', '¡Una foto!', 'Save or block 3 of his specials.'],
     ['ven:derbi', '', '', 'La que falta, the derby', 'Beat their tactic 3 times.'],
     ['ven:pase', '', '', 'Pase de entrada', 'Your keeper makes 4 saves.'],
-    ['ven:viento', '', '', 'El Yaque', 'The chip: a quick TAP on shoot while their keeper is off his line. Chips now beat a keeper who was fooled.'],
+    ['ven:viento', '', '', 'El Yaque', 'Pick its postcard. The chip: a quick TAP on shoot while their keeper is off his line. Chips now beat a keeper who was fooled.'],
   ]],
   ['5 · New moves against the first ones', 'In the computer’s hands the new moves score far less than the first ones. In yours? His meter is always full here. BACK from the pause menu returns to his card, where every other move has TRY IN PRACTICE.', [
     ['toured', 'move:magic:magic.magic', '', 'Magic: HOCUS POCUS, his first move', ''],
     ['toured', 'move:magic:magic.vanish', '', 'Magic: VANISHING BALL, a new one', ''],
-    ['toured', 'move:becks:', '', 'Becks: his card with all his moves', 'Choose POWERS, then try them.'],
+    ['toured', 'move:becks:', '', 'Becks: his card with all his moves', 'MY CREW, Becks, POWERS, then try them.'],
   ]],
 ];
 
@@ -160,13 +170,14 @@ ${PARTS.map(([head, why, list]) => '<h2>' + text(head) + '</h2><p>' + text(why) 
 const $ = (id) => document.getElementById(id);
 // Only a store this page has marked as its own, or an empty one, is written to.
 const MARK = 'fightsoccer.preview.wave4a';
-const LIST = ${JSON.stringify(ids.map((q) => ({ l: q[0], scene: q[1], v: q[2], about: q[1] === 'keeper' || q[1] === 'match' ? 'soft' : q[0] === 'salsa' ? 'firm' : '' })))};
+const LIST = ${JSON.stringify(ids.map((q) => ({ l: q[0], scene: q[1], v: q[2], about: q[1] === 'keeper' || q[1] === 'match' ? 'soft' : q[0] === 'salsa' ? 'firm' : q[0] === 'final' || q[0] === 'moo' ? 'step' : '' })))};
 const free = () => localStorage.getItem(MARK) || !Object.keys(localStorage).some((k) => k.startsWith('fightsoccer'));
 if (!free()) { $('taken').hidden = false; $('doors').remove(); }
 else {
   for (const b of document.querySelectorAll('[data-n]')) b.onclick = async () => {
     const q = LIST[b.dataset.n];
     b.style.opacity = .5;
+    b.append(' · getting it ready…');
     const save = q.l && await (await fetch('/made?l=' + q.l)).json();
     if (!free()) return location.reload();
     localStorage.setItem(MARK, '1');
