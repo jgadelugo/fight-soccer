@@ -16,8 +16,10 @@ const B = require('./w4kit.js');
 const PARTS = {
   engine: ['levels', 'ladder', 'shots', 'finishing', 'pens', 'exploits'],
   powers: ['stars', 'versus', 'moves', 'legends', 'keepers', 'tackle'],
-  campaign: ['cities', 'plans', 'weakness', 'salsa', 'final', 'venezuela', 'titles', 'pace'],
+  campaign: ['cities', 'plans', 'weakness', 'salsa', 'final', 'venezuela', 'titles', 'bike', 'pace'],
 };
+// These read the careers another table has just played, instead of playing them again.
+const FROM = { plans: 'cities', titles: 'cities' };
 const CHECKS = ['w4kitcheck', 'w4enginecheck', 'w4powercheck', 'w4campaigncheck'];
 
 const o = B.args();
@@ -60,7 +62,8 @@ async function main() {
     for (const area of only) {
       for (const part of PARTS[area] || []) {
         const file = path.join(dir, area + '-' + part);
-        const extra = ['--json', file + '.json'].concat(o.seeds ? ['--seeds', String(o.seeds)] : []);
+        const played = FROM[part] && path.join(dir, area + '-' + FROM[part] + '.json');
+        const extra = played ? ['--from', played] : ['--json', file + '.json'].concat(o.seeds ? ['--seeds', String(o.seeds)] : []);
         const r = await run('w4' + area, [part].concat(extra), env);
         fs.writeFileSync(file + '.txt', r.out);
         if (r.code) bad++;
