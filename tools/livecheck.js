@@ -393,6 +393,23 @@ const PARTS = {
       for (const d of w.both) ok(d.FS.App.state === 'live', t + ': still talking');
       unchanged(w, t);
     }
+    // Honest crews of a game with newer crew rules: each reads whose game has to be reloaded.
+    {
+      const newer = (f, text) => (f === 'js/crewcode.js' ? text.replace(/GAME( ?[:=] ?)1\b/, 'GAME$12') : text);
+      const w = two('barcelona', 'madrid', { guest: { source: newer } });
+      const t = 'newer crew rules';
+      ok(w.guest.FS.CrewCode.GAME === w.host.FS.CrewCode.GAME + 1, t + ': the made-up difference is one');
+      careers(w);
+      meet(w, t);
+      for (const d of w.both) hit(w, d, 'bring', t);
+      w.frames(30);
+      for (const d of w.both) at(d, 'live/pick', t);
+      same(w.both.map((d) => state(d).bad), [{ who: 'you', why: 'old' }, { who: 'you', why: 'new' }], t + ': each about their own crew');
+      hit(w, w.guest, 'usual', t);
+      w.frames(12);
+      for (const d of w.both) at(d, 'setup', t + ', the usual way instead');
+      unchanged(w, t);
+    }
     // Games that cannot: an older one, a newer one. The friend sees the ordinary setup.
     for (const [kind, edit] of [['old', (m) => (delete m.live, delete m.want, m)], ['new', (m) => Object.assign(m, { live: 2 })]]) {
       for (const who of ['host', 'guest']) {

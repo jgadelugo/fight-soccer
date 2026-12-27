@@ -49,7 +49,43 @@ This preview passes messages through the computer. The **real** road, two phones
 
 ## How it was checked
 
-@@EVIDENCE@@
+Everything ran on one computer, with made-up careers and a pretend matchmaker. Nothing was sent to the internet.
+
+**Two real browsers.** `node tools/live-browsercheck.js` starts two separate Chromes, each with its own profile and its own save: a computer with a mouse that hosts, and a phone (844 x 390, touch) that joins. They press the real buttons. `SHOTS=folder` keeps pictures of both screens.
+
+| Asked for | Seen in two browsers |
+| --- | --- |
+| Rookie against Rookie, Classic against Classic | `pairs rookies`, `pairs classics`, each with the match, the result and the way back. Rookies with a rematch |
+| Classic against Rookie | `pairs mixed`, `pairs mixedback`: only Level Field can be picked, whoever hosts |
+| A veteran and a beginner | `pairs level` on Level Field, `pairs uneven` As Trained with the tip |
+| The same stars on both sides | `pairs mirror` (trained another way), `pairs twins` (exactly the same crew) |
+| Own captains and matching shirts | `pairs captains`, `mirror`, `twins`: names, looks, numbers and shirts the same on both screens |
+| Switched powers and keeper moves | `pairs powers`: what the host set off was seen on the phone |
+| Chemistry | `pairs duos`: BRICK WALL on both sides, on both screens |
+| A setting changed after Ready | `changes`: street, way to play and crew, each time both lamps out |
+| Keys and a controller | `changes`: arrows and Enter, and a pretend controller, on READY |
+| Crews that must not get in, an older game | `refused` |
+| Leaving, a cut line, a match somebody quits | `lines` |
+| A whole match and a rematch | `whole`: from the first second to the last with nobody touching the clock, then a rematch |
+| Saves the same before and after | after every one of these, every key of both saves, but how late the taps are |
+
+In the pairings the clock is cut short after about nine seconds and the score set, or it would take half an hour. `whole` is the one that is not: people press for 25 seconds, then the computer plays for both. The powers in these were set off by the check, not by a person's thumb.
+
+**Without a screen**, faster and wider:
+
+- `livecheck`: the same buttons on two whole games. All eleven pairings with a rematch, three of them through a shootout. Somebody changes their mind at each of 22 moments around the start. Made-up messages at every step. A line that is slow, silent, cut, or that opens late.
+- `liveagreecheck`: the agreement alone, 60,000 random actions, and every order in which two Readys can cross.
+- `livematchcheck`: snapshot by snapshot and picture by picture, that both screens show the same match. All 22 career shirts against each other, keepers too.
+- `liveviewcheck`: every screen in every state: sizes, overlaps, the arrow keys, and a press at the moment something changes.
+- `friendlycheck live`: every write to a save and every way to give a prize is watched. There were none.
+
+**Found and put right on the way:**
+
+- A friend's first words could arrive before the news that the line was open. The host then landed on the ordinary setup screen while the friend waited in Play Live. They now wait their turn, in every online mode.
+- USUAL GAME pressed in the same moment as the start left the host in a match alone.
+- The score disappeared when the friend went home after the final whistle.
+- A keeper could wear nearly the colour of the other side's players, in 38 of 484 pairs of career shirts. Also put right for Challenge a Friend, which shares the code.
+- The line between the two players of a duo was drawn from the wrong end on the screen of the one who joined.
 
 ## What it does not do
 
@@ -58,6 +94,7 @@ This preview passes messages through the computer. The **real** road, two phones
 - **Changing your four while connected.** You can take your crew back and bring your other career's. To swap players you leave, change them in My Crew and meet again.
 - **The host picks** the street and the way to play. The other one sees it and can say no by not pressing READY.
 - **The host has a small advantage**, as in every online match here: the one who joined sends controls and gets pictures.
+- **Two crews in the same shirt** look the same in the lobby and on the result. On the pitch the one who joined changes shirt and gets a 2 behind the name.
 - **Always 90 seconds, the first way of fighting, replays on**, as in a friendly by link.
 - **No history.** Rivalries, two legs and a cousins' cup are the next phase. The result is gone when you leave the screen.
 - **The guest's replay after a goal** plays and shows the right players. It was not compared picture by picture with the host's.
