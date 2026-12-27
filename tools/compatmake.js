@@ -368,7 +368,6 @@ async function all(ids) {
   fs.writeFileSync(K.FILE, JSON.stringify(out, null, 1) + '\n');
 }
 
-module.exports = { checkout, load }; // for tools/compat-oldercheck.js
 if (require.main === module) {
   const args = process.argv.slice(2);
   if (args[0] === '--one') {
