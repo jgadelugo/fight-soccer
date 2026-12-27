@@ -210,6 +210,9 @@
 
   // Join with what is in Room.name and Room.code; fresh: start a game instead.
   Room.join = function (fresh) {
+    // A link can bring somebody here straight from the full time of a match against the
+    // computer: its news must not lie over the room's result.
+    if (FS.Workshop) FS.Workshop.note = null;
     Room.on = true;
     Room.fresh = !!fresh;
     if (fresh) Room.in = false;
