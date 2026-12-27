@@ -14,7 +14,7 @@ const os = require('os');
 const path = require('path');
 const { VEN, GAME } = require('./venezuela-verify.js');
 
-const TIMED = ['roomcheck', 'lagcheck', 'netcheck', 'venezuela-joincheck'];
+const TIMED = ['roomcheck', 'lagcheck', 'netcheck', 'venezuela-joincheck', 'w4d-upgradecheck'];
 const SLOW = ['venezuela-smoke']; // whole trips in a browser at the speed of a person: long, but light
 const parts = (file, names) => names.map((n) => [file, n]);
 const WAVE4 = [
@@ -22,7 +22,7 @@ const WAVE4 = [
   ['compat-history'], ['compat-history-damage'], ['compat-history-newer'], ['compat-recovery'], ['compat-recovery-panel'], // saves
   ['compat-togethercheck'], ['compat-oldercheck'], ['compat-progress-cases'], ['compat-progress-size'], ['compat-progress'],
   ['faircheck'], ['peercheck'], ['peermovecheck'], ['roomfaircheck'], ['friendlycheck'], ['crewhooks'], // among friends
-  ['wave4a-preview', 'check'], ['wave5/check'],
+  ['wave4a-preview', 'check'], ['wave5/check'], ['w4d-upgradecheck'],
 ];
 const BROWSER = parts('compat-browsercheck', ['eras', 'stop', 'copy', 'demo', 'start', 'back', 'full', 'tabs']);
 const all = VEN.concat(GAME, WAVE4);
