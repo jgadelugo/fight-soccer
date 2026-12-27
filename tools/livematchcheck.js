@@ -61,6 +61,7 @@ function shirts(w, m, tag) {
   const [a, b] = m.teams.map((t) => t.def);
   ok(apart(a.c1, b.c1) >= 100, tag + 'shirts ' + a.c1 + ' and ' + b.c1 + ' look alike');
   ok(apart(a.gk, b.gk) >= 100, tag + 'keeper shirts ' + a.gk + ' and ' + b.gk + ' look alike');
+  for (const [k, o] of [[a, b], [b, a]]) ok(apart(k.gk, o.c1) >= 100, tag + 'a keeper in ' + k.gk + ' against players in ' + o.c1);
   ok(a.name !== b.name && a.short !== b.short && a.full !== b.full, tag + 'the two teams are called the same: ' + [a.name, b.name, a.short, b.short, a.full, b.full].join(', '));
   ok(new Set(m.players).size === 8 && new Set(m.players.map((p) => p.look)).size === 8, tag + 'a player is shared');
 }
