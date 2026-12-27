@@ -461,6 +461,20 @@ function checkState() {
   same(stars('salto', 'salto', { seq: fx.seq({ cut: 1 }), goals: [fx.goal({ team: 1, trio: true })] }, 'lost'), [false, true, false], 'a cut counts in a defeat, their trio never');
   same(stars('salto', 'salto', { seq: fx.seq(), goals: [fx.goal({ trio: true })] }), [true, false, true], 'trio');
 
+  // A star earned when once was enough stays earned: the stop again, with nothing to show.
+  for (const [e, from, k] of [['derbi', 'derbi', 1], ['foto', 'foto', 1], ['pase', 'pase', 2]]) {
+    const go = (state, how) => {
+      const p = full.plan(state, ctx, 'k' + ++seq, { e });
+      const x = ended(p, how);
+      return full.finish(state, ctx, p, x.r, Object.assign(x.facts, { saves: 0, tactic_beaten: 0, photo: fx.photo() })).state;
+    };
+    const old = go(at(from, ctx), 'won');
+    ok(!old.events[e].stars[k], e + ': nothing done, no star');
+    old.events[e].stars[k] = true; // as the old rule left it, after one of each
+    ok(full.read(copy(old)), e + ': the old save still reads');
+    ok(go(old, 'lost').events[e].stars[k], e + ': and the star stays');
+  }
+
   section('squads and kits');
   for (const home of HOMES) {
     const bad = [];

@@ -279,14 +279,16 @@ function tripJob(q) {
 }
 function starsOf(FS, e, f) {
   const mine = f.goals.filter((x) => x.team === 0 && !x.own);
+  // A checkout from before the counted stars asks for one of each.
+  const N = FS.VenezuelaTrack.NEEDS || { beat: 1, block: 1, save: 1 };
   return {
     patio: [mine.some((x) => x.assist), new Set(mine.map((x) => x.by)).size > 1],
     cabina: [mine.some((x) => x.cross), mine.some((x) => x.def)],
     rayo: [f.kept >= FS.VenezuelaTrack.KEEPS, mine.some((x) => x.quick)],
     viento: [mine.some((x) => x.switch), mine.some((x) => x.chip)],
-    foto: [f.photo.saved + f.photo.blocked > 0, mine.some((x) => x.late)],
-    pase: [mine.some((x) => x.relay), f.saves > 0],
-    derbi: [f.tactic_beaten > 0, f.conceded === 0],
+    foto: [f.photo.saved + f.photo.blocked >= N.block, mine.some((x) => x.late)],
+    pase: [mine.some((x) => x.relay), f.saves >= N.save],
+    derbi: [f.tactic_beaten >= N.beat, f.conceded === 0],
     salto: [f.seq.cut > 0, mine.some((x) => x.trio)],
   }[e];
 }
@@ -474,7 +476,7 @@ async function weakness(o, n) {
   const base = o.seeds === 'hold' ? 5000000 : 0;
   for (const id of ids) for (const role of ['shows', 'answers']) for (const on of [false, true]) for (const career of careersOf) cells.push({ id, role, on, career, base });
   const got = await run('weakness', cells, n, 20);
-  const each = (id, role, on) => flat(got.filter((_, i) => cells[i].id === id && cells[i].role === role && cells[i].on === on).map((x) => flat(x.map((y) => y.each))));
+  const each = (id, role, on) => flat(got.filter((_, i) => cells[i].id === id && cells[i].role === role && cells[i].on === on).map((x) => flat(x.map((y) => y.each.map((z) => z.won)))));
   console.log('\nThe habit kept ("shows") against the player who does what the plan\'s words say ("answers"), derbies of two saved careers, ' + n * 2 + ' matches a cell, the same dice with the plan on and off');
   const rows = [];
   const data = {};
@@ -617,4 +619,4 @@ async function main() {
 
 module.exports = { work, chipper, acrobat, cause };
 
-if (!B.serve(work) && require.main === module && isMainThread) main().catch((e) => { console.error(e); process.exitCode = 1; });
+if (require.main === module && !B.serve(work)) main().catch((e) => { console.error(e); process.exitCode = 1; });
