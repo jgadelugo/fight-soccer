@@ -156,7 +156,8 @@
   // The parts where this page knows more than the storage does, as text.
   function ahead(store) {
     const out = {};
-    if (L.store && (unsaved || (hasLegends(L.store) && stored(store, LEGENDS) === null))) out.legends = JSON.stringify(L.store);
+    // A newer game's shelf stays as it stands: what this page made of it is less.
+    if (L.store && !L.newer && (unsaved || (hasLegends(L.store) && stored(store, LEGENDS) === null))) out.legends = JSON.stringify(L.store);
     const books = {};
     for (const name in BOOKS) books[name] = stored(store, KEYS[name]);
     const was0 = Object.assign({}, books);
@@ -186,6 +187,13 @@
     }
     return data;
   };
+
+  // The parts whose text is torn, by title: there is something, and nobody can read it.
+  S.unread = (store) =>
+    PARTS.filter((name) => {
+      const text = textOf(store, name);
+      return !!text && !parse(text);
+    }).map((name) => TITLES[name]);
 
   // ---------------------------------------------------------------- putting it back
   // Part by part, what a restore would do. here, copy: what each side holds, in words.
@@ -264,7 +272,7 @@
   // anything takes its place.
   function understood(key, text) {
     const o = parse(text);
-    if (!o) return false;
+    if (!o || (key === LEGENDS && o.v > 1)) return false;
     const slot = key === CAREER || key === OLD ? 'classic' : key === ROOKIE ? 'rookie' : '';
     return !slot || !!FS.CareerSave.parse(text, slot);
   }
@@ -688,7 +696,8 @@
       if (f.size > MOST) return msg(WHY.none, true);
       f.text().then(read, () => msg(WHY.bad, true));
     });
-    if (d.bad.length) msg('The ' + d.bad.join(' and ') + ' saved here cannot be read.', true);
+    const torn = d.bad.concat(S.unread(box()));
+    if (torn.length) msg('The ' + torn.join(' and ') + ' saved here cannot be read.', true);
   }
   function undo(redo) {
     if (S.undo(box())) again(redo ? 'redone' : 'undone');
