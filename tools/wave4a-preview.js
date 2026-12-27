@@ -237,7 +237,7 @@ function check() {
   }
   console.log('wave4a preview: ' + LIST.length + ' scenes, ' + Object.keys(SWITCH).length + ' switches, all good');
 }
-module.exports = { PARTS, SWITCH, changed, serve };
+module.exports = { PARTS, SWITCH, changed, made, serve };
 if (require.main === module) {
   if (process.argv[2] === 'check') check();
   else

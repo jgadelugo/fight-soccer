@@ -187,6 +187,10 @@ function serve(me) {
       send(500, 'text/plain', String(e));
     }
   });
+  return wire(app);
+}
+// The pretend matchmaker, at /peer of a server.
+function wire(app) {
   app.on('upgrade', (req, socket) => {
     const yes = req.url === '/peer' && req.headers.origin === 'http://' + req.headers.host ? handshake(req) : null;
     if (!yes) return socket.destroy();
@@ -210,4 +214,4 @@ if (require.main === module) {
   serve('A').listen(PORT, '127.0.0.1', () => console.log('Friend A: http://localhost:' + PORT + '/try'));
   serve('B').listen(PORT + 1, '127.0.0.1', () => console.log('Friend B: http://localhost:' + (PORT + 1) + '/try'));
 }
-module.exports = { serve };
+module.exports = { serve, shim, wire };

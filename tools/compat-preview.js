@@ -143,7 +143,7 @@ function serve(port) {
   });
   return new Promise((go, no) => server.on('error', no).listen(port, '127.0.0.1', () => go(server)));
 }
-module.exports = { serve, code, SHOW, made };
+module.exports = { serve, code, SHOW, made, told };
 
 if (require.main === module)
   serve(Number(process.argv[2]) || 8893).then(

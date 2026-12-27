@@ -108,4 +108,4 @@ if (require.main === module) {
   http.createServer(serve('A')).listen(PORT, '127.0.0.1', () => console.log('Cousin A: http://localhost:' + PORT + '/try'));
   http.createServer(serve('B')).listen(PORT + 1, '127.0.0.1', () => console.log('Cousin B: http://localhost:' + (PORT + 1) + '/try'));
 }
-module.exports = { serve, page, DEVICES, device };
+module.exports = { serve, page, DEVICES, device, links };
