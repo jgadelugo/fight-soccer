@@ -26,7 +26,7 @@
   const BOOKS = { album: Col, powers: Pow, titles: Nick };
   const PARTS = Object.keys(KEYS);
   const SLOTS = { career: 'classic', rookie: 'rookie' }; // the parts that are careers
-  const MOST = 900000; // characters: far more than a full shelf, two careers, both albums and the nicknames
+  const MOST = 2000000; // characters: more than a full shelf, two careers, both albums and the nicknames at their very fullest. Games before Wave 4B read 900000
 
   const isObject = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
   const parse = (text) => {
@@ -60,7 +60,7 @@
   S.fromText = function (text) {
     const s = String(text || '');
     if (s.length > MOST) return { why: 'bad' };
-    const m = /FS1\.(\d{1,6})\.([\s\S]*)/.exec(s.replace(/\s+/g, ''));
+    const m = /FS1\.(\d{1,7})\.([\s\S]*)/.exec(s.replace(/\s+/g, ''));
     if (!m) return { why: 'none' };
     const body = m[2].slice(0, +m[1]);
     if (body.length < +m[1]) return { why: 'short' };

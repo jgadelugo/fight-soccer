@@ -174,7 +174,7 @@ const codeOf = (name) => {
 }
 {
   const p = screen({});
-  p.w.FS.App.prac.pad = 'x'.repeat(700000);
+  p.w.FS.App.prac.pad = 'x'.repeat(1600000);
   p.w.FS.App.prac.best = 3;
   p.press('.code');
   ok('a copy too big to read back is not made, and it says so', /too big/.test(p.says.text) && p.says.bad, p.says.text);

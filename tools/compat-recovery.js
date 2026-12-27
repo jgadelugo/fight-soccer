@@ -401,8 +401,10 @@ part('getting one back from SAVES', () => {
 
 part('a copy too big to read', () => {
   const d = dev({});
-  const data = { v: 1, at: '2026-12-27', practice: { best: 1, pad: 'x'.repeat(700000) } };
+  const data = { v: 1, at: '2026-12-27', practice: { best: 1, pad: 'x'.repeat(1600000) } };
   ok('such a copy is not handed out', !!d.S.fileOf && d.S.fileOf(data) === null);
+  const full = { v: 1, at: '2026-12-27', practice: { best: 1, pad: 'x'.repeat(1000000) } };
+  ok('the fullest collection there can be fits in one', d.S.toCode(full).length > 1300000 && !!d.S.fromText(d.S.fileOf(full)).data);
   ok('any other is, and reads back', !!d.S.fileOf && !!d.S.fromText(d.S.fileOf({ v: 1, at: '2026-12-27', practice: { best: 2 } })).data);
 });
 
