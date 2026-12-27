@@ -104,12 +104,14 @@ Still to do on two real phones: the share sheet, long press to paste, a link fro
 
 ### Play Live: the interface to build on
 
+Wave 4C has settled this: [play-live-interface.md](play-live-interface.md) is what to build from, and wins where the two differ. The snapshots of step 4 are done, and `VERSION` stays 18.
+
 `FS.CrewMatch.start` already takes `humans: [0, 1]`, and never asks `FS.squadsOk`. What is missing is only on the wire.
 
 1. **Swap codes.** Over the open host and guest connection each side sends `{ t: 'crew', code, game }`: its own `FS-C1-` code and `FS.CrewCode.GAME`. Both read the other's with `FS.CrewCode.decode`. A code that fails, or another `GAME`, ends it with the words of the trouble screen.
 2. **Agree.** The host sends `{ t: 'crewcfg', format, venue }`. Different rules allow only `level`. Each side sends `{ t: 'crewready', on, key }`, where `key` is a hash of both codes, the format and the street. Any change clears both, and only two equal keys start.
 3. **Start.** The host makes the match with `FS.CrewMatch.start({ you: host, them: guest, format, venue }, { humans: [0, 1] })` and sends `{ t: 'crewstart', seeds, key }`. The guest builds the same one in the same order, so the host is team 0 on both screens, and takes the seeds. `start` in `js/main.js` cannot be used: it refuses the same star twice.
-4. **Snapshots.** `FS.Net.encode` does not carry the state of a switched move (`p.mv` and what a move leaves behind) or of the duos. The guest would see neither. Add both, raise `VERSION` in `js/net.js`, and compare what the two screens draw.
+4. **Snapshots.** `FS.Net.encode` does not carry the state of a switched move (`p.mv` and what a move leaves behind) or of the duos. The guest would see neither. Add both, raise `VERSION` in `js/net.js`, and compare what the two screens draw. **Done in Wave 4C, without a new `VERSION`.**
 5. **Afterwards.** The host sends the result, both show it from their own side, a rematch keeps both kickoff codes, and a lost connection has no result. Nothing is written to a career.
 
 Settle it with Rookie Wave 4 first, which wants the same snapshot fields. The family server needs no change.

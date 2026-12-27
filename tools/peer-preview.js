@@ -4,7 +4,8 @@
 // computer, and the public matchmaker is never asked. Development only.
 //   node tools/peer-preview.js [port]        then open http://localhost:8911/try
 // The friend is one port up. http://localhost:8911/both has the two next to each other, which
-// is best: a page behind another tab goes to sleep, and the game then waits for it. PLAY A FRIEND ONLINE, HOST on one, JOIN on the other.
+// is best: a page behind another tab goes to sleep, and the game then waits for it.
+// Then PLAY A FRIEND ONLINE, HOST on one, JOIN on the other.
 // The door page also has a look at what Play Live will need: two crews on both screens, with
 // their switched moves and duos (docs/legends/play-live-interface.md). It is not that feature.
 // If somebody has already played at one of these addresses, the page touches nothing.
@@ -128,6 +129,7 @@ function crews(pair) {
     const m = FS.CrewMatch.start({ you: pair[0], them: pair[1], format: 'trained', venue: 'bue', attempt: 'look' }, { humans: [0, 1] });
     m.net = { side: N.side, seat: N.side };
     FS.Input.solo = true;
+    m.meter = [1, 1]; // the specials can be tried at once
     if (N.role === 'host') N.watch(m);
     FS.App.enter(m);
   }, 200);
