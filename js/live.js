@@ -192,8 +192,9 @@
   Live.hear = function (msg) {
     if (!S) return;
     if (msg.t === 'crewoff') {
-      if (st.stage !== 'match') usual();
-      return;
+      // It can cross with the start: that match never happened, or we would play it alone.
+      if (st.match) M().end();
+      return usual();
     }
     S.hear(msg);
   };

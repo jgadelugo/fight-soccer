@@ -872,8 +872,10 @@
     FS.Audio.sfx('ok');
   };
   // Messages and events from the other player.
+  const USUAL = ['cfg', 'draft', 'dpick', 'pick', 'legend', 'start', 'rematch'];
   N.onEvent = function (type, msg) {
     const c = App.cfg;
+    if (FS.Live.on && USUAL.includes(type)) return; // Play Live has its own words for these
     switch (type) {
       case 'open':
         if (!FS.Live.opened()) App.usual();

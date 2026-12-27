@@ -21,12 +21,14 @@ const WAVE4 = [
   ['w4kitcheck'], ['w4enginecheck'], ['w4powercheck'], ['w4campaigncheck'], // balance
   ['compat-history'], ['compat-history-damage'], ['compat-history-newer'], ['compat-recovery'], ['compat-recovery-panel'], // saves
   ['compat-togethercheck'], ['compat-oldercheck'], ['compat-progress-cases'], ['compat-progress-size'], ['compat-progress'],
-  ['faircheck'], ['peercheck'], ['peermovecheck'], ['roomfaircheck'], ['friendlycheck'], ['crewhooks'], // among friends
+  ['faircheck'], ['peercheck'], ['liveagreecheck'], ['livematchcheck'], ['liveviewcheck'], ['peermovecheck'], ['roomfaircheck'], ['friendlycheck'], ['crewhooks'], // among friends
   ['wave4a-preview', 'check'], ['w4d-upgradecheck'], ['w4d-gameplaystarcheck'],
 ];
 const BROWSER = parts('compat-browsercheck', ['eras', 'stop', 'copy', 'demo', 'start', 'back', 'full', 'tabs']);
-const all = VEN.concat(GAME, WAVE4);
-const ALONE = all.filter(([f]) => TIMED.includes(f)).concat(BROWSER, [['wave5/verify']]); // analytics: three browsers at a time
+const LIVE = parts('livecheck', ['pairs', 'changes', 'crossing', 'made', 'refused', 'lines', 'usual']);
+const LIVEWEB = parts('live-browsercheck', ['pairs', 'whole', 'changes', 'refused', 'lines']); // two browsers, at the speed of a person
+const all = VEN.concat(GAME, WAVE4, LIVE);
+const ALONE = all.filter(([f]) => TIMED.includes(f)).concat(BROWSER, LIVEWEB, [['wave5/verify']]); // analytics: three browsers at a time
 const TRIPS = all.filter(([f]) => SLOW.includes(f));
 const TOGETHER = all.filter(([f]) => !TIMED.includes(f) && !SLOW.includes(f)).concat([['wave4-playtest', 'check']]);
 

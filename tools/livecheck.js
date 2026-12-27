@@ -4,6 +4,8 @@
 // no internet. docs/legends/play-live.md
 //   pairs    every pairing of tools/livefixture.js: meet, agree, play, result, rematch, result
 //   changes  settings and crews that change after Ready, on a slow line too
+//   crossing somebody changes their mind just as the match starts
+//   made     made-up messages at every step
 //   refused  bad codes, older and newer games, other ratings, no career
 //   lines    leaving and a cut or silent line at every step, on both sides
 //   usual    the ordinary online modes are what they were
@@ -284,6 +286,88 @@ const PARTS = {
     }
   },
 
+  // Both ready, and then somebody would rather do something else, at every moment there is.
+  crossing() {
+    const seen = {};
+    for (const who of ['host', 'guest']) {
+      for (const id of ['usual', 'repick', 'leave', 'ready']) {
+        for (let wait = 0; wait < 22; wait++) {
+          const w = two('barcelona', 'madrid');
+          const t = who + ' presses ' + id + ' ' + wait + ' frames after both were ready';
+          careers(w);
+          meet(w, t);
+          bring(w, t);
+          w.kit.delay = 90;
+          ready(w, w.guest, t);
+          w.frames(20);
+          ready(w, w.host, t);
+          w.frames(wait);
+          const d = w[who];
+          const pressed = d.FS.App.state === 'live' && has(d, id);
+          if (pressed) d.FS.LiveView.on(id === 'ready' ? { a: 'ready', on: false } : { a: id });
+          w.frames(45);
+          const [a, b] = w.both.map(where);
+          const both = a + ' + ' + b;
+          seen[id + ': ' + both] = 1;
+          const fine = playing(w) || a === b || (id === 'leave' && w.both.some((q) => where(q) === 'live/trouble')) || (id === 'repick' && [a, b].every((s) => /^live/.test(s)));
+          ok(fine, t + ': ' + both);
+          ok(!pressed || id !== 'usual' || (a === 'setup' && b === 'setup'), t + ': both at the ordinary setup: ' + both);
+          unchanged(w, t);
+          if (a !== 'match' && b !== 'match') ok(w.both.every((q) => q.FS.legendStars.every((s) => !s)), t + ': a captain stayed behind');
+        }
+      }
+    }
+    console.log('  ' + Object.keys(seen).sort().join('\n  '));
+  },
+
+  // Anything at all may arrive, from a friend with a changed game: never an exception, never a
+  // match nobody agreed to, and never something written. js/liveagree.js has its own check.
+  made() {
+    const junk = [null, undefined, -1, 99, 1e308, 0.5, '', '3', 'constructor', '__proto__', true, [], [null], {}, { length: 4 }, 'A'.repeat(9000)];
+    const all = [].concat(...junk.map((v) => [
+      { t: 'crew', code: v, game: v, formats: v }, { t: 'crewbad', why: v, sum: v }, { t: 'crewcfg', rev: v, format: v, venue: v, host: v, guest: v, print: v },
+      { t: 'crewready', on: v, key: v }, { t: 'crewgo', key: v }, { t: 'crewstart', key: v, seeds: v }, { t: 'crewend', key: v, score: v, highlights: v, duos: v, winner: v },
+      { t: 'cfg', c: v, l: v }, { t: 'start', c: v, l: v, seeds: v, squads: v }, { t: 'draft', d: v, l: v }, { t: 'dpick', i: v, n: v }, { t: 'pick', d: v }, { t: 'legend', c: v }, { t: 'rematch', d: v },
+      { t: 's', n: v, p: v, b: v, mo: v, ch: v }, { t: 'h', x: v, at: v, mv: v }, { t: 'i', d: v }, { t: 'hello', v, r: v, live: v, want: v },
+    ]));
+    const STEPS = { pick: () => {}, lobby: (w, t) => bring(w, t), match: (w, t) => (bring(w, t), kickoff(w, t)), result: (w, t) => (bring(w, t), kickoff(w, t), play(w, t)) };
+    let ended = 0;
+    for (const step of Object.keys(STEPS)) {
+      for (const from of ['host', 'guest']) {
+        const t = 'made up by the ' + from + ' at ' + step;
+        let w = null;
+        const again = () => {
+          w = two('barcelona', 'madrid');
+          careers(w);
+          meet(w, t);
+          STEPS[step](w, t);
+        };
+        again();
+        const to = () => (from === 'host' ? w.guest : w.host);
+        for (const msg of all) {
+          w[from].FS.Net.send(msg);
+          try {
+            w.frames(2);
+          } catch (e) {
+            ok(false, t + ': ' + json(msg).slice(0, 120) + ' threw: ' + e.message);
+            again();
+            continue;
+          }
+          const d = to();
+          if (step !== 'match') ok(d.FS.App.state === 'live', t + ': ' + json(msg).slice(0, 120) + ' led to ' + where(d));
+          if (d.FS.Net.status !== 'connected' || !d.FS.Live.on) {
+            ok(where(d) === 'live/trouble' || (where(d) === 'live/result' && d.FS.Live.peek().st.gone), t + ': ' + json(msg).slice(0, 120) + ' ended without words at ' + where(d));
+            unchanged(w, t);
+            ended++;
+            again();
+          }
+        }
+        unchanged(w, t);
+      }
+    }
+    console.log('  ' + ended + ' ended it with words');
+  },
+
   refused() {
     // A code that must not get in. The other side hears why, and a good one still can.
     for (const b of lx.BAD.filter((q) => q.name !== 'nothing')) {
@@ -332,14 +416,16 @@ const PARTS = {
     }
     // The same number, but another idea of what a player is worth: found out before anybody is ready.
     {
-      const off = (f, text) => (f === 'js/careergrowth.js' ? text.replace(/spd: \+?(\d)/, (q, n) => 'spd: ' + (Number(n) + 1)) : text);
+      const off = (f, text) => (f === 'js/careergrowth.js' ? text.replace(/(mul: \{ \w+: 1\.)0/g, '$11') : text); // traits worth more than here
       const w = two('barcelona', 'madrid', { guest: { source: off } });
       const t = 'other ratings';
       careers(w);
       meet(w, t);
       for (const d of w.both) hit(w, d, 'bring', t);
       w.until(() => w.both.every((d) => where(d) === 'live/trouble'), 200);
-      const differ = json(w.host.FS.CrewMatch.team(lx.crew('barcelona'), 'trained').cards.map((c) => c.stats)) !== json(w.guest.FS.CrewMatch.team(lx.crew('barcelona'), 'trained').cards.map((c) => c.stats));
+      const perks = (d) => json(d.FS.CrewMatch.start({ you: lx.crew('barcelona'), them: lx.crew('madrid'), format: 'trained', venue: 'rio', attempt: 'x' }, { humans: [0, 1] }).players.map((p) => p.perk));
+      const differ = perks(w.host) !== perks(w.guest);
+      for (const d of w.both) d.FS.CrewMatch.end();
       ok(differ, t + ': the made-up difference is one');
       for (const d of w.both) {
         at(d, 'live/trouble', t);
@@ -486,7 +572,7 @@ const PARTS = {
     const v = two('barcelona', 'madrid');
     careers(v);
     hit(v, v.host, 'live', 'link');
-    hit(v, v.host, 'host', 'link');
+    hit(v, v.host, 'host', 'link'); v.frames(5);
     v.guest.FS.App.toTitle();
     v.kit.press(v.guest, 'online');
     v.kit.press(v.guest, 'join');
