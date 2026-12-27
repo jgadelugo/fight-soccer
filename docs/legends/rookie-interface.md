@@ -20,7 +20,9 @@ handed in, or to anything shared.
 | `fightsoccer.career.v2` | The Classic career, as always |
 | `fightsoccer.career.rookie` | The Rookie career, the same shape and `rules: 'rookie'` |
 | `fightsoccer.career.slot` | The one played last: `classic` or `rookie` |
-| `fightsoccer.career.rookie.before` | A Rookie career that was replaced, as it was |
+| `fightsoccer.career.rookie.before` | A Rookie career that was replaced, as it was. One that was never played does not push a played one out |
+| `<career key>.bad`, `.bad.2`… | A career this game could not read, kept before something took its place |
+| `<career key>.hold` | Only while two careers change places |
 
 ## `js/careerrules.js` · `FS.CareerRules` (worker A)
 
@@ -107,7 +109,9 @@ them they do what they always did.
 - `c.rules`, `c.rookie`, `view().rules`. `c.retrain(key)`: every choice of that player back, or null when there is none.
 - `C.lives` `{ classic, rookie }` are the careers the game is using, `C.live` the one played last, `C.newest(slot)`.
 - `Road.open(slot)`, `Road.preview()` with `slots: { classic, rookie }`. The screens only ever start Rookie careers,
-  so they never replace a Classic one. `S.aside(store)` and `S.swap(store)` are the replaced Rookie career, one deep.
+  so they never replace a Classic one. `S.kept(store)` lists every career
+  kept aside, `S.swap(store, key)` brings one back, and `S.doomed(store)` names the one a new start would lose for good.
+  What an undo keeps, and what older games make of it: [wave-4b-compatibility.md](wave-4b-compatibility.md).
 - A box never writes over text it cannot read or that another game wrote: `write` says `'failed'` and the progress stays in memory.
 - A Rookie plan says so in `ruleset: 'rookie'`: a chapter may keep its match rules in `rules`.
 

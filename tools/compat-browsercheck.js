@@ -3,7 +3,7 @@
 // so no real save is ever near. Made-up devices from old versions are opened, copied, put
 // back, undone, interrupted, damaged and squeezed until the browser itself has no room.
 //   node tools/compat-browsercheck.js [part] [folder]
-//   part: eras, copy, back, full, stop, tabs, demo. Left out: all of them, one after another.
+//   part: eras, copy, back, start, full, stop, tabs, demo. Left out: all of them, one after another.
 //   folder: leaves a picture of every step there. Development only.
 const path = require('path');
 const K = require('./compatkit.js');
@@ -150,6 +150,38 @@ const PARTS = {
     ok('nothing got lost', !lost(was, now).filter((q) => !/aside|rookie/i.test(q)).length, lost(was, now));
     await open(p);
     ok('and back again', (await pressOver(p, 'BRING IT BACK')) && id(await stored(p), keys.now) === id(was, keys.now) && !lost(was, await stored(p)).length);
+  },
+  // A new career over a played one, twice: what goes for good is said, on a phone too.
+  async start(p, b) {
+    const was = K.get('w1/both').store;
+    await put(p, was);
+    const aside = JSON.parse(was[ROOKIE + '.before']).id;
+    ok('the career that would go for good is named', /^the .+ Rookie career \(captain level \d+\)$/.test(await p.run('FS.Save.doomed(localStorage)')), await p.run('FS.Save.doomed(localStorage)'));
+    const q = await b.page('', { w: 844, h: 390, scale: 2, phone: true });
+    await q.until(READY, 40);
+    const extra = "{ origins: FS.compatC.origins(), friends: FS.compatC.friends(), broken: false, replace: 'your Portugal Rookie career, captain level 5', classic: 'ok', gone: FS.Save.doomed(localStorage) }";
+    await q.run(`(FS.compatC = FS.Career.create({ slot: 'rookie' })).load(), Object.assign(FS.App, { state: 'career', t: 0 }), FS.CareerView.open('origin', FS.compatC.view(), ${extra}), 1`);
+    await wait(1);
+    await shot(q, 'start-phone');
+    await q.touch(125, 120);
+    await wait(0.7);
+    await q.touch(300, 200);
+    await wait(1);
+    await shot(q, 'start-phone-sure');
+    ok('the screens draw on a phone', !q.errors.length, q.errors);
+    await q.close();
+    // Starting for real, through the engine the screen uses.
+    const go = () => p.run("(() => { const c = FS.Career.create({ slot: 'rookie' }); c.load(); return c.start('brazil'); })()");
+    ok('a new career starts', await go());
+    const one = await stored(p);
+    ok('the one that was played is kept', JSON.parse(one[ROOKIE + '.before']).id === JSON.parse(was[ROOKIE]).id && aside !== JSON.parse(was[ROOKIE]).id);
+    for (let i = 0; i < 3; i++) await go();
+    ok('and still is after three more starts', JSON.parse((await stored(p))[ROOKIE + '.before']).id === JSON.parse(was[ROOKIE]).id);
+    ok('the Classic career was never touched', (await stored(p))['fightsoccer.career.v2'] === was['fightsoccer.career.v2']);
+    await reload(p);
+    await open(p);
+    ok('SAVES brings it back', await pressOver(p, 'BRING IT BACK'));
+    ok('as it was', JSON.parse((await stored(p))[ROOKIE]).id === JSON.parse(was[ROOKIE]).id && !lost(was, await stored(p)).filter((x) => !/aside/i.test(x)).length, lost(was, await stored(p)));
   },
   // The browser's own limit, not a pretend one.
   async full(p) {
