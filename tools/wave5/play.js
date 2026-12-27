@@ -11,7 +11,7 @@ const path = require('path');
 
 const root = path.join(__dirname, '..', '..');
 const PORT = 8985;
-const SCRIPTS = ['js/playlog.js', 'js/playstore.js', 'js/playtest.js'];
+const SCRIPTS = ['js/playlog.js', 'js/playstore.js', 'js/shareconfig.js', 'js/playshare.js', 'js/playtest.js'];
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
 // The folders the two pages need. Nothing else of the checkout is served.
 const OPEN = ['js/', 'icons/', 'tools/wave5/report/', 'tools/wave5/input/', 'tools/wave5/fixtures/', 'tools/wave5/metrics/'];
@@ -21,6 +21,13 @@ const REPORT = '/tools/wave5/report/index.html';
 const HEADERS = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' };
 const GAME = "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'";
 const PAGE = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+// js/shareconfig.js for a try on this computer: the address of a local server, and who shares
+// without being asked. The file on disk is not touched.
+function config(o) {
+  const c = { url: o.share, family: o.family !== false, public: !!o.public };
+  return "'use strict';\n(function () {\n  window.FS.ShareConfig = " + JSON.stringify(c) + ';\n})();\n';
+}
 
 // index.html with the recorder's scripts, whether or not it has them itself. copy: leave in what
 // keeps the game for offline play.
@@ -35,7 +42,8 @@ function game(copy) {
   return html.replace(/<script src="js\/offline\.js[^"]*"><\/script>/, '').replace('<title>', '<title>Playtest · ');
 }
 
-// o, for the checks: { offline: true } with the kept copy of the game, { down: true } answers nobody.
+// o, for beta.js and the checks: { offline: true } with the kept copy of the game, { down: true }
+// answers nobody, { share: 'http://127.0.0.1:8792', family, public } sends matches to a local server.
 function serve(port, o = {}) {
   const server = http.createServer((req, res) => {
     const send = (code, type, body, more) => {
@@ -48,9 +56,10 @@ function serve(port, o = {}) {
       if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '')) return send(403, 'text/plain', 'only from this computer');
       if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, 'text/plain', 'read only');
       const url = decodeURIComponent(req.url.split('?')[0]);
-      if (url === '/' || url === '/index.html') return send(200, TYPE['.html'], game(o.offline), { 'content-security-policy': GAME });
+      if (url === '/' || url === '/index.html') return send(200, TYPE['.html'], game(o.offline), { 'content-security-policy': o.share ? GAME.replace("connect-src 'self'", "connect-src 'self' " + o.share) : GAME });
       if (url === '/report' || url === '/report/') return send(302, 'text/plain', '', { location: REPORT + '?device' });
       if (url === '/sw.js' && o.offline) return send(200, TYPE['.js'], fs.readFileSync(path.join(root, 'sw.js')));
+      if (url === '/js/shareconfig.js' && o.share) return send(200, TYPE['.js'], config(o));
       const rel = path.posix.normalize(url).slice(1);
       const type = TYPE[path.extname(rel)];
       const file = path.join(root, rel);

@@ -9,7 +9,7 @@
   const $ = (id) => document.getElementById(id);
 
   const missing = [['contract', '../contract.js'], ['input', '../input/input.js'], ['fixtures', '../fixtures/fixtures.js'], ['metrics', '../metrics/metrics.js'],
-    ['view', 'view.js'], ['charts', 'charts.js'], ['sections', 'sections.js']].filter(([k]) => !W5[k]).map(([, file]) => file);
+    ['view', 'view.js'], ['shared', 'shared.js'], ['charts', 'charts.js'], ['sections', 'sections.js'], ['sharedUI', 'shared-ui.js']].filter(([k]) => !W5[k]).map(([, file]) => file);
   if (missing.length) {
     $('problem').hidden = false;
     $('problem').textContent = 'The dashboard cannot start: these scripts did not load: ' + missing.join(', ') + '.';
@@ -22,7 +22,13 @@
   const state = {
     files: [], source: null, chosen: V.noFilter(), tab: 'overview', limits: {},
     matchId: null, eventKey: null, eventsOpen: false, zone: null, manSide: 'both', a: null, b: null,
+    who: 'both', daysOpen: false, origin: 'local',
   };
+  // Only with ?central: matches players shared, held apart from the files so the two are never added up.
+  const central = /[?&]central\b/.test(location.search);
+  let panel = null;
+  let shared = null; // { files, info, from, to, capped } once loaded
+  const sourceWas = { local: null, shared: null };
   let demo = [];
   let imported = { matches: [], counts: { files: 0, read: 0, accepted: 0, duplicates: 0, conflicts: 0, rejected: 0 }, diagnostics: [] };
   let analysis = null;
@@ -34,16 +40,47 @@
     $('problem').textContent = message || '';
   }
 
+  const none = () => ({ matches: [], counts: { files: 0, read: 0, accepted: 0, duplicates: 0, conflicts: 0, rejected: 0 }, diagnostics: [] });
+  const importList = (files) => (files.length ? W5.input.importFiles(files.map((f) => ({ name: f.name, text: f.text }))) : none());
+
   // Imports the whole list again. A failure keeps the last good data on screen.
   function use(files) {
     try {
-      const next = W5.input.importFiles(files.map((f) => ({ name: f.name, text: f.text })));
+      const next = importList(files);
+      // Files, this device or an example: that is what is shown now.
+      turnTo('local');
       state.files = files;
       imported = next;
       problem(notes.join(' '));
     } catch (err) {
       problem('Those files could not be read, so nothing changed: ' + err.message);
     }
+    settle();
+  }
+
+  function turnTo(origin) {
+    if (state.origin !== origin) {
+      sourceWas[state.origin] = state.source;
+      state.source = sourceWas[origin];
+      state.who = 'both';
+      state.matchId = null;
+      state.a = state.b = null;
+    }
+    state.origin = origin;
+    if (origin === 'local' && state.tab === 'activity') state.tab = 'overview';
+    if (panel) panel.setOrigin(origin);
+  }
+
+  function showShared() {
+    imported = shared ? importList(shared.files) : none();
+    // People's matches first: the test server's synthetic ones are only there when nothing else is.
+    if (!state.source && imported.matches.some((m) => m.source === 'human-playtest')) state.source = 'human-playtest';
+    if (panel) panel.setRejected(imported.counts.rejected + imported.counts.conflicts);
+    problem('');
+    settle();
+  }
+
+  function settle() {
     state.source = V.pickSource(imported.matches, state.source);
     // A chosen value that no longer exists would hide everything.
     const options = V.options(imported.matches, state.source);
@@ -66,6 +103,7 @@
   }
   function reset() {
     state.chosen = V.noFilter();
+    state.who = 'both';
     state.zone = null;
     render();
   }
@@ -75,16 +113,17 @@
     render();
   }
   function tabs() {
-    $('tabs').replaceChildren(...TABS.map(([id, label], i) => h('button', {
+    const list = state.origin === 'shared' ? [['activity', 'What was shared']].concat(TABS) : TABS;
+    $('tabs').replaceChildren(...list.map(([id, label], i) => h('button', {
       type: 'button', role: 'tab', id: 'tab-' + id, 'data-focus': 'tab-' + id, 'aria-selected': String(id === state.tab), 'aria-controls': 'view',
       tabindex: id === state.tab ? '0' : '-1', text: label, onclick: () => setTab(id),
       onkeydown: (e) => {
         const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-        const to = step ? (i + step + TABS.length) % TABS.length : e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : null;
+        const to = step ? (i + step + list.length) % list.length : e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : null;
         if (to === null) return;
         e.preventDefault();
-        setTab(TABS[to][0]);
-        $('tab-' + TABS[to][0]).focus();
+        setTab(list[to][0]);
+        $('tab-' + list[to][0]).focus();
       },
     })));
     $('view').setAttribute('aria-labelledby', 'tab-' + state.tab);
@@ -148,6 +187,7 @@
       h('div', { class: 'two' },
         h('section', {}, h('h2', { text: 'Load data' }),
           h('p', { class: 'note', text: 'Files are read by this page only and kept in memory. Nothing is sent or saved; reloading the page forgets them.' }),
+          state.origin === 'shared' ? h('p', { class: 'note', text: 'Shared matches are loaded with the days above. Loading a file, this device’s matches or an example shows those instead, never both added together.' }) : null,
           h('p', {}, h('label', { class: 'field' }, 'Your JSON files (or drop them anywhere) ', input)),
           store ? h('p', {}, h('button', { type: 'button', 'data-focus': 'device', text: 'Matches recorded on this device', onclick: async () => { if (!(await useDevice())) problem(notes.join(' ')); } })) : null,
           h('div', { class: 'row' }, h('label', { class: 'field' }, 'Synthetic example ', pickFixture),
@@ -181,6 +221,15 @@
     ];
   }
 
+  // Nothing to show of what players shared, and why.
+  function sharedEmpty() {
+    const s = panel.state;
+    const [title, text] = s.loading ? ['Loading…', 'Asking for the matches.']
+      : !shared ? ['Nothing loaded yet', s.error ? 'The reason is above. Press Refresh to try again.' : 'Press Refresh.']
+        : ['No matches in these days', 'Nothing was received from ' + shared.from + ' to ' + shared.to + '. That is not the same as nobody playing: matches arrive when a device next sends them.'];
+    return h('div', { class: 'empty' }, h('h2', { text: title }), h('p', { text }));
+  }
+
   // ---------- Drawing ----------
   function render() {
     const focused = document.activeElement && (document.activeElement.getAttribute('data-focus') || document.activeElement.getAttribute('data-key'));
@@ -196,7 +245,8 @@
     $('source').replaceChildren(...V.sourcesIn(imported.matches).map((s) => h('option', { value: s, text: V.SOURCE[s] })));
     $('source').value = state.source || '';
     $('source').disabled = !state.source;
-    $('banner').textContent = state.source ? V.BANNER[state.source] : 'No data loaded.';
+    const from = state.origin === 'shared' ? 'Shared by players. ' : '';
+    $('banner').textContent = from + (state.source ? V.BANNER[state.source] : 'No data loaded.');
     $('banner').className = 'banner ' + (state.source || '');
     filtersRow();
     tabs();
@@ -206,15 +256,18 @@
       const filter = V.toFilter(state.source, state.chosen);
       analysis = W5.metrics.analyze(imported.matches, filter);
       data = analysis.sources.find((s) => s.source === state.source) || null;
-      $('loaded').textContent = V.plural(state.files.length, 'file') + ' loaded · showing ' + analysis.matchCount + ' of '
+      const what = state.origin === 'shared' ? 'Shared by players' : V.plural(state.files.length, 'file') + ' loaded';
+      $('loaded').textContent = what + ' · showing ' + analysis.matchCount + ' of '
         + V.plural(imported.matches.filter((m) => m.source === state.source).length, 'match', 'matches')
         + (bad ? ' · ⚠ ' + V.plural(bad, 'import problem') + ', see Data and definitions' : '');
       const ctx = {
         state, view, render, thresholds: analysis.thresholds, matches: imported.matches, byId: new Map(imported.matches.map((m) => [m.matchId, m])),
         draw: (el, fn) => draws.push([el, fn]), after: (fn) => afters.push(fn),
+        shared: state.origin === 'shared' ? shared : null,
         openMatch: (matchId, key) => { state.matchId = matchId; state.eventKey = key; setTab('matches'); $('tab-matches').focus(); window.scrollTo(0, 0); },
       };
       if (state.tab === 'data') body = dataView();
+      else if (!data && state.origin === 'shared' && !imported.matches.length) body = [sharedEmpty()];
       else if (!data) {
         body = [h('div', { class: 'empty' }, h('h2', { text: imported.matches.length ? 'No matches fit these filters' : 'No matches loaded' }),
           h('p', { text: imported.matches.length ? 'There is nothing to show, which is not the same as zero.' : 'Load a file under Data and definitions.' }),
@@ -304,6 +357,29 @@
       notes.push('The demo data could not be built: ' + err.message + '.');
     }
     demo = files;
+    // With ?central the shared matches come first. The demo stays ready behind the other button.
+    if (central) {
+      state.files = files;
+      state.tab = 'activity';
+      state.origin = 'shared';
+      panel = W5.sharedUI.open({
+        box: $('shared'),
+        onData: (result) => {
+          shared = result;
+          if (state.origin === 'shared') showShared();
+        },
+        onState: () => { if (state.origin === 'shared') render(); },
+        onOrigin: (origin) => {
+          if (origin === state.origin) return;
+          if (origin === 'local') return use(state.files);
+          turnTo('shared');
+          state.tab = 'activity';
+          showShared();
+        },
+      });
+      panel.load();
+      return;
+    }
     // Opened from the game's panel: his own matches first.
     if (store && /[?&]device\b/.test(location.search) && (await useDevice())) return;
     if (!loads) use(files);

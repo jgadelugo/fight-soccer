@@ -4,6 +4,7 @@
   const W5 = (root.W5 = root.W5 || {});
   const C = W5.contract;
   const V = W5.view;
+  const P = W5.shared;
   const G = W5.charts;
   const h = G.h;
   const S = (W5.sections = {});
@@ -39,6 +40,18 @@
     sel.value = value;
     return h('label', { class: 'field' }, label + ' ', sel);
   }
+
+  // ---------- Who played ----------
+  // Shots and fights can be split by whose side it was, where the data has both.
+  const whoNow = (ctx) => {
+    const mine = ctx.matches.filter((m) => m.source === ctx.state.source);
+    return P.hasBoth(mine) ? { offered: true, who: ctx.state.who === 'both' ? null : ctx.state.who } : { offered: false, who: null };
+  };
+  const whoChoice = (ctx, label) => [
+    choice(label, ctx.state.who, [['both', 'Everybody'], ['person', 'A person’s side'], ['cpu', 'The computer’s side']],
+      (v) => { ctx.state.who = v; ctx.state.limits = {}; ctx.state.zone = null; ctx.render(); }, 'who'),
+    h('p', { class: 'note', text: 'A person’s side is a side somebody played; its team mates may be the computer.' }),
+  ];
 
   // ---------- Overview ----------
   S.overview = function (ctx, data) {
@@ -87,7 +100,7 @@
             ['Went to golden goal, extra time or penalties', figure(flow.overtime)],
             ['Goals after regulation', String(flow.extraGoals)],
             ['Shootouts', String(flow.shootouts)],
-            ['Rematches', String(flow.rematches)],
+            ['Rematches', ctx.shared ? h('span', { class: 'missing', text: 'not shared' }) : String(flow.rematches)],
             ['Completed: Blue won in play', String(r.side0)],
             ['Completed: Red won in play', String(r.side1)],
             ['Completed: draws', String(r.draws)],
@@ -152,15 +165,19 @@
     // Keep the picked match in the shown part of a long list.
     const at = rows.indexOf(chosen);
     if (at >= (st.limits.matches || 50)) st.limits.matches = at + 1;
-    const list = paged(ctx, 'matches', rows, 50, (part) => table('Matches (' + rows.length + ')', ['Match', 'Result', 'Score', 'Live time', 'Build', 'Setup'],
+    const info = ctx.shared ? ctx.shared.info : null;
+    const open1 = (id) => { st.matchId = id; st.eventKey = null; ctx.render(); };
+    const head = ['Match', 'Result', 'Score', 'Live time', 'Build', 'Setup'].concat(info ? ['Day received', 'Session'] : []);
+    const list = paged(ctx, 'matches', rows, 50, (part) => table('Matches (' + rows.length + ')', head,
       part.map((m) => {
         const setup = ctx.byId.get(m.matchId).setup;
+        const x = info ? info.get(m.matchId) : null;
         const on = m.matchId === chosen.matchId;
         return {
           attrs: { class: on ? 'on' : '' },
-          cells: [button(m.matchId, () => { st.matchId = m.matchId; st.eventKey = null; ctx.render(); }, { class: 'link', 'data-focus': 'm-' + m.matchId, 'aria-current': on ? 'true' : null }),
+          cells: [button(V.shortId(m.matchId), () => open1(m.matchId), { class: 'link', title: m.matchId, 'data-focus': 'm-' + m.matchId, 'aria-current': on ? 'true' : null }),
             (m.status === 'completed' ? '' : '⏹ ') + V.result(m), V.score(m), V.time(m.liveMs), m.build,
-            setup.mode + ' · ' + setup.ruleset + ' · ' + setup.venue],
+            setup.mode + ' · ' + setup.ruleset + ' · ' + setup.venue].concat(info ? [x ? x.day : '–', x ? x.session.slice(0, 8) + '…' : '–'] : []),
         };
       }), 'num'));
 
@@ -199,11 +216,20 @@
 
     const events = model.events.filter((e) => e.type !== 'return');
     const m = chosen;
+    // The other matches of the same visit, as far as anything says what order they came in.
+    const visit = info ? P.session(rows, info, m.matchId) : null;
+    const step = (to, label, id) => button(label, () => open1(visit.ids[to]), { 'data-focus': id, id, disabled: to < 0 || to >= visit.ids.length || null });
+    const stepper = visit ? h('div', { class: 'visit' },
+      h('p', { text: 'Match ' + (visit.at + 1) + ' of ' + visit.ids.length + ' of this session, received ' + info.get(m.matchId).day }),
+      h('div', { class: 'row' }, step(visit.at - 1, '‹ Earlier', 'earlier'), step(visit.at + 1, 'Later ›', 'later')),
+      visit.ids.length > 1 ? h('p', { class: 'note', text: visit.known ? 'In the order they arrived. The game sends the oldest first, so that is nearly always the order played.' : 'Only the day each match arrived is known. Within one day this is not the order they were played in.' }) : null) : null;
     return [
       h('div', { class: 'matchlist' }, list),
       h('div', { class: 'matchhead' },
         h('h2', {}, h('span', { class: 'team side0', text: 'Blue' }), ' ' + V.score(m) + ' ', h('span', { class: 'team side1', text: 'Red' })),
-        h('p', { class: 'note', text: [m.matchId, V.result(m), 'started ' + m.startScore.join('–'), V.time(m.liveMs) + ' of live time'].join(' · ') }),
+        h('p', { class: 'note ids', text: [m.matchId, V.result(m), 'started ' + m.startScore.join('–'), V.time(m.liveMs) + ' of live time'].join(' · ') }),
+        h('p', { class: 'note', text: P.sidesLine(record) }),
+        stepper,
         model.unfinished ? h('p', { class: 'unfinished', text: '⏹ Unfinished match: it counts towards completion, never towards wins.' }) : null),
       h('div', { class: 'match' },
         h('div', { class: 'main' }, timeline,
@@ -225,7 +251,12 @@
   const MAP_CAP = 2000; // more marks than this is a smudge, and slow
   S.shots = function (ctx, data) {
     const st = ctx.state;
-    const sh = data.shots;
+    const split = whoNow(ctx);
+    let sh = data.shots;
+    if (split.who) {
+      const only = W5.metrics.analyze(P.onlyShotsBy(ctx.matches, split.who), V.toFilter(st.source, st.chosen)).sources.find((s) => s.source === st.source);
+      if (only) sh = only.shots;
+    }
     if (!sh.eligible) return [section('Shots', null, h('p', { class: 'missing', text: 'Unavailable: no match here records shots completely. ' + excluded('shots', sh) }))];
 
     const key = (x) => x.matchId + '/' + x.id;
@@ -237,13 +268,15 @@
     const dots = h('div', { class: 'chart' });
     const located = list.filter((x) => x.origin);
     ctx.draw(dots, (w) => G.shotMap(located.slice(0, MAP_CAP).map((x) => Object.assign({}, x, {
-      key: key(x), lines: [V.SIDE[x.side] + ' ' + (V.SLOT[x.slot] || '') + ' · ' + V.OUTCOME[x.outcome], x.matchId + ' at ' + V.time(x.t), V.flags(x.flags)],
+      key: key(x), lines: [V.SIDE[x.side] + ' ' + (V.SLOT[x.slot] || '') + ' · ' + V.OUTCOME[x.outcome], V.shortId(x.matchId) + ' at ' + V.time(x.t), V.flags(x.flags)],
     })), w, (k) => open(located.find((x) => key(x) === k)), false));
 
     const groups = (caption, pairs) => table(caption, ['Group', 'Scored, of shots with a known outcome', '', 'Attempts', 'Unresolved', 'No place'],
       pairs.map(([name, g]) => [name, figure(g.conversion), G.bar(g.conversion.value), g.attempts, g.unresolved, g.unlocated]), 'num groups');
 
     return [
+      split.offered ? h('div', { class: 'who' }, whoChoice(ctx, 'Shots by')) : null,
+      split.who ? h('p', { class: 'caution', text: 'Only shots by ' + P.WHO[split.who] + '.' }) : null,
       h('p', { class: 'note', text: excluded('shots', sh) + ' ' + V.plural(sh.all.attempts, 'attempt') + '; ' + sh.all.unlocated + ' with no recorded place (not on the maps); ' + sh.all.unresolved + ' with an unresolved outcome (not in conversion).' }),
       h('div', { class: 'two' },
         section('Conversion by zone', 'Every shot drawn attacking right. Deeper colour means more went in; each cell shows goals out of known shots. Choose a cell to list its shots.', map,
@@ -254,7 +287,7 @@
           st.zone ? button('Show all zones', () => { st.zone = null; ctx.render(); }, { 'data-focus': 'allzones' }) : null,
           dots, G.legend(),
           paged(ctx, 'shots', list, 15, (part) => table('Shots listed (' + list.length + ')', ['Match and time', 'Side', 'Outcome', 'Type', 'Players'], part.map((x) => [
-            button(x.matchId + ' ' + V.time(x.t), () => open(x), { class: 'link' }), V.SIDE[x.side], V.OUTCOME[x.outcome], V.flags(x.flags),
+            button(V.shortId(x.matchId) + ' ' + V.time(x.t), () => open(x), { class: 'link', title: x.matchId }), V.SIDE[x.side], V.OUTCOME[x.outcome], V.flags(x.flags),
             x.players ? x.players[0] + 'v' + x.players[1] : 'unavailable']), 'num')))),
       section('By shot type', 'Types overlap: a timed chip counts as both, so do not add the rows up.',
         groups('Conversion by shot type', Object.keys(V.TYPE).map((k) => [V.TYPE[k], sh.byType[k]]))),
@@ -269,9 +302,12 @@
   const ROLL = { up: 'A player up', level: 'Level numbers', down: 'A player down' };
   S.fights = function (ctx, data) {
     const st = ctx.state;
-    const f = data.fights;
+    const split = whoNow(ctx);
+    const f = split.who ? P.fightsBy(data.fights, ctx.matches, split.who) : data.fights;
     const mp = data.manpower;
     const out = [h('p', { class: 'caution', text: 'These are associations, not effects: the side that picks a fight may differ in other ways, such as already chasing the game.' })];
+    if (split.offered) out.push(h('div', { class: 'who' }, whoChoice(ctx, 'Fights started by')));
+    if (split.who) out.push(h('p', { class: 'note', text: 'Only fights started by ' + P.WHO[split.who] + '. Playing a player up or down, below, is not split: it has its own choice of side.' }));
 
     if (!f.eligible) out.push(section('Fights', null, h('p', { class: 'missing', text: 'Unavailable: no match here records fights completely.' })));
     else {
@@ -316,7 +352,7 @@
           }), 'num')));
       out.push(section('Every fight', 'Open one to see it in its match.',
         f.list.length ? paged(ctx, 'fights', f.list, 25, (part) => table('Fights (' + f.list.length + ')', ['Match and time', 'Started by', 'Winner', 'Starter was', 'Cards', 'Left the pitch'], part.map((x) => [
-          button(x.matchId + ' ' + V.time(x.t), () => ctx.openMatch(x.matchId, x.matchId + '/' + x.id), { class: 'link' }),
+          button(V.shortId(x.matchId) + ' ' + V.time(x.t), () => ctx.openMatch(x.matchId, x.matchId + '/' + x.id), { class: 'link', title: x.matchId }),
           V.SIDE[x.side] + ' ' + (V.SLOT[x.slot] || ''), x.winnerSide === null ? 'unknown' : V.SIDE[x.winnerSide], x.situation,
           x.cards === null ? 'unavailable' : x.cards.map((c) => V.SIDE[c.side] + ' ' + c.color).join(', ') || 'none',
           x.departures === null ? 'unavailable' : x.departures.map((d) => V.SIDE[d.side] + ' ' + V.SLOT[d.slot]).join(', ') || 'nobody']), 'num'))
@@ -347,12 +383,42 @@
     return h('section', { class: 'stratum' }, head,
       table('A is ' + cmp.a + ', B is ' + cmp.b, ['Measure', 'A', 'B', 'A ● and B ■', 'B minus A', '◆ difference, │ zero'], rows, 'num compare'));
   }
+  // All of each build side by side, whatever the settings: a first look, with the mix said out loud.
+  function wholeBuilds(ctx, a, b) {
+    const filter = V.toFilter(ctx.state.source, ctx.state.chosen);
+    const sides = [a, b].map((build) => {
+      const found = W5.metrics.analyze(ctx.matches, Object.assign({}, filter, { builds: [build] })).sources[0];
+      const ids = new Set(found ? found.matchIds : []);
+      const mine = ctx.matches.filter((m) => m.source === ctx.state.source && ids.has(m.matchId));
+      return { build, data: found || null, mine };
+    });
+    const each = (f) => sides.map((s) => (s.data ? f(s) : '0 matches'));
+    const rate = (num, den) => figure(C.measure('perMinute', num, den));
+    const mix = (s) => [...new Set(s.mine.map((m) => m.setup.mode))].sort().map((k) => k + ' ' + s.mine.filter((m) => m.setup.mode === k).length).join(', ');
+    const live = (ids) => ids.reduce((n, m) => n + m.result.liveMs, 0);
+    const rows = [
+      ['Matches', ...each((s) => String(s.mine.length))],
+      ['Modes', ...each(mix)],
+      ctx.shared ? ['Sessions', ...each((s) => String(new Set(s.mine.map((m) => (ctx.shared.info.get(m.matchId) || {}).session)).size))] : null,
+      ['Matches completed', ...each((s) => figure(s.data.completion.share))],
+      ['Shots scored', ...each((s) => figure(s.data.shots.all.conversion))],
+      ['Shots a minute', ...each((s) => rate(s.data.shots.list.length, live(s.mine.filter((m) => m.coverage.shots === 'complete'))))],
+      ['Fights a minute', ...each((s) => rate(s.data.fights.total, live(s.mine.filter((m) => m.coverage.fights === 'complete'))))],
+      ['Lead changes a match', ...each((s) => figure(s.data.flow.leadChanges))],
+    ].filter(Boolean);
+    return section('All matches of each build', 'Settings mixed together, so a different mix of modes or controls can make a difference by itself. The blocks below compare like with like.',
+      table('Whole builds', ['Measure', 'A: ' + a, 'B: ' + b], rows, 'num'));
+  }
+
   S.builds = function (ctx) {
     const st = ctx.state;
     const builds = V.options(ctx.matches, st.source).builds;
     if (builds.length < 2) return [section('Compare builds', null, h('p', { text: 'A comparison needs two builds from this source. It has ' + (builds[0] ? 'only ' + builds[0] : 'none') + '. Load more data from Data and definitions.' }))];
-    if (!builds.includes(st.a)) st.a = builds.includes('syn-a') ? 'syn-a' : builds[0];
-    if (!builds.includes(st.b) || st.b === st.a) st.b = st.a !== 'syn-b' && builds.includes('syn-b') ? 'syn-b' : builds.find((b) => b !== st.a);
+    // Recorded matches: the two builds with the most of them. The example builds keep their order.
+    const size = (b) => ctx.matches.filter((m) => m.source === st.source && m.build === b).length;
+    const most = builds.slice().sort((x, y) => size(y) - size(x));
+    if (!builds.includes(st.a)) st.a = builds.includes('syn-a') ? 'syn-a' : most[0];
+    if (!builds.includes(st.b) || st.b === st.a) st.b = st.a !== 'syn-b' && builds.includes('syn-b') ? 'syn-b' : most.find((b) => b !== st.a);
     const options = builds.map((b) => [b, b]);
     const pickers = h('div', { class: 'row' },
       choice('Build A', st.a, options, (v) => { if (v === st.b) st.b = st.a; st.a = v; ctx.render(); }, 'builda'),
@@ -364,8 +430,16 @@
       return [pickers, h('p', { class: 'problem', text: 'The comparison could not be worked out: ' + err.message })];
     }
     const least = cmp.thresholds.intervalUnits;
-    return [section('Compare builds', 'Each block is one set of conditions; nothing is pooled across them. The Build filter does not apply here. An interval needs at least ' + least + ' units.', pickers,
-      cmp.strata.length ? paged(ctx, 'strata', cmp.strata, 8, (part) => h('div', {}, part.map((x) => stratum(x, cmp))))
-        : h('p', { text: 'No matches of either build fit the filters.' }))];
+    // People play what they like, so many sets of conditions have one build only: those go last.
+    const strata = cmp.strata.slice().sort((x, y) => (y.comparable ? 1 : 0) - (x.comparable ? 1 : 0) || y.matched.units - x.matched.units);
+    const people = st.source === 'human-playtest' || strata.some((x) => !x.paired);
+    return [
+      people ? h('p', { class: 'caution', id: 'nopairs', text: 'These builds were not played by the same people in the same matches. A difference between them is no proof that the build made it.' }) : null,
+      section('Compare builds', 'The Build filter does not apply here.', pickers),
+      people ? wholeBuilds(ctx, st.a, st.b) : null,
+      section('Like with like', 'Each block is one set of conditions; nothing is pooled across them. An interval needs at least ' + least + ' units.',
+        strata.length ? paged(ctx, 'strata', strata, 8, (part) => h('div', {}, part.map((x) => stratum(x, cmp))))
+          : h('p', { text: 'No matches of either build fit the filters.' })),
+    ];
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

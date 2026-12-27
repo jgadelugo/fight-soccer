@@ -337,6 +337,45 @@
   const BANDS_Y = ['left wing', 'left of goal', 'in front of goal', 'right of goal', 'right wing'];
   G.zoneName = (z) => BANDS_X[z.x][0].toUpperCase() + BANDS_X[z.x].slice(1) + ', ' + BANDS_Y[z.y];
 
+  // ---------- A count a day ----------
+  // One series, so no legend: the heading names it. Every day of the range has its place, empty ones too.
+  G.dayBars = function (days, key, width, label) {
+    const W = Math.max(260, Math.floor(width));
+    const H = 150;
+    const left = 30;
+    const top = 16;
+    const bottom = 20;
+    const plotW = W - left - 6;
+    const plotH = H - top - bottom;
+    const most = Math.max(1, ...days.map((d) => d[key]));
+    const step = plotW / Math.max(1, days.length);
+    const bw = Math.min(22, Math.max(1.5, step - 2));
+    const Y = (n) => top + plotH - (n / most) * plotH;
+    const svg = s('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, class: 'daybars', role: 'group',
+      'aria-label': label + '. Arrow keys move between days; the table below lists them.' });
+    for (const n of [...new Set([0, Math.ceil(most / 2), most])]) {
+      svg.append(s('line', { x1: left, x2: W - 6, y1: Y(n), y2: Y(n), class: 'grid' }), text(left - 5, Y(n) + 3.5, String(n), 'axis', 'end'));
+    }
+    days.forEach((d, i) => {
+      if (!d[key]) return;
+      const x = left + i * step + (step - bw) / 2;
+      const y = Y(d[key]);
+      const r = Math.min(4, bw / 2, top + plotH - y);
+      const bar = s('path', { class: 'daybar', d: `M${x} ${top + plotH}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + bw - r}Q${x + bw} ${y} ${x + bw} ${y + r}V${top + plotH}Z` });
+      const el = mark(d.day, [d.day + ': ' + d[key], V.plural(d.matches, 'match', 'matches') + ', ' + V.plural(d.sessions, 'session')], () => {},
+        s('rect', { x: left + i * step, y: top, width: Math.max(1, step), height: plotH, class: 'hit' }), bar);
+      el.setAttribute('role', 'img');
+      svg.append(el);
+    });
+    const at = days.length > 1 ? [[0, 'start'], [days.length - 1, 'end']] : [[0, 'start']];
+    if (W >= 420 && days.length > 4) at.push([Math.floor(days.length / 2), 'middle']);
+    for (const [i, anchor] of at) {
+      const x = anchor === 'start' ? left : anchor === 'end' ? W - 6 : left + (i + 0.5) * step;
+      svg.append(text(x, H - 5, days[i].day, 'axis', anchor));
+    }
+    return rove(svg);
+  };
+
   // ---------- Small bars, dots and intervals ----------
   // A share from 0 to 1 as a thin bar. Unavailable is hatched-empty, zero is a tick at the start.
   G.bar = function (value, max) {

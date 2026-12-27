@@ -395,6 +395,90 @@ check('close lets calls under way end, then refuses', async () => {
   assert.strictEqual(idb.database(NAME).connections.size, 0);
 });
 
+const SESSION = 's-' + '1'.repeat(32);
+const BOTH = { family: true, public: false };
+const take = (s, want) => s.takeShare(BOTH, Object.assign({ max: 5, bytes: 199933 }, want));
+
+check('the choice and the family mark are kept; a default counts only where nobody has chosen', async () => {
+  const { s, open } = await setup();
+  const at = (x) => [x.on, x.choice, x.family, x.waiting];
+  assert.deepStrictEqual(await s.shareStatus(BOTH), { ok: true, on: false, choice: null, family: false, waiting: 0, sent: 0, dropped: 0 });
+  assert.deepStrictEqual(at(await s.shareStatus({ family: false, public: true })), [true, null, false, 0]);
+  assert.deepStrictEqual(await s.setFamily(), { ok: true });
+  assert.deepStrictEqual(at(await open().shareStatus(BOTH)), [true, null, true, 0]);
+  await s.setShare(false);
+  assert.deepStrictEqual(at(await open().shareStatus(BOTH)), [false, false, true, 0]);
+  await s.setFamily(); // never changes a choice
+  assert.deepStrictEqual(at(await s.shareStatus(BOTH)), [false, false, true, 0]);
+  await s.setShare(true);
+  await s.erase();
+  assert.deepStrictEqual(at(await s.shareStatus({})), [true, true, true, 0]);
+  await s.setOn(false); // recording off is sharing off
+  assert.deepStrictEqual(at(await s.shareStatus(BOTH)), [false, true, true, 0]);
+});
+
+check('a marked match waits, is handed out once a minute, and goes when it is settled', async () => {
+  const { s, time } = await setup();
+  await s.setShare(true);
+  for (const n of [1, 2, 3]) {
+    await s.begin(id(n), { session: SESSION });
+    await s.finish(record(n));
+  }
+  await play(s, 4); // no session
+  const r = await take(s, { max: 2 });
+  assert.deepStrictEqual([r.session, r.items.map((i) => i.id)], [SESSION, [id(1), id(2)]]);
+  assert.deepStrictEqual(JSON.parse(r.items[0].text), record(1));
+  assert.deepStrictEqual((await take(s)).items.map((i) => i.id), [id(3)]);
+  const none = await take(s);
+  assert.deepStrictEqual([none.items, none.waitUntil], [[], time.t + MINUTE]);
+  await s.settleShare([id(1)], 'done');
+  await s.settleShare([id(2)], 'dropped');
+  await s.settleShare([id(3)], { retryAt: time.t + 5 * MINUTE, fails: 2 });
+  assert.deepStrictEqual([(await take(s)).waitUntil, (await take(s)).fails], [time.t + 5 * MINUTE, 2]);
+  time.t += 5 * MINUTE;
+  assert.deepStrictEqual((await take(s)).items.map((i) => i.id), [id(3)]);
+  const st = await s.shareStatus(BOTH);
+  assert.deepStrictEqual([st.waiting, st.sent, st.dropped], [1, 1, 1]);
+  assert.strictEqual((await s.status()).matches, 4); // nothing left the device's own list
+});
+
+check('pushed out and removed matches leave the queue; a failed transaction changes nothing in it', async () => {
+  const { s, idb } = await setup({ limits: { matches: 2 } });
+  await s.setShare(true);
+  const marked = async (n) => {
+    await s.begin(id(n), { session: SESSION });
+    return s.finish(record(n));
+  };
+  for (const n of [1, 2, 3]) await marked(n);
+  assert.deepStrictEqual([(await s.shareStatus(BOTH)).waiting, (await s.shareStatus(BOTH)).dropped], [2, 1]);
+  await s.remove(id(2));
+  assert.strictEqual((await s.shareStatus(BOTH)).waiting, 1);
+  for (const call of [() => take(s), () => s.settleShare([id(3)], 'done'), () => s.setShare(false), () => s.clearShare()]) {
+    idb.fail('commit', 'AbortError');
+    assert.deepStrictEqual(await call(), no('failed'));
+  }
+  assert.deepStrictEqual((await take(s)).items.map((i) => i.id), [id(3)]);
+});
+
+check('whoever watches hears of a no before it is written and again after; a yes says nothing', async () => {
+  const { s, open } = await setup();
+  let heard = 0;
+  const stop = open().watch(() => heard++);
+  await s.setShare(true);
+  await s.setOn(true);
+  assert.strictEqual(heard, 0);
+  for (const call of [() => s.setShare(false), () => s.setOn(false), () => s.erase(), () => s.remove(id(1))]) {
+    const before = heard;
+    const p = call();
+    assert.strictEqual(heard, before + 1);
+    await p;
+    assert.strictEqual(heard, before + 2);
+  }
+  stop();
+  await s.erase();
+  assert.strictEqual(heard, 8);
+});
+
 check('the database has its own name; no web storage, cookies, caches or network in the file', async () => {
   const { idb } = await setup();
   assert.ok(idb.database('fightsoccer-playtests'));

@@ -11,7 +11,8 @@
 | **5A · Offline analysis** | Now, alongside Wave 4 | Versioned data format, synthetic examples, validation, metrics and interactive report under `tools/wave5/`. The same known answers must appear in tests, JSON and the report. No game changes. |
 | **5B · Capture** | 5A passes and the relevant Wave 4 gameplay, save and multiplayer changes are integrated and retested on main | Shared observer for offline matches and adapter for the final CPU bench. Local recording, export and erase work offline. Traced and untraced games play identically. |
 | **5C · Playtests and balance** | Real 5B exports pass the 5A checks | Validate against watched games, cover multiplayer authority, add power, career and control breakdowns. Deliver the first measured build comparison with limitations and a recommended experiment. |
-| **Later decisions** | Multiple devices make manual exports burdensome, or enough human shots exist to test a model | Separately consider voluntary uploads or an expected-goals model. Neither is needed for Wave 5. |
+| **5B.5 · Sharing** | The owner asked for it on 27 December 2026: the family should only have to play | Matches go to a server of the owner's by themselves and appear in the report. [Report](wave-5b5-report.md) · [Design](../../tools/wave5/share.md) |
+| **Later decisions** | Enough human shots exist to test a model | Separately consider an expected-goals model. Not needed for Wave 5. |
 
 At planning time main was `7da63a3` (v37). Wave 4A had pinned its seeded balance method on its own branch. Wave 4B covers save compatibility and 4C covers multiplayer and fair builds. Check current history before each stage. Let those owners finish their work. Reuse the final `tools/w4kit.js` and `docs/legends/wave-4a-method.md` when available. No dependency on a sibling worktree, unmerged code, test seeds reserved for confirmation or unpublished results.
 

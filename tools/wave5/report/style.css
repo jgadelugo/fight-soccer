@@ -186,6 +186,32 @@ svg .zp { font-size: 10.5px; }
 .counts { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 22px; padding: 0; }
 .counts b { font-size: 20px; }
 .empty { text-align: center; padding: 48px 10px; }
+
+/* Shared by players */
+.shared { background: var(--surface); border: 1px solid var(--grid); border-radius: 8px; padding: 8px 12px; margin: 0 0 10px; }
+.shared p { margin: 2px 0; font-size: 13px; }
+.shared .row { margin-bottom: 4px; }
+.origin { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.origin button[aria-pressed='true'], .quick[aria-pressed='true'] { border: 2px solid var(--accent); font-weight: 700; }
+.quicks { display: flex; flex-wrap: wrap; gap: 4px; }
+button.primary { border-color: var(--accent); font-weight: 700; }
+input[type='date'] { background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 3px 6px; min-height: 30px; }
+.status.capped::before { content: '⚠ '; }
+.daybars { display: block; }
+.daybar { fill: var(--accent); }
+.done.seg, .swatch.done { background: var(--accent); color: var(--surface); }
+.quit.seg, .swatch.quit { background: var(--yellow); color: #0b0b0b; }
+.halted.seg, .swatch.halted { background: repeating-linear-gradient(45deg, var(--surface) 0 3px, var(--axis) 3px 5px); color: var(--ink); }
+.completion td:last-child { min-width: 130px; width: 28%; }
+.completion .figure { flex-direction: column; min-width: 62px; }
+#view > details { margin: 0 0 14px; }
+/* Five tiles in two columns leave a hole: the last one fills it. */
+@media (max-width: 500px) { .sharedtiles li:last-child { grid-column: 1 / -1; } }
+.who { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin-bottom: 6px; }
+.who p { margin: 0; }
+.visit { margin: 4px 0 8px; }
+.visit .row { margin-bottom: 2px; }
+p.ids { max-width: none; max-height: none; overflow: visible; }
 .tip { position: fixed; z-index: 5; pointer-events: none; max-width: min(300px, calc(100vw - 16px)); display: flex; flex-direction: column;
   background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 5px 9px; font-size: 12px; box-shadow: 0 3px 12px #0003; }
 .drop { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; text-align: center;

@@ -141,7 +141,9 @@ test('no markup from strings, no network, no storage', () => {
     const text = read(f);
     for (const rule of banned) assert.ok(!rule.test(text), f + ' has ' + rule);
     for (const url of text.match(/https?:\/\/[^\s'"`)]+/g) || []) assert.strictEqual(url, 'http://www.w3.org/2000/svg', f);
-    for (const call of text.match(/fetch\([^)]*\)/g) || []) assert.strictEqual(call, "fetch('../example.json')", f);
+    // The example, and in one file the two paths central.js answers, which only ?central leads to.
+    const fine = { 'app.js': "fetch('../example.json')", 'shared-ui.js': "fetch('/central/' + path, { signal })" };
+    for (const call of text.match(/fetch\([^)]*\)/g) || []) assert.strictEqual(call, fine[f], f);
   }
 });
 
@@ -153,7 +155,7 @@ test('the page has no inline script or style, and loads the scripts in order', (
   assert.ok(!/<script(?![^>]*\ssrc=)/i.test(html));
   const order = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
   assert.deepStrictEqual(order, ['../contract.js', '../input/input.js', '../fixtures/fixtures.js', '../metrics/metrics.js', '../../../js/playstore.js',
-    'view.js', 'charts.js', 'sections.js', 'app.js']);
+    'view.js', 'shared.js', 'charts.js', 'sections.js', 'shared-ui.js', 'app.js']);
 });
 
 test('the scripts parse', () => {

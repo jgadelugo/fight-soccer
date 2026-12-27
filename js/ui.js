@@ -226,8 +226,8 @@
     button(ctx, 'online', touch() ? online : online + '  ·  O', '#5cc8ff', '#111111', 26);
     button(ctx, 'saves', touch() ? 'SAVES' : 'SAVES  ·  B', '#2a2a3a', '#ffffff', 24);
     button(ctx, 'settings', touch() ? 'SETTINGS' : 'SETTINGS  ·  S', '#2a2a3a', '#ffffff', 24);
-    // Nobody is recorded without a word about it.
-    if (FS.Playtest && FS.Playtest.on) txt(ctx, '● Matches are recorded, on this device only', 62, 96, 15, 'rgba(255,255,255,0.85)', { stroke: false, align: 'left', font: SANS });
+    // Nobody is recorded, or has anything sent, without a word about it.
+    if (FS.Playtest && FS.Playtest.on) txt(ctx, FS.Playtest.notice(), 62, 96, 15, 'rgba(255,255,255,0.85)', { stroke: false, align: 'left', font: SANS });
     txt(ctx, 'live CPU match playing behind this screen  ·  M to mute', 640, 696, 14, 'rgba(255,255,255,0.55)', { stroke: false, font: SANS });
   };
 

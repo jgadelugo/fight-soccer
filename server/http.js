@@ -51,12 +51,22 @@ function load(f) {
   f.tag = '"' + crypto.createHash('sha1').update(body).digest('base64url') + '"';
 }
 
-function headers(host) {
+// The one other address the page may talk to: where js/shareconfig.js sends match statistics.
+function share(root) {
+  try {
+    const m = /^\s*url: '(https:\/\/[a-z0-9.-]+)\/?'/m.exec(fs.readFileSync(path.join(root, 'js', 'shareconfig.js'), 'utf8'));
+    return m ? ' ' + m[1] : '';
+  } catch (e) {
+    return '';
+  }
+}
+
+function headers(host, extra) {
   // Older iPhones do not count ws: as 'self', so name the host too, when it is a plain one.
   const ws = /^[A-Za-z0-9.-]+(:\d{1,5})?$|^\[[0-9a-fA-F:]+\](:\d{1,5})?$/.test(host || '') ? ' ws://' + host + ' wss://' + host : '';
   return {
     'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
-      "media-src 'self'; manifest-src 'self'; connect-src 'self'" + ws + "; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      "media-src 'self'; manifest-src 'self'; connect-src 'self'" + ws + extra + "; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
     'X-Frame-Options': 'DENY',
@@ -66,8 +76,9 @@ function headers(host) {
 
 function handler(root) {
   const files = list(root);
+  const extra = share(root);
   return (req, res) => {
-    const h = headers(req.headers.host);
+    const h = headers(req.headers.host, extra);
     const end = (status, extra) => {
       res.writeHead(status, Object.assign(h, { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Length': 0 }, extra));
       res.end();
@@ -94,4 +105,4 @@ function handler(root) {
   };
 }
 
-module.exports = { handler, list };
+module.exports = { handler, list, share };

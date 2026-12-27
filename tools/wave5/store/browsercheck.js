@@ -32,13 +32,29 @@ const s = FS.PlayStore.open();
 window.answers = Promise.all([s.status(), s.setOn(true), s.begin('m-' + '0'.repeat(32)), s.recover(), s.exportFile(), s.erase()]);
 </script>`;
 
-function serve() {
+// For the sender: the server below takes its requests and never answers them.
+const SHARING = PAGE + `<script src="/playshare.js"></script>
+<script>
+window.both = { family: true, public: false };
+window.send = () => (window.h = FS.PlayShare.open({ store: s, url: location.origin, defaults: both }));
+</script>`;
+
+function serve(posted) {
   const files = {
     '/': ['text/html', PAGE],
     '/denied': ['text/html', DENIED, { 'Content-Security-Policy': 'sandbox allow-scripts' }],
     '/playstore.js': ['text/javascript', fs.readFileSync(path.join(__dirname, '../../../js/playstore.js'))],
+    '/share': ['text/html', SHARING],
+    '/playshare.js': ['text/javascript', fs.readFileSync(path.join(__dirname, '../../../js/playshare.js'))],
   };
   const server = http.createServer((req, res) => {
+    if (req.method === 'POST' && req.url === '/v1/matches') {
+      const heard = { body: '', headers: req.headers, gone: false };
+      posted.push(heard);
+      req.on('data', (d) => (heard.body += d));
+      res.on('close', () => (heard.gone = true));
+      return;
+    }
     const f = files[req.url];
     if (!f) return res.writeHead(404).end();
     res.writeHead(200, Object.assign({ 'Content-Type': f[0] + '; charset=utf-8', 'Cache-Control': 'no-store' }, f[2]));
@@ -94,10 +110,11 @@ async function run() {
   let chrome = null;
   const asked = []; // every address any tab asked for
   const errors = [];
+  const posted = []; // what the sender sent here
   let passed = 0;
   let failed = 0;
   try {
-    server = await serve();
+    server = await serve(posted);
     const base = 'http://127.0.0.1:' + server.address().port;
     chrome = await start(exe, dir);
 
@@ -263,6 +280,30 @@ async function run() {
       assert.deepStrictEqual(await a.run('caches.keys()'), []);
       const later = asked.slice(requests);
       assert.deepStrictEqual(later.filter((u) => !u.startsWith('data:') && ![base + '/', base + '/denied', base + '/playstore.js'].includes(u)), []);
+      assert.deepStrictEqual(errors, []);
+    });
+
+    await check('sharing: a no in one tab gives up the request the other has under way, and empties the queue', async () => {
+      await a.run(`s.close(), new Promise((go) => (indexedDB.deleteDatabase('fightsoccer-playtests').onsuccess = () => go()))`);
+      const one = await tab('/share');
+      const two = await tab('/share');
+      const session = 's-' + '2'.repeat(32);
+      await one.run('s.setFamily().then(() => s.shareStatus(both))');
+      await one.run('s.begin(' + json(id(1)) + ', ' + json({ session }) + ').then(() => s.finish(' + json(record(1)) + '))');
+      await one.run('void send()');
+      for (let i = 0; i < 100 && !(posted[0] && posted[0].body); i++) await wait(100);
+      assert.deepStrictEqual(JSON.parse(posted[0].body), { v: 1, session, matches: [record(1)] });
+      const h = posted[0].headers;
+      assert.deepStrictEqual([h['content-type'], h.cookie, h.referer, posted[0].gone], ['application/json', undefined, undefined, false]);
+      assert.strictEqual((await one.run('h.state()')).sending, true);
+      await two.run('void send()'); // it has nothing to do: the match is taken
+      assert.deepStrictEqual(await two.run('s.setShare(false)'), { ok: true, choice: false });
+      for (let i = 0; i < 50 && !posted[0].gone; i++) await wait(100);
+      assert.strictEqual(posted[0].gone, true);
+      await wait(3000);
+      const st = await one.run('s.shareStatus(both)');
+      assert.deepStrictEqual([st.on, st.waiting, st.sent, posted.length], [false, 0, 0, 1]);
+      assert.strictEqual((await one.run('h.state()')).sending, false);
       assert.deepStrictEqual(errors, []);
     });
   } catch (e) {

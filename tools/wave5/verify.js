@@ -1,16 +1,25 @@
 'use strict';
-// Every check of Wave 5, 5A and 5B, all at once: they do not depend on each other.
+// Every check of Wave 5, 5A, 5B and sharing. The match server's goes first and alone, a few seconds:
+// it measures time. The others run all at once: they do not depend on each other.
 //   node tools/wave5/verify.js [folder]     folder: pictures of the browser part go there
-// The browser part is three headless browsers at a time. It is skipped without Chrome.
+// The two browser parts are three headless browsers at a time each, one part after the other.
+// They are skipped without Chrome.
 const { spawn } = require('child_process');
 const path = require('path');
 
+const FIRST = ['the match server', '../../playdata-server/check.js'];
 const JOBS = [
   ['5A: format, sums, report', 'check.js'],
   ['the recorder', 'capture/check.js'],
   ['the store', 'store/check.js'],
   ['CPU matches', 'sim/check.js'],
+  ['the sender', 'share/check.js'],
+  ['the dashboard and its door', 'central/check.js'],
+];
+// Six browsers at once would slow each other down until something runs out of time.
+const BROWSER = [
   ['the game in a browser', 'playcheck.js', process.argv[2] || '-'],
+  ['from the game to the dashboard', 'sharecheck.js', process.argv[2] || '-'],
 ];
 const t0 = Date.now();
 const secs = (t) => Math.round((Date.now() - t) / 1000) + ' s';
@@ -32,7 +41,9 @@ const run = ([name, file, ...args]) =>
     });
   });
 
-Promise.all(JOBS.map(run)).then(() => {
-  console.log(bad ? 'wave5 verify: ' + bad + ' of ' + JOBS.length + ' FAILED, ' + secs(t0) : 'wave5 verify: all ' + JOBS.length + ' passed, ' + secs(t0));
+const inTurn = () => BROWSER.reduce((before, job) => before.then(() => run(job)), Promise.resolve());
+run(FIRST).then(() => Promise.all(JOBS.map(run).concat(inTurn()))).then(() => {
+  const all = 1 + JOBS.length + BROWSER.length;
+  console.log(bad ? 'wave5 verify: ' + bad + ' of ' + all + ' FAILED, ' + secs(t0) : 'wave5 verify: all ' + all + ' passed, ' + secs(t0));
   process.exitCode = bad ? 1 : 0;
 });

@@ -33,6 +33,9 @@
     ['controls', 'Controls'], ['venues', 'Venue'], ['statuses', 'Status'], ['scenarios', 'Scenario'],
   ];
 
+  // A recorded match's ID is 34 characters of chance: the start of it is enough to tell them apart on a button.
+  V.shortId = (id) => (/^m-[0-9a-f]{32}$/.test(id) ? id.slice(0, 10) + '…' : id);
+
   // Times round down, as a match clock does.
   V.time = function (ms) {
     const s = Math.floor(ms / 1000);

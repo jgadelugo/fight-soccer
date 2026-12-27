@@ -1,0 +1,44 @@
+# The match statistics server. README.md says how to put it online. No secret is ever written here.
+name = "fight-soccer-playdata"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+# Settings the owner may change, then deploy again.
+[vars]
+ACCEPT = "1" # anything else ends the collection: senders are told to stop. Reading still works
+ALLOWED_ORIGINS = "https://jgadelugo.github.io" # not the family server: that is FAMILY_ORIGIN, README.md step 6
+RETAIN_DAYS = "90"
+DAILY_MATCHES = "500"
+DAILY_BYTES = "4000000"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fight-soccer-playdata"
+database_id = "FILL-IN-YOUR-DATABASE-ID"
+migrations_dir = "migrations"
+
+# Requests a minute from one home. Cloudflare counts per location, roughly. Needs wrangler 4.36 or later.
+[[ratelimits]]
+name = "SEND_LIMIT"
+namespace_id = "55001"
+simple = { limit = 20, period = 60 }
+
+# The same for reading, against somebody guessing the token.
+[[ratelimits]]
+name = "ADMIN_LIMIT"
+namespace_id = "55002"
+simple = { limit = 120, period = 60 }
+
+# Deletes what is past RETAIN_DAYS, once a day.
+[triggers]
+crons = ["17 3 * * *"]
+
+# No request logs: they would hold addresses.
+[observability]
+enabled = false
+
+[observability.logs]
+enabled = false
+invocation_logs = false

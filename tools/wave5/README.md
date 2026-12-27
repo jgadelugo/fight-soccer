@@ -1,8 +1,8 @@
-# Wave 5 · Match analytics, offline
+# Wave 5 · Match analytics
 
 A local report on matches: who led when, where shots came from, what followed a fight, and two builds side by side. It reads three kinds of matches and never mixes them: **invented** ones that show the sums are right (5A), **recorded** ones that somebody played, and **CPU** ones from the balance bench (both 5B).
 
-Plain Node and browser JavaScript, no packages to install. Nothing is sent anywhere. The game itself records on the device it is played on, until somebody turns that off under **SETTINGS** on the title screen. What was done and proved: [the 5B report](../../docs/legends/wave-5b-report.md).
+Plain Node and browser JavaScript, no packages to install. The game can also send its matches here by itself ([below](#matches-that-come-by-themselves)); until a server is put online and named in `js/shareconfig.js`, nothing is sent anywhere. The game records on the device it is played on, until somebody turns that off under **SETTINGS** on the title screen. What was done and proved: [the 5B report](../../docs/legends/wave-5b-report.md).
 
 ## Play, record, look
 
@@ -14,7 +14,7 @@ node tools/wave5/play.js
 2. Play. It records from the start, and the title says so.
 3. Open `http://127.0.0.1:8985/report`, or **Open the report** in SETTINGS. Reload it after the next match.
 
-On, off, the file and the delete button are under **SETTINGS** (`S`) on the title screen. An address ending in `?playtest` adds a tab with the same panel, and a small mark under the pitch while it records. Each device keeps its own matches: to look at somebody else's, they save a file and send it.
+On, off, the file and the delete button are under **SETTINGS** (`S`) on the title screen. An address ending in `?playtest` adds a tab with the same panel, and a small mark under the pitch while it records. Each device keeps its own matches. To look at somebody else's, they save a file and send it, or they come by themselves:
 
 **Save to a file** gives a file the report and `analyze.js` take. **Delete all** asks once more. **Turn off** forgets the match being played and keeps the others.
 
@@ -22,6 +22,26 @@ On, off, the file and the delete button are under **SETTINGS** (`S`) on the titl
 - **In a record:** goals, shots with their place and the keeper's, fights, cards, who was off and when, penalties, the ending, and whether keys, touch or a pad were used. **Not in it:** names, teams, buttons pressed, addresses, dates, anything from a save.
 - **Kept:** the last 100 matches or 8 MB, whichever comes first; then the oldest goes. In the browser's IndexedDB as `fightsoccer-playtests`, apart from every save. The browser may clear it: save a file to be sure.
 - **A page closed in the middle** leaves the match as it stood at the last goal, break or pause. It counts as interrupted, not as a loss, once its mark is 10 minutes old.
+
+## Matches that come by themselves
+
+The whole of it on this computer, without an account or the internet:
+
+```powershell
+node tools/wave5/beta.js --seed
+```
+
+Play at the first address, and look at the second: some seconds after a match, **Refresh** shows it. `--seed` puts invented matches of several days beside it, labelled as such. All of it is gone after Ctrl+C.
+
+With the server online ([how](../../playdata-server/README.md)), the dashboard on the real matches is
+
+```powershell
+node tools/wave5/central.js
+```
+
+It needs the server's address and the reading token, in `.fight-soccer/playdata.json` in your home folder: `{ "url": "https://…", "token": "…" }`. The token stays there and in that program; the page never sees it.
+
+How it works, and the rules it keeps: [share.md](share.md). What was proved: [the report](../../docs/legends/wave-5b5-report.md).
 
 ## CPU matches
 
@@ -46,7 +66,7 @@ node tools/wave5/sim/join.js old.json new.json --out both.json
 node tools/wave5/verify.js
 ```
 
-Everything of 5A and 5B at once, in about a minute. The rest of this page is 5A.
+Everything of Wave 5 at once. The rest of this page is 5A.
 
 ## Run it
 
@@ -102,6 +122,10 @@ Repeatable filters: `--source --build --mode --ruleset --difficulty --control --
 | `../../js/playlog.js`, `playstore.js`, `playtest.js` | 5B: the recorder, the store, the switch and its panel |
 | `play.js`, `playcheck.js` | 5B: the game to play with the recorder, and its check in a browser |
 | `sim/` | 5B: CPU matches from the balance bench |
+| `share.md`, `share/`, `sharecheck.js` | sharing: the design, the sender's checks, the whole way in a browser |
+| `beta.js` | game, match server and dashboard on this computer |
+| `central.js`, `central/` | the dashboard on the shared matches |
+| `../../playdata-server/` | the match server |
 | `verify.js` | every check at once |
 
 ## Limits

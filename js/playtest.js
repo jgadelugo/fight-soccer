@@ -1,21 +1,31 @@
 'use strict';
-// Fight Soccer — records matches on this device for the balance lab, and the SETTINGS panel
-// that turns it off. tools/wave5/capture.md. On until somebody says no, and nothing is ever
-// sent anywhere.
+// Fight Soccer — records matches on this device for the balance lab, sends them to the game's
+// maker where js/shareconfig.js says so, and the SETTINGS panel that turns off either.
+// tools/wave5/capture.md and share.md. Recording is on until somebody says no.
 //   index.html?playtest     also shows a tab with the same panel, and a mark while it records
+//   index.html?family       opened once: this device belongs to the family beta
 // It looks at the game once a frame and changes nothing in it. js/playlog.js listens to the
-// match, js/playstore.js keeps what it heard, apart from every save. Whatever goes wrong
-// here, the game plays on.
+// match, js/playstore.js keeps what it heard, apart from every save, js/playshare.js sends it
+// when nobody plays. Whatever goes wrong here, the game plays on.
 (function () {
   const FS = window.FS;
-  const P = (FS.Playtest = { on: false, last: '', isOpen: false });
+  const P = (FS.Playtest = { on: false, sharing: false, last: '', isOpen: false });
   const asked = /[?&]playtest(?:[=&]|$)/.test(location.search);
+  const CONFIG = FS.ShareConfig || { url: '', family: false, public: false };
+  const DEFAULTS = { family: CONFIG.family === true, public: CONFIG.public === true };
+  const ROOM = document.body.dataset.room === '1';
+  const FAMILY = ROOM || /[?&]family(?:[=&]|$)/.test(location.search);
+  const KEPT_DAYS = 90; // how long the server keeps a match: RETAIN_DAYS of playdata-server
   const CALM = 10000; // ms between two notes of the match so far, taken while the ball rests
 
   let store = null;
   let cur = null; // the match being recorded: { m, rec, id, goals, brk, at, used }
   let known = null; // what the store said last
   let declined = false; // he said no: that holds here even if it could not be written down
+  let sharer = null; // js/playshare.js, or null where nothing can be sent
+  let shared = null; // what the store said last about sharing
+  let kept = false; // he does not want to share: that holds here too, written down or not
+  let playing = false;
   const seen = new WeakSet(); // matches already looked at
 
   const now = () => performance.now();
@@ -62,7 +72,8 @@
     });
     if (!rec) return; // practice, online, the family room, or already under way
     const mine = (cur = { m, rec, id, goals: 0, brk: '', at: now(), used: new Set() });
-    store.begin(id).then((r) => {
+    // Only a match that begins while sharing is on carries the mark that lets it be sent.
+    store.begin(id, { session: sharer && P.sharing ? sharer.session() : null }).then((r) => {
       if (r.ok) return;
       // No room, or no storage at all: this one is not kept, and the game knows nothing of it.
       rec.stop();
@@ -83,6 +94,7 @@
     (record ? store.finish(record) : store.discard(id)).then((r) => {
       note(r);
       refresh();
+      if (sharer) sharer.kick();
     });
   }
   // The match so far, in case the page is closed before the end.
@@ -97,6 +109,9 @@
     if (!App || !store) return;
     const m = App.match;
     const there = App.state === 'match' || App.state === 'result';
+    // Nothing is sent during a match. After it there is time.
+    if (playing && App.state !== 'match' && sharer) sharer.kick();
+    playing = App.state === 'match';
     if (cur && cur.rec.over) end('completed');
     if (cur && (cur.m !== m || !there)) end('quit');
     if (cur) {
@@ -119,7 +134,8 @@
     if (!yes) {
       // Off means now: the match being played is forgotten too.
       declined = true;
-      P.on = false;
+      P.on = P.sharing = false;
+      if (sharer) sharer.stop();
       if (cur) {
         id = cur.id;
         cur.rec.stop();
@@ -129,6 +145,23 @@
     const r = await store.setOn(!!yes);
     if (r.ok) P.on = !(declined = !yes);
     if (id) await store.discard(id);
+    await refresh();
+    if (!r.ok) {
+      P.last = yes ? r.reason : 'only-now';
+      draw();
+    }
+    return r;
+  };
+  // Sending, by itself. No means now: what is on its way is broken off, what waits is let go.
+  P.share = async function (yes) {
+    if (!wake() || !sharer) return { ok: false, reason: 'unavailable' };
+    if (!yes) {
+      kept = true;
+      P.sharing = false;
+      sharer.stop();
+    }
+    const r = await store.setShare(!!yes);
+    if (r.ok) kept = !yes;
     await refresh();
     if (!r.ok) {
       P.last = yes ? r.reason : 'only-now';
@@ -174,15 +207,34 @@
       known = s;
       P.on = !!s.on && !declined;
     } else note(s);
+    if (sharer) {
+      const q = await store.shareStatus(DEFAULTS);
+      if (q.ok) shared = q;
+      const yes = P.on && q.ok && q.on && !kept;
+      if (yes !== P.sharing) yes ? sharer.start() : sharer.stop();
+      P.sharing = yes;
+    }
     draw();
   }
   function wake() {
     if (!store && FS.PlayStore && FS.PlayLog) {
       store = FS.PlayStore.open();
+      if (CONFIG.url && FS.PlayShare) {
+        sharer = FS.PlayShare.open({ store, url: CONFIG.url, defaults: DEFAULTS, playing: () => FS.App.state === 'match', onChange: refresh });
+        if (sharer) sharer.stop(); // until refresh has asked whether it may
+      }
       loop();
     }
     return store;
   }
+  // Is the server there for this game at all? If not, nothing is being shared, whatever the switch says.
+  const taken = () => !/^(refused|closed)$/.test(sharer.state().problem);
+  // The title's line: nobody is recorded, or has anything sent, without a word about it.
+  P.notice = function () {
+    if (!P.on) return '';
+    if (P.sharing && taken()) return "● Match statistics, no names, go to the game's maker. SETTINGS turns that off";
+    return '● Matches are recorded, on this device only';
+  };
   // The page goes away, or behind another: maybe for good.
   const leaving = () => {
     try {
@@ -219,6 +271,7 @@
   let sheet = null; // SETTINGS
   let open = false;
   let sure = false; // the delete button has been pressed once
+  let more = false; // what exactly is sent, unfolded
   const CSS = `
     #playtest { position: fixed; z-index: 7; left: 50%; top: calc(env(safe-area-inset-top) + 4px); transform: translateX(-50%); font: 15px/1.35 Arial, sans-serif; color: #fff; text-align: left; touch-action: manipulation; }
     #playtest .tab { display: block; margin: 0 auto; min-height: 30px; padding: 4px 12px; border-radius: 15px; border: 1px solid #ffffff66; background: #15121fdd; color: #fff; font: 13px Arial, sans-serif; cursor: pointer; }
@@ -312,7 +365,7 @@
       make('p', P.on
         ? 'Each match against the computer, in a career or with two on this device is kept here, to help balance the game: goals, shots, fights, cards and when they happened.'
         : 'Nothing is recorded.'),
-      make('p', 'No names, no buttons you pressed and nothing from your saves. Online and family room matches are never recorded. It stays on this device until you save it to a file.'),
+      make('p', 'No names, no buttons you pressed and nothing from your saves. Online and family room matches are never recorded.' + (P.sharing ? '' : ' The matches stay on this device until you save them to a file.')),
       make('p', known ? n + (n === 1 ? ' match kept, ' : ' matches kept, ') + size(known.bytes) + '. At most ' + known.limits.matches + ': after that the oldest goes.' : P.last ? '' : 'Looking…')
     );
     if (word) p.append(make('p', word, 'bad'));
@@ -327,6 +380,7 @@
       }, '', !n)
     );
     p.append(row);
+    if (sharer) p.append(...sharing());
     // A family server has the game only, not the tools.
     if (document.body.dataset.room !== '1') {
       const link = make('a', 'Open the report');
@@ -338,6 +392,38 @@
       p.append(l);
     }
     return p;
+  }
+
+  function sharing() {
+    const s = shared || { waiting: 0, sent: 0 };
+    const count = (k) => k + (k === 1 ? ' match' : ' matches');
+    const parts = [make('h3', 'Sharing: ' + (P.sharing ? 'on' : 'off'))];
+    if (P.sharing) {
+      parts.push(make('p', "After each match, what is recorded about it goes to the game's maker over the internet, to help balance the game. No names."));
+      const { problem } = sharer.state();
+      const wait = !taken() ? 'The server is not taking matches at the moment, so nothing is sent.'
+        : s.waiting ? count(s.waiting) + ' waiting to be sent' + (problem === 'offline' ? ': there is no internet.' : '.') : 'Nothing is waiting.';
+      parts.push(make('p', count(s.sent) + ' sent from this device so far. ' + wait));
+    } else {
+      parts.push(make('p', 'Nothing is sent.' + (P.on ? '' : ' Without recording there is nothing to share.') + (s.sent ? ' ' + count(s.sent) + ' sent before: the server deletes each after ' + KEPT_DAYS + ' days.' : '')));
+    }
+    const row = make('div', '', 'row');
+    row.append(
+      press(P.sharing ? 'Stop sharing' : 'Share matches', 'share', () => P.share(!P.sharing), '', !P.on),
+      press(more ? 'Less' : 'What is sent?', 'more', () => {
+        more = !more;
+        draw();
+      })
+    );
+    parts.push(row);
+    if (more) {
+      parts.push(
+        make('p', 'Of each match that begins while sharing is on: the version of the game, the street, the rules, how hard the computer was and how long the match lasted; the goals, shots, fights, cards and penalties with their time and place on the pitch; whether you used keys, touch or a pad; and two random numbers, one for the match and one for this visit.'),
+        make('p', 'The server writes down the day it came, not the hour and not your internet address. Cloudflare, the company it runs on, sees that address while it passes the match on, as every website does.'),
+        make('p', 'Each match is deleted after ' + KEPT_DAYS + ' days; a safety copy can last some weeks longer. Nobody can tell which ones are yours, so “Delete all” deletes them on this device only.')
+      );
+    }
+    return parts;
   }
 
   // SETTINGS, over the title screen. Keys and taps stay in it, as in SAVES.
@@ -360,7 +446,7 @@
       sheet.addEventListener('click', (e) => performance.now() - shownAt < 400 && e.stopPropagation(), true);
     }
     P.isOpen = true;
-    sure = false;
+    sure = more = false;
     shownAt = performance.now();
     if (wake()) refresh();
     else P.last = 'unavailable';
@@ -391,8 +477,10 @@
   // ---------------------------------------------------------------- the start
   async function begin() {
     if (!wake()) return;
+    if (sharer && FAMILY) await store.setFamily();
     await store.recover(); // what a closed page left behind
     await refresh();
+    if (sharer) sharer.kick();
   }
   if (typeof indexedDB !== 'undefined' || asked) begin().catch(() => (P.last = 'failed'));
 })();
