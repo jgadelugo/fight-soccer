@@ -916,7 +916,8 @@
         idleRemote();
         FS.Input.remote = remote;
       }
-      Net.send({ t: 'hello', v: VERSION, r: Net.print() });
+      // What this game can do besides, and whether somebody here wants it. docs/legends/play-live.md
+      Net.send(Object.assign({ t: 'hello', v: VERSION, r: Net.print() }, FS.Live ? FS.Live.hello() : null));
       emit('open');
     });
     conn.on('data', (msg) => {
@@ -942,6 +943,7 @@
       case 'hello':
         // r: left out by a game from before there was one, which is let in as it always was.
         if (msg.v !== VERSION || (msg.r !== undefined && msg.r !== Net.print())) fail(OTHER_GAME);
+        else emit('hello', msg);
         break;
       case 'bye':
         fail(
