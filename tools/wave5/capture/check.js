@@ -347,7 +347,7 @@ function scenes() {
     s.at(s.p(1, 1), s.W - 120, s.H / 2);
     s.step(0.4);
     const e = s.shots()[0];
-    check(e.outcome === 'block' && e.deflected === speed > 600, 'a block at ' + speed + ': ' + e.outcome + ' ' + e.deflected);
+    check(e.outcome === 'block' && !e.deflected, 'a block at ' + speed + ': ' + e.outcome + ' ' + e.deflected);
   }
   s = scene();
   s.shoot(s.p(0, 3), { speed: 450, y: 0 });

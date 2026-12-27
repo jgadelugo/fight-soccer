@@ -185,7 +185,6 @@
       const b = m.ball;
       const by = b.lastKicker;
       if (!by || (m.dog && m.dog.mood === 'carry')) return settle(open, 'off');
-      if (!b.owner && by !== open.shooter && by.role !== 'gk') open.ev.deflected = true;
       metBy(by);
     }
     // Off the end wall already: whoever touches it next is too late to save it.
@@ -260,13 +259,12 @@
         guard(['shots'], () => {
           rekicked();
           atWall();
-          const b = m.ball;
           // A body has turned it: if it still goes in, it went in off him.
           for (const s of latest) if (sameKick(s) && !s.held) s.touched = true;
           if (!open) return;
-          if (what === 'block' && p.role !== 'gk' && !b.owner) open.ev.deflected = true;
-          // A team-mate in the way of a cannon-off has not taken it.
           if (p.team !== open.side) metBy(p);
+          // A team-mate in the way of a cannon-off has not taken it: it goes on, turned.
+          else if (what === 'block' && !m.ball.owner) open.ev.deflected = true;
         });
       } else if (what === 'fight') {
         if (p) counts.fights[p.team]++;
