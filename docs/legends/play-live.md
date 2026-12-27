@@ -51,6 +51,8 @@ This preview passes messages through the computer. The **real** road, two phones
 
 Everything ran on one computer, with made-up careers and a pretend matchmaker. Nothing was sent to the internet.
 
+**Everything:** `node tools/verify.js` on `6ee4bbf`, with main up to `22435ac` in it: 182 of 182 passed in 23 minutes. Before Play Live it was 149 of 149, on `6b14fd2`. The other online modes, Challenge a Friend, old saves and the update from older versions are among them.
+
 **Two real browsers.** `node tools/live-browsercheck.js` starts two separate Chromes, each with its own profile and its own save: a computer with a mouse that hosts, and a phone (844 x 390, touch) that joins. They press the real buttons. `SHOTS=folder` keeps pictures of both screens.
 
 | Asked for | Seen in two browsers |
@@ -97,6 +99,7 @@ In the pairings the clock is cut short after about nine seconds and the score se
 - **The host has a small advantage**, as in every online match here: the one who joined sends controls and gets pictures.
 - **Two crews in the same shirt** look the same in the lobby and on the result. On the pitch the one who joined changes shirt and gets a 2 behind the name.
 - **Always 90 seconds, the first way of fighting, replays on**, as in a friendly by link.
+- **Never recorded.** SETTINGS records matches on this device from the start, but not one played with a friend online.
 - **No history.** Rivalries, two legs and a cousins' cup are the next phase. The result is gone when you leave the screen.
 - **The guest's replay after a goal** plays and shows the right players. It was not compared picture by picture with the host's.
 - **A host with a changed game can cheat**, as in the other online modes: that device runs the match. It can win a friendly that counts for nothing.
