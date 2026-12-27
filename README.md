@@ -80,7 +80,7 @@ How it works, and what to expect:
 - The same happens if either player's game goes to the background (a phone call, switching apps). After 30 seconds of silence the match ends (90 seconds if the other device said it was going to the background). QUIT MATCH on the waiting screen leaves at once.
 - A SLOW CONNECTION note under the scoreboard means the joiner's picture is running half a second or more late.
 - Either player can pause; it pauses for both.
-- Both players need the same version of the game. After an update, both reload the page; otherwise the code is not found.
+- Both players need the same version of the game. After an update, both reload the page; otherwise the code is not found, or both are told that the versions differ.
 
 ## Play as a family (up to 8 people)
 
@@ -477,12 +477,20 @@ tools/venezuela-*.js  Road to Legend: Venezuela, the same. venezuela-joincheck.j
 docs/legends/career-interface.md  how the parts of Road to Legend fit together
 docs/legends/bring-your-crew.md, docs/legends/crew-interface.md  Challenge a Friend, and what is in a code
 docs/legends/chemistry.md         team chemistry and signature duos
+docs/legends/wave-4c-multiplayer.md, docs/legends/play-live-interface.md  what is fair among friends, and what Play Live can build on
 docs/legends/career-passport.md   the Career Passport and what a career remembers
 tools/passportcheck.js  Road to Legend: the career's memory: old saves, repeats, two tabs, damage, years of matches
 tools/passportroadcheck.js  Road to Legend: in and out of the Passport through the whole game
 tools/passportviewcheck.js, tools/legacyviewcheck.js  Road to Legend: the Passport, the profiles and the rivalry's past, with no browser
 tools/seatcheck.js  several people a team: who controls whom, bins, fights, shootouts, snapshots
 tools/roomcheck.js  the family server with real connections, bad data and strangers (about 90 seconds)
+tools/peercheck.js  two whole devices playing each other: every draft, rematches, other versions, made-up messages, lost lines, with no internet
+tools/peermovecheck.js  switched specials and duos on the other player's screen (about a minute)
+tools/faircheck.js  the same budget for a new Legend and an old one, and nothing gets past it
+tools/roomfaircheck.js  the family room: who may do what, and that every phone sees the server's match
+tools/friendlycheck.js  a game among friends wins nothing: every write to a save is watched
+tools/peerkit.js, tools/fairfixture.js  two devices in one program, and made-up Legends, for these checks
+tools/peer-preview.js  two friends online on one computer, away from your own saves and the internet
 tools/lagcheck.js  the family room on a slow line: your own player answers at once and ends up where the server has him
 DESIGN.md         the brainstorm: ideas, what is in, what could come next
 ```

@@ -110,14 +110,16 @@
   };
 
   // ---------------------------------------------------------------- checking one
-  const HEX = /^#[0-9a-f]{6}$/i;
+  // Text only: an array would pass the test as its own words and then have no toLowerCase.
+  const HEX = { test: (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) };
   const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
   const int = (v, lo, hi, d) => (Number.isInteger(v) && v >= lo && v <= hi ? v : d);
   // Names and shouts reach other people's screens: letters, digits and simple
   // marks only, short, and nothing js/words.js objects to.
   L.text = function (s, max, d) {
     if (typeof s !== 'string') return d;
-    const t = s.normalize('NFC').replace(/[^\p{L}\p{M}\p{N} !?¡¿.,'’&+-]/gu, '').replace(/\s+/g, ' ').trim();
+    // NFC again: what is taken out may leave a letter and its accent side by side.
+    const t = s.normalize('NFC').replace(/[^\p{L}\p{M}\p{N} !?¡¿.,'’&+-]/gu, '').normalize('NFC').replace(/\s+/g, ' ').trim();
     const cut = Array.from(t).slice(0, max).join('').trim();
     return cut && !(FS.Words && FS.Words.bad(cut)) ? cut : d;
   };
@@ -125,6 +127,10 @@
     if (typeof s !== 'string' || s.length > 8) return '⭐';
     return /^\p{Extended_Pictographic}[\p{Extended_Pictographic}\p{M}\u200d\ufe0f\u{1f3fb}-\u{1f3ff}]*$/u.test(s) ? s : '⭐';
   }
+
+  // Capitals before the check, not after: ß turns into SS, which is longer and may spell
+  // something, so the next check would give another name.
+  const shouted = (s) => (typeof s === 'string' ? s.toUpperCase() : s);
 
   // Any object in, a power that is allowed out.
   L.cleanPower = function (o) {
@@ -134,8 +140,8 @@
       fx: has(L.FX, o.fx) ? o.fx : 'push',
       size: int(o.size, 1, 3, 1),
       cost: has(L.COSTS, o.cost) ? o.cost : 'none',
-      name: L.text(o.name, 18, 'MYSTERY MOVE').toUpperCase(),
-      shout: L.text(o.shout, 16, '').toUpperCase(),
+      name: L.text(shouted(o.name), 18, 'MYSTERY MOVE'),
+      shout: L.text(shouted(o.shout), 16, ''),
       color: HEX.test(o.color) ? o.color.toLowerCase() : L.COLORS[0],
       icon: icon(o.icon),
       by: L.text(o.by, 12, ''), // who invented it
