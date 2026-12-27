@@ -1785,7 +1785,7 @@
       // A chip that fooled him is still fooling him once it is over his head: without
       // this he turns round and runs it down, as if it were any loose ball.
       if (lob && p.ai.caught && p.ai.shotId === b.kickId) return;
-      if (lob ||(loose && b.vx * out < -260)) {
+      if (lob || (loose && b.vx * out < -260)) {
         const t = (p.x - b.x) / b.vx;
         if (across || (t > 0 && t < (lob ? 1.6 : 1))) {
           if (p.ai.shotId !== b.kickId) {

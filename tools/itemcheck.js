@@ -89,6 +89,7 @@ for (const shield of [true, false]) {
     const { m, a, z } = make();
     at(z, 600, 260);
     z.dummy = false; // a stand-in lets the ball through
+    m.canStrike = () => false; // or he may volley the fireball first, which is fair but not what is asked here
     if (shield) m.applyItem('shield', z);
     Object.assign(m.ball, { x: 520, y: 260, z: 20, vx: 1100, vy: 0, vz: 0, shot: true, fire: true, lastTeam: 0, lastKicker: a, owner: null });
     let down = false;
