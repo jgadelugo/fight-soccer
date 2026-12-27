@@ -39,7 +39,7 @@ Windows 11, Node 24, headless Chrome with empty profiles.
 | What | Result |
 | --- | --- |
 | `node tools/wave5/verify.js`, everything of 5A and 5B | All 5 parts passed, in about 35 seconds |
-| `node tools/verify.js`, every check of the project, on the connected build | **147 of 149.** The two others fail on untouched `main` too: [below](#two-checks-that-failed-now-and-then) |
+| `node tools/verify.js`, every check of the project, with SETTINGS and recording on | **148 of 149**, and the last one passed when run again: [below](#checks-that-failed-now-and-then) |
 | Recorder on whole computer matches: crews, drafted squads, rookie careers, all four endings | Final state and number of draws the same with and without it. Counts match the engine's own |
 | A real browser, seeded, played by key presses | The same match with recording off, on, with storage missing, refused and full. Saves the same byte for byte |
 | A career from its first screen to full time in a browser | The same match and the same career save, recorded or not. A rematch is a record of its own |
@@ -70,12 +70,13 @@ This shows that the comparison works, and that few matches of this kind meet wha
 - **The mark lay over the scoreboard during play.** Now it is under the pitch, and gone when nothing is recorded.
 - **One browser comparison failed on a busy computer.** Not the recorder: the check started a match right after the page had loaded, and the game's first frame can leave a step too few. Forcing one step too few gave the same odd match to the last digit. The check starts from a fixed point now. The game is as it was: it is one step of the title screen.
 
-## Two checks that failed now and then
+## Checks that failed now and then
 
-Both failed once in the full run, and neither had to do with recording. They threw new dice each time. Both are mended.
+None had to do with recording. The first two threw new dice each time, and are mended.
 
 - **`buenosaires-check`, "a lost scout match offers somebody else".** A small fault in the game: when your rival signed the star on the table, the best one still free took the place, and that could be the very man you had just failed to win. 1 of 40 seeds showed it, now none. The check plays that case every time.
 - **`scoutcheck`** judged 60 matches a star with new dice, and failed by bad luck. Now it plays 150 with dice that repeat: two runs give the same numbers. Its limits are the same.
+- **`venezuela-smoke keys`** failed once in the last full run. The choice of a town ignores presses in its first quarter second, and the check presses by the real clock: when a busy computer shows that screen 0.8 s late, the arrows are lost and the wrong town is picked. Holding the screen back does it every time, on `main` before this too. Not mended.
 
 ## What a record does not say
 
