@@ -445,6 +445,8 @@ tools/tacticbalance.js, tools/citybalance.js, tools/pacing.js
                   Road to Legend: what a plan costs, how hard each match is, and how fast a career gets to level 10
 tools/w3kit.js, tools/w3careers.js
                   Road to Legend: whole careers played by the computer, and the made-up ones the checks and the preview use
+tools/verify.js   every check there is, in one go; the ones that measure real time run alone
+tools/wave4-playtest.js  Wave 4: one page of scenes to try, with made-up careers and a friend's device next to it
 tools/balance.js  checks the balance in about a minute; `report` measures everything again (docs/legends/wave-4a-balance.md)
 tools/w4kit.js, tools/w4powers.js, tools/w4engine.js, tools/w4campaign.js
                   the parts of it: the bench, the powers, the engine, the career. Each has a check of its own
@@ -472,6 +474,7 @@ tools/compat-*.js  Saves that last: old saves, damage, no room, undo, two tabs, 
 tools/compatkit.js, tools/compatmake.js, tools/compatsaves.json  made-up saves of ten old versions, made by those versions
 tools/compat-preview.js  Saves that last: a place to try it, away from your own saves
 docs/legends/wave-4b-compatibility.md  what keeps a save safe, and the rules for changing one
+docs/legends/wave-4-release.md  Wave 4 put together: what was checked, what is open, and how to try it
 tools/roadcheck.js  Road to Legend from end to end: eight whole careers with a reload after every step
 LEGENDS.md        how the parts of Legends fit together
 tools/legend21check.js  Road to Legend from the Legends menu through Buenos Aires and back: prizes, record, old saves

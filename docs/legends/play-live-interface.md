@@ -2,7 +2,7 @@
 
 [Bring Your Crew](bring-your-crew.md) · [Its interface](crew-interface.md) · [What Wave 4C did and how it was checked](wave-4c-multiplayer.md) · [The snapshots](../../server/PROTOCOL.md)
 
-Play Live is two people, two devices, each with the crew they trained, in one match. It is **not built**: there is no button, no lobby and no crew message in the game. This is what the next project can lean on, what it has to add, and what has been decided. Written by Wave 4C, from the code on `claude/wave4c-multiplayer`.
+Play Live is two people, two devices, each with the crew they trained, in one match. It is **not built**: there is no button, no lobby and no crew message in the game. This is what the next project can lean on, what it has to add, and what has been decided. Written by Wave 4C, and since Wave 4D all of it is on `main` ([release report](wave-4-release.md)).
 
 ## Already there
 
@@ -71,6 +71,6 @@ Seen working: `tools/peermovecheck.js` builds five pairs of crews on two devices
 ## Begin like this
 
 1. Read this, [crew-interface.md](crew-interface.md) and the top of `tools/peerkit.js`.
-2. `node tools/peercheck.js` and `node tools/peermovecheck.js` must say `OK` before you start.
+2. `node tools/verify.js peer fair friendly crew net` must pass before you start. At the end, `node tools/verify.js`: a new `tools/*check.js` has to be added to its list.
 3. Write the messages and their check first, with `peerkit`: two devices, two codes, ready, start, result, rematch, a change after ready, an older game, a crew no career could have, a lost line at each step.
 4. Then the screens.

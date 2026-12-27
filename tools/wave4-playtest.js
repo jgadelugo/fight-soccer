@@ -105,8 +105,8 @@ const link = (from) => {
 
 // ---------------------------------------------------------------- the game's page
 const tag = (f) => '<script src="' + f + '"></script>';
-const HELP = `<style>#w4{position:fixed;left:4px;top:4px;z-index:99;display:flex;flex-direction:column;align-items:flex-start;gap:4px}#w4 button{font:12px system-ui;padding:5px 8px;border:0;border-radius:8px;background:#7a3ff2;color:#fff;opacity:.85}#w4 [hidden]{display:none}</style>
-<div id="w4"><button id="w4list">preview: back to the list</button><button id="w4v" hidden></button><button data-w="0" hidden>preview: win now</button><button data-w="1" hidden>preview: lose now</button><button id="w4e" hidden>preview: SHOW THE ENDING</button></div>
+const HELP = `<style>#w4{position:fixed;left:0;top:0;z-index:99;display:flex;flex-direction:column;align-items:flex-start;gap:3px}#w4 button{font:12px/1 system-ui;padding:4px 8px;border:0;border-radius:0 8px 8px 0;background:#7a3ff2;color:#fff;opacity:.9}#w4 [hidden]{display:none}</style>
+<div id="w4"><button id="w4list">preview: the list</button><button id="w4v" hidden></button><button data-w="0" hidden>preview: win now</button><button data-w="1" hidden>preview: lose now</button><button id="w4e" hidden>preview: SHOW THE ENDING</button></div>
 <script>(() => {
   const NAMES = ${JSON.stringify(Object.fromEntries(Object.keys(SWITCH).map((k) => [k, [SWITCH[k].now, SWITCH[k].other]])))};
   const App = FS.App, $ = (id) => document.getElementById(id);

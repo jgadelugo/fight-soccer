@@ -4,7 +4,7 @@ Design, what is built and what is next · [Road to Legend](road-to-legend.md) ·
 
 **Send the four you actually play with.** Your cousin opens your challenge, sees your keeper, captain and two outfield stars, and picks their own career lineup to take you on. Both of you can start the same keeper. Yours might be a level 9 Dibu with a different move from theirs.
 
-**Status, December 2026.** Phase 1 (everything up to "Next releases") is built and part of the game on the branch `codex/bring-your-crew`, on top of Waves 3A and 3B. See [What is built](#what-is-built).
+**Status, December 2026.** Phase 1 (everything up to "Next releases") is built, on `main`, and live since v35. Play Live is next: [the interface to build on](play-live-interface.md). See [What is built](#what-is-built).
 
 ## The first match
 
@@ -114,7 +114,7 @@ Wave 4C has settled this: [play-live-interface.md](play-live-interface.md) is wh
 4. **Snapshots.** `FS.Net.encode` does not carry the state of a switched move (`p.mv` and what a move leaves behind) or of the duos. The guest would see neither. Add both, raise `VERSION` in `js/net.js`, and compare what the two screens draw. **Done in Wave 4C, without a new `VERSION`.**
 5. **Afterwards.** The host sends the result, both show it from their own side, a rematch keeps both kickoff codes, and a lost connection has no result. Nothing is written to a career.
 
-Settle it with Rookie Wave 4 first, which wants the same snapshot fields. The family server needs no change.
+Wave 4 is on `main`, so nothing is in the way of this any more. The family server needs no change.
 
 ### Start a build session
 
