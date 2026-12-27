@@ -92,7 +92,15 @@
     const old = before ? how : hows[CLASSIC];
     if (before) use(ROOKIE);
     const v = c.view();
+    // A played career that this new one would push out of the place it is kept, for good.
+    let gone = '';
+    try {
+      gone = v && FS.Save.doomed ? FS.Save.doomed(window.localStorage) : '';
+    } catch (e) {
+      // no storage here
+    }
     show('origin', {
+      gone,
       origins: c.origins(), friends: c.friends(), broken: how === 'broken',
       replace: v ? 'your ' + v.origin.name + ' Rookie career, captain level ' + v.team.captain.level : '',
       classic: old === 'ok' || old === 'broken' ? old : '',
