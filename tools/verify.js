@@ -33,7 +33,7 @@ const LIVE = parts('livecheck', ['pairs', 'changes', 'refused', 'lines', 'usual'
 );
 // Two real browsers each, at the speed of a person: long, but light.
 const LIVEWEB = [
-  ...[0, 2, 4, 6, 8, 10].map((i) => ['pairs'].concat(LIVEPAIRS.slice(i, i + 2))),
+  ...LIVEPAIRS.map((n) => ['pairs', n]),
   ['whole'], ['changes'], ['refused'], ['lines'],
 ].map((q) => ['live-browsercheck'].concat(q));
 const all = VEN.concat(GAME, WAVE4, LIVE);
