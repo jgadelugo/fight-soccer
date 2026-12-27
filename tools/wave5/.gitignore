@@ -1,0 +1,4 @@
+# Exports of real matches and results stay on the computer that made them.
+/exports/
+/out/
+*.local.json
