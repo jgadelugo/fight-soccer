@@ -119,6 +119,7 @@ async function sit(p, names, title) {
 }
 async function unchanged(w, what) {
   for (const p of w.both) same(await p.run('T.save()'), p.before, what + ': something was written on the ' + p.name);
+  for (const p of w.both) same(await p.run('FS.PlayStore.open().status().then((s) => [s.ok, s.matches])'), [true, 0], what + ': matches recorded on the ' + p.name);
 }
 // To the crews of both. The guest may come through the online menu instead of My Crew.
 async function meet(w, hostHas, guestHas, what, menu) {
@@ -179,6 +180,9 @@ async function specials(w, secs) {
   }
 }
 async function finish(w, what, hurry) {
+  // The recorder is on unless somebody said no, and leaves a match with a friend alone: it is
+  // their crew too.
+  for (const p of w.both) same(await p.run('[!!FS.Playtest.on, FS.Playtest.playing(), !!FS.App.match.net]'), [true, false, true], what + ': the recorder on the ' + p.name);
   if (hurry) {
     await w.host.until('(FS.App.match.skipReplay(), FS.App.match.phase === "play" && !FS.App.match.fight && !FS.App.match.magic)', 25);
     await w.host.run('(() => { const m = FS.App.match; m.score = [3, 2]; m.clock = 0.5; })(); true');
