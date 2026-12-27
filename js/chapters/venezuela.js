@@ -26,19 +26,19 @@
     }),
     event('viento', 'EL YAQUE', 'A FAVOR DEL VIENTO', '🪁', 'yaque', 'local', {
       venue: 'yaq', twist: 'The kites give their wing away',
-      stars: [win(), star('switch', 'Switch wings before a goal'), star('chip', 'Score a chip')],
+      stars: [win(), star('switch', 'Switch wings before a goal'), star('chip', 'Chip one in: tap shoot')],
     }),
     event('foto', 'CARACAS', '¡UNA FOTO!', '📸', 'selfie', 'local', {
       venue: 'azo', duration: 90, twist: 'He frames his shot before he takes it',
-      stars: [win(), star('block', 'Save or block his special'), star('late', 'Score in the final 15 seconds')],
+      stars: [win(), star('block', 'Save or block 3 of his specials'), star('late', 'Score in the final 15 seconds')],
     }),
     event('derbi', 'CARACAS', 'LA QUE FALTA', '🃏', 'rival', 'derby', {
       venue: 'ccn', twist: 'A trick from the town you skipped',
-      stars: [win(), star('beat', 'Beat their tactic once'), star('clean', 'Keep a clean sheet')],
+      stars: [win(), star('beat', 'Beat their tactic 3 times'), star('clean', 'Keep a clean sheet')],
     }),
     event('pase', 'CANAIMA', 'PASE DE ENTRADA', '🛶', 'ribera', 'local', {
       venue: 'can', twist: 'They mark whoever scored last',
-      stars: [win(), star('relay', 'Assist with the last scorer'), star('save', 'Your keeper makes a save')],
+      stars: [win(), star('relay', 'Assist with the last scorer'), star('save', 'Your keeper makes 4 saves')],
     }),
     event('salto', 'CANAIMA', 'LA CASCADA', '🌊', 'valeria', 'boss', {
       venue: 'sal', items: [], twist: 'Three passes, then the waterfall', reward: 'The last sticker',
@@ -189,7 +189,7 @@
       win: () => won,
       assist: () => goals.some((g) => !!g.assist),
       two: () => new Set(goals.map((g) => g.by).filter(Boolean)).size >= 2,
-      beat: () => facts.tactic_beaten >= 1,
+      beat: () => facts.tactic_beaten >= FS.VenezuelaTrack.NEEDS.beat,
       clean: () => facts.conceded === 0 && r.score[1] === 0,
       cross: () => goals.some((g) => g.cross === true),
       def: () => goals.some((g) => g.def === true),
@@ -199,10 +199,10 @@
       trio: () => goals.some((g) => g.trio === true),
       switch: () => goals.some((g) => g.switch === true),
       chip: () => goals.some((g) => g.chip === true),
-      block: () => (facts.photo || {}).saved + (facts.photo || {}).blocked >= 1,
+      block: () => (facts.photo || {}).saved + (facts.photo || {}).blocked >= FS.VenezuelaTrack.NEEDS.block,
       late: () => goals.some((g) => g.late === true),
       relay: () => goals.some((g) => g.relay === true),
-      save: () => facts.saves >= 1,
+      save: () => facts.saves >= FS.VenezuelaTrack.NEEDS.save,
     };
     return BY[e].stars.map((t) => !!test[t.id]());
   }

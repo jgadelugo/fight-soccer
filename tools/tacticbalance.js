@@ -125,8 +125,8 @@ function job(q) {
       plan.tactic = tactic;
       if (tactic.swap) plan.sides[1].mv = Object.assign({}, plan.sides[1].mv, { [tactic.swap.key]: tactic.swap.id });
     }
-    g.dice(777000 + i * 7919);
-    dice = K.seeded(5000 + i * 104729);
+    g.dice((q.base || 777000) + i * 7919);
+    dice = K.seeded((q.base || 0) + 5000 + i * 104729);
     const m = FS.CareerMatch.start(plan, { fight: 0, replay: false });
     if (!m) throw new Error('no match');
     if (s.chapter.dress) s.chapter.dress(m, plan);
@@ -146,12 +146,14 @@ function job(q) {
     out.gf += m.score[0];
     out.ga += m.score[1];
     out.fights += m.fightCount;
+    // For a pair of dice against the same dice: each match by itself.
+    if (q.each) (out.each || (out.each = [])).push({ won: m.winner === 0 ? 1 : 0, d: m.score[0] - m.score[1] });
     FS.CareerMatch.end();
   }
   return out;
 }
 
-module.exports = { setup, makePlan, probe, PAIRS };
+module.exports = { setup, makePlan, probe, PAIRS, job };
 
 if (require.main === module && !K.serve(job)) {
   const ids = process.argv[2] ? process.argv[2].split(',') : Object.keys(PAIRS);
