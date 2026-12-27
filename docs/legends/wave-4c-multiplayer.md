@@ -2,7 +2,7 @@
 
 [Rookie to Legend](rookie-to-legend.md) · [Play Live, the interface](play-live-interface.md) · [The protocol of the family server](../../server/PROTOCOL.md) · [Bring Your Crew](bring-your-crew.md)
 
-Branch `claude/wave4c-multiplayer`, from main at `7da63a3`. Everything under **pinned** changes only by the lead. Not merged and not published: Wave 4D puts the three Wave 4 branches together.
+Branch `claude/wave4c-multiplayer`, from main at `7da63a3`. Everything under **pinned** changes only by the lead. Landed by Wave 4D, not published: [the release report](wave-4-release.md).
 
 ## In short
 
@@ -107,7 +107,7 @@ Before the work, 86 of 89 passed. `keepercheck` failed once and passed on every 
 ## Versions, and going live
 
 - `VERSION` 18 and `ROOM_V` 8 have not moved, so a page that has not been reloaded can still play a reloaded one. An old game sends no `r` and is let in as before; its guest still has the old habit of playing something else when it is sent nonsense.
-- **Any change to a star's ratings or price, or to the Legends budget, changes `r`.** After the balance work of 4A goes out, a reloaded device and one that is not will be told that the versions differ. That is what `r` is for.
+- **Any change to a star's ratings or price, or to the Legends budget, changes `r`.** The balance work of 4A changed neither, so `r` stays `1qoetnz` and v37 and v38 play each other (corrected by Wave 4D, which played both ways round). `r` does not notice a change to how play goes: it is no sign that somebody should reload.
 - For Wave 4D: raise `?v=` in `index.html` when this goes out, as for any change to `js/`. The family server on Fly.io gets the diagonal fix only with a deploy of its own.
 - Tried against the other branches at the end, without merging: no conflict with main (`27cc577`), `claude/wave4a-balance` or `claude/wave4b-compatibility` as committed then, and no file in common. Those sessions were still at work, so look again. `tools/headless.js`, which these checks load, is changed by 4A: run the five new checks after the merge.
 

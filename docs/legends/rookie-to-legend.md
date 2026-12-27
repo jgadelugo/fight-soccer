@@ -1,8 +1,8 @@
 # Fight Soccer · Rookie to Legend
 
-Implementation plan and handoff · Waves 1, 2, 3A and 3B integrated · 3A and 3B wait for the owner's playtest before Wave 4
+Implementation plan and handoff · Waves 1 to 4 built and integrated · nobody has playtested Waves 3 and 4 yet · next is Bring Your Crew: Play Live
 
-[Start Wave 3 and copy the prompts](start-wave-3.md) · [3A gameplay](wave-3a-gameplay.md) · [3B presentation](wave-3b-presentation.md) · [Verification](#verification)
+**[Release report for Wave 4](wave-4-release.md)** · [Start Wave 3 and copy the prompts](start-wave-3.md) · [3A gameplay](wave-3a-gameplay.md) · [3B presentation](wave-3b-presentation.md) · [Verification](#verification)
 
 ## Start a build session
 
@@ -13,6 +13,8 @@ Use the [two-session run guide](start-wave-3.md). After the Wave 2 playtest, run
 **Wave 3A is on local main.** See [what was built and measured](wave-3a-gameplay.md#what-was-built) and [how to playtest it](start-wave-3.md#session-1--gameplay). Starters reach levels 9 and 10 earlier than planned, and the owner decided on 2026-12-26 to keep it that way.
 
 **Wave 3B is on local main.** See [what was built and checked](wave-3b-presentation.md#what-was-built) and [how to playtest it](start-wave-3.md#session-2--presentation). It was built without playtest notes on 3A, because there were none yet.
+
+**Wave 4 is on local main** as v38: [balance](wave-4a-balance.md), [saves](wave-4b-compatibility.md), [multiplayer](wave-4c-multiplayer.md) and [the release report](wave-4-release.md) with the evidence, the risks and what the owner still has to decide. It was built and landed without the owner's playtest of Wave 3, which had not happened. Play Waves 3 and 4 together: `node tools/wave4-playtest.js`, then `http://localhost:8961/try`.
 
 **Goal.** Make a rookie fun in the first match. Earn a recognizable specialty, interchangeable powers and a memorable level 10 without forcing anyone to abandon a career. Keep the arcade controls, short matches, offline play and rewards earned through play.
 
@@ -158,7 +160,7 @@ Use the [3B handoff](wave-3b-presentation.md). A owns named reactions and custom
 | C · Multiplayer | Draft, existing room and online match adapters, normalization, compatible options and peer agreement tests |
 | Lead | Integrate, retest, verify offline upgrade, update user documentation, report evidence and remaining risks |
 
-Part A is measured and built: see [the balance report](wave-4a-balance.md), with what is left for the owner to decide, and [how it was measured](wave-4a-method.md).
+**Built.** A: [the balance report](wave-4a-balance.md) and [how it was measured](wave-4a-method.md). B: [saves that last](wave-4b-compatibility.md). C: [fairness and peer agreement](wave-4c-multiplayer.md). Lead: [the release report](wave-4-release.md). `node tools/verify.js` runs every check there is.
 
 **Review build.** Compare a veteran's design against a fresh rookie on equal budgets. Check both sides see identical ratings and match outcomes. Demonstrate the original saved designs are unchanged. No publication or deployment.
 

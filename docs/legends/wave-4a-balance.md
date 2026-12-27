@@ -2,7 +2,7 @@
 
 [How it is measured](wave-4a-method.md) · [Master plan](rookie-to-legend.md) · [Rival plans](rival-plans.md) · [Legend Tour](legend-tour.md) · [Venezuela](venezuela.md)
 
-Branch `claude/wave4a-balance`, built on `main` at `7da63a3` (v37). Not merged: the Wave 4D session lands it. Numbers in brackets are 95% intervals, n is matches or tries. "Hold" seeds were never used for tuning.
+Branch `claude/wave4a-balance`, built on `main` at `7da63a3` (v37). Landed by Wave 4D: [the release report](wave-4-release.md). Numbers in brackets are 95% intervals, n is matches or tries. "Hold" seeds were never used for tuning.
 
 ## In short
 
@@ -245,7 +245,7 @@ Try them first: [the preview](#play-it).
 | --- | --- | --- |
 | Keepers close up | v37 as it is, or the gentler one | Play both. It is a matter of feel |
 | Help for Big Moo and the Final | One step, or a second after four defeats | **Add the second step.** 41 of 48 stuck careers become 1. The doubt is only whether a real child gets stuck the way the computer does |
-| The Acrobat | 15, 8 or 5 bicycle kicks | 5 |
+| The Acrobat | 15, 8 or 5 bicycle kicks | Decided by the owner before this report: it stays 15 |
 | Venezuela star counts | 3, 3 and 4, or 2, 2 and 3 | Keep 3, 3 and 4 unless a child gives up on them |
 | Capt. Salsa's help | As it is, firmer, or in two steps | As it is |
 | Venezuela's last match with help | Nearly automatic; could be softer help | Leave it: it is the end of the story |

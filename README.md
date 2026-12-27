@@ -447,6 +447,8 @@ tools/w3kit.js, tools/w3careers.js
                   Road to Legend: whole careers played by the computer, and the made-up ones the checks and the preview use
 tools/verify.js   every check there is, in one go; the ones that measure real time run alone
 tools/wave4-playtest.js  Wave 4: one page of scenes to try, with made-up careers and a friend's device next to it
+tools/w4d-upgradecheck.js, tools/w4d-gameplaystarcheck.js
+                  updating from old versions, also when the line drops; the counted stars of Venezuela, on the pitch and in the career
 tools/balance.js  checks the balance in about a minute; `report` measures everything again (docs/legends/wave-4a-balance.md)
 tools/w4kit.js, tools/w4powers.js, tools/w4engine.js, tools/w4campaign.js
                   the parts of it: the bench, the powers, the engine, the career. Each has a check of its own
