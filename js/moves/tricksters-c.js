@@ -73,7 +73,8 @@
     },
     // Who has read the hat waits where it points.
     react(m, e, p, o) {
-      if (o.team === p.team || K.near(K.foes(m, p), e.x, e.y) !== o || !K.heeds(m, e, o)) return false;
+      // The computer that hid it goes to get it. A person runs there himself.
+      if (o !== p && (o.team === p.team || K.near(K.foes(m, p), e.x, e.y) !== o || !K.heeds(m, e, o))) return false;
       m.moveTo(o, e.x, e.y, true);
       return true;
     },

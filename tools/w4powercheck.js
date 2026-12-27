@@ -126,6 +126,21 @@ console.log('a first move that came off is noted, so its card can turn to foil')
   ok('HOCUS POCUS goals are the trick\'s own, ' + tricks + ' goals in 12 tries', tricks > 0 && noted === tricks, noted + ' of ' + tricks);
 }
 
+// ---------------------------------------------------------------- VANISHING BALL
+console.log('the computer goes to get the ball it hid');
+{
+  const s = stage('magic.vanish', 17, 500, 284);
+  s.m.aiOutfield = Object.getPrototypeOf(s.m).aiOutfield;
+  give(s.m, s.p);
+  Mv.use(s.m, s.p, 0, 0);
+  const e = s.m.mvs.find((o) => o.k === 'vanish');
+  const spot = { x: e.x, y: e.y };
+  run(s.m, 0.55);
+  const off = Math.hypot(s.p.x - spot.x, s.p.y - spot.y);
+  ok('he is on his way to the spot when it comes out', off < 155, Math.round(off));
+  FS.CareerMatch.end();
+}
+
 // ---------------------------------------------------------------- the keeper (682d511)
 console.log('a keeper leaves a switched special alone for a moment');
 {
