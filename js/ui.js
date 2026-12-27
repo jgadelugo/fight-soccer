@@ -53,6 +53,7 @@
     pQuit: [890, 566, 220, 64],
     host: [190, 250, 420, 200],
     join: [670, 250, 420, 200],
+    live: [190, 478, 900, 96],
     share: [440, 492, 400, 62],
     okay: [520, 470, 240, 66],
     leave: [505, 486, 270, 62],
@@ -413,7 +414,11 @@
       };
       big('host', 'HOST', 'Get a code to give your friend' + (touch() ? '' : '  ·  press 1'), '#ffe600');
       big('join', 'JOIN', "Type your friend's code" + (touch() ? '' : '  ·  press 2'), '#5cc8ff');
-      para(ctx, 'Works best when you are both on Wi-Fi. Whoever joins may feel a slight delay.', 640, 520, 18, soft, 90);
+      const l = UI.BTN.live;
+      button(ctx, 'live', '', '#ff7ad9', '#111111');
+      txt(ctx, 'BRING YOUR CREWS', l[0] + l[2] / 2, l[1] + 36, 42, '#111111', { italic: true, stroke: false });
+      txt(ctx, 'Your Road to Legend team against theirs' + (touch() ? '' : '  ·  press 3'), l[0] + l[2] / 2, l[1] + 73, 20, '#111111', { stroke: false, font: SANS });
+      para(ctx, 'Works best when you are both on Wi-Fi. Whoever joins may feel a slight delay.', 640, 616, 18, soft, 90);
     } else if (app.sub === 'host') {
       txt(ctx, 'HOST A MATCH', 660, 52, 54, '#ffe600', { italic: true });
       if (N.status === 'waiting') {
@@ -427,7 +432,7 @@
         txt(ctx, 'Waiting for your friend' + dots, 640, 606, 28, '#6dfc9a', { italic: true });
         txt(ctx, 'Keep this screen open until they join.', 640, 652, 18, soft, { stroke: false, font: SANS });
       } else {
-        txt(ctx, 'Getting a code' + dots, 640, 330, 40, '#ffffff', { italic: true });
+        txt(ctx, N.status === 'connected' ? 'Your friend is here!' : 'Getting a code' + dots, 640, 330, 40, '#ffffff', { italic: true });
       }
     } else if (app.sub === 'join') {
       txt(ctx, 'JOIN A MATCH', 660, 52, 54, '#ffe600', { italic: true });
@@ -442,7 +447,7 @@
         if (app.entry[i]) txt(ctx, app.entry[i], x + 50, 178, 72, '#ffe600', { stroke: false });
       }
       button(ctx, 'del', '⌫', '#2a2a3a', '#ffffff', 44);
-      const busy = N.status === 'connecting';
+      const busy = N.status === 'connecting' || N.status === 'connected';
       const p = UI.PAD;
       for (let i = 0; i < 10; i++) {
         const kx = p.x + (i % 5) * (p.w + p.gap);
