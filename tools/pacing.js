@@ -320,7 +320,9 @@ async function routes(seeds) {
   }
 }
 
-if (!K.serve((job) => (job.route ? routeJob(job) : stopJob(job)))) {
+module.exports = { atStop, WAYS, STOPS, routeJob };
+
+if (require.main === module && !K.serve((job) => (job.route ? routeJob(job) : stopJob(job)))) {
   const [what, n] = process.argv.slice(2);
   const t = Date.now();
   const go = what === 'stops' ? stops(Number(n) || 100) : what === 'tricks' ? tricks(Number(n) || 150) : what === 'routes' ? routes(Number(n) || 24) : null;

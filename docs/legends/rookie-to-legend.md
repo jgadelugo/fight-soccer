@@ -158,6 +158,8 @@ Use the [3B handoff](wave-3b-presentation.md). A owns named reactions and custom
 | C · Multiplayer | Draft, existing room and online match adapters, normalization, compatible options and peer agreement tests |
 | Lead | Integrate, retest, verify offline upgrade, update user documentation, report evidence and remaining risks |
 
+Part A is measured and built: see [the balance report](wave-4a-balance.md), with what is left for the owner to decide, and [how it was measured](wave-4a-method.md).
+
 **Review build.** Compare a veteran's design against a fresh rookie on equal budgets. Check both sides see identical ratings and match outcomes. Demonstrate the original saved designs are unchanged. No publication or deployment.
 
 ## Verification

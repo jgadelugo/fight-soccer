@@ -364,9 +364,12 @@ section(R.DARES.length + ' dares, and a stake is never more than two challenges 
 
 // ------------------------------------------------------------ whole careers
 const N = Number(process.argv[2]) || 10;
+// The strong player wins about 80% (n = 60) and may win 85: ten careers are only good to
+// 7 points, so any change to the engine could tip it. Thirty are good to about 4.
+const careers = (player) => (player === 'strong' ? N * 3 : N);
 const t0 = Date.now();
 const jobs = [];
-for (const player of Object.keys(PLAYERS)) for (let i = 0; i < N; i++) jobs.push({ player, seed: 1000 + i * 17 });
+for (const player of Object.keys(PLAYERS)) for (let i = 0; i < careers(player); i++) jobs.push({ player, seed: 1000 + i * 17 });
 let next = 0;
 const run = (j) =>
   new Promise((done) => {
@@ -384,7 +387,7 @@ Promise.all(Array.from({ length: Math.max(2, os.cpus().length - 2) }, lane)).the
   for (const player of Object.keys(PLAYERS)) {
     const mine = jobs.filter((j) => j.player === player);
     if (mine.some((j) => !j.r)) return ok(false, player + ': a career broke down'), process.exit(1);
-    console.log('     ' + player + ' player, ' + N + ' careers:  matches  your level  theirs  wins  signed on top of their three');
+    console.log('     ' + player + ' player, ' + careers(player) + ' careers:  matches  your level  theirs  wins  signed on top of their three');
     const mean = (rows, f) => rows.reduce((a, q) => a + f(q), 0) / rows.length;
     for (let at = 0; at < MATCHES; at += 5) {
       const rows = mine.reduce((a, j) => a.concat(j.r.rows.slice(at, at + 5)), []);

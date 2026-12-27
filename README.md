@@ -445,6 +445,10 @@ tools/tacticbalance.js, tools/citybalance.js, tools/pacing.js
                   Road to Legend: what a plan costs, how hard each match is, and how fast a career gets to level 10
 tools/w3kit.js, tools/w3careers.js
                   Road to Legend: whole careers played by the computer, and the made-up ones the checks and the preview use
+tools/balance.js  checks the balance in about a minute; `report` measures everything again (docs/legends/wave-4a-balance.md)
+tools/w4kit.js, tools/w4powers.js, tools/w4engine.js, tools/w4campaign.js
+                  the parts of it: the bench, the powers, the engine, the career. Each has a check of its own
+tools/wave4a-preview.js  a place to try what the balance report leaves open, away from your own saves
 tools/wave3a-preview.js  Road to Legend: a place to try the plans, the cities and the Tour, away from your own saves
 tools/careershowcheck.js, tools/personacheck.js, tools/cardcheck.js
                   Road to Legend: the highlight and backups, the characters, the card frames

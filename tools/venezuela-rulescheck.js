@@ -190,7 +190,17 @@ function rayo() {
   q.m.pass(q.c, q.free);
   q.step(1.5, () => q.m.ball.owner === q.free);
   q.step(0.05);
-  ok(facts(q.m).tactic_beaten === 1 && facts(q.m).escapes === 1 && q.m.ven.press.phase === 'gap' && q.m.ven.got.beat, 'passed before it lands: beaten');
+  ok(facts(q.m).tactic_beaten === 1 && facts(q.m).escapes === 1 && q.m.ven.press.phase === 'gap', 'passed before it lands: beaten');
+  ok(!q.m.ven.got.beat, 'once is not the star');
+  // The star takes T.NEEDS.beat of them.
+  const n = pressed('derbi', { tactic: 'rayo' });
+  n.step(4, () => !!n.m.ven.press);
+  n.step(0.2);
+  n.m.venSeen.tactic_beaten = w.FS.VenezuelaTrack.NEEDS.beat - 1;
+  n.m.pass(n.c, n.free);
+  n.step(1.5, () => n.m.ball.owner === n.free);
+  n.step(0.05);
+  ok(n.m.ven.got.beat, 'the last one needed is the star');
 
   // Hold it through the whole press: nothing beaten.
   const r = pressed('derbi', { tactic: 'rayo' });
@@ -250,7 +260,7 @@ function cabina() {
   q.at(q.mate, q.P.w * 0.75, q.P.h / 2);
   q.m.pass(q.c, q.mate);
   q.step(1.5, () => q.m.ball.owner === q.mate);
-  ok(q.m.ball.owner === q.mate && facts(q.m).tactic_beaten === 1 && q.m.ven.got.beat, 'a pass inside from the lane beats it');
+  ok(q.m.ball.owner === q.mate && facts(q.m).tactic_beaten === 1, 'a pass inside from the lane beats it');
   // The goal that follows went through it.
   q.at(q.keepers[1], q.P.w - 20, 20);
   q.m.shoot(q.mate, 0.75, 0, 0, false);
@@ -317,7 +327,7 @@ function viento() {
   m.pass(c, mate);
   step(2, () => m.ball.owner === mate);
   step(0.05);
-  ok(m.ball.owner === mate && facts(m).tactic_beaten === 1 && m.ven.got.beat && m.ven.wind.phase === 'open', 'the switch beats it');
+  ok(m.ball.owner === mate && facts(m).tactic_beaten === 1 && m.ven.wind.phase === 'open', 'the switch beats it');
   ok(s.them.every((p) => m.speedOf(p, 0) < 250 * W.slow + 200) && s.them.every((p) => p.venOver === undefined || p.venOver), 'they are still turning');
   // The goal that follows went round them, and used both wings.
   s.at(s.keepers[1], P.w - 20, 20);
@@ -417,6 +427,7 @@ function foto() {
   // Into the picture.
   const b = posing();
   const l = b.m.ven.photo;
+  b.m.venSeen.photo.saved = w.FS.VenezuelaTrack.NEEDS.block - 1; // two spoilt already
   b.step(C.slow - 0.3);
   b.at(b.you[0], l.x0 + (l.x1 - l.x0) * 0.4, l.y0 + (l.y1 - l.y0) * 0.4);
   b.step(1.2, () => b.m.ven.got.block);
@@ -607,8 +618,11 @@ function pase() {
   ok(facts(q.m).saves === 0 && !q.m.ven.got.save, 'no save yet');
   q.m.credit(q.keepers[1], 'save');
   ok(facts(q.m).saves === 0 && !q.m.ven.got.save, 'theirs is not yours');
+  const need = w.FS.VenezuelaTrack.NEEDS.save;
+  for (let i = 1; i < need; i++) q.m.credit(q.keepers[0], 'save');
+  ok(facts(q.m).saves === need - 1 && !q.m.ven.got.save, 'one save short');
   q.m.credit(q.keepers[0], 'save');
-  ok(facts(q.m).saves === 1 && q.m.ven.got.save, 'your keeper’s is the star');
+  ok(facts(q.m).saves === need && q.m.ven.got.save, 'your keeper’s ' + need + ' are the star');
   section('pase: who is followed, the two who come, the way out, the scorer’s turn, the save');
 }
 
