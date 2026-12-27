@@ -442,24 +442,38 @@
 
   // ---- Two builds -----------------------------------------------------------
 
+  // The families a compared measure needs complete. In a pair both halves need them, or neither half counts.
+  const NEEDS = {
+    chipConversion: ['shots'],
+    ordinaryConversion: ['shots'],
+    specialConversion: ['shots'],
+    shotsPerMinute: ['shots'],
+    goalsPerMinute: ['goals'],
+    goalsUpAPlayer: ['goals', 'presence'],
+    fightsPerMinute: ['fights'],
+    initiatorWins: ['fights'],
+    leadChanges: ['goals'],
+    comebacks: ['goals'],
+    completion: [],
+  };
+  const usable = (m, id) => NEEDS[id].every((f) => complete(m, f));
+
   // Every compared measure is one sum over another, so a match can be taken out by subtracting its two numbers.
   const COMPARED = {
     chipConversion: ['share', (s) => s.shots.byType.chip.conversion],
     ordinaryConversion: ['share', (s) => s.shots.byType.ordinary.conversion],
     specialConversion: ['share', (s) => s.shots.byType.special.conversion],
-    shotsPerMinute: ['perMinute', (s, x) => perLive(x, 'shots', x.shots.length)],
-    goalsPerMinute: ['perMinute', (s, x) => perLive(x, 'goals', x.goals.length)],
+    shotsPerMinute: ['perMinute', (s, x) => perLive(x, x.shots.length)],
+    goalsPerMinute: ['perMinute', (s, x) => perLive(x, x.goals.length)],
     goalsUpAPlayer: ['perMinute', (s) => s.manpower.both.rollup.up.goalsFor],
-    fightsPerMinute: ['perMinute', (s, x) => perLive(x, 'fights', x.fights.length)],
+    fightsPerMinute: ['perMinute', (s, x) => perLive(x, x.fights.length)],
     initiatorWins: ['share', (s) => s.fights.initiatorWins],
     leadChanges: ['perMatch', (s) => s.flow.leadChanges],
     comebacks: ['share', (s) => s.flow.comebacks],
     completion: ['share', (s) => s.completion.share],
   };
 
-  function perLive(x, family, n) {
-    return x.has[family] ? { num: n, den: x.m.result.liveMs } : { num: 0, den: 0 };
-  }
+  const perLive = (x, n) => ({ num: n, den: x.m.result.liveMs });
 
   // What one match adds to each compared measure.
   function contribution(m) {
@@ -498,9 +512,11 @@
     return Math.sqrt(((n - 1) / n) * sum(values, (v) => (v - mean) ** 2));
   }
 
-  // units: lists, per unit, of what its matches add. sides holds one such list for each build.
-  function compareMeasure(i, sides, paired, units) {
+  // sides: for each build a list of units, each unit a list of what its matches add. In pairs unit n of one build
+  // is unit n of the other. Only units with something to measure are in there, so units is the n of the interval.
+  function compareMeasure(i, sides, paired) {
     const id = C.COMPARE_MEASURES[i];
+    const units = Math.min(sides[0].length, sides[1].length);
     const kind = COMPARED[id][0];
     const scale = kind === 'share' ? 100 : 1; // shares differ in percentage points
     const parts = sides.map((list) => list.map((unit) => add(unit.map((c) => c[i]))));
@@ -527,9 +543,10 @@
     return { id, a, b, diff, diffUnit: kind === 'share' ? 'pp' : kind, interval };
   }
 
+  const keyOf = (m) => JSON.stringify([m.pairing.pairKey, m.pairing.seed, m.pairing.sides]);
+
   // Splits a paired stratum into the matches with exactly one partner and the rest.
   function pairUp(lists) {
-    const keyOf = (m) => JSON.stringify([m.pairing.pairKey, m.pairing.seed, m.pairing.sides]);
     const seen = lists.map((list) => {
       const n = new Map();
       for (const m of list) n.set(keyOf(m), (n.get(keyOf(m)) || 0) + 1);
@@ -547,13 +564,19 @@
     const comparable = matched[0].length > 0 && matched[1].length > 0;
     let measures = [];
     if (comparable) {
-      const sides = matched.map((list) => {
-        if (!paired) return list.map((m) => [contribution(m)]);
-        const unit = new Map(pairKeys.map((k) => [k, []]));
-        for (const m of list) unit.get(m.pairing.pairKey).push(contribution(m));
-        return [...unit.values()];
+      const adds = new Map(matched.flat().map((m) => [m, contribution(m)]));
+      measures = C.COMPARE_MEASURES.map((id, i) => {
+        let use = matched.map((list) => list.filter((m) => usable(m, id)));
+        if (!paired) return compareMeasure(i, use.map((list) => list.map((m) => [adds.get(m)])), paired);
+        const keys = use.map((list) => new Set(list.map(keyOf)));
+        use = use.map((list, s) => list.filter((m) => keys[1 - s].has(keyOf(m))));
+        const sides = use.map((list) => {
+          const unit = new Map(pairKeys.map((k) => [k, []]));
+          for (const m of list) unit.get(m.pairing.pairKey).push(adds.get(m));
+          return [...unit.values()].filter((u) => u.length);
+        });
+        return compareMeasure(i, sides, paired);
       });
-      measures = C.COMPARE_MEASURES.map((id, i) => compareMeasure(i, sides, paired, units));
     }
     return {
       key,
@@ -591,7 +614,7 @@
       resultVersion: C.RESULT_VERSION,
       a,
       b,
-      filter: C.normalizeFilter(filter),
+      filter: C.normalizeFilter({ ...filter, builds: null }), // the builds are a and b
       thresholds: thresholds(),
       strata: [...strata.keys()].sort().map((key) => stratum(key, strata.get(key).fields, strata.get(key).lists)),
     };

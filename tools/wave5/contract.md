@@ -243,7 +243,7 @@ Time is **team time**: in `both`, a level minute counts once for each side. A st
 
 ## Comparison
 
-`compare(matches, filter, { a, b })`: two different builds. The filter's `builds` is ignored.
+`compare(matches, filter, { a, b })`: two different builds. The filter's `builds` is ignored, and null in the result.
 
 ```js
 { resultVersion: 1, a, b, filter, thresholds, strata: [Stratum] }
@@ -254,12 +254,13 @@ Stratum = { key, source, mode, ruleset, difficulty, controls, durationMs, scenar
 ```
 
 - A stratum is one combination of source, mode, ruleset, difficulty, controls, duration and scenario. `key` joins them with `|`, `none` for null. **Nothing is pooled across strata.** Sorted by key.
-- With a scenario (`pairing` set) the stratum is `paired`: a match counts only if the other build has the same `pairKey`, `seed` and `sides`. The rest are `unmatched`: listed, not measured. If one build has that key more than once, all of them are unmatched. A **unit** is one pairKey, with one or both side assignments.
+- With a scenario (`pairing` set) the stratum is `paired`: a match counts only if the other build has the same `pairKey`, `seed` and `sides`. The rest are `unmatched`: listed, not measured. If either build has that key more than once, all of them are unmatched. A **unit** is one pairKey, with one or both side assignments.
 - Without a scenario every match counts, a unit is one match and `units` is the smaller of the two counts.
 - `comparable` is false when either side has nothing matched. Then `measures` is `[]`.
 - `diff` is b − a: for shares in percentage points (`pp`), else in the measure's own unit (`perMinute`, `perMatch`). Null when either value is null.
 - `measures` in this order: `chipConversion`, `ordinaryConversion`, `specialConversion`, `shotsPerMinute`, `goalsPerMinute`, `goalsUpAPlayer` (both sides, rollup up), `fightsPerMinute`, `initiatorWins`, `leadChanges`, `comebacks`, `completion`.
-- `interval`: null or `{ lo, hi, level: 0.95, units, method: 'jackknife' }` in the unit of `diff`. Leave out one unit at a time. Paired: θ = b − a with the unit removed from both; se = √((n−1)/n · Σ(θᵢ − mean θᵢ)²). Unpaired: that for each build by itself, then √(seA² + seB²). Interval = diff ± t₀.₉₇₅(n − 1) · se, with n = units. Null when units < 10 or a leave-one-out value is unavailable. t to within 0.005.
+- In a pair, a measure uses both halves or neither: if one lacks a family the measure needs, its partner is left out of that measure too. `perMinute` measures are per live match minute, both sides together, except `goalsUpAPlayer`, which is per minute a player up.
+- `interval`: null or `{ lo, hi, level: 0.95, units, method: 'jackknife' }` in the unit of `diff`. Leave out one unit at a time. Paired: θ = b − a with the unit removed from both; se = √((n−1)/n · Σ(θᵢ − mean θᵢ)²). Unpaired: that for each build by itself, then √(seA² + seB²). Interval = diff ± t₀.₉₇₅(n − 1) · se, with n = `interval.units`, the units that measure could use, which can be fewer than `matched.units`. Null when units < 10 or a leave-one-out value is unavailable. t to within 0.005.
 - No verdicts: nothing in the result says better, worse, balanced or significant.
 
 ## Known answers

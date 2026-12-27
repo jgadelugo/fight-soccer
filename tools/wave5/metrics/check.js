@@ -537,6 +537,28 @@ check('a paired interval recomputed from its definition', () => {
   eq(m.interval.units, 12);
 });
 
+check('a pair with one half unwatched is out of that measure on both sides, and out of its units', () => {
+  // 11 pairs of one ordinary shot each, all goals in a, all saves in b. Pair 0 has no shots recorded in b.
+  const list = [];
+  for (let i = 0; i < 11; i++) {
+    const lost = i === 0 ? { coverage: { shots: 'absent' } } : {};
+    list.push(paired('syn-a', 'q' + i, 'normal', [shot(9000, 0, { outcome: 'goal' }), goal(10000, 0)]));
+    list.push(paired('syn-b', 'q' + i, 'normal', i ? [shot(9000, 0, { outcome: 'save' }), goal(10000, 0)] : [goal(10000, 0)], lost));
+  }
+  const s = compare(list, null, AB).strata[0];
+  eq(s.matched, { a: 11, b: 11, units: 11 });
+  const m = get(s, 'ordinaryConversion');
+  frac(m.a, 10, 10); // not 11: its partner says nothing
+  frac(m.b, 0, 10);
+  eq([m.diff, m.interval.units], [-100, 10]);
+  eq(get(s, 'goalsPerMinute').interval.units, 11); // goals were watched in every match
+  // With two such pairs there are 9 left: too few for an interval.
+  list[3].coverage.shots = 'absent';
+  list[3].events = list[3].events.filter((e) => e.type !== 'shot');
+  const fewer = get(compare(list, null, AB).strata[0], 'ordinaryConversion');
+  eq([fewer.a.den, fewer.b.den, fewer.interval], [9, 9, null]);
+});
+
 check('no interval when leaving one unit out leaves nothing to divide by', () => {
   const list = leadSet(10, 5);
   // Only one match in each build has a chip.
