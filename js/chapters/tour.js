@@ -43,6 +43,7 @@
   const LAST = EVENTS.length - 1;
   const MAX = EVENTS.length * 3;
   const HELP_AFTER = 2; // losses of the final in a row
+  const HELP_MORE = 4; // and before they can hardly run
   const OTHER = 9; // how far along anybody is who is not one of the five
   const TROPHIES = [
     { key: 'tour:rio:keepsake', id: 'tour-rio', name: 'THE RIO BOTTLE CAP', icon: '🎖️', text: 'From where it all began. Still sticky.' },
@@ -116,6 +117,7 @@
   // Only for the match in front of you, and only the final.
   const helping = (s) => s.at === LAST && s.finalLost >= HELP_AFTER;
   const HELP = 'Coco feels sorry for you: they play easier, and your star meter starts half full.';
+  const HELP_MOST = 'Coco fed them a huge lunch: they can hardly run, and your star meter starts half full.';
 
   // ---------------------------------------------------------------- the other side
   function opponent(ctx, i) {
@@ -173,7 +175,7 @@
         foe: foeCard(ctx, i), blurb: w.blurb, line: w.hello, twist: q.twist,
         trick: plan ? plan.warn : w.trick, beat: plan ? plan.weak : w.beat, plan,
         bonus: { text: q.bonus, once: true, got: done(s, i) },
-        retry: next && i === LAST && s.finalLost > 0, help: next && helping(s) ? HELP : '',
+        retry: next && i === LAST && s.finalLost > 0, help: next && helping(s) ? (s.finalLost >= HELP_MORE ? HELP_MOST : HELP) : '',
       };
     });
     const champion = cleared
@@ -207,7 +209,7 @@
     if (helped) rules.help = true;
     const out = {
       v: 2, attempt, chapter: 'tour', fixture: q.e, n: i + 1, title: q.title, kind: q.kind, replay, venue: q.venue,
-      difficulty: helped ? 'easy' : q.difficulty, duration: q.duration, items: q.items && q.items.slice(), ending: 'pens', fight: null, start: null,
+      difficulty: helped ? (s.finalLost >= HELP_MORE ? 'beginner' : 'easy') : q.difficulty, duration: q.duration, items: q.items && q.items.slice(), ending: 'pens', fight: null, start: null,
       e: q.e, foe: other.who, rules,
       sides: [
         { name: me.name, short: me.short, full: me.crew, kit: kit(me.kit), captain: L.clean(ctx.you.captain), gk: ctx.you.gk, out: ctx.you.out.slice() },

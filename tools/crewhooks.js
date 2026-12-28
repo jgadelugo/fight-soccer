@@ -11,7 +11,8 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 
 // In the order they load: after the career's own files, before js/touch.js and js/main.js.
-const SCRIPTS = ['js/crewcode.js', 'js/crewcareer.js', 'js/crewmatch.js', 'js/crewart.js', 'js/crewview.js', 'js/crew.js'];
+const SCRIPTS = ['js/crewcode.js', 'js/crewcareer.js', 'js/crewmatch.js', 'js/crewart.js', 'js/crewview.js', 'js/crew.js',
+  'js/liveagree.js', 'js/livematch.js', 'js/liveview.js', 'js/live.js'];
 
 // { file, name, at: where, put: (match, nl) => what stands there afterwards, done: how to tell it is in }
 const HOOKS = [

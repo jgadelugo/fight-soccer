@@ -342,6 +342,57 @@ function online() {
     ok(kit.link(host, guest), what + ': they meet again');
   }
 }
+// Play Live: two careers' crews against each other, As Trained and on Level Field.
+function live() {
+  const kit = peerkit();
+  const boxes = [watched(things()), watched(things())];
+  const two = boxes.map((q, i) => kit.device({ store: q.store, source, seed: i + 2, name: ['host', 'guest'][i] }));
+  const [host, guest] = two;
+  const step = (n) => kit.frames(n, host, guest);
+  for (const w of two) {
+    spy(w);
+    step(2);
+    look(w, step);
+  }
+  boxes.forEach((q) => q.mark());
+  for (const w of two) {
+    w.calls.length = 0;
+    w.career = [];
+  }
+  const tell = (w, a) => {
+    w.FS.LiveView.on(a);
+    step(10);
+  };
+  const clean = (what) => {
+    for (const [i, w] of two.entries()) {
+      boxes[i].untouched(what + ', ' + w.device);
+      same([w.calls, w.career || []], [[], []], what + ', ' + w.device + ': nothing was given to anybody');
+    }
+  };
+  for (const w of two) w.FS.Live.open('rookie', 'title');
+  tell(host, { a: 'host' });
+  tell(guest, { a: 'join' });
+  kit.type(guest, host.FS.Net.code);
+  step(20);
+  for (const w of two) tell(w, { a: 'bring' });
+  for (const format of ['trained', 'level']) {
+    const what = 'Play Live, ' + format;
+    tell(host, { a: 'format', id: format });
+    for (const round of ['match', 'rematch']) {
+      for (const w of two) tell(w, { a: 'ready', on: true });
+      same(two.map((w) => [w.FS.App.state, !!(w.FS.App.match || {}).live]), [['match', true], ['match', true]], what + ', ' + round + ': both on the pitch');
+      fullTime(host, step, 3, 0, () => two.every((w) => w.FS.App.state === 'live'));
+      same(two.map((w) => w.FS.Live.peek().st.last.score), [[3, 0], [0, 3]], what + ', ' + round + ': the result');
+      clean(what + ', ' + round);
+    }
+  }
+  for (const w of two) tell(w, { a: 'ready', on: true });
+  host.FS.App.togglePause();
+  host.FS.App.quitMatch();
+  step(20);
+  same(two.map((w) => w.FS.App.state), ['live', 'live'], 'Play Live, a match somebody quits');
+  clean('Play Live, a match somebody quits');
+}
 const middle = (w, name) => {
   const b = w.FS.UI.BTN[name];
   return [b[0] + b[2] / 2, b[1] + b[3] / 2];
@@ -575,7 +626,7 @@ function broken() {
   ok(box.writes.includes('fightsoccer.legends') && box.mem['fightsoccer.legends'] === '{}' && w.calls.includes('the shelf saved'), 'a write in the room is seen');
 }
 
-const PARTS = { friendlies, keyboard, online, room, leftovers, counts, broken };
+const PARTS = { friendlies, keyboard, online, live, room, leftovers, counts, broken };
 const want = process.argv.slice(2);
 const t0 = Date.now();
 for (const name of want.length ? want : Object.keys(PARTS)) {

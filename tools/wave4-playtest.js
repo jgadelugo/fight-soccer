@@ -1,7 +1,8 @@
 'use strict';
-// The owner's playtest of Wave 4: the real game, one page of scenes to choose from, and
+// The owner's playtest of v39, Wave 4 and Play Live: the real game, one page of scenes to choose from, and
 // made-up careers only. Everything the earlier previews had that still waits for a person.
 //   node tools/wave4-playtest.js [port]     then open http://localhost:8961/try
+//                                           Play Live is two and three ports up: /both on 8963
 //   node tools/wave4-playtest.js check      every scene can be made and every switch fits
 // A friend's device is one port up. A browser keeps a save for each address and port, so these
 // two have their own; if somebody has already played at one, the page touches nothing and says
@@ -18,6 +19,7 @@ const { SWITCH, changed, made } = require('./wave4a-preview.js');
 const Saves = require('./compat-preview.js');
 const Peer = require('./peer-preview.js');
 const Crew = require('./crew-preview.js');
+const Live = require('./live-preview.js');
 const B = require('./w3bfixture.js');
 const { FS } = require('./headless.js')();
 const fx = require('./fairfixture.js')(FS);
@@ -63,16 +65,18 @@ const PARTS = [
     { b: 'He has seen your long shots', say: 'Paris.', dev: career('guests'), at: 'career' },
     { b: 'The Legend Tour, stop 4: Rival’s Revenge', dev: career('revengetour'), at: 'career' },
   ]],
-  ['boss', '4 · Hard bosses, and help', 'After two defeats help comes by itself. Is it enough for the youngest player at home? LOSE NOW gives a defeat at once. The purple SWAP button changes to the other version.', [
-    { b: 'Big Moo, as he is', say: 'Beginners mostly stay stuck here: the first of the two places.', dev: career('moo'), at: 'career', about: 'step' },
-    { b: 'Big Moo, with a second step of help', say: 'After four defeats he plays like a beginner. Not in the game: yours to decide.', dev: career('moo'), at: 'career', about: 'step', on: 'step' },
+  ['boss', '4 · Hard bosses, and help', 'After two defeats help comes by itself, and after four there is more of it. Is a win still earned? LOSE NOW gives a defeat at once. SWAP, where there is one, changes to a version that is not in the game.', [
+    { b: 'Big Moo, the first try', say: 'Beginners used to stay stuck here: the first of the two places.', dev: career('moo'), at: 'career' },
+    { b: 'Big Moo, after two defeats', say: 'The first step of help: he plays at EASY. Two LOSE NOW from here bring the second.', dev: career('moo:2'), at: 'career' },
+    { b: 'Big Moo, after four defeats', say: 'New in v39: he plays like a beginner, and the screen says why.', dev: career('moo:4'), at: 'career' },
     { b: 'Capt. Salsa, after two defeats', say: 'RUN IT BACK offers the coached try. A rescue, or a present?', dev: career('salsa'), at: 'career', about: 'firm' },
     { b: 'Lady Pigeon', say: 'Paris. She already has both steps of help.', dev: career('pigeon'), at: 'career' },
     { b: 'Close to the keeper: as he is, or gentler', say: 'Your three against a keeper alone. Run at him, shoot from close, from far, chip him. SWAP changes the keeper.', dev: nobody, at: 'keeper', about: 'soft' },
   ]],
-  ['final', '5 · The Legend Tour final', 'The other place where a beginner stays stuck.', [
-    { b: 'The final, as it is', say: 'Play it once properly. Then lose twice and play it with the help.', dev: career('final'), at: 'career', about: 'step' },
-    { b: 'The final, with a second step of help', say: 'From the fifth try on. Not in the game: yours to decide.', dev: career('final'), at: 'career', about: 'step', on: 'step' },
+  ['final', '5 · The Legend Tour final', 'The other place where a beginner used to stay stuck.', [
+    { b: 'The final, the first try', say: 'Play it once properly.', dev: career('final'), at: 'career' },
+    { b: 'The final, after two defeats', say: 'The first step of help: EASY, and your star meter starts half full.', dev: career('final:2'), at: 'career' },
+    { b: 'The final, after four defeats', say: 'New in v39: they play like beginners. The prize is the same.', dev: career('final:4'), at: 'career' },
     { b: 'Win it: cup, emblem, ranks and a legendary move at once', say: 'PLAY IT, then WIN NOW. Too much, or just right?', dev: scene('final'), at: 'career' },
   ]],
   ['past', '6 · Nicknames and the Passport', '', [
@@ -189,17 +193,18 @@ function table() {
 }
 function door(me, port) {
   const other = 'http://localhost:' + (me === 'A' ? port + 1 : port) + '/try';
-  return `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Wave 4 playtest${me === 'B' ? ' · the friend' : ''}</title>
+  return `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>v39 playtest${me === 'B' ? ' · the friend' : ''}</title>
 <style>body{font:18px/1.45 system-ui,sans-serif;background:${me === 'A' ? '#1b1530' : '#0d3b4c'};color:#fff;max-width:860px;margin:0 auto;padding:24px}h1{color:#ffe600;margin:0 0 8px}h2{font-size:20px;margin:30px 0 2px;color:#19e6ff}h2+p{margin:0 0 8px;color:#e6e1ff}a{color:#9fe8ff}
 button{font:inherit;display:block;width:100%;margin:8px 0;padding:10px 16px;border:0;border-radius:10px;text-align:left;background:#3d3670;color:#fff;cursor:pointer}button:hover,button:focus{background:#5a50a0}button small{display:block;color:#cfc8f0}.quiet{background:#2c2a46}.go{background:#ffe600;color:#111}.go:hover,.go:focus{background:#fff27a}.check{background:#1d7a45}
 nav a{display:inline-block;margin:0 14px 4px 0}#now{border:2px solid #ffe600;border-radius:12px;padding:14px 18px;margin:16px 0}#now h2{margin:0}textarea{width:100%;height:60px;box-sizing:border-box;font:13px Consolas,monospace}pre{white-space:pre-wrap;font:15px/1.4 Consolas,monospace}.wide{overflow-x:auto}table{border-collapse:collapse;font-size:16px;margin:8px 0}td{padding:3px 12px 3px 0;border-bottom:1px solid #ffffff22}[hidden]{display:none!important}</style>
-<h1>${me === 'A' ? 'Wave 4 playtest' : 'The friend’s device'}</h1>
+<h1>${me === 'A' ? 'Fight Soccer v39 playtest' : 'The friend’s device'}</h1>
 <p id="taken" hidden>Somebody has already played the game at this address, so nothing here will touch it. Start the playtest on another port: node tools/wave4-playtest.js 8971</p>
 <div id="doors">
 <p>Made-up careers, at this address only. Each button takes the place of what was here before and opens the real game. The purple buttons in the corner are not in the real game. ${me === 'A' ? 'A friend’s device, with a save of its own, is <a href="' + other + '" target="_blank">here</a>.' : 'The first device is <a href="' + other + '" target="_blank">here</a>.'}</p>
 <div id="now" hidden><h2 id="t"></h2><ol id="say"></ol><div id="copy" hidden><p>The code to use:</p><textarea readonly id="code" aria-label="The code to use"></textarea></div>
 <button class="go" id="play">Open the game</button><button class="check" id="check">Is anything missing now?</button><pre id="told"></pre></div>
 <button class="quiet" id="go" hidden>Carry on with what is here</button>
+${me === 'A' ? '<p><b>Play Live</b>, two trained crews on two devices, has a page of its own: <a href="http://localhost:' + (port + 2) + '/both" target="_blank">both friends side by side</a>. For two real phones: node tools/live-preview.js --house</p>' : ''}
 <nav>${PARTS.map((p) => '<a href="#' + p[0] + '">' + text(p[1]) + '</a>').join('')}</nav>
 ${PARTS.map(([id, head, why, list]) => '<h2 id="' + id + '">' + text(head) + '</h2><p>' + text(why) + '</p>' + (id === 'fair' ? '<div class="wide">' + table() + '</div>' : '') + list.map((q) => '<button data-n="' + LIST.indexOf(q) + '">' + text(q.b) + (q.say ? '<small>' + text(q.say) + '</small>' : '') + '</button>').join('')).join('')}
 <button class="quiet" id="clear">Empty this preview</button>
@@ -334,6 +339,11 @@ const listen = (me, port) => {
   const app = serve(me, port);
   return new Promise((go, no) => app.on('error', no).listen(port, '127.0.0.1', () => go(app)));
 };
+// Play Live's own preview: its two devices, on this port and the next.
+const live = (i, port) => new Promise((go, no) => {
+  const app = Live.serve(i, [port, port + 1]);
+  app.on('error', no).listen(port + i, '127.0.0.1', () => go(app));
+});
 
 function check() {
   for (const q of LIST) {
@@ -360,10 +370,10 @@ module.exports = { PARTS, LIST, serve, listen, give };
 if (require.main === module) {
   const PORT = Number(process.argv[2]) || 8961;
   if (process.argv[2] === 'check') check();
-  else if ([PORT, PORT + 1].some((p) => [8786, 8787, 8795, 8796, 4746, 4747].includes(p))) throw new Error('real games are kept at that port');
+  else if ([PORT, PORT + 1, PORT + 2, PORT + 3].some((p) => [8786, 8787, 8795, 8796, 4746, 4747].includes(p))) throw new Error('real games are kept at that port');
   else
-    Promise.all([listen('A', PORT), listen('B', PORT + 1)]).then(
-      () => console.log('Wave 4 playtest: http://localhost:' + PORT + '/try     (Ctrl+C stops it)'),
+    Promise.all([listen('A', PORT), listen('B', PORT + 1), live(0, PORT + 2), live(1, PORT + 2)]).then(
+      () => console.log('v39 playtest: http://localhost:' + PORT + '/try\nPlay Live:    http://localhost:' + (PORT + 2) + '/both\n(Ctrl+C stops both)'),
       (e) => {
         console.error(e.code === 'EADDRINUSE' ? 'Port ' + e.port + ' is taken. Try: node tools/wave4-playtest.js ' + (PORT + 10) : e);
         process.exit(1);

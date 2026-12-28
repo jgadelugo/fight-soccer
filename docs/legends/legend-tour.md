@@ -44,8 +44,9 @@ Stars (three a stop):
 | final | win; score within 4 s of winning the ball; let nothing in |
 
 **Help.** After two losses in a row in the final, the final is played on `easy`
-and your star meter starts half full. The event screen says so. Same prize. Stops
-1 to 4 need no help, since they move on anyway.
+and your star meter starts half full. After four it is played on `beginner`, as with
+Lady Pigeon (since v39). The event screen says so. Same prize. Stops 1 to 4 need no
+help, since they move on anyway.
 
 **Crews.** `FS.TourCast.squad` picks a keeper and two outfielders who are not among
 your four: first the crew's favorites you do not own and your rival does not

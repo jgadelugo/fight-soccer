@@ -85,6 +85,8 @@ Each player uses their own phone or computer.
 2. The other taps **PLAY A FRIEND ONLINE**, then **JOIN**, and types the code. (The host can also send a link that joins straight away.)
 3. The host picks the street and match length, each of you picks a crew, and the host kicks off.
 
+**Bring your crews.** To play with the two teams you trained in **Road to Legend**, tap **BRING YOUR CREWS** there, or **PLAY LIVE** in **MY CREW**. Host and join as usual. Each of you says yes before your crew is shown, then you see both side by side. The host picks **As Trained** or **Level Field** and the street. The match starts when both have pressed **READY**, and any change means pressing it again. Afterwards **REMATCH** is one press each. It is a friendly: 90 seconds, penalties if it is level, and nothing is won, lost or stored. Your friend gets your four (levels, training, moves, duos, shirt and captain) and nothing else of your career. Both need the newest game. It is not on the family server's page.
+
 How it works, and what to expect:
 
 - The host's device runs the match and sends it to the other one about 30 times a second. Whoever joins sends only their controls, so they feel a slight delay. Swap who hosts if that seems unfair.
@@ -404,6 +406,8 @@ js/careertitles.js, js/titlebook.js, js/careertitleview.js
                   Road to Legend: the nicknames, the ones earned on this device, and their screen
 js/crewcareer.js, js/crewcode.js, js/crewmatch.js, js/crewart.js, js/crewview.js, js/crew.js
                   Road to Legend: Challenge a Friend: your four out of the save, into a link and back, the friendly, and its screens
+js/liveagree.js, js/livematch.js, js/liveview.js, js/live.js
+                  Road to Legend: Play Live: two crews on two devices: what they agree on, the match, the screens, and the way in and out
 js/road.js        Road to Legend: joins those three to the rest of the game
 js/chapters/       Road to Legend: Rio, and the eight events each of Buenos Aires, Paris and Venezuela
 forge-server/     Legends: the optional AI server for typed powers
@@ -460,7 +464,7 @@ tools/tacticbalance.js, tools/citybalance.js, tools/pacing.js
 tools/w3kit.js, tools/w3careers.js
                   Road to Legend: whole careers played by the computer, and the made-up ones the checks and the preview use
 tools/verify.js   every check there is, in one go; the ones that measure real time run alone
-tools/wave4-playtest.js  Wave 4: one page of scenes to try, with made-up careers and a friend's device next to it
+tools/wave4-playtest.js  v39: one page of scenes to try, with made-up careers and a friend's device next to it, and Play Live
 tools/w4d-upgradecheck.js, tools/w4d-gameplaystarcheck.js
                   updating from old versions, also when the line drops; the counted stars of Venezuela, on the pitch and in the career
 tools/balance.js  checks the balance in about a minute; `report` measures everything again (docs/legends/wave-4a-balance.md)
@@ -479,6 +483,10 @@ tools/crewcheck.js, tools/crewcodecheck.js, tools/crewmatchcheck.js, tools/crewv
                   Road to Legend: Challenge a Friend from one device to the other and back, the codes, the friendly, the screens
 tools/crewbalance.js  Road to Legend: how often a trained crew beats a new one in a friendly
 tools/crew-preview.js  Road to Legend: two made-up cousins on one computer, away from your own saves
+tools/liveagreecheck.js, tools/livematchcheck.js, tools/liveviewcheck.js, tools/livecheck.js
+                  Road to Legend: Play Live: the agreement, the same match on both devices, the screens, and all of it from end to end
+tools/live-browsercheck.js  Road to Legend: Play Live in two real browsers with a save each. SHOTS=folder keeps pictures
+tools/live-preview.js  Road to Legend: Play Live on this computer, or on two phones in the house (--house), with made-up careers
 tools/scoutcheck.js   Road to Legend: packs, and all 22 missions played by the CPU
 tools/collectioncheck.js  Road to Legend: the album, packs, a full bench, over many careers
 tools/rivaltalkcheck.js  Road to Legend: what the rival says, how they grow and what they dare
@@ -500,7 +508,8 @@ tools/venezuela-*.js  Road to Legend: Venezuela, the same. venezuela-joincheck.j
 docs/legends/career-interface.md  how the parts of Road to Legend fit together
 docs/legends/bring-your-crew.md, docs/legends/crew-interface.md  Challenge a Friend, and what is in a code
 docs/legends/chemistry.md         team chemistry and signature duos
-docs/legends/wave-4c-multiplayer.md, docs/legends/play-live-interface.md  what is fair among friends, and what Play Live can build on
+docs/legends/wave-4c-multiplayer.md, docs/legends/play-live-interface.md  what is fair among friends, and what Play Live was built on
+docs/legends/play-live.md         Play Live: its rules, its messages, how it was checked and how to try it
 docs/legends/career-passport.md   the Career Passport and what a career remembers
 tools/passportcheck.js  Road to Legend: the career's memory: old saves, repeats, two tabs, damage, years of matches
 tools/passportroadcheck.js  Road to Legend: in and out of the Passport through the whole game

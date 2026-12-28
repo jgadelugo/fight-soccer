@@ -22,10 +22,10 @@ const HEADERS = { 'cache-control': 'no-store', 'x-content-type-options': 'nosnif
 const GAME = "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'";
 const PAGE = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-// js/shareconfig.js for a try on this computer: the address of a local server, and who shares
-// without being asked. The file on disk is not touched.
+// js/shareconfig.js for a try on this computer: the address of a local server or none, never the
+// real one, and who shares without being asked. The file on disk is not touched.
 function config(o) {
-  const c = { url: o.share, family: o.family !== false, public: !!o.public };
+  const c = { url: o.share || '', family: o.family !== false, public: !!o.public };
   return "'use strict';\n(function () {\n  window.FS.ShareConfig = " + JSON.stringify(c) + ';\n})();\n';
 }
 
@@ -59,7 +59,7 @@ function serve(port, o = {}) {
       if (url === '/' || url === '/index.html') return send(200, TYPE['.html'], game(o.offline), { 'content-security-policy': o.share ? GAME.replace("connect-src 'self'", "connect-src 'self' " + o.share) : GAME });
       if (url === '/report' || url === '/report/') return send(302, 'text/plain', '', { location: REPORT + '?device' });
       if (url === '/sw.js' && o.offline) return send(200, TYPE['.js'], fs.readFileSync(path.join(root, 'sw.js')));
-      if (url === '/js/shareconfig.js' && o.share) return send(200, TYPE['.js'], config(o));
+      if (url === '/js/shareconfig.js') return send(200, TYPE['.js'], config(o));
       const rel = path.posix.normalize(url).slice(1);
       const type = TYPE[path.extname(rel)];
       const file = path.join(root, rel);

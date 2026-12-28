@@ -1,8 +1,10 @@
-# Play Live · the interface to build on
+# Play Live · what it was built on
+
+**Built since.** This is what Wave 4C left for whoever would build Play Live. What there is now, its messages and its checks are in [play-live.md](play-live.md), which wins where the two differ. Kept for the reasons and the traps.
 
 [Bring Your Crew](bring-your-crew.md) · [Its interface](crew-interface.md) · [What Wave 4C did and how it was checked](wave-4c-multiplayer.md) · [The snapshots](../../server/PROTOCOL.md)
 
-Play Live is two people, two devices, each with the crew they trained, in one match. It is **not built**: there is no button, no lobby and no crew message in the game. This is what the next project can lean on, what it has to add, and what has been decided. Written by Wave 4C, and since Wave 4D all of it is on `main` ([release report](wave-4-release.md)).
+Play Live is two people, two devices, each with the crew they trained, in one match. When this was written there was no button, no lobby and no crew message in the game. This is what the next project could lean on, what it has to add, and what has been decided. Written by Wave 4C, and since Wave 4D all of it is on `main` ([release report](wave-4-release.md)).
 
 ## Already there
 
@@ -22,7 +24,7 @@ Play Live is two people, two devices, each with the crew they trained, in one ma
 
 Seen working: `tools/peermovecheck.js` builds five pairs of crews on two devices and compares them snapshot by snapshot, and `node tools/peer-preview.js` has a door (`/both`, then the same pair on each side) that plays two crews on two real pages. That door is for looking. It skips everything under "Missing".
 
-## Missing
+## Missing then
 
 1. **Saying that you can.** `hello` needs one more field, for example `live: 1`. Whoever does not send it is an older game: never offer Play Live to them, and say nothing. The other modes go on as they are.
 2. **The messages.** None of these exist. The names are a proposal; the contents are what is needed.

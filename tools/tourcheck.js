@@ -198,18 +198,20 @@ const others = (g) => {
     g = game(null, 5 + i, g.store); // closing the page between matches
     ok(g.tour().at === i + 1, e + ' forgotten after a reload');
   });
-  for (let n = 1; n <= 3; n++) {
+  const at = (n) => (n > 4 ? 'beginner' : n > 2 ? 'easy' : 'normal'); // of the try after n - 1 losses
+  for (let n = 1; n <= 5; n++) {
     ok(!g.FS.CareerChapters.get('tour').helping(g.state()) === (n <= 2), 'help after ' + (n - 1) + ' losses');
     const got = lose(g);
     ok(got && got.outcome.next === 'map' && g.state().at === 4 && g.state().finalLost === n, 'lost final ' + n);
-    ok(got.plan.difficulty === (n > 2 ? 'easy' : 'normal') && !!got.plan.rules.help === n > 2, 'help in plan ' + n);
+    ok(got.plan.difficulty === at(n) && !!got.plan.rules.help === n > 2, 'help in plan ' + n);
     same(g.keys(), CLAIMS.slice(0, 4), 'a lost final paid');
     const ev = g.tour().events[4];
-    ok(ev.retry && !!ev.help === n >= 2, 'the screen after ' + n + ' losses: ' + ev.help);
+    ok(ev.retry && !!ev.help === n >= 2 && /lunch/.test(ev.help) === n >= 4, 'the screen after ' + n + ' losses: ' + ev.help);
+    if (n === 3) g = game(null, 8, g.store); // closing the page keeps the count
   }
   g = game(null, 9, g.store);
   const q = g.start();
-  ok(q.plan.difficulty === 'easy' && q.m.meter[0] >= 0.5, 'the help is not real');
+  ok(q.plan.difficulty === 'beginner' && q.m.meter[0] >= 0.5, 'the help is not real');
   const got = g.end(q, 1, 0).got;
   ok(got && got.outcome.next === 'champion' && g.state().at === 5 && g.state().finalLost === 0, 'the helped final');
   same(g.keys(), CLAIMS, 'the helped final gives the same prize');

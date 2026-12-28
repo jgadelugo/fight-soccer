@@ -16,7 +16,7 @@
 
   const App = (FS.App = {
     // title | setup | online | room | draft | match | result | legends (js/workshop.js) | ladder | fuse (js/ladder.js) |
-    // career (js/road.js)
+    // career (js/road.js) | crew (js/crew.js) | live (js/live.js)
     state: 'title',
     news: null, // what the last match against the CPU did for the run of wins
     t: 0,
@@ -131,12 +131,14 @@
     newAttract();
     FS.Audio.music('rio');
     FS.Audio.crowd(0.5);
+    FS.Live.left();
     FS.Workshop.left(); // a Legend try-out goes back to his screen instead
   };
 
   // Leaving a match by choice. Against the CPU, leaving while behind is a loss.
   App.quitMatch = function () {
     const m = App.match;
+    if (m.live) return void FS.Live.quit(m);
     if (m.crew) return void FS.Crew.quit(m); // a friendly leaves nothing behind
     if (m.career) {
       if (FS.Road.quit(m)) toResult(); // it was over: the result counts
@@ -780,6 +782,7 @@
     if (App.sub === 'menu' || App.sub === 'msg') return App.toTitle();
     if (N.role) N.leave();
     N.error = '';
+    if (FS.Live.unmeet()) return; // came from PLAY LIVE
     App.sub = 'menu';
     App.t = 0;
   }
@@ -798,8 +801,14 @@
     N.error = '';
     FS.Audio.sfx('ok');
   }
+  // HOST or JOIN for PLAY LIVE (js/live.js): the same two screens.
+  App.meet = function (how) {
+    App.state = 'online';
+    if (how === 'host') hostNow();
+    else joinNow();
+  };
   function digit(ch) {
-    if (N.status === 'connecting' || App.entry.length >= 4) return;
+    if (N.status === 'connecting' || N.status === 'connected' || App.entry.length >= 4) return;
     App.entry += ch;
     N.error = '';
     FS.Audio.sfx('menu');
@@ -851,19 +860,38 @@
     return c.stars ? D.squadsFit(msg.squads, c.stars === 3) : !msg.squads;
   }
 
+  // Connected: both go to the setup screen.
+  App.usual = function () {
+    App.cfg.mode = 2;
+    App.state = 'setup';
+    App.t = 0;
+    App.paused = false;
+    App.row = N.role === 'guest' ? 3 : 1;
+    sentCode = '';
+    legendSync(); // the host's goes out with its setup
+    FS.Audio.sfx('ok');
+  };
   // Messages and events from the other player.
+  const USUAL = ['cfg', 'draft', 'dpick', 'pick', 'legend', 'start', 'rematch'];
   N.onEvent = function (type, msg) {
     const c = App.cfg;
+    if (FS.Live.on && USUAL.includes(type)) return; // Play Live has its own words for these
     switch (type) {
-      case 'open': // connected: both go to the setup screen
-        c.mode = 2;
-        App.state = 'setup';
-        App.t = 0;
-        App.paused = false;
-        App.row = N.role === 'guest' ? 3 : 1;
-        sentCode = '';
-        legendSync(); // the host's goes out with its setup
-        FS.Audio.sfx('ok');
+      case 'open':
+        if (!FS.Live.opened()) App.usual();
+        break;
+      case 'hello': // what their game can do, and whether they came with a crew
+        FS.Live.met(msg);
+        break;
+      case 'crew':
+      case 'crewbad':
+      case 'crewcfg':
+      case 'crewready':
+      case 'crewgo':
+      case 'crewstart':
+      case 'crewend':
+      case 'crewoff':
+        FS.Live.hear(msg);
         break;
       case 'cfg':
         if (N.role === 'guest' && msg.c) {
@@ -927,6 +955,10 @@
         if (N.role === 'host' && App.state === 'result') App.kick(true);
         break;
       case 'lost':
+        if (FS.Live.lost() && App.state !== 'online') {
+          if (FS.Touch && FS.Touch.reset) FS.Touch.reset();
+          break;
+        }
         if (App.state === 'online' && App.sub === 'join') {
           App.entry = ''; // the join screen shows the reason and lets them retry
           break;
@@ -963,6 +995,8 @@
     if (FS.Touch && FS.Touch.reset) FS.Touch.reset();
   };
 
+  // Out of a match that waits for the connection.
+  const hangUp = () => (App.match.live ? FS.Live.quit(App.match) : App.toTitle());
   // A tap or click at (x, y) in the game's 1280x720 space.
   App.tap = function (x, y) {
     switch (App.state) {
@@ -1047,6 +1081,7 @@
         else if (App.sub === 'menu') {
           if (UI.hit('host', x, y)) hostNow();
           else if (UI.hit('join', x, y)) joinNow();
+          else if (UI.hit('live', x, y)) FS.Live.open(null, 'title');
         } else if (App.sub === 'join') {
           const k = UI.keyAt(x, y);
           if (k === 'del') erase();
@@ -1064,7 +1099,7 @@
         }
         if (!App.paused) {
           // Waiting for the connection: the only button is the way out.
-          if (App.match.net && N.stalled && N.hold === 1 && UI.hit('leave', x, y)) App.toTitle();
+          if (App.match.net && N.stalled && N.hold === 1 && UI.hit('leave', x, y)) hangUp();
           else if (!isGuest() && !(App.match.net && N.stalled)) App.match.skipReplay(); // a tap anywhere skips a replay
           break;
         }
@@ -1075,6 +1110,9 @@
         break;
       case 'crew':
         FS.Crew.tap(x, y);
+        break;
+      case 'live':
+        FS.Live.tap(x, y);
         break;
       case 'legends':
         FS.Workshop.tap(x, y);
@@ -1105,6 +1143,7 @@
   canvas.addEventListener('click', (e) => {
     if (App.state === 'legends') FS.Workshop.click(...spot(e));
     if (App.state === 'crew') FS.Crew.click(...spot(e));
+    if (App.state === 'live') FS.Live.click(...spot(e));
     if (App.state === 'room') {
       const q = spot(e);
       FS.Lobby.click(q[0], q[1]);
@@ -1145,6 +1184,7 @@
       if (App.sub === 'menu') {
         if (d && d[1] === '1') hostNow();
         else if (d && d[1] === '2') joinNow();
+        else if (d && d[1] === '3') FS.Live.open(null, 'title');
       } else if (App.sub === 'join') {
         if (d) digit(d[1]);
         else if (e.code === 'Backspace' && App.entry) {
@@ -1194,6 +1234,9 @@
       case 'crew':
         FS.Crew.step(M, dt);
         break;
+      case 'live':
+        FS.Live.step(M, dt);
+        break;
       case 'legends':
         FS.Workshop.step(M, dt);
         break;
@@ -1240,7 +1283,7 @@
           s.shootP = s.passP = s.punchP = s.jumpP = false; // not a tap in a fight
         }
         if (m.net && N.stalled && M.quit) {
-          App.toTitle();
+          hangUp();
           break;
         }
         if (m.net && N.role === 'guest') {
@@ -1256,6 +1299,10 @@
         if (m.done) {
           if (m.net && N.role === 'host') N.hostFrame(0, m, false, true); // make sure the guest sees the end
           toResult();
+          if (m.live) {
+            FS.Live.finished(m);
+            break;
+          }
           if (m.crew) {
             FS.Crew.finished(m);
             break;
@@ -1361,6 +1408,9 @@
         break;
       case 'crew':
         FS.Crew.draw(ctx);
+        break;
+      case 'live':
+        FS.Live.draw(ctx);
         break;
       case 'legends':
         FS.Workshop.draw(ctx);
@@ -1482,6 +1532,7 @@
 
   FS.Workshop.init(App);
   FS.Crew.init(App);
+  FS.Live.init(App);
   App.toTitle();
   if (ROOM) loadRoom();
   // A shared link (…?join=1234) goes straight to joining that match.

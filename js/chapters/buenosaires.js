@@ -54,6 +54,7 @@
   const CUP = 5;
   const MOO = 7;
   const HELP_AFTER = 2; // losses before a wall comes down
+  const HELP_MORE = 4; // and before Big Moo hardly charges at all
   // Rookie: Big Moo stays dizzy and sulks for longer, so there is time to hit back.
   const ROOKIE_MOO = { daze: 3.5, sulk: 22 };
 
@@ -297,7 +298,8 @@
   const lossesAt = (s, i) => (i !== s.at ? 0 : i === CUP ? (s.cup.leg === 'semi' ? s.cup.lost : 0) : i === MOO ? s.mooLost : 0);
   const helpAt = (s, i) => {
     if (i === CUP && s.cup.bye && s.cup.leg === 'final') return 'The cousins fielded a fifth cousin. You go through.';
-    return i === MOO && s.mooLost >= HELP_AFTER && s.at === MOO ? 'Nina put a sock in his bell: Big Moo is easier now' : '';
+    if (i !== MOO || s.at !== MOO || s.mooLost < HELP_AFTER) return '';
+    return s.mooLost >= HELP_MORE ? 'A second sock and a whole cake: Big Moo is half asleep' : 'Nina put a sock in his bell: Big Moo is easier now';
   };
 
   // Info for FS.BueCast. s: the state before the match being talked about.
@@ -420,8 +422,8 @@
     const me = ctx.origin;
     const out = {
       v: 2, attempt, chapter: 'bue', fixture: q.e + (leg && '-' + leg), n: i + 1, title: q.title, kind: q.kind, replay, venue: 'bue',
-      // A sock in the bell: after two losses he is not so fierce.
-      difficulty: i === MOO && !replay && s.mooLost >= HELP_AFTER ? 'easy' : f.difficulty,
+      // A sock in the bell: after two losses he is not so fierce, and after four he is half asleep.
+      difficulty: i === MOO && !replay && s.mooLost >= HELP_AFTER ? (s.mooLost >= HELP_MORE ? 'beginner' : 'easy') : f.difficulty,
       duration: q.duration, items: f.items && f.items.slice(), ending: 'pens', fight: q.fight, start: null, // what is special about the start is put on by dress
       e: q.e, leg, foe: other.who,
       rules: JSON.parse(JSON.stringify(q.rules)),

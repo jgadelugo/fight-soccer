@@ -10,7 +10,7 @@
 - **No person has played it.** There are no playtest notes for Waves 3A, 3B, Challenge a Friend or Venezuela either. All numbers here come from the computer.
 - **No real phone, tablet or controller was used.** Sizes, touch and gamepads were imitated in Chrome.
 - **Play it before it goes out:** `node tools/wave4-playtest.js`, then `http://localhost:8961/try`. [What to look at](#playtest).
-- **One decision matters most:** whether Big Moo and the Legend Final get a second step of help. It is recommended, and it is **not** in the game. [All the decisions](#for-the-owner-to-decide).
+- **One decision matters most:** whether Big Moo and the Legend Final get a second step of help. It was recommended here, and the owner chose it for v39: it is in the game. [All the decisions](#for-the-owner-to-decide).
 
 ## What is in it
 
@@ -63,11 +63,11 @@ Their new checks stay: `w4d-upgradecheck.js` and `w4d-gameplaystarcheck.js`.
 
 ## For the owner to decide
 
-None of these is in the game, and none had to be settled to land the rest. The first three can be tried in the preview.
+The first is in the game since v39, the others are not, and none had to be settled to land the rest. The first three can be tried in the preview.
 
 | Question | Suggestion |
 | --- | --- |
-| **A second step of help** for Big Moo and the Legend Final, after four defeats | **Add it.** Without it 41 of 48 beginner careers got stuck, with it 1 of 48. A verifier measured 22 and 1 of 24. The doubt is only whether a child gets stuck as the computer does. Two lines: [where](wave-4a-balance.md#the-legend-final-and-a-second-step-of-help) |
+| **A second step of help** for Big Moo and the Legend Final, after four defeats | **Chosen, in v39.** Without it 41 of 48 beginner careers got stuck, with it 1 of 48. A verifier measured 22 and 1 of 24. The doubt is only whether a child gets stuck as the computer does. Two lines: [where](wave-4a-balance.md#the-legend-final-and-a-second-step-of-help) |
 | A gentler keeper close to the goal | Play both. It is a matter of feel |
 | A firmer Capt. Salsa after two defeats | Leave him. He is only easy for those who hardly need it |
 | The counts of the Venezuela stars, 3, 3 and 4 | Keep, unless a child gives up on them |
@@ -107,7 +107,7 @@ Best with a child. If time is short, parts 1, 4, 5 and 7 matter most:
 
 ## Before it goes out
 
-1. The playtest above, and an answer to the second step of help.
+1. The playtest above.
 2. A short try with a real iPhone and a real Android phone: open, play, close, open without internet, SAVES, one match against each other.
 3. If a script changes, raise `?v=` in `index.html` once more. Then `node tools/verify.js`.
 4. Push for GitHub Pages, and deploy the family server on its own. Both only when the owner says so.

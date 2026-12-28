@@ -64,7 +64,20 @@ async function browser(door0) {
       }
       if (m.method === 'Network.requestWillBeSent' && !m.params.request.url.startsWith(base) && !/^(data|blob|about):/.test(m.params.request.url)) p.errors.push('asked the network for ' + m.params.request.url);
     };
-    const say = (method, params) => new Promise((go, no) => ((open[++n] = [go, no]), ws.send(JSON.stringify({ id: n, method, params: params || {} }))));
+    // A line that closes answers nobody any more, not even the word that closed it. Whoever
+    // still waits is told, or the check would wait for ever.
+    const gone = () => new Error('the page is gone');
+    ws.onclose = () => {
+      for (const id of Object.keys(open)) {
+        open[id][1](gone());
+        delete open[id];
+      }
+    };
+    const say = (method, params) => new Promise((go, no) => {
+      if (ws.readyState !== WebSocket.OPEN) return no(gone());
+      open[++n] = [go, no];
+      ws.send(JSON.stringify({ id: n, method, params: params || {} }));
+    });
     await say('Page.enable');
     await say('Runtime.enable');
     await say('Network.enable');

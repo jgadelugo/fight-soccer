@@ -34,6 +34,7 @@
     status: 'idle', // idle | opening | waiting | connecting | connected | lost
     code: '',
     error: '',
+    why: '', // of a line that is gone, in one word: left | lost | rules | error | full, or nothing
     side: 0, // which team this device plays
     quiet: 0, // seconds since the other side was last heard from
     hold: 0, // 0 playing, 1 held for the connection, 2 counting down to carry on
@@ -301,7 +302,8 @@
       d.wait = Math.max(0, fin(q[1]));
       d.on = Math.max(0, fin(q[2]));
       d.hint = FS.clamp(fin(q[3]), 0, 1);
-      d.lit = P.filter((p, k) => q[4] & (1 << k));
+      // The host's order, a before b: the line between two is drawn from one to the other.
+      d.lit = [d.a, d.b].filter((p) => q[4] & (1 << P.indexOf(p)));
       d.max.wait = Math.max(0, fin(q[5]));
     });
     const f = Number.isInteger(photo) ? c.duos[photo] : null;
@@ -862,16 +864,17 @@
     idleRemote();
     FS.Input.remote = null;
   }
-  function fail(msg) {
+  function fail(msg, why) {
     reset();
     Net.error = msg;
+    Net.why = why || '';
     Net.status = 'lost';
     emit('lost');
   }
   // Give up on a live connection, telling the other side why first.
   function drop(why, msg) {
     Net.send({ t: 'bye', why });
-    fail(msg);
+    fail(msg, why);
   }
 
   // What the host wants to play cannot be played here: better no match than two different ones.
@@ -906,6 +909,9 @@
   function wire(conn) {
     const my = gen;
     Net.conn = conn;
+    // Their first words can overtake the news that the line is open. They wait for it: who
+    // came with a crew is only known in that order.
+    let early = [];
     conn.on('open', () => {
       if (my !== gen || conn !== Net.conn) return;
       Net.status = 'connected';
@@ -916,10 +922,18 @@
         idleRemote();
         FS.Input.remote = remote;
       }
-      Net.send({ t: 'hello', v: VERSION, r: Net.print() });
+      // What this game can do besides, and whether somebody here wants it. docs/legends/play-live.md
+      Net.send(Object.assign({ t: 'hello', v: VERSION, r: Net.print() }, FS.Live ? FS.Live.hello() : null));
       emit('open');
+      const said = early || [];
+      early = null;
+      said.forEach(hear);
     });
     conn.on('data', (msg) => {
+      if (early && early.length < 50) early.push(msg);
+      else if (!early) hear(msg);
+    });
+    function hear(msg) {
       if (my !== gen || conn !== Net.conn || !msg) return;
       lastHeard = Net.now();
       Net.away = msg.t === 'away';
@@ -928,11 +942,11 @@
       } catch (err) {
         drop('error', 'The online match hit a problem. Try again.');
       }
-    });
+    }
     conn.on('close', () => {
       if (my !== gen || conn !== Net.conn) return;
       // A player who leaves says goodbye first, so a bare close is the line going.
-      if (Net.status === 'connected') fail('The connection to your friend dropped.');
+      if (Net.status === 'connected') fail('The connection to your friend dropped.', 'lost');
     });
     conn.on('error', () => {});
   }
@@ -941,18 +955,20 @@
     switch (msg.t) {
       case 'hello':
         // r: left out by a game from before there was one, which is let in as it always was.
-        if (msg.v !== VERSION || (msg.r !== undefined && msg.r !== Net.print())) fail(OTHER_GAME);
+        if (msg.v !== VERSION || (msg.r !== undefined && msg.r !== Net.print())) fail(OTHER_GAME, 'rules');
+        else emit('hello', msg);
         break;
       case 'bye':
         fail(
           msg.why === 'lost' ? 'Your friend lost the connection to you.'
             : msg.why === 'error' ? "Your friend's game hit a problem. Try again."
             : msg.why === 'rules' ? OTHER_GAME
-              : 'Your friend left the match.'
+              : 'Your friend left the match.',
+          ['lost', 'error', 'rules'].includes(msg.why) ? msg.why : 'left'
         );
         break;
       case 'full':
-        fail('That match already has two players.');
+        fail('That match already has two players.', 'full');
         break;
       case 'away':
         break;
@@ -973,6 +989,11 @@
         snapAt = lastHeard;
         hostHold = 0;
         emit('start', msg);
+        break;
+      case 'crewstart': // Play Live: the first picture is on its way here too
+        snapAt = lastHeard;
+        hostHold = 0;
+        emit('crewstart', msg);
         break;
       case 'i': {
         if (Net.role !== 'host') break;

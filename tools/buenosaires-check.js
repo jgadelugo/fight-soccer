@@ -146,6 +146,12 @@ section('the whole chapter on ENTER alone, from every home, reloading on the way
   ok(v.at === 7 && v.events[7].help, 'no help after two losses');
   H(w).kick('moo', '');
   ok(H(w).open.difficulty === 'easy', 'the help is not real');
+  finish(w, 0, 1);
+  go('moo', '', 0, 1);
+  w = reload(w); // closing the page keeps the help, and does not add to it
+  ok(/cake/.test(H(w).view().events[7].help), 'four losses are forgotten after a reload');
+  H(w).kick('moo', '');
+  ok(H(w).open.difficulty === 'beginner' && !!w.FS.App.match, 'no more of it after four');
   finish(w, 1, 0);
   w = reload(w);
   v = H(w).view();

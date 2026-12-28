@@ -46,6 +46,7 @@
     const crew = q.crew && FS.CrewCode.check(q.crew).crew;
     return Object.assign(q, q.crew && !crew ? { state: 'broken', crew: null } : { crew });
   });
+  Crew.careers = careers; // and for js/live.js
   // slot: which one, or the one played last. rules: rather one that plays by these.
   function pick(slot, rules) {
     const all = careers();
@@ -217,6 +218,8 @@
     if (FS.Career.live && FS.Career.live.exists()) FS.CareerView.on({ a: 'go', to: 'lineup' });
   }
 
+  Crew.lineup = lineup;
+
   // ---------------------------------------------------------------- the match
   function play() {
     if (!st.you || !st.them) return;
@@ -356,6 +359,19 @@
   Crew.click = (x, y) => V().click(x, y);
   Crew.draw = (ctx) => V().draw(ctx);
 
+  // PLAY LIVE, js/live.js, in the bottom row: js/careerview.js leaves this place free.
+  const liveButton = (K, C) => K.item('live', 268, 628, 200, 80, 'PLAY LIVE', () => {
+    FS.Audio.sfx('ok');
+    FS.Live.open(K.S.vm.rules, 'lineup');
+  }, {
+    draw(ctx, b, hot) {
+      C.box(ctx, b.x, b.y, b.w, b.h, '#ff7ad9', hot ? '#ffe600' : '#111111', 4);
+      FS.Render.emoji(ctx, '🎮', b.x + 32, b.y + 40, 38);
+      C.say(ctx, 'PLAY LIVE', b.x + 124, b.y + 29, 32, '#111111', 136, { italic: true });
+      C.say(ctx, 'with a friend', b.x + 124, b.y + 58, 21, '#111111', 136);
+    },
+  });
+
   // ---------------------------------------------------------------- the button in My Crew
   // Put in from outside, as js/chemview.js does it, so that screen stays as it is.
   function button() {
@@ -378,13 +394,14 @@
         FS.Audio.sfx('ok');
         Crew.open(K.S.vm.rules);
       };
-      return list.concat(K.item('crew', 836, 10, w, 64, label, act, {
+      const crew = K.item('crew', 836, 10, w, 64, label, act, {
         draw(ctx, b, hot) {
           C.box(ctx, b.x, b.y, b.w, b.h, wait ? '#ffe600' : '#d4202a', hot ? '#ffe600' : '#111111', 4);
           if (w > 300) FS.Render.emoji(ctx, '📣', b.x + 40, b.y + 32, 36);
           C.say(ctx, label, b.x + b.w / 2 + (w > 300 ? 26 : 0), b.y + 33, w > 300 ? 30 : 24, wait ? '#111111' : '#ffffff', b.w - (w > 300 ? 90 : 16), { italic: true });
         },
-      }));
+      });
+      return list.concat(crew, FS.Live.offered() ? liveButton(K, C) : []);
     };
     sc.bg = (ctx) => {
       bg(ctx);

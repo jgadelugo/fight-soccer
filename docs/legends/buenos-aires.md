@@ -45,7 +45,7 @@ Plain scripts, `'use strict'`, one IIFE each, no build step, no libraries. Every
 | 7 | `revenge` | THE REVENGE MATCH | your rival | normal | 120 | usual | `heat` | win or lose |
 | 8 | `moo` | BIG MOO | Big Moo (`toro` in `FS.Ladder.BOSSES`) | normal | 90 | `turbo`, `shield`, `banana` | `boss`, fights `moves` | a win |
 
-**No walls.** Only the semifinal and Big Moo must be won. After two lost semifinals the cousins are thrown out for fielding a fifth cousin and you go through. After two losses to Big Moo, Nina stuffs a sock in his bell: his level drops to easy, and the screen says so.
+**No walls.** Only the semifinal and Big Moo must be won. After two lost semifinals the cousins are thrown out for fielding a fifth cousin and you go through. After two losses to Big Moo, Nina stuffs a sock in his bell: his level drops to easy, and the screen says so. After four it drops to beginner (since v39): a second sock and a whole cake.
 
 **Stars.** Three an event, 24 in all. Star 1 is the win. Kept for good once earned, in the first match or any replay.
 

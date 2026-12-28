@@ -1,6 +1,6 @@
 # Fight Soccer · Rookie to Legend
 
-Implementation plan and handoff · Waves 1 to 4 built and integrated · nobody has playtested Waves 3 and 4 yet · next is Bring Your Crew: Play Live
+Implementation plan and handoff · Waves 1 to 4 built and integrated · nobody has playtested Waves 3 and 4 yet · Bring Your Crew: [Play Live](play-live.md) is built and waits for a playtest
 
 **[Release report for Wave 4](wave-4-release.md)** · [Start Wave 3 and copy the prompts](start-wave-3.md) · [3A gameplay](wave-3a-gameplay.md) · [3B presentation](wave-3b-presentation.md) · [Verification](#verification)
 
@@ -15,6 +15,8 @@ Use the [two-session run guide](start-wave-3.md). After the Wave 2 playtest, run
 **Wave 3B is on local main.** See [what was built and checked](wave-3b-presentation.md#what-was-built) and [how to playtest it](start-wave-3.md#session-2--presentation). It was built without playtest notes on 3A, because there were none yet.
 
 **Wave 4 is on local main** as v38: [balance](wave-4a-balance.md), [saves](wave-4b-compatibility.md), [multiplayer](wave-4c-multiplayer.md) and [the release report](wave-4-release.md) with the evidence, the risks and what the owner still has to decide. It was built and landed without the owner's playtest of Wave 3, which had not happened. Play Waves 3 and 4 together: `node tools/wave4-playtest.js`, then `http://localhost:8961/try`.
+
+**Release v39 is on local main:** Play Live, match recording and a second step of help for Big Moo and the Legend Final. [What is in it, how to put it live and how to go back](release-v39.md).
 
 **Goal.** Make a rookie fun in the first match. Earn a recognizable specialty, interchangeable powers and a memorable level 10 without forcing anyone to abandon a career. Keep the arcade controls, short matches, offline play and rewards earned through play.
 
