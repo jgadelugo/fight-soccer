@@ -4,6 +4,7 @@ main = "worker.mjs"
 compatibility_date = "2026-12-01"
 workers_dev = true
 preview_urls = false
+keep_vars = true # FAMILY_ORIGIN was set in the dashboard: without this a deploy deletes it, and the family server is refused
 
 # Settings the owner may change, then deploy again.
 [vars]
