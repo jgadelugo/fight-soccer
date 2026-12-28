@@ -2,7 +2,7 @@
 
 [Design](../../tools/wave5/share.md) · [Putting it online](../../playdata-server/README.md) · [How to use it](../../tools/wave5/README.md) · [Plan](wave-5-analytics.md) · [Wave 5B](wave-5b-report.md)
 
-27 December 2026. The family plays, and the matches appear in the dashboard by themselves. It works from end to end on one computer. **Nothing is deployed, published or pushed, and no real player's data has been sent.** The game has no server address yet, so it cannot send anything.
+27 December 2026. The family plays, and the matches appear in the dashboard by themselves. It works from end to end on one computer. **Since then** the server went online on Cloudflare and the game got its address: [release v40](release-v40.md). What follows is the report as it was before that, apart from the notes marked v40.
 
 ## Try it
 
@@ -90,6 +90,8 @@ Not legal advice.
 
 ## What the owner has to set up
 
+v40: steps 1 to 5 are done.
+
 Commands and checks for each step are in the [server's guide](../../playdata-server/README.md#put-it-online).
 
 1. A Cloudflare account, and `wrangler login`.
@@ -104,10 +106,10 @@ To decide: whether the GitHub Pages copy counts as the family beta. If only the 
 
 ## Not proved, and known limits
 
-- **Cloudflare's real runtime and D1 have not run this.** Their tool is not installed here. The local copy uses the same Worker file on Node's SQLite. The database's two triggers are the likeliest thing to differ.
+- v40: Cloudflare's own runtime ran the server on this PC, with its triggers, limits and clean-up, and the real server answers. **A real match has not arrived there yet.**
 - **No real phone and no Safari.**
 - **iPhone:** the game on the home screen does not see what was set in Safari. Press **Share matches** there once.
 - **A request the server has already received cannot be called back** by Stop sharing, and a match already sent cannot be deleted from the game.
 - **Anybody who studies the game can send invented matches** that pass the checks. There is no secret in the game that could prevent it. The daily limits bound the damage.
 - **The dashboard loads 5,000 matches at most** and then leaves out the later days, and says so. Choose fewer days.
-- **Play Live** (`claude/play-live`) changes `index.html` too. A trial merge has one conflict, in that file; keep the script lines of both and one version number.
+- v40: merged with **Play Live**, whose matches are not recorded or shared.

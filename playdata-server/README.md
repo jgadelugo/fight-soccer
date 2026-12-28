@@ -28,8 +28,8 @@ The checks:
 
     node playdata-server/check.js
 
-**Online since 27 December 2026** (wrangler 4.177.0), after the rehearsal of step 4. Steps
-1 to 5 and 7 are done. Until a real match has arrived, receiving one there is untried.
+**Online since 27 December 2026** (wrangler 4.177.0), after the rehearsal of step 4. The game
+has its address since v40. Until a real match has arrived, receiving one there is untried.
 
 ## Put it online
 
@@ -92,7 +92,7 @@ limiter needs version 4.36 or later.
 
        curl.exe -X POST -H "Origin: https://example.com" "<address>/v1/matches"
 
-9. **Turn it on in the game.** Only now can anything be sent.
+9. **Turn it on in the game** (done in v40). Only now can anything be sent.
    - The address goes in `url` in `js/shareconfig.js`, `https://` and all, nothing after
      the name. `family` and `public` there say who shares without being asked.
    - Raise the number of every `?v=` in `index.html` by one, or browsers keep the old file.

@@ -57,7 +57,7 @@ The online copy is this repository's `main` branch served by GitHub Pages, so pu
 
 **SETTINGS** on the title screen (or `S`) turns match recording off and on. It is on at first: matches against the computer, in a career or with two on one device leave goals, shots, fights and cards on this device, the last 100 of them, to help balance the game. There are no names in it.
 
-**Sharing** sends those statistics to the game's maker after each match, so that nobody has to export anything. It is built and **not switched on**: `js/shareconfig.js` has no address yet, so nothing is sent anywhere, and SETTINGS does not mention it. Once it has one:
+**Sharing** sends those statistics to the game's maker after each match, so that nobody has to export anything. It is switched on since v40; the address is in `js/shareconfig.js`, and without one nothing is sent and SETTINGS does not mention it.
 
 - Family devices share from the start: whoever plays on the family server, or has opened the game once with `?family` at the end of its address. For everybody else it is off until they turn it on.
 - The title screen says so while it is on. **Stop sharing** under SETTINGS ends it at once and drops what was still waiting. Turning recording off ends it too.
