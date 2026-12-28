@@ -200,7 +200,7 @@ async function main() {
       const text = fs.readFileSync(f, 'utf8');
       const rel = path.relative(__dirname, f);
       // 5B and sharing connect this to the game and to the match server, and have checks of their own.
-      if (/^(capture|store|sim|share|central)[\\/]|^(play(check)?|kit|beta|sharecheck|central|verify)\.js$/.test(rel)) continue;
+      if (/^(capture|store|sim|share|central|online)[\\/]|^(play(check)?|kit|beta|sharecheck|onlinecheck|central|verify)\.js$/.test(rel)) continue;
       for (const x of text.matchAll(/require\('(\.[^']+)'\)/g)) assert.ok(path.resolve(path.dirname(f), x[1]).startsWith(__dirname + path.sep), rel + ' ' + x[1]);
       if (path.basename(f).includes('check')) continue; // the checks name what they forbid
       assert.ok(!/https?:\/\/(?!127\.0\.0\.1|www\.w3\.org\/2000\/svg|x['/])/.test(text), rel + ' has an address');
