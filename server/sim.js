@@ -2,6 +2,7 @@
 // The match, run here without a screen: loads the game's own files the way
 // tools/netcheck.js does, steps at a fixed 1/120 s on the real clock and makes
 // the snapshots.
+const fs = require('fs');
 const path = require('path');
 
 globalThis.window = globalThis;
@@ -15,9 +16,19 @@ require(js('stars.js'));
 require(js('ending.js'));
 require(js('net.js'));
 require(js('draft.js'));
+require(js('playlog.js')); // the recorder of match statistics: only listens
 
 const FS = window.FS;
 const Net = FS.Net;
+// Which version of the game this is: the number index.html puts behind its scripts.
+const BUILD = (() => {
+  try {
+    const v = /js\/game\.js\?v=([A-Za-z0-9._-]{1,30})"/.exec(fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'));
+    return v ? 'v' + v[1] : 'dev';
+  } catch (e) {
+    return 'dev';
+  }
+})();
 const STEP = 1 / 120;
 const SEND_EVERY = 1 / 30;
 const HELD_EVERY = 0.2; // a few a second are enough while nothing moves
@@ -157,4 +168,4 @@ class Sim {
   }
 }
 
-module.exports = { FS, Sim, LENS, DIFFS, PLAYERS, FIGHTS, ENDS, TOP, freshCfg };
+module.exports = { FS, Sim, BUILD, LENS, DIFFS, PLAYERS, FIGHTS, ENDS, TOP, freshCfg };

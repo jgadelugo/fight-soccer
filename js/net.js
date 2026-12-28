@@ -44,6 +44,7 @@
     slow: false, // playing, but the guest's picture is running late
     lag: 0, // host: how old the guest's picture is, in seconds
     left: 0, // seconds before giving up, while nothing is heard
+    theirs: null, // what the other player's game said about recording: { on, by }. js/playtest.js
     rtt: 0.1, // family room: seconds for a round trip to the server
     rec: false, // true while the host's match is stepping
     ev: [], // sounds, shouts and puffs since the last snapshot
@@ -856,6 +857,7 @@
     Net.stalled = Net.away = Net.slow = false;
     Net.lag = 0;
     Net.left = 0;
+    Net.theirs = null;
     ackN = seq;
     seen = hostHold = hostCount = 0;
     hostSlow = false;
@@ -972,6 +974,11 @@
         break;
       case 'away':
         break;
+      case 'rec':
+        // Do they share match statistics, and what do they play with. A game from before
+        // there was this never says it, and then nothing is recorded.
+        Net.theirs = Net.recWord(msg, Net.theirs);
+        break;
       case 'k':
         if (msg.a > ackN) ackN = msg.a;
         break;
@@ -1024,6 +1031,14 @@
         emit(msg.t, msg);
     }
   }
+
+  // One word about recording, checked: { on, by }. by stays what it was while they have not
+  // touched anything yet.
+  const BY = ['unknown', 'keyboard', 'pad', 'touch', 'mixed'];
+  Net.recWord = function (msg, was) {
+    const by = BY.includes(msg.by) ? msg.by : 'unknown';
+    return { on: msg.on === true, by: by === 'unknown' && was ? was.by : by };
+  };
 
   Net.send = function (msg) {
     const c = Net.conn;

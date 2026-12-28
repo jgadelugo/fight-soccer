@@ -35,7 +35,7 @@ rec.trouble                   // list of short codes: why a family is only parti
 rec.counts                    // { credited: { shots, saves, goals, own, fights, yellow, red }: [n, n] by side } as the engine credited them, to compare with
 ```
 
-**Refused (null):** practice, the title screen's attract match, anything with `m.net` or `m.room`, mode `online` or `room`, a match already watched, a match whose live clock has already run, bad meta. The kick-off countdown may have begun: nothing has happened yet.
+**Refused (null):** practice, the title screen's attract match, a match that runs on another device (`m.room`, or `m.net` that does not fit the authority), an authority with a mode it never runs ([online.md](online.md)), a match already watched, a match whose live clock has already run, bad meta. The kick-off countdown may have begun: nothing has happened yet.
 
 **It must not change the game.** No random numbers, no writes to the match, its players or its ball, no new property on them that anything else could see or copy (keep state in a closure and a `WeakMap`). It wraps methods **on the one match**, like `js/tally.js` and `js/chemmatch.js`, last of all, passes `this`, every argument and the return value through, and calls the real one exactly once. A mistake inside the recorder is caught: the match plays on, the affected families become `partial`, `trouble` says so. Work during play is small: push a small object. Building the record waits for `record()`.
 

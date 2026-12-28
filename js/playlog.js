@@ -16,7 +16,10 @@
   const CODE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/;
   const IDS = { synthetic: /^syn-[a-z0-9-]{1,60}$/, 'cpu-sim': /^sim-[a-z0-9-]{1,60}$/, 'human-playtest': /^m-[0-9a-f]{32}$/ };
   const AUTHORITIES = ['fixture', 'bench', 'local', 'host', 'server'];
-  const MODES = ['cpu', 'two', 'career', 'friendly', 'bench']; // never online or room
+  const MODES = ['cpu', 'two', 'career', 'friendly', 'online', 'room', 'bench'];
+  // What people played: which matches each kind of device runs. Only the one that runs a
+  // match sees it whole; the others draw pictures of it. tools/wave5/online.md
+  const RUNS = { local: ['cpu', 'two', 'career', 'friendly'], host: ['online', 'friendly'], server: ['room'] };
   const CONTROLS = ['cpu', 'keyboard', 'pad', 'touch', 'mixed', 'unknown'];
   const UNFINISHED = ['quit', 'interrupted', 'disconnect', 'unknown'];
   const taken = new WeakSet(); // matches that have had a recorder
@@ -50,6 +53,7 @@
     if (!has(IDS, source) || typeof matchId !== 'string' || !IDS[source].test(matchId) || !code(build)) return null;
     if (!AUTHORITIES.includes(authority) || (source === 'synthetic') !== (authority === 'fixture') || (source === 'cpu-sim') !== (authority === 'bench')) return null;
     if ((source === 'synthetic') !== build.startsWith('syn-') || !MODES.includes(mode)) return null;
+    if (source === 'human-playtest' && !(has(RUNS, authority) && RUNS[authority].includes(mode))) return null;
     if (!Array.isArray(controls) || controls.length !== 2 || !controls.every((c) => CONTROLS.includes(c))) return null;
     let pairing = null;
     if (q !== null && q !== undefined) {
@@ -62,11 +66,14 @@
   // Has anything happened yet?
   const begun = (m) => m.clock < m.duration || m.period !== 0 || m.half !== 1 || !!m.golden || !!m.pens || !!m.done || m.phase === 'fulltime';
 
+  // Does the match run where this record says it does? m.net.side: 0 the host, 1 a guest, -1 the family server.
+  const runsHere = (m, authority) => !m.room && (authority === 'host' ? !!m.net && m.net.side === 0 : authority === 'server' ? !!m.net && m.net.side === -1 : !m.net);
+
   T.watch = function (m, meta) {
     try {
       const about = read(meta);
       if (!about || !m || !m.ball || !Array.isArray(m.players) || taken.has(m)) return null;
-      if (m.prac || m.attract || m.net || m.room || begun(m)) return null;
+      if (m.prac || m.attract || !runsHere(m, about.authority) || begun(m)) return null;
       const ms = m.duration * 1000;
       if (!(ms >= 10000 && ms <= 3600000) || !code(m.venueKey)) return null;
       const rec = listen(m, about);

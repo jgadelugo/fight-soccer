@@ -5,7 +5,7 @@
 //
 // A connection is { addr, home, send(text), backlog(), close(code) }.
 const crypto = require('crypto');
-const { FS, Sim, TOP, freshCfg } = require('./sim');
+const { FS, Sim, BUILD, TOP, freshCfg } = require('./sim');
 const { parse } = require('./msg');
 const { CodeGate } = require('./limit');
 
@@ -19,6 +19,7 @@ const RATE = 200; // and a second: a 120 Hz phone moving its stick
 const CHANGES = 30; // lobby changes at once
 const CHANGE_RATE = 10;
 const KNOWN_KEYS = 128;
+const RECORD = 150000; // bytes: a longer record is not taken by the statistics server either
 // Seconds. Tests may shorten them.
 const TIMES = {
   join: 10, // a socket that has not joined
@@ -57,8 +58,10 @@ class Room {
   }
 
   clear() {
+    this.forget();
     this.st = 'lobby';
     this.paused = false;
+    this.tape = null; // the match being recorded: { rec, by: Map of id -> what they play with }
     this.sim = null;
     this.draft = null;
     this.lineup = []; // [{id, team, name, col}] for the draft and the match
@@ -219,7 +222,7 @@ class Room {
     p.conn = conn;
     p.away = false;
     if (this.st === 'lobby' || this.st === 'result') this.retake(p);
-    this.send(conn, JSON.stringify({ t: 'hi', id: p.id, key: p.key, code: this.code }));
+    this.send(conn, JSON.stringify({ t: 'hi', id: p.id, key: p.key, code: this.code, rec: 1 }));
     this.presence(p);
     if (!this.cap) this.cap = p.id;
     this.dirty = true;
@@ -247,7 +250,7 @@ class Room {
     const key = crypto.randomBytes(24).toString('base64url');
     this.known.add(hash(key));
     if (this.known.size > KNOWN_KEYS) this.known.delete(this.known.values().next().value);
-    const p = { id, key, name: name || 'PLAYER ' + id, team, col, conn: null, away: false, on: false, gone: this.t, seat: -1, left: -1 };
+    const p = { id, key, name: name || 'PLAYER ' + id, team, col, conn: null, away: false, shares: false, on: false, gone: this.t, seat: -1, left: -1 };
     this.people.set(id, p);
     return p;
   }
@@ -364,6 +367,13 @@ class Room {
       case 'i':
         if (this.st === 'match' && p.seat >= 0 && !this.held()) this.inMatch(() => this.sim.input(p.seat, msg.d));
         break;
+      case 'rec':
+        p.shares = msg.on;
+        if (this.tape && this.tape.by.has(p.id)) {
+          if (msg.by !== 'unknown') this.tape.by.set(p.id, msg.by);
+          if (!msg.on) this.forget();
+        }
+        break;
       case 'k':
         if (msg.p !== undefined && p.conn) this.send(p.conn, '{"t":"k","p":' + msg.p + '}');
         break;
@@ -452,6 +462,7 @@ class Room {
     }
     this.st = 'match';
     this.paused = false;
+    this.listen();
     this.lineup.forEach((q, i) => {
       const p = this.people.get(q.id);
       p.seat = i;
@@ -466,11 +477,56 @@ class Room {
     for (const p of this.people.values()) if (p.conn) this.send(p.conn, this.startFor(p));
   }
 
+  // ------------------------------------------------------------ match statistics
+  // Only when everybody who plays shares them: tools/wave5/online.md. The record goes back to
+  // their own devices, which send it on; nothing is kept or sent from here. Whatever goes
+  // wrong in this, the match plays on.
+  listen() {
+    const all = this.lineup;
+    const shares = (q) => this.people.has(q.id) && this.people.get(q.id).shares;
+    if (!all.length || !all.every(shares)) return;
+    try {
+      const rec = FS.PlayLog.watch(this.sim.m, {
+        matchId: FS.PlayLog.newId(), build: BUILD, source: 'human-playtest', authority: 'server', pairing: null, mode: 'room',
+        controls: [0, 1].map((t) => (all.some((q) => q.team === t) ? 'unknown' : 'cpu')),
+      });
+      if (rec) this.tape = { rec, by: new Map(all.map((q) => [q.id, 'unknown'])), team: new Map(all.map((q) => [q.id, q.team])) };
+    } catch (err) {
+      this.log('no match statistics: ' + (err && err.stack));
+    }
+  }
+
+  forget() {
+    if (this.tape) this.tape.rec.stop();
+    this.tape = null;
+  }
+
+  // The match is over, or the captain ended it: to everybody who played and is still here.
+  handOut(status) {
+    const tape = this.tape;
+    if (!tape) return;
+    this.forget();
+    try {
+      const m = tape.rec.record(status);
+      m.setup.sides.forEach((s, t) => {
+        if (s.control === 'cpu') return;
+        const kinds = new Set([...tape.by].filter(([id, by]) => tape.team.get(id) === t && by !== 'unknown').map((q) => q[1]));
+        s.control = !kinds.size ? 'unknown' : kinds.size === 1 ? [...kinds][0] : 'mixed';
+      });
+      const text = JSON.stringify({ t: 'rec', m });
+      if (Buffer.byteLength(text) > RECORD) return;
+      for (const p of this.people.values()) if (p.conn && tape.by.has(p.id)) this.send(p.conn, text);
+    } catch (err) {
+      this.log('no match statistics: ' + (err && err.stack));
+    }
+  }
+
   startFor(p) {
     return JSON.stringify(Object.assign({}, this.startMsg, { you: p.seat }));
   }
 
   toLobby() {
+    this.handOut('quit');
     this.clear();
     this.flush();
   }
@@ -555,6 +611,7 @@ class Room {
         this.paused = false;
         this.final = this.sim.snapshot(false);
         this.broadcast(this.final); // the last one: nobody skips it
+        this.handOut('completed');
         this.dirty = true;
       } else if (due) this.broadcast(this.sim.snapshot(held), true);
     });

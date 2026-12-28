@@ -2,7 +2,7 @@
 // Every check of Wave 5, 5A, 5B and sharing. The match server's goes first and alone, a few seconds:
 // it measures time. The others run all at once: they do not depend on each other.
 //   node tools/wave5/verify.js [folder]     folder: pictures of the browser part go there
-// The two browser parts are three headless browsers at a time each, one part after the other.
+// The browser parts are three headless browsers at a time each, one part after the other.
 // They are skipped without Chrome.
 const { spawn } = require('child_process');
 const path = require('path');
@@ -12,6 +12,7 @@ const JOBS = [
   ['5A: format, sums, report', 'check.js'],
   ['the recorder', 'capture/check.js'],
   ['the store', 'store/check.js'],
+  ['the family room', 'online/check.js'],
   ['CPU matches', 'sim/check.js'],
   ['the sender', 'share/check.js'],
   ['the dashboard and its door', 'central/check.js'],
@@ -20,6 +21,7 @@ const JOBS = [
 const BROWSER = [
   ['the game in a browser', 'playcheck.js', process.argv[2] || '-'],
   ['from the game to the dashboard', 'sharecheck.js', process.argv[2] || '-'],
+  ['matches between devices', 'onlinecheck.js', process.argv[2] || '-'],
 ];
 const t0 = Date.now();
 const secs = (t) => Math.round((Date.now() - t) / 1000) + ' s';

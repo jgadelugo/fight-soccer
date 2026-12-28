@@ -2,6 +2,7 @@
 // What a phone may say. Every message is checked field by field and copied into
 // a new object, so nothing a phone sends is ever merged into the game.
 const { FS, TOP } = require('./sim');
+const BY = ['unknown', 'keyboard', 'pad', 'touch', 'mixed'];
 
 const NAME_MAX = 12; // characters you can see
 const SEG = new Intl.Segmenter('en', { granularity: 'grapheme' });
@@ -62,6 +63,7 @@ const READ = {
     }
     return { d: [mx, my, d[2], d[3], d[4] === null ? null : clamp(d[4], -1, 1), clamp(bar, -1, 10)] };
   },
+  rec: (o) => typeof o.on === 'boolean' && BY.includes(o.by) && { on: o.on, by: o.by },
   h: (o) => {
     const mv = o.mv === undefined ? null : o.mv;
     return int(o.x, 0, Number.MAX_SAFE_INTEGER) && (o.at === null || num(o.at)) && (mv === null || MOVES.includes(mv)) && { x: o.x, at: o.at, mv };

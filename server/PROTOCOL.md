@@ -97,17 +97,19 @@ Only a match that has them sends these; the family room never has either, and ev
 | `{t:'h', x, at, mv}` | Fight tap, as in `stepDuel` |
 | `{t:'k', a, p}` | At least every 0.4 s: still here, and the last snapshot drawn. `p`: a number to send back at once, to time the line |
 | `{t:'away'}` | The page was hidden. Any later message means they are back |
+| `{t:'rec', on, by}` | Match statistics: does this device share them, and what is played with (`unknown`, `keyboard`, `pad`, `touch`, `mixed`). Only to a server whose `hi` had `rec`. Changes nothing in the game: `tools/wave5/online.md` |
 | `{t:'bye'}` | Leaving for good: gives up the seat |
 
 ### Server to phone
 
 | Message | Meaning |
 | --- | --- |
-| `{t:'hi', id, key, code}` | Joined. `code`: the game's. `key` is secret: keep it in `localStorage`, never show it |
+| `{t:'hi', id, key, code, rec}` | Joined. `rec`: 1, this server knows `rec`. `code`: the game's. `key` is secret: keep it in `localStorage`, never show it |
 | `{t:'no', why}` | `code`, `slow` (too many wrong codes, wait a minute), `gone` (the answer to `back`: that game is over), `full`, `busy` (all the games are taken), `many` (this address has started enough), `version`. Then the socket closes; do not retry by itself except for `slow` |
 | `{t:'room', st, cap, paused, c, p}` | The whole lobby, on every change. `st`: `lobby`, `draft`, `match`, `result`. `cap`: the captain's id. `c`: the setup, same fields as `App.cfg`. `p`: `[{id, name, team, col, on}]` |
 | `{t:'start', c, seats, you, seeds, squads}` | A match begins, or you came back to one. `seats`: `[{id, team, name, col, own}]`, `own` only after a draft. `you`: your seat index or -1. `squads` only after a draft |
 | `{t:'s', ...}` | Snapshot, 30 a second |
+| `{t:'rec', m}` | The statistics of the match that has just ended, for those who played it. Only when all of them share. Under 150,000 bytes |
 | `{t:'draft', d, who}` | `d`: `D.pack`. `who`: the id of the person picking, or 0 when the computer picks |
 | `{t:'k'}` | At least every second when nothing else is sent. With `p`: the answer to that number |
 

@@ -18,7 +18,7 @@ On, off, the file and the delete button are under **SETTINGS** (`S`) on the titl
 
 **Save to a file** gives a file the report and `analyze.js` take. **Delete all** asks once more. **Turn off** forgets the match being played and keeps the others.
 
-- **Recorded:** matches against the computer, career, friendly with a crew on this device, two on one device. **Never:** practice, the title screen, online, the family room.
+- **Recorded:** matches against the computer, career, friendly with a crew on this device, two on one device. Between devices (online, Play Live, the family room) only when everybody who plays shares: [online.md](online.md). **Never:** practice, the title screen.
 - **In a record:** goals, shots with their place and the keeper's, fights, cards, who was off and when, penalties, the ending, and whether keys, touch or a pad were used. **Not in it:** names, teams, buttons pressed, addresses, dates, anything from a save.
 - **Kept:** the last 100 matches or 8 MB, whichever comes first; then the oldest goes. In the browser's IndexedDB as `fightsoccer-playtests`, apart from every save. The browser may clear it: save a file to be sure.
 - **A page closed in the middle** leaves the match as it stood at the last goal, break or pause. It counts as interrupted, not as a loss, once its mark is 10 minutes old.

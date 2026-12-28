@@ -24,7 +24,8 @@ const DEFAULTS = {
   DAILY_MATCHES: 500,
   DAILY_BYTES: 4000000,
 };
-const MODES = ['cpu', 'two', 'career', 'friendly'];
+// What people play, by who ran the match: their own device, the host of two, or the family server.
+const PLAYED = { local: ['cpu', 'two', 'career', 'friendly'], host: ['online', 'friendly'], server: ['room'] };
 const SESSION = /^s-[0-9a-f]{32}$/;
 const DAY_MS = 86400000;
 const WAIT = 60; // seconds, the rate limiter's period
@@ -108,7 +109,7 @@ function judge(record, env) {
     if (errors.length) return { id: errors[0].matchId, reason: 'invalid' };
     const id = record.matchId;
     const made = env.SYNTHETIC === '1' && record.source === 'synthetic';
-    const played = record.source === 'human-playtest' && record.authority === 'local' && MODES.includes(record.setup.mode);
+    const played = record.source === 'human-playtest' && has(PLAYED, record.authority) && PLAYED[record.authority].includes(record.setup.mode);
     // A context or a roster can tell of a career, so neither is taken.
     if (!(made || played) || has(record, 'context') || record.setup.sides.some((s) => has(s, 'roster'))) return { id, reason: 'source' };
     const text = JSON.stringify(record);

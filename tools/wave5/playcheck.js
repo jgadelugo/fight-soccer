@@ -196,7 +196,7 @@ const PARTS = {
     const p = await b.page('?playtest');
     await ready(p);
     await p.run('FS.Playtest.turn(true)');
-    await ok('practice, the title screen and anything online are never recorded', async () => {
+    await ok('practice, the title screen, and a match between devices when the friend has not said that he shares: not recorded', async () => {
       await p.run('FS.App.startPractice(), FS.Playtest.frame()');
       assert.equal(await p.run('FS.Playtest.playing()'), false);
       await p.run('FS.App.toTitle(), FS.Playtest.frame()');

@@ -55,14 +55,15 @@ The online copy is this repository's `main` branch served by GitHub Pages, so pu
 
 ## Settings
 
-**SETTINGS** on the title screen (or `S`) turns match recording off and on. It is on at first: matches against the computer, in a career or with two on one device leave goals, shots, fights and cards on this device, the last 100 of them, to help balance the game. There are no names in it.
+**SETTINGS** on the title screen (or `S`) turns match recording off and on. It is on at first: matches against the computer, in a career or with two on one device leave goals, shots, fights and cards on this device, the last 100 of them, to help balance the game. There are no names in it. Matches between devices (online, Play Live, the family room) are recorded only when everybody who plays has sharing on.
 
 **Sharing** sends those statistics to the game's maker after each match, so that nobody has to export anything. It is switched on since v40; the address is in `js/shareconfig.js`, and without one nothing is sent and SETTINGS does not mention it.
 
 - Family devices share from the start: whoever plays on the family server, or has opened the game once with `?family` at the end of its address. For everybody else it is off until they turn it on.
 - The title screen says so while it is on. **Stop sharing** under SETTINGS ends it at once and drops what was still waiting. Turning recording off ends it too.
-- **Sent:** the game's version, the street, rules and difficulty, goals, shots, fights, cards and penalties with their time and place on the pitch, whether keys, touch or a pad were used, and two random numbers, one for the match and one for the visit.
+- **Sent:** the game's version, the street, rules and difficulty, goals, shots, fights, cards and penalties with their time and place on the pitch, how many played on each side and whether with keys, touch or a pad, and two random numbers, one for the match and one for the visit.
 - **Not sent:** names, saves, which buttons were pressed, anything about the person, place or device. Matches recorded before sharing was on are never sent.
+- **Matches between devices** are recorded by the one that runs them: the host, or the family server, which hands the statistics to the devices that played and keeps nothing. So after you stop, the others can still send a match you have already played with them.
 - **Kept:** each match for 90 days, with the day it came. The server writes down no internet address; Cloudflare, which runs it, sees it while passing the match on. Deleted matches can be brought back from a safety copy for 7 to 30 days more.
 
 How it works: [tools/wave5/share.md](tools/wave5/share.md). Putting it online: [playdata-server/README.md](playdata-server/README.md).

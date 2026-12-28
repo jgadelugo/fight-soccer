@@ -250,6 +250,9 @@ async function main() {
       record((m) => (m.setup.mode = 'online')),
       record((m) => (m.setup.mode = 'room')),
       record((m) => (m.setup.mode = 'bench')),
+      record((m) => Object.assign(m, { authority: 'host' }) && (m.setup.mode = 'room')),
+      record((m) => Object.assign(m, { authority: 'host' }) && (m.setup.mode = 'career')),
+      record((m) => Object.assign(m, { authority: 'server' }) && (m.setup.mode = 'online')),
       record((m) => (m.context = {})),
       record((m) => (m.setup.sides[1].roster = [])),
     ];
@@ -259,6 +262,7 @@ async function main() {
       assert.deepEqual(r.json.results, some.map((m) => ({ id: m.matchId, status: 'refused', reason: 'source' })));
     }
     for (const mode of ['cpu', 'two', 'career', 'friendly']) assert.deepEqual(statuses(await post([record((m) => (m.setup.mode = mode))])), ['stored'], mode);
+    for (const [authority, mode] of [['host', 'online'], ['host', 'friendly'], ['server', 'room']]) assert.deepEqual(statuses(await post([record((m) => Object.assign(m, { authority }) && (m.setup.mode = mode))])), ['stored'], mode);
     server.env.SYNTHETIC = '1';
     assert.deepEqual(statuses(await post([synthetic])), ['stored']);
     server.env.SYNTHETIC = '0';

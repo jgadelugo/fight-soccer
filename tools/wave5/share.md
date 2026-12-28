@@ -79,7 +79,7 @@ Otherwise `{ "ok": false, "reason": "…" }`:
 
 **The same match twice.** The first stays: `duplicate`, even with other content. Except that a stored `interrupted` match is `replaced` by one with the same ID that is not interrupted: its page had only been asleep. The day and session stay the first ones.
 
-**Accepted:** `source` `human-playtest`, `authority` `local`, mode `cpu`, `two`, `career` or `friendly`, no `context`, no `roster`, and valid by `validateMatch` of `input/input.js` itself. With the variable `SYNTHETIC = "1"`, which only the local server sets, `synthetic` matches too, in any mode.
+**Accepted:** `source` `human-playtest`, `authority` with a mode it runs (`local`: `cpu`, `two`, `career`, `friendly`; `host`: `online`, `friendly`; `server`: `room`, the last two since v41, [online.md](online.md)), no `context`, no `roster`, and valid by `validateMatch` of `input/input.js` itself. With the variable `SYNTHETIC = "1"`, which only the local server sets, `synthetic` matches too, in any mode.
 
 ### Reading
 

@@ -27,6 +27,8 @@
     trouble: false,
     retryIn: 0, // seconds until the next try, for the screen
     seen: 0, // the newest snapshot drawn
+    hears: null, // this line's server takes our word about recording: a new object for each line
+    onRecord: null, // set by js/playtest.js: a match the server has recorded
     onMessage: null, // set by js/main.js
   });
 
@@ -70,7 +72,7 @@
   function raw(msg) {
     if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
   }
-  const SENDS = ['name', 'team', 'set', 'crew', 'go', 'lobby', 'pause', 'dpick', 'i', 'h', 'k', 'away'];
+  const SENDS = ['name', 'team', 'set', 'crew', 'go', 'lobby', 'pause', 'dpick', 'i', 'h', 'k', 'away', 'rec'];
   // The code, as it is shown: KTR 4WP.
   Room.spaced = (c) => [c.slice(0, 3), c.slice(3, 6)].filter(Boolean).join(' ');
   // What FS.Net sends through. A goodbye gives up the seat, so only LEAVE may
@@ -174,6 +176,7 @@
         Room.code = String(msg.code || Room.code);
         Room.in = true;
         Room.fresh = Room.link = false;
+        Room.hears = msg.rec === 1 ? {} : null;
         Room.save();
         N.stalled = false;
         N.hold = 0;
@@ -198,6 +201,9 @@
       case 'room':
         Room.data = msg;
         break;
+      case 'rec':
+        if (Room.onRecord) Room.onRecord(msg.m);
+        return;
       case 'k':
         if (msg.p === ping) { // our own number back: how long a round trip takes
           ping = 0;

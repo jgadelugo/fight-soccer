@@ -572,6 +572,20 @@ function refusals() {
   no(Object.assign(fresh(), { room: true }), null, 'a room');
   no(fresh(), meta(FS, null, 'online'), 'mode online');
   no(fresh(), meta(FS, null, 'room'), 'mode room');
+  // Between devices: only where the match runs, and only as what it is.
+  const by = (authority, mode) => Object.assign(meta(FS, ['unknown', 'unknown'], mode), { authority });
+  const net = (side) => Object.assign(fresh({ humans: [0, 1] }), { net: { side, seat: side } });
+  no(fresh(), by('host', 'online'), 'a host without a line');
+  no(net(1), by('host', 'online'), 'a guest, who only draws it');
+  no(net(-1), by('host', 'online'), 'the server as a host');
+  no(net(0), by('server', 'room'), 'a host as the server');
+  no(Object.assign(net(0), { room: true }), by('server', 'room'), 'a phone in the family room');
+  for (const [a, mode] of [['host', 'room'], ['host', 'two'], ['server', 'online'], ['server', 'friendly']]) no(net(a === 'host' ? 0 : -1), by(a, mode), a + ' ' + mode);
+  for (const [a, side, mode] of [['host', 0, 'online'], ['host', 0, 'friendly'], ['server', -1, 'room']]) {
+    const rec = FS.PlayLog.watch(net(side), by(a, mode));
+    check(!!rec, 'not watched: ' + a + ' ' + mode);
+    if (rec) valid(rec.record('quit'), a + ' ' + mode);
+  }
   no(fresh(), Object.assign(meta(FS), { matchId: 'Jose' }), 'a bad id');
   no(fresh(), Object.assign(meta(FS), { source: 'cpu-sim' }), 'a simulation without its pairing');
   no(fresh(), Object.assign(meta(FS), { controls: ['cpu'] }), 'one control');

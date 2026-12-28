@@ -19,13 +19,18 @@
   const CALM = 10000; // ms between two notes of the match so far, taken while the ball rests
 
   let store = null;
-  let cur = null; // the match being recorded: { m, rec, id, goals, brk, at, used }
+  let cur = null; // the match being recorded: { m, rec, id, goals, brk, at, net, by, stalled }
   let known = null; // what the store said last
   let declined = false; // he said no: that holds here even if it could not be written down
   let sharer = null; // js/playshare.js, or null where nothing can be sent
   let shared = null; // what the store said last about sharing
   let kept = false; // he does not want to share: that holds here too, written down or not
   let playing = false;
+  let used = new Set(); // what this device's player has used in the match on the screen
+  let usedIn = null; // that match
+  let asking = true; // until the store has said what he chose: nobody is told anything before
+  let toldTo = null; // the line that has our word about sharing, and the word
+  let told = '';
   const seen = new WeakSet(); // matches already looked at
 
   const now = () => performance.now();
@@ -35,49 +40,92 @@
     const v = s && /[?&]v=([A-Za-z0-9._-]{1,30})/.exec(s.getAttribute('src'));
     return P.build || (v ? 'v' + v[1] : 'dev');
   }
-  const modeOf = (m) => (m.career ? 'career' : m.crew ? 'friendly' : m.teams[0].human !== null && m.teams[1].human !== null ? 'two' : 'cpu');
+  const modeOf = (m) => (m.live ? 'friendly' : m.net ? 'online' : m.career ? 'career' : m.crew ? 'friendly' : m.teams[0].human !== null && m.teams[1].human !== null ? 'two' : 'cpu');
 
   // ---------------------------------------------------------------- what he plays with
   // Only the kind of thing, never which key or where the finger was.
-  const use = (kind) => cur && cur.used.add(kind);
+  const use = (kind) => FS.App && FS.App.state === 'match' && used.add(kind);
   window.addEventListener('keydown', () => use('keyboard'), { capture: true, passive: true });
   window.addEventListener('touchstart', () => use('touch'), { capture: true, passive: true });
   function pads() {
-    if (!cur || cur.used.has('pad') || !navigator.getGamepads) return;
+    if (used.has('pad') || !navigator.getGamepads) return;
     for (const g of navigator.getGamepads()) if (g && g.buttons && [...g.buttons].some((b) => b.pressed)) use('pad');
   }
+  const mine = () => (!used.size ? 'unknown' : used.size === 1 ? [...used][0] : 'mixed');
   // One person: what was used. Two on one device: only sure when there is just one kind.
+  // The friend on another device: what his game has said.
   function control(side) {
     if (cur.m.teams[side].human === null) return 'cpu';
-    const kinds = [...cur.used];
-    if (!kinds.length) return 'unknown';
-    if (kinds.length === 1) return kinds[0];
-    return modeOf(cur.m) === 'two' ? 'unknown' : 'mixed';
+    if (cur.net && side !== cur.m.net.side) return cur.by;
+    const kind = mine();
+    return kind === 'mixed' && modeOf(cur.m) === 'two' ? 'unknown' : kind;
   }
-  function told(status) {
+  function recordOf(status) {
     const r = cur.rec.record(status);
     r.setup.sides.forEach((s, i) => (s.control = control(i)));
     return r;
   }
 
+  // ---------------------------------------------------------------- matches between devices
+  // tools/wave5/online.md. One device runs such a match and only that one can record it, so
+  // each says to it whether it shares. It is recorded when everybody who plays does: a copy
+  // on a friend's device is no longer on this one. A game that says nothing does not share.
+  function tell() {
+    if (asking) return;
+    const N = FS.Net;
+    const R = FS.Room;
+    const room = !!R && R.on;
+    const line = room ? (R.status === 'in' ? R.hears : null) : N && N.role && N.status === 'connected' ? N.conn : null;
+    if (!line) return void (toldTo = null);
+    const msg = { t: 'rec', on: P.sharing, by: mine() };
+    const word = msg.on + msg.by;
+    if (line === toldTo && word === told) return;
+    toldTo = line;
+    told = word;
+    (room ? R : N).send(msg);
+  }
+  const friendShares = () => !!FS.Net.theirs && FS.Net.theirs.on;
+  // The line is gone, or somebody has left: which was it?
+  function parted() {
+    const N = FS.Net;
+    if (N.status !== 'lost') return cur.stalled ? 'disconnect' : 'quit';
+    return N.why === 'lost' ? 'disconnect' : N.why === 'error' ? 'unknown' : 'quit';
+  }
+  // From the family server, after a match in its room: kept and sent like one of our own. Every
+  // device that played gets it and sends it; the server for them keeps the first.
+  function fromRoom(record) {
+    if (!store || !P.sharing || !record || typeof record !== 'object' || record.authority !== 'server') return;
+    store.begin(record.matchId, { session: sharer.session() })
+      .then((r) => (r.ok ? store.finish(record) : r))
+      .then((r) => {
+        note(r);
+        refresh();
+        sharer.kick();
+      });
+  }
+
   // ---------------------------------------------------------------- one match
   function start(m) {
     seen.add(m);
+    const net = !!m.net;
+    // A guest only draws the match, and so does everybody in the family room.
+    if (net && (m.room || FS.Net.role !== 'host' || !P.sharing || !friendShares())) return;
     const id = FS.PlayLog.newId();
     if (!id || !FS.PlayStore) return;
     const mode = modeOf(m);
     const rec = FS.PlayLog.watch(m, {
-      matchId: id, build: build(), source: 'human-playtest', authority: 'local', pairing: null, mode,
+      matchId: id, build: build(), source: 'human-playtest', authority: net ? 'host' : 'local', pairing: null, mode,
       controls: [0, 1].map((t) => (m.teams[t].human === null ? 'cpu' : 'unknown')),
     });
-    if (!rec) return; // practice, online, the family room, or already under way
-    const mine = (cur = { m, rec, id, goals: 0, brk: '', at: now(), used: new Set() });
+    if (!rec) return; // practice, or already under way
+    if (net) FS.Net.theirs.by = 'unknown'; // what he used in the match before
+    const it = (cur = { m, rec, id, goals: 0, brk: '', at: now(), net, by: 'unknown', stalled: false });
     // Only a match that begins while sharing is on carries the mark that lets it be sent.
     store.begin(id, { session: sharer && P.sharing ? sharer.session() : null }).then((r) => {
       if (r.ok) return;
       // No room, or no storage at all: this one is not kept, and the game knows nothing of it.
       rec.stop();
-      if (cur === mine) cur = null;
+      if (cur === it) cur = null;
       note(r);
     });
   }
@@ -85,7 +133,7 @@
     const id = cur.id;
     let record = null;
     try {
-      record = told(status);
+      record = recordOf(status);
     } catch (e) {
       P.last = 'failed';
     }
@@ -97,10 +145,17 @@
       if (sharer) sharer.kick();
     });
   }
+  // One who plays does not want it any more: it never was.
+  function forget() {
+    const { id, rec } = cur;
+    cur = null;
+    rec.stop();
+    store.discard(id).then(refresh);
+  }
   // The match so far, in case the page is closed before the end.
   function keep() {
     cur.at = now();
-    store.checkpoint(told('interrupted')).then(note);
+    store.checkpoint(recordOf('interrupted')).then(note);
   }
   const note = (r) => (P.last = r.ok ? '' : r.reason);
 
@@ -113,11 +168,21 @@
     if (playing && App.state !== 'match' && sharer) sharer.kick();
     playing = App.state === 'match';
     if (cur && cur.rec.over) end('completed');
-    if (cur && (cur.m !== m || !there)) end('quit');
+    if (cur && (cur.m !== m || !there)) end(cur.net ? parted() : 'quit');
+    if (playing && m !== usedIn) {
+      usedIn = m;
+      used = new Set();
+    }
+    if (playing) pads();
+    tell();
+    if (cur && cur.net && FS.Net.theirs) {
+      cur.by = FS.Net.theirs.by;
+      cur.stalled = FS.Net.stalled;
+      if (!friendShares() || !P.sharing) forget();
+    }
     if (cur) {
-      pads();
       const goals = m.score[0] + m.score[1];
-      const rests = m.phase !== 'play' || m.fight || App.paused;
+      const rests = m.phase !== 'play' || m.fight || App.paused || cur.stalled;
       if (goals !== cur.goals || (m.phase === 'break' && m.brk !== cur.brk) || (rests && now() - cur.at > CALM)) {
         cur.goals = goals;
         cur.brk = m.phase === 'break' ? m.brk : '';
@@ -365,7 +430,8 @@
       make('p', P.on
         ? 'Each match against the computer, in a career or with two on this device is kept here, to help balance the game: goals, shots, fights, cards and when they happened.'
         : 'Nothing is recorded.'),
-      make('p', 'No names, no buttons you pressed and nothing from your saves. Online and family room matches are never recorded.' + (P.sharing ? '' : ' The matches stay on this device until you save them to a file.')),
+      make('p', sharer ? 'Matches between devices, online or in the family room, are recorded only when everybody who plays shares.' : 'Matches between devices, online or in the family room, are not recorded.'),
+      make('p', 'No names, no buttons you pressed and nothing from your saves.' + (P.sharing ? '' : ' The matches stay on this device until you save them to a file.')),
       make('p', known ? n + (n === 1 ? ' match kept, ' : ' matches kept, ') + size(known.bytes) + '. At most ' + known.limits.matches + ': after that the oldest goes.' : P.last ? '' : 'Looking…')
     );
     if (word) p.append(make('p', word, 'bad'));
@@ -418,8 +484,9 @@
     parts.push(row);
     if (more) {
       parts.push(
-        make('p', 'Of each match that begins while sharing is on: the version of the game, the street, the rules, how hard the computer was and how long the match lasted; the goals, shots, fights, cards and penalties with their time and place on the pitch; whether you used keys, touch or a pad; and two random numbers, one for the match and one for this visit.'),
+        make('p', 'Of each match that begins while sharing is on: the version of the game, the street, the rules, how hard the computer was and how long the match lasted; the goals, shots, fights, cards and penalties with their time and place on the pitch; how many played on each side, and whether with keys, touch or a pad; and two random numbers, one for the match and one for this visit.'),
         make('p', 'The server writes down the day it came, not the hour and not your internet address. Cloudflare, the company it runs on, sees that address while it passes the match on, as every website does.'),
+        make('p', 'A match between devices is recorded by the one that runs it. After a match in the family room each player’s device gets the record and sends it. So a match you have played with others can still be sent by them after you stop.'),
         make('p', 'Each match is deleted after ' + KEPT_DAYS + ' days; a safety copy can last some weeks longer. Nobody can tell which ones are yours, so “Delete all” deletes them on this device only.')
       );
     }
@@ -478,8 +545,10 @@
   async function begin() {
     if (!wake()) return;
     if (sharer && FAMILY) await store.setFamily();
+    if (sharer && FS.Room) FS.Room.onRecord = fromRoom;
     await store.recover(); // what a closed page left behind
     await refresh();
+    asking = false;
     if (sharer) sharer.kick();
   }
   if (typeof indexedDB !== 'undefined' || asked) begin().catch(() => (P.last = 'failed'));
