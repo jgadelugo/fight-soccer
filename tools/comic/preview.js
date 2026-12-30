@@ -14,8 +14,11 @@ const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const tag = (f) => '<script src="' + f + '"></script>';
 // In order. A file that is not there yet is left out, so every worker's branch runs.
 const COMIC = ['rig', 'art/kit', 'art/heads', 'art/curls', 'art/stars', 'art/plain', 'art/parts', 'art/body', 'art/cast', 'clips', 'director', 'frames', 'comic'].map((n) => 'proto/comic/' + n + '.js');
-const comic = () => COMIC.filter((f) => fs.existsSync(path.join(root, f)));
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+// A preview can stay up for hours while files are added: the list is read from this file again for
+// every page, or a phone gets players without heads.
+const listed = () => /^const COMIC = (\[[^\]]*\])/m.exec(read('tools/comic/preview.js'))[1].match(/[a-z/]+/g).map((n) => 'proto/comic/' + n + '.js');
+const comic = () => listed().filter((f) => fs.existsSync(path.join(root, f)));
 
 function put(text, what, by) {
   if (text.split(what).length !== 2) throw new Error('expected exactly one: ' + what);
