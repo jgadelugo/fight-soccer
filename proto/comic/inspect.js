@@ -18,6 +18,11 @@
     trovao: { label: 'Trovão', team: 0, look: FS.TEAMS[0].players[1] },
     zezinho: { label: 'Zezinho', team: 0, look: FS.TEAMS[0].players[3] },
     flaco: { label: 'Flaco', team: 1, look: FS.TEAMS[1].players[3] },
+    muralha: { label: 'Muralha', team: 0, look: FS.TEAMS[0].players[0] },
+    tanque: { label: 'Tanque', team: 1, look: FS.TEAMS[1].players[1] },
+    kiko: { label: 'Kiko', team: 4, look: FS.TEAMS[4].players[2] },
+    jet: { label: 'Jet', team: 4, look: FS.TEAMS[4].players[3] },
+    rainha: { label: 'A Rainha', team: 0, look: { n: 'A Rainha', skin: 3, hair: 'pony', hc: '#17100a' } },
     custom: { label: 'Custom', team: 2, look: { n: 'Custom', skin: 5, hair: 'mohawk', hc: '#19e6ff' } },
   };
   const S = { who: 'pipoca', kit: -1, clip: 'idle', u: 0, play: !ask.has('stop'), speed: 1, view: 'both', flip: false, joints: false, ground: 'paper', face: '', px: 0 };
