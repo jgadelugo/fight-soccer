@@ -92,7 +92,8 @@ ok('blocked storage never throws', !S.restore(shut, data) && !S.canUndo(shut) &&
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const pattern = /matchAll\((\/.*\/g)\)/.exec(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'))[1];
 const found = [...html.matchAll(new RegExp(pattern.slice(1, -2), 'g'))].map((m) => m[1]);
-const scripts = html.split('<script src=').length - 1;
+// Also the ones js/graphics.js loads later, for whoever wants them.
+const scripts = html.split('<script src=').length - 1 + html.split('<link rel="later" href=').length - 1;
 ok('the offline copy has every script, and they exist', found.filter((f) => /\.js(\?|$)/.test(f)).length === scripts && scripts > 20 && found.every((f) => fs.existsSync(path.join(root, f.split('?')[0]))), found);
 // One version on every script, or a browser can mix the new page with files it kept from the old one.
 const versions = new Set([...html.matchAll(/<script src="[^"?]+([^"]*)"/g)].map((m) => m[1]));

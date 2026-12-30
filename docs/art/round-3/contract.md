@@ -1,8 +1,8 @@
 # Comic players prototype | Shared contract
 
-The agreement between the workers of Round 3. The lead owns this file and `proto/comic/rig.js`. Need a change? Ask the lead; do not edit them on a worker's branch.
+The agreement between the workers of Round 3. The lead owns this file and `js/comic/rig.js`. Need a change? Ask the lead; do not edit them on a worker's branch.
 
-**Isolation.** Everything new lives in `proto/comic/`, `tools/comic/` and `docs/art/round-3/`. No file under `js/`, no `index.html`, no `sw.js` is changed. `tools/comic/preview.js` patches `js/render.js` on its way to the browser: every drawing of a player goes through one `figure()` decision, and the old figure stays available as `FS.Render.plain`.
+**Isolation, in Round 3.** (Since the setting of Round 4 the drawings live in `js/comic/` and `js/render.js` asks for them itself.) Everything new lives in `proto/comic/`, `tools/comic/` and `docs/art/round-3/`. No file under `js/`, no `index.html`, no `sw.js` is changed. `tools/comic/preview.js` patches `js/render.js` on its way to the browser: every drawing of a player goes through one `figure()` decision, and the old figure stays available as `FS.Render.plain`.
 
 **Style.** Plain scripts, one IIFE a file, `const Comic = (FS.Comic = FS.Comic || {})`, 2 spaces, no build step, no packages. Short comments in plain English that say why. Files must load in Node without a DOM (`Path2D` and canvases only inside functions, made when first used).
 

@@ -559,7 +559,7 @@
   A.person = function (ctx, face, x, y, sc, kit, pose, t, o) {
     if (!face || !face.star || !face.star.stats) return;
     o = o || {};
-    const fig = { look: face.star, kit: kitFor(face, kit), pose: pose || 'idle', t: t || 0, a: (t || 0) * 6, seed: face.num, gk: face.pos === 'gk' };
+    const fig = { look: face.star, kit: kitFor(face, kit), pose: pose || 'idle', t: t || 0, a: (t || 0) * 6, seed: face.num, gk: face.pos === 'gk', portrait: o.portrait };
     ctx.save();
     ctx.translate(x, y);
     if (o.mirror && !o.shade) {

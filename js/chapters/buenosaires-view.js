@@ -271,7 +271,7 @@
     ctx.save();
     a.box(ctx, b.x + 6, b.y + 6, 84, b.h - 12, '#3b2356', null, 0, 12);
     ctx.clip();
-    if (sp.face) a.person(ctx, sp.face, b.x + 46, b.y + 122, 1.35, sp.kit, 'idle', S.t, { noShadow: true });
+    if (sp.face) a.person(ctx, sp.face, b.x + 46, b.y + 122, 1.35, sp.kit, 'idle', S.t, { noShadow: true, portrait: true });
     else a.say(ctx, '💬', b.x + 48, b.y + b.h / 2, 36, '#ffffff', 60);
     ctx.restore();
     a.say(ctx, upper(sp.name), b.x + 104, b.y + 18, 19, sp.color === C().yellow ? '#8a5a00' : sp.color === C().green ? '#10713f' : C().blood, 320, { align: 'left', italic: true });

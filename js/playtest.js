@@ -424,6 +424,7 @@
       h.id = 'setT';
       top.append(h, press('Close', 'close', close));
       p.append(top);
+      if (FS.Graphics) p.append(...graphics());
     }
     p.append(
       make(settings ? 'h3' : 'h2', 'Match recording: ' + (P.on ? 'on' : 'off')),
@@ -458,6 +459,25 @@
       p.append(l);
     }
     return p;
+  }
+
+  // Which figures are drawn: js/graphics.js.
+  function graphics() {
+    const G = FS.Graphics;
+    G.onChange = () => P.isOpen && draw();
+    const state = { off: 'original', on: 'new', loading: 'getting the new ones…', failed: 'original' }[G.state];
+    const parts = [
+      make('h3', 'Player graphics: ' + state),
+      make('p', G.state === 'on' ? 'Comic-style players, with faces and moves of their own. Only the looks change: matches play the same.' : 'There is a new, comic-style look for every player. Only the looks change: matches play the same.'),
+    ];
+    if (G.state === 'failed') parts.push(make('p', 'The new graphics could not be loaded, so the original ones are used. Check the internet and try again.', 'bad'));
+    if (!G.kept) parts.push(make('p', 'This browser could not write that down, so it is only for now.', 'bad'));
+    const row = make('div', '', 'row');
+    const on = G.state === 'on' || G.state === 'loading';
+    row.append(press(on ? 'Use the original graphics' : G.state === 'failed' ? 'Try again' : 'Use the new graphics', 'graphics', () => G.turn(!on), on ? '' : 'go'));
+    if (G.state === 'failed') row.append(press('Keep the original', 'original', () => G.turn(false)));
+    parts.push(row);
+    return parts;
   }
 
   function sharing() {

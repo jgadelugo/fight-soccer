@@ -59,12 +59,18 @@
     return T && p && p.trick ? clamp(num(p.trT, 0) / T[i], 0, 1) : 0.5;
   };
 
+  // Asked for less movement, a gesture is one still picture: the middle of it.
+  function own(f, calm, loop) {
+    const clip = Comic.Gestures && Comic.Gestures.clip(f.pose, f.look);
+    return clip ? { clip, u: calm ? 0.5 : loop(clip), face: undefined, hit: false } : null;
+  }
+
   const Director = (Comic.Director = {
     // f: what js/render.js gives to figure(). null: nothing here for it, use the old drawing.
     read(f) {
       const out = Director.pick(f);
       // These change from frame to frame in ways no kept picture can follow.
-      if (out && (num(f.mane, 0) > 0 || f.big)) out.live = true;
+      if (out && num(f.mane, 0) > 0) out.live = true;
       return out;
     },
     pick(f) {
@@ -133,7 +139,7 @@
         case 'down':
           return say('down', 0, 'react');
         default:
-          return null; // a gesture of somebody's own (js/personaart.js), the bench
+          return own(f, calm, loop); // a gesture of somebody's own (js/personaart.js), or nothing we know
       }
     },
   });

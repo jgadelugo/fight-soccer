@@ -167,6 +167,8 @@
 
   A.POSES = {};
   for (const id of Object.keys(GESTURES)) A.POSES[id] = (f) => GESTURES[id](beat(f));
+  // The same with a beat that somebody else keeps: js/comic/gestures.js.
+  A.at = (id, b) => GESTURES[id](b);
 
   // What a gesture is called where one is picked.
   A.NAMES = { bow: 'TAKE A BOW', wide: 'ARMS WIDE', dance: 'DANCE', shrug: 'BIG SHRUG', roar: 'BIG ROAR', pump: 'FIST PUMP', one: 'ONE FINGER', nod: 'COOL NOD', clap: 'CLAP ALL', point: 'POINT', shake: 'SHAKE FISTS', stomp: 'STOMP', thumb: 'THUMB UP' };

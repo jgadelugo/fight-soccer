@@ -18,12 +18,12 @@
   });
 
   const pals = new Map();
-  function palette(who, look, kit, gk) {
-    const id = who.id + look.skin + look.hair + look.hc + (look.beard || '') + (look.stache || '') + (look.id || look.n || '') + kit.c1 + kit.c2 + kit.shorts + kit.socks + !!kit.stripes + !!gk;
+  function palette(who, look, kit, gk, big) {
+    const id = who.id + look.skin + look.hair + look.hc + (look.beard || '') + (look.stache || '') + (look.id || look.n || '') + kit.c1 + kit.c2 + kit.shorts + kit.socks + !!kit.stripes + !!gk + (look.acc ? look.acc + look.ac : '') + (look.emblem || '') + !!big;
     let p = pals.get(id);
     if (!p) {
       if (pals.size > 200) pals.clear(); // somebody is trying out colours
-      pals.set(id, (p = Comic.Cast.palette(who, look, kit, gk)));
+      pals.set(id, (p = Comic.Cast.palette(who, look, kit, gk, big)));
     }
     return p;
   }
@@ -114,6 +114,19 @@
     ctx.restore();
   }
 
+  // How far his head is from where the round figure has it, in the pose he waits in.
+  const shifts = new Map();
+  function shift(who) {
+    let s = shifts.get(who.id);
+    if (!s) {
+      const J = Comic.Rig.solve(Comic.Clips.pose(Comic.Clips.of(who, 'idle'), 0, who), who.build);
+      const h = Comic.Rig.add(J.head, Comic.Rig.turn(3.5, -5, J.nod));
+      const k = who.size || 1;
+      shifts.set(who.id, (s = [h[0] * k - 1.5, h[1] * k + 71]));
+    }
+    return s;
+  }
+
   const calm = typeof matchMedia !== 'undefined' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   Object.defineProperty(set, 'calm', { enumerable: true, get: () => calm.matches }); // the clips keep still loops still
 
@@ -127,9 +140,10 @@
       if (who) count.missing[f.pose] = (count.missing[f.pose] || 0) + 1;
       return false;
     }
-    const pal = palette(who, f.look, f.kit, f.gk);
+    const pal = palette(who, f.look, f.kit, f.gk, f.big);
     ctx.save();
-    const o = { lod: Comic.lod(Comic.px(ctx)), gk: !!f.gk, face: st.face === 'set' && who.mood === st.clip ? undefined : st.face, live: !!st.live, mane: f.mane || 0, big: !!f.big };
+    if (f.portrait) ctx.translate(-shift(who)[0], -shift(who)[1]);
+    const o = { lod: Comic.lod(Comic.px(ctx)), gk: !!f.gk, face: st.face === 'set' && who.mood === st.clip ? undefined : st.face, live: !!st.live, mane: f.mane || 0 };
     const g = set.blend ? glide(f, who, st) : null;
     if (g && g.flip < 1 && !calm.matches && !TURNED[st.clip]) ctx.scale(0.5 + 0.5 * ease(g.flip), 1);
     if (g && g.pose) {

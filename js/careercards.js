@@ -620,9 +620,10 @@
   const shadows = {};
   // Their shape and nothing else, feet at x, y, about 90 * sc high.
   C.silhouette = function (ctx, card, x, y, sc) {
-    let img = shadows[card.id];
+    const id = card.id + (R().artist ? ' new' : ''); // js/graphics.js has other shapes
+    let img = shadows[id];
     if (!img) {
-      img = shadows[card.id] = document.createElement('canvas');
+      img = shadows[id] = document.createElement('canvas');
       img.width = 180;
       img.height = 230;
       const g = img.getContext('2d');

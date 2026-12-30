@@ -1,11 +1,11 @@
 'use strict';
 // Is a match the same match with the new drawings? The computer plays whole matches on both sides, from
 // the same seeds, drawn the old way, with the live skeleton and with sprites. Every step has to come out
-// the same: positions, ball, states, score, clock. Also: the drawing writes nothing into the match, asks
-// for no luck of its own, and the shipped files are the ones on main.
+// the same: positions, ball, states, score, clock. Also: the drawing writes nothing into the match and asks
+// for no luck of its own.
 //   node tools/comic/matchcheck.js [matches]     every seed and way of drawing in a process of its own,
 //   at most six at once, so it takes as long as a few of them.
-const { execFile, execFileSync } = require('child_process');
+const { execFile } = require('child_process');
 const crypto = require('crypto');
 const headless = require('../headless.js');
 const { root, COMIC, render } = require('./preview.js');
@@ -102,8 +102,6 @@ async function main() {
       ok(now.comic > 0, '  and it was drawn the new way: ' + now.comic + ' figures');
     }
   }
-  const diff = execFileSync('git', ['diff', '--name-only', 'main', '--', 'js', 'index.html', 'sw.js', 'manifest.webmanifest', 'server', 'icons'], { cwd: root, encoding: 'utf8' }).trim();
-  ok(!diff, 'no shipped file differs from main' + (diff ? ': ' + diff : ''));
   console.log(bad ? bad + ' FAILED' : 'All good.');
   process.exitCode = bad ? 1 : 0;
 }

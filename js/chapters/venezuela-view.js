@@ -158,8 +158,8 @@
     ctx.beginPath();
     ctx.arc(x, y, r, 0, TAU);
     ctx.clip();
-    if (sp.kid) a.kid(ctx, x, y + r * 2, r / 25, S.t);
-    else if (sp.face) a.person(ctx, sp.face, x - 1, y + r * 2.1, r / 29, sp.kit, 'idle', S.t, { noShadow: true });
+    if (sp.kid) a.kid(ctx, x, y + r * 2, r / 25, S.t, 'idle', true);
+    else if (sp.face) a.person(ctx, sp.face, x - 1, y + r * 2.1, r / 29, sp.kit, 'idle', S.t, { noShadow: true, portrait: true });
     else R().emoji(ctx, '💬', x, y, r);
     ctx.restore();
     ctx.strokeStyle = sp.color || C().ink;

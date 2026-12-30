@@ -169,6 +169,8 @@
     if (look.id === 'chipi' || n === 'chipi') return CAST.chipi;
     if (n === 'pipoca') return CAST.pipoca;
     for (const id in NAMES) if (look.id === id || n === NAMES[id]) return CAST[id];
+    // Somebody's own Legend may have no name yet: with everybody drawn he has a face of his own.
+    if (!n && Comic.set && Comic.set.generic) return generic(look);
     // Drawn from the same parts wherever somebody has the very same hair.
     if (!n && look.hair === 'mane') return CAST.oscar;
     if (!n && look.hair === 'buns') return CAST.chipi;
@@ -178,8 +180,10 @@
   }
 
   // Everything a drawing needs about one player in one kit. Kept, so asking every frame costs nothing.
-  function palette(who, look, kit, gk) {
-    return Comic.Kit.dress(Comic.Kit.palette(look, kit, gk), who.colours);
+  // What he wears and the practice switch for big heads come in with it: they change every frame of his.
+  function palette(who, look, kit, gk, big) {
+    const more = Object.assign({}, who.colours, Comic.Wear && Comic.Wear.slots(look), big ? { big: true } : null);
+    return Comic.Kit.dress(Comic.Kit.palette(look, kit, gk), Object.keys(more).length ? more : null);
   }
 
   Comic.Cast = { LIST: CAST, of, generic, palette };

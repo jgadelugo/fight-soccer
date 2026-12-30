@@ -421,12 +421,18 @@
       ctx.restore();
     }
   }
-  function headAt(ctx, J, who, pal, lod, layer) {
+  // mane: 0 to 1, how far the curls behind it have grown (OSCARZILLA). pal.big: the practice switch.
+  function headAt(ctx, J, who, pal, lod, layer, mane) {
     ctx.save();
     ctx.translate(J.head[0], J.head[1]);
     ctx.rotate(J.nod);
-    const k = J.build.head || 1;
+    const k = (J.build.head || 1) * (pal.big ? 1.9 : 1);
     ctx.scale(k, k);
+    if (mane > 0 && layer === 'back') {
+      ctx.translate(1, -5);
+      ctx.scale(1 + mane * 1.1, 1 + mane * 1.1);
+      ctx.translate(-1, 5);
+    }
     // An id without a drawing gets the plain shape, never a player with no head.
     const H = Comic.Heads;
     const own = H && H.HEADS && H.HEADS[who.head];
@@ -437,6 +443,7 @@
       inked(ctx, pal, b, 1.4);
       put(ctx, pal.skin, b);
     }
+    if (layer === 'front' && pal.acc && Comic.Wear) Comic.Wear.head(ctx, who, pal, J.pose.face, lod);
     ctx.restore();
   }
 
@@ -868,7 +875,8 @@
     if (who.size && who.size !== 1) ctx.scale(who.size, who.size);
     ctx.lineJoin = ctx.lineCap = 'round';
 
-    headAt(ctx, J, who, pal, lod, 'back');
+    if (Comic.Wear) Comic.Wear.behind(ctx, J, pal, lod);
+    headAt(ctx, J, who, pal, lod, 'back', o.mane);
 
     // Far arm, behind everything.
     arm(ctx, AF, far, who, J, 'F', lod, W, gk);
@@ -935,6 +943,7 @@
       }
     }
     neck(ctx, J, who, pal, lod, W);
+    if (Comic.Wear) Comic.Wear.shirt(ctx, J, pal, lod);
     headAt(ctx, J, who, pal, lod, 'front');
 
     // Near arm, over the face if a pose takes it there. Its ink stays out of the shoulder.

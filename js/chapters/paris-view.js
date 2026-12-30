@@ -190,7 +190,7 @@
     ctx.arc(x, y, r, 0, FS.TAU);
     ctx.clip();
     if (sp.bird) a.pigeon(ctx, x + 6, y + r * 0.95, r / 58, { judge: true });
-    else if (sp.face) a.person(ctx, sp.face, x - 1, y + r * 2.1, r / 30, sp.kit, 'idle', S.t, { noShadow: true });
+    else if (sp.face) a.person(ctx, sp.face, x - 1, y + r * 2.1, r / 30, sp.kit, 'idle', S.t, { noShadow: true, portrait: true });
     else R().emoji(ctx, '💬', x, y, r);
     ctx.restore();
     a.tube(ctx, (g) => {

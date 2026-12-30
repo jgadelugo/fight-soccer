@@ -16,7 +16,7 @@ Start the preview first and keep it open: `node tools/comic/preview.js`, then `h
 
 ## A plain player
 
-Add `generic` to the address (`http://localhost:8951/?generic`) and the whole team is drawn from the roster. `Cast.of(look)` in `proto/comic/art/cast.js` picks the build: defenders, keepers and anybody with 92 strength or more are broad; anybody with 93 speed or more, or under 70 strength, is light. Skin comes from `look.skin`, hair from `look.hair` and `look.hc`, the beard from `look.beard` and `look.stache`.
+Add `generic` to the address (`http://localhost:8951/?generic`) and the whole team is drawn from the roster. `Cast.of(look)` in `js/comic/art/cast.js` picks the build: defenders, keepers and anybody with 92 strength or more are broad; anybody with 93 speed or more, or under 70 strength, is light. Skin comes from `look.skin`, hair from `look.hair` and `look.hc`, the beard from `look.beard` and `look.stache`.
 
 There are seven faces in `FACES` in `art/plain.js`: lanky, boxer, kid, veteran and sharp, and fierce and sunny for women. `faceFor(look)` picks one from the hair and the beard; `look.face`, or a line in `FACE` in `art/cast.js`, overrules it.
 
@@ -37,7 +37,7 @@ Curves that need a hand can be changed in the file or in any SVG editor. The too
 
 **3. How the head hangs together.** In `HEADS` in `art/heads.js`: which groups go behind the trunk, which in front, and how much each one swings (`sway`: share, and the point it turns about).
 
-**4. The skeleton.** A line in `BUILDS` in `proto/comic/rig.js` with only what differs from Pipoca: length of thigh, shin, trunk and arms, place of the shoulders, `girth` for the thickness of the limbs, `chest`, `boot`.
+**4. The skeleton.** A line in `BUILDS` in `js/comic/rig.js` with only what differs from Pipoca: length of thigh, shin, trunk and arms, place of the shoulders, `girth` for the thickness of the limbs, `chest`, `boot`.
 
 **5. The cast.** An entry in `CAST` in `art/cast.js`:
 
@@ -61,7 +61,7 @@ A line in `HAIR` in `art/plain.js`: `under` is drawn behind the skull, `over` in
 
 ## A movement
 
-In `proto/comic/clips.js` write the landmarks as poses, put them on a line of time and add it to `LIST`:
+In `js/comic/clips.js` write the landmarks as poses, put them on a line of time and add it to `LIST`:
 
 ```js
 const headerClip = keyed([[0, CROUCH], [0.3, RISE], [0.5, HEADER], [1, LANDED]]);
@@ -73,7 +73,7 @@ A pose says where the hips and the soles are, how the chest leans, and the angle
 
 A run of his own goes in the `SPRINTS` table by the character's id, as Chipi's lunge does. Anything that goes by the ground takes `STRIDE` for its feet, or they slide.
 
-Then say when it is played, in `proto/comic/director.js`: it turns what the match says about a player into a clip and a place in it. It may only read. Use the match's own numbers (`p.st`, `p.anim`, `p.charge`), never a clock, so that pause, replay and slow motion stay right.
+Then say when it is played, in `js/comic/director.js`: it turns what the match says about a player into a clip and a place in it. It may only read. Use the match's own numbers (`p.st`, `p.anim`, `p.charge`), never a clock, so that pause, replay and slow motion stay right.
 
 `node tools/comic/posecheck.js` then tries it on every build: bones of the right length, no foot under the ground, no jump between frames, a loop that closes.
 

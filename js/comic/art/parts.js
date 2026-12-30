@@ -72,7 +72,15 @@
   // The cast asks by player.
   const WORN = { pipoca: 'chunk', oscar: 'stripe', chipi: 'sleek', generic: 'chunk' };
   for (const id in WORN) BOOTS[id] = BOOTS[WORN[id]];
-  const HANDS = { fist: 0.1, open: 0.1, splay: 0.1 }; // extra outline close up
+  // A pointing hand: the fist with the finger next to the thumb out, and no other.
+  DRAWN.hands.point = {
+    all: [
+      ['ink', 'M.4 4L1.6 15.4C2 17.8 5.9 17.4 5.7 14.9L4.9 3.4z'],
+      ['skin', 'M1.3 4L2.5 15.1C2.8 16.6 4.9 16.4 4.8 14.8L4 3.6z'],
+      ['skinShade', 'M1.3 4L2.5 15.1C2.7 15.9 3.1 16.2 3.6 16.2C2.9 12.8 2.6 8 2.5 4z'],
+    ].concat(DRAWN.hands.fist.all),
+  };
+  const HANDS = { fist: 0.1, open: 0.1, splay: 0.1, point: 0.1 }; // extra outline close up
   const GLOVE = { skin: 'glove', skinShade: 'gloveShade' };
 
   function paint(ctx, layers, pal, ink, swap) {

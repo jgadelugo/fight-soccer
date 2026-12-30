@@ -569,7 +569,7 @@
     LIST,
     // The pose of clip `id` at u, on this player. An unknown clip is an idle.
     pose(id, u, who) {
-      const c = LIST[id] || LIST.idle;
+      const c = LIST[id] || (Comic.Gestures && Comic.Gestures.make(id)) || LIST.idle;
       u = c.loop ? u - Math.floor(u) : Math.max(0, Math.min(1, u));
       const size = (who && who.size) || 1;
       return own(c.make(u, who, legs(buildOf(who)) * size), c, (who && who.style) || NONE, u, who && who.id);

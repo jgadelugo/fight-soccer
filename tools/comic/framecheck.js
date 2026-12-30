@@ -1,5 +1,5 @@
 'use strict';
-// Checks the ready-made frames (proto/comic/frames.js) in a real browser: a frame is the live
+// Checks the ready-made frames (js/comic/frames.js) in a real browser: a frame is the live
 // drawing, pixel for pixel; it never clips; its feet stay put; kits do not mix; memory is given back.
 //   node tools/comic/framecheck.js [--stand-in]
 // --stand-in: a plain figure in place of the art and the clips. Used by itself while they are missing.
@@ -412,7 +412,7 @@ function inNode() {
   const w = { console };
   w.window = w;
   vm.createContext(w);
-  for (const f of ['proto/comic/rig.js', 'proto/comic/frames.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), w, { filename: f });
+  for (const f of ['js/comic/rig.js', 'js/comic/frames.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), w, { filename: f });
   return !!w.FS.Comic.Frames && w.FS.Comic.Frames.stats().frames === 0;
 }
 

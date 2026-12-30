@@ -274,7 +274,7 @@
     o = o || {};
     const gk = face.pos === 'gk';
     const k = gk && kit ? { c1: kit.gk, c2: '#18181f', shorts: '#18181f', socks: kit.gk } : kit || FS.TEAMS[0];
-    A.figure(ctx, { look: face.star, kit: k, pose: pose || 'idle', t: t || 0, a: (t || 0) * 6, seed: face.num, gk }, x, y, sc, o);
+    A.figure(ctx, { look: face.star, kit: k, pose: pose || 'idle', t: t || 0, a: (t || 0) * 6, seed: face.num, gk, portrait: o.portrait }, x, y, sc, o);
   };
   A.figure = function (ctx, fig, x, y, sc, o) {
     o = o || {};
@@ -287,9 +287,9 @@
   };
   // The kid at the fence: shorter than anybody, cap on backwards, album under the arm.
   const KID = { skin: 2, hair: 'cap', hc: '#2a1710', beard: '', stache: false, acc: 'none', ac: '#f0a52c' };
-  A.kid = function (ctx, x, y, sc, t, pose) {
+  A.kid = function (ctx, x, y, sc, t, pose, portrait) {
     const P = FS.VenezuelaCast && FS.VenezuelaCast.PEOPLE && FS.VenezuelaCast.PEOPLE.kid;
-    A.figure(ctx, { look: (P && P.look) || KID, kit: (P && P.kit) || { c1: '#f0a52c', c2: '#fff4de', shorts: '#2b4a63', socks: '#fff4de' }, pose: pose || 'idle', t: t || 0, a: 0, seed: 3, gk: false }, x, y, sc * 0.86);
+    A.figure(ctx, { look: (P && P.look) || KID, kit: (P && P.kit) || { c1: '#f0a52c', c2: '#fff4de', shorts: '#2b4a63', socks: '#fff4de' }, pose: pose || 'idle', t: t || 0, a: 0, seed: 3, gk: false, portrait }, x, y, sc * 0.86);
   };
 
   // ---------------------------------------------------------------- places

@@ -35,7 +35,7 @@ if (!ONE && process.argv[2] !== '--poses') {
 }
 
 const root = path.join(__dirname, '..', '..');
-const FILES = ['rig', 'clips', 'director', 'frames'].map((n) => 'proto/comic/' + n + '.js');
+const FILES = ['rig', 'clips', 'director', 'frames'].map((n) => 'js/comic/' + n + '.js');
 let bad = 0;
 let done = 0;
 const ok = (is, what) => {
@@ -215,7 +215,7 @@ for (const who of CAST) for (const id of ['sprint', 'dribble', 'jog', 'windup'])
 }
 
 // The same, in world units, as it is seen: live, and as kept frames at the real cuts, where the
-// drawing stands still between two cuts while the player goes on (proto/comic/frames.js).
+// drawing stands still between two cuts while the player goes on (js/comic/frames.js).
 part('Planted foot drift in one stance, world units: live, and from kept frames');
 for (const who of CAST) {
   const size = who.size || 1;
@@ -440,7 +440,7 @@ part('A star brings his own colours, never the team\'s');
 {
   const g = load(1);
   g.Path2D = class {};
-  for (const f of ['kit', 'heads', 'cast']) vm.runInContext(fs.readFileSync(path.join(root, 'proto/comic/art/' + f + '.js'), 'utf8'), g);
+  for (const f of ['kit', 'heads', 'cast']) vm.runInContext(fs.readFileSync(path.join(root, 'js/comic/art/' + f + '.js'), 'utf8'), g);
   const { Kit, Cast } = g.FS.Comic;
   const TEAM = ['shirt', 'shirtShade', 'shirtLight', 'trim', 'trimShade', 'stripe', 'stripeShade', 'shorts', 'shortsShade', 'socks', 'socksShade'];
   for (const n of ['Pipoca', 'Oscar Alba', 'Chipi', 'Magic Juan', 'Migueldinho', 'Caroloca', 'A Rainha', 'Josedelu', 'Juancho', 'El Bicho', 'Dinho', 'La Pulga', 'O Rei', 'El Diez', 'Zizou', 'Kyky', 'Becks', 'Il Capitano', 'Hombre Bala', 'Tarzán', 'Black Spider', 'El Loco', 'Dibu']) {
@@ -460,7 +460,7 @@ part('Plain heads: every hair on every face, both expressions, no colour missing
 {
   const g = load(1);
   g.Path2D = class {};
-  for (const f of ['kit', 'heads', 'plain']) vm.runInContext(fs.readFileSync(path.join(root, 'proto/comic/art/' + f + '.js'), 'utf8'), g);
+  for (const f of ['kit', 'heads', 'plain']) vm.runInContext(fs.readFileSync(path.join(root, 'js/comic/art/' + f + '.js'), 'utf8'), g);
   const { Kit, Heads, Plain } = g.FS.Comic;
   // A context that only notes which colours it was handed.
   const used = new Set();

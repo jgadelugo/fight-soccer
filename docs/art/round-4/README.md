@@ -1,8 +1,21 @@
 # Round 4 | The stars in batches, and faces for everybody else
 
-The next step after the owner approved the look and the movement of [Round 3](../round-3/README.md) on 2026-12-30. Still a prototype on the branch `claude/comic-proto`: not merged, pushed or deployed, and no file of the shipped game is changed.
+The next step after the owner approved the look and the movement of [Round 3](../round-3/README.md) on 2026-12-30. Still on the branch `claude/comic-proto`: not merged, pushed or deployed.
 
-Batches one to four were approved on 2026-12-30. Batch five, the last eight, waits for the owner's verdict. With it all 23 stars are drawn.
+All five batches, so all 23 stars, were approved on 2026-12-30. The same day the owner asked for the setting below, on this branch. **Merging it needs a separate yes.**
+
+## The setting in the real game
+
+SETTINGS has **Player graphics: original / new**, off for everybody who does not turn it on. The choice is kept on the device, in no save, and it can be changed at any moment, also during a match. It changes the drawing only: a match is the same match, also between two devices that chose differently.
+
+To try it: `node tools/comic/preview.js`, then http://localhost:8951/game/ (the whole game, nothing is saved). Pictures: [setting.jpg](setting.jpg).
+
+- The comic files moved from `proto/comic/` to `js/comic/`. `index.html` lists them with `<link rel="later">`; `js/graphics.js` loads them when somebody wants them. With the setting off the page neither loads nor runs them.
+- `js/render.js` asks `Render.artist` first and draws the original figure when there is none. If the new files do not arrive, or something in them breaks, the original comes back and the game plays on.
+- With the setting on everybody is new: stars, plain players, keepers, Legends and rivals, in matches, fights, the sin bin, menus, cards and all chapters.
+- New for it: what players wear (cape, wings, chain, clasp, badge, shades, patch, mask, crown, horns, halo: `js/comic/art/wear.js`), the 39 gestures of the personalities (`js/comic/gestures.js`), the growing mane of OSCARZILLA and big heads.
+- Small round portraits ask for `portrait: true`, because the new players lean forward and their heads are further to the front.
+- The copy for playing offline holds the comic files too, so it grows by about 400 KB for everybody, setting or not.
 
 ## Batch five, the last eight
 
@@ -109,7 +122,9 @@ Phone setting: this computer slowed down four times, limit 48 MB, seed 21. "Befo
 
 - `posecheck` 1,277,493 passed. It now also fails when a star's own colours change the team's: Magic Juan's dark boot stripes had turned the white stripes of the Buenos Aires shirt dark, and that is fixed.
 - `framecheck` 234 fine, one page a player. `matchcheck` good on two seeds: the match is the same to the last number, old art or new.
-- `shotcheck`, `passcheck`, `replaycheck`, `personacheck` and `cardcheck` pass. The other checks of the game were not run, as no shipped file differs.
+- `graphicscheck` (new) tries the setting in real Chrome: off and on, during a match, remembered, a failed download, no storage, no internet, the family server, a phone's size and memory, and 242 looks in every pose.
+- With the setting off, 874 drawings (every star and crew, 19 poses) come out pixel for pixel as on `main`.
+- All 105 other checks of the game pass. Two had to learn that the page now names files it does not run at once: `savecheck` and `w4d-upgradecheck`.
 - The top hat clears the player tag and stays inside its frame in every clip.
 
 ## Known weaknesses
@@ -117,5 +132,5 @@ Phone setting: this computer slowed down four times, limit 48 MB, seed 21. "Befo
 - The twenty new stars shoot, punch and celebrate with everybody's clips, and the three keepers dive alike. Only standing still is their own.
 - El Loco has no scorpion save: his heel kick is only how he waits.
 - Plain faces are more side on than the stars' and have smaller eyes. Two players with the same hair and beard have the same face.
-- Plain players, plain goalkeepers too, keep the old drawing unless `EVERYBODY` is switched on (`?generic`).
+- In the trial match (not in the game with the setting) plain players keep the old drawing unless `EVERYBODY` is switched on (`?generic`).
 - The owner has played it on an iPhone. Heads were missing there at first, because the preview had been started before their files existed; it now reads the list again for every page.

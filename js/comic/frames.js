@@ -716,7 +716,7 @@
       if (helper) return true;
       if (!HERE || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return false;
       // What the page has loaded to draw with. The order is the page's own.
-      const load = Array.from(document.scripts, (e) => e.src).filter((u) => /proto[/]comic[/](rig|art[/][a-z]+|clips)[.]js/.test(u));
+      const load = Array.from(document.scripts, (e) => e.src).filter((u) => /js[/](personaart|comic[/](rig|art[/][a-z]+|clips|gestures))[.]js([?]|$)/.test(u));
       try {
         helper = new Worker(HERE);
       } catch (e) {

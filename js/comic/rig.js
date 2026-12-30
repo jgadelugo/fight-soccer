@@ -74,7 +74,7 @@
   //   kneeN 1 the knee bends forwards, -1 backwards, between: it points at the viewer
   //   longN, longF  optional: the leg's bones drawn longer than the build's, as a comic lunge asks
   //   armN  [angle of the upper arm, bend of the elbow, length] length is optional: under 1 it points at the viewer
-  //   handN 'fist' | 'open' | 'splay'            face  'set' | 'react'
+  //   handN 'fist' | 'open' | 'splay' | 'point'            face  'set' | 'react'
   //   twist 1 the chest is open to the viewer, 0 side on, -1 turned away. Hips have their own: turn
   const BASE = { hip: [0, -42], lean: 0, nod: 0, hair: 0, twist: 1, turn: 1, footN: [-6, 0, 0, 0], footF: [6, 0, 0, 0], kneeN: 1, kneeF: 1, armN: [-10, 20, 1], armF: [10, 20, 1], handN: 'fist', handF: 'fist', face: 'set' };
   const pose = (o) => Object.assign({}, BASE, o);

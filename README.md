@@ -422,6 +422,7 @@ js/lobby.js       family room: name and code form, lobby, pause and result scree
 js/vendor/        PeerJS 1.5.5 (MIT), loaded only when you open the online screen
 js/venues.js      the three painted backdrops, and the door for a chapter's own courts
 js/render.js      players, ball, HUD, fight cutscene
+js/graphics.js    the setting for the new player graphics, off by default; js/comic/ is their drawing (docs/art/round-4/README.md)
 js/ending.js      the half-time break, and tied matches: extra time and the shootout
 js/replay.js      instant replay: records the last few seconds, plays a goal back
 js/ui.js          title, setup, pause, full-time screens
@@ -529,6 +530,8 @@ tools/friendlycheck.js  a game among friends wins nothing: every write to a save
 tools/peerkit.js, tools/fairfixture.js  two devices in one program, and made-up Legends, for these checks
 tools/peer-preview.js  two friends online on one computer, away from your own saves and the internet
 tools/lagcheck.js  the family room on a slow line: your own player answers at once and ends up where the server has him
+tools/graphicscheck.js  the new player graphics in a real browser: on, off, during a match, no internet, a phone's size and memory
+tools/comic/      the new player graphics: preview.js to try them, posecheck.js, framecheck.js and matchcheck.js to check them
 DESIGN.md         the brainstorm: ideas, what is in, what could come next
 ```
 

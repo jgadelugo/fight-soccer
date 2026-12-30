@@ -145,7 +145,7 @@
     }
     ctx.scale(o.flip && !o.shade ? -sc : sc, sc); // a mirrored ? reads wrong
     if (o.shade) shadow(ctx);
-    else R().figure(ctx, { look: face.star, kit: kitFor(face, kit), pose: pose || 'idle', t: t || 0, a: (t || 0) * 6, seed: face.num, gk: face.pos === 'gk' });
+    else R().figure(ctx, { look: face.star, kit: kitFor(face, kit), pose: pose || 'idle', t: t || 0, a: (t || 0) * 6, seed: face.num, gk: face.pos === 'gk', portrait: o.portrait });
     ctx.restore();
   }
   // Somebody you have not met yet, in the figure's space: feet at 0, about 83 high.

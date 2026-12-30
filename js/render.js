@@ -277,7 +277,15 @@
   }
 
   // Draws one player in local space: feet at the origin, facing +x, about 83 units tall.
+  // The new graphics (js/graphics.js) put their own drawing here when they are on. It says
+  // whether it drew him: whoever it does not know comes out as always.
+  // f.portrait: only the head is looked at, so it has to be where this figure has it, at (1.5, -71).
+  R.artist = null;
   function figure(ctx, f) {
+    if (!R.artist || !R.artist(ctx, f)) plain(ctx, f);
+  }
+  R.plain = plain;
+  function plain(ctx, f) {
     const skin = FS.SKIN[f.look.skin];
     const kit = f.kit;
     const hc = f.look.hc || '#1a1208';
@@ -678,7 +686,7 @@
     }
     if (p.mvPose) FS.Moves.FX.pose(ctx, p, m.time);
     const el = FS.Match.PUNCH_TIME - p.st;
-    figure(ctx, { look: p.look, kit: kitOf(p, def), pose, a: p.anim, t: m.time, seed: p.seed, gk: p.role === 'gk', ext: el > 0.08 && el < 0.27, angry: pose === 'punch' || zillaOf(p) > 0, big: !!(m.prac && m.prac.heads), mane: zillaOf(p) });
+    figure(ctx, { p, m, look: p.look, kit: kitOf(p, def), pose, a: p.anim, t: m.time, seed: p.seed, gk: p.role === 'gk', ext: el > 0.08 && el < 0.27, angry: pose === 'punch' || zillaOf(p) > 0, big: !!(m.prac && m.prac.heads), mane: zillaOf(p) });
     ctx.restore();
 
     if (p.frozen > 0) {
@@ -1999,7 +2007,7 @@
         ctx.clip();
         ctx.translate(cx - 6, by + 74);
         ctx.scale(0.72, 0.72);
-        figure(ctx, { look: p.look, kit: kitOf(p, def), pose: 'idle', t: m.time, seed: p.seed, gk: false, angry: true });
+        figure(ctx, { look: p.look, kit: kitOf(p, def), pose: 'idle', t: m.time, seed: p.seed, gk: false, angry: true, portrait: true });
         ctx.restore();
         const sec = Math.ceil(p.binT);
         txt(ctx, sec + 's', cx + 36, by + 22, 20, sec <= 3 ? '#5cf0a0' : '#ffffff', { stroke: false });

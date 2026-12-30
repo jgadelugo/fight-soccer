@@ -5,7 +5,7 @@ marker), the colours it is made of and the point that becomes its origin. A part
 SVG path data in figure units: first everything it covers in ink, then each flat colour, then its shade
 and light. The ink lines are what the colours leave open, so a new shirt or skin never touches them.
 
-    python tools/comic/trace.py            writes the paths into proto/comic/art/heads.js and parts.js
+    python tools/comic/trace.py            writes the paths into js/comic/art/heads.js and parts.js
     python tools/comic/trace.py --list     only says how big each part is
 Development only. Needs Pillow, numpy and OpenCV. The drawings themselves never reach the game.
 """
@@ -448,7 +448,7 @@ def js(groups):
 
 
 def write(file, table):
-    f = ROOT / "proto/comic/art" / file
+    f = ROOT / "js/comic/art" / file
     text = f.read_text("utf8")
     a, b = text.index("/*TRACED*/") + 10, text.index("/*END*/")
     body = "{\n"

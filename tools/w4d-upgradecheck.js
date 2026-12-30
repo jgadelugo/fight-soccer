@@ -194,7 +194,8 @@ async function upgrade(q, newDir, NEW) {
     state.down = true;
     ok(await open(p, b), t + 'offline after the update: it opens');
     got = await p.run(RUNNING);
-    ok(!wrong(got, NEW).length && Object.keys(got).length === Object.keys(NEW).filter((k) => k.startsWith('/js/')).length, t + 'offline after the update: ' + Object.keys(got).length + ' scripts, all new', wrong(got, NEW).slice(0, 4));
+    // js/comic/ is in the copy, but only runs for whoever turns the new graphics on.
+    ok(!wrong(got, NEW).length && Object.keys(got).length === Object.keys(NEW).filter((k) => k.startsWith('/js/') && !k.startsWith('/js/comic/')).length, t + 'offline after the update: ' + Object.keys(got).length + ' scripts, all new', wrong(got, NEW).slice(0, 4));
     let lost = K.lost(K.ledger(before), K.ledger(await storage(p)));
     ok(!lost.length, t + 'the save lost nothing by opening', lost.slice(0, 4));
 
