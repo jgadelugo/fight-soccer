@@ -2,7 +2,17 @@
 
 The next step after the owner approved the look and the movement of [Round 3](../round-3/README.md) on 2026-12-30. Still a prototype on the branch `claude/comic-proto`: not merged, pushed or deployed, and no file of the shipped game is changed.
 
-Batches one and two were approved on 2026-12-30. Batch three waits for the owner's verdict.
+Batches one, two and three were approved on 2026-12-30. Batch four waits for the owner's verdict.
+
+## Batch four
+
+| | |
+| --- | --- |
+| O Rei | Close cropped hair, tall with a straight edge, and a smile for everybody. Gold boots with purple stripes. Waits by opening his arms to the stadium and thanking it with a small bow |
+| El Diez | A heap of tight black curls, a strong jaw, a grin that is up to something. Short, broad, hard to push over. Orange and black boots. Waits by beating his chest twice with his fist |
+| Zizou | Bald with a ring of dark hair, stubble, lids low, a mouth that hardly moves. Long and upright. Silver boots with navy soles. Waits with both hands on his hips and nods once |
+
+None of the three has an approved drawing: they come from their roster entry and their lines in `js/persona.js`.
 
 ## Batch three
 
@@ -41,8 +51,10 @@ None of the three has an approved drawing: they come from their roster entry and
 | | |
 | --- | --- |
 | The three new ones | [batch-one.jpg](batch-one.jpg), moving: [actions.webp](actions.webp) |
+| Batch four | [batch-four.jpg](batch-four.jpg), moving: [actions-four.webp](actions-four.webp) |
+| All fifteen stars | [fifteen-stars.jpg](fifteen-stars.jpg) |
 | Batch three | [batch-three.jpg](batch-three.jpg), moving: [actions-three.webp](actions-three.webp) |
-| All twelve stars | [twelve-stars.jpg](twelve-stars.jpg) |
+| The first twelve | [twelve-stars.jpg](twelve-stars.jpg) |
 | Batch two | [batch-two.jpg](batch-two.jpg), moving: [actions-two.webp](actions-two.webp) |
 | All nine stars side by side | [nine-stars.jpg](nine-stars.jpg) |
 | The first six in the colours of a match | [six-stars.jpg](six-stars.jpg) |
@@ -77,14 +89,14 @@ Phone setting: this computer slowed down four times, limit 48 MB, seed 21. "Befo
 
 ## Tests
 
-- `posecheck` 519,131 passed. It now also fails when a star's own colours change the team's: Magic Juan's dark boot stripes had turned the white stripes of the Buenos Aires shirt dark, and that is fixed.
-- `framecheck` 135 fine, one page a player. `matchcheck` good on two seeds: the match is the same to the last number, old art or new.
+- `posecheck` 696,941 passed. It now also fails when a star's own colours change the team's: Magic Juan's dark boot stripes had turned the white stripes of the Buenos Aires shirt dark, and that is fixed.
+- `framecheck` 162 fine, one page a player. `matchcheck` good on two seeds: the match is the same to the last number, old art or new.
 - `shotcheck`, `passcheck`, `replaycheck`, `personacheck` and `cardcheck` pass. The other checks of the game were not run, as no shipped file differs.
 - The top hat clears the player tag and stays inside its frame in every clip.
 
 ## Known weaknesses
 
-- The nine new stars shoot, punch and celebrate with everybody's clips. Only standing still is their own.
+- The twelve new stars shoot, punch and celebrate with everybody's clips. Only standing still is their own.
 - Plain faces are more side on than the stars' and have smaller eyes. Two players with the same hair and beard have the same face.
 - Goalkeepers and other plain players keep the old drawing unless `EVERYBODY` is switched on (`?generic`).
 - The owner has played it on an iPhone. Heads were missing there at first, because the preview had been started before their files existed; it now reads the list again for every page.
