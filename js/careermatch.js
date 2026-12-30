@@ -217,7 +217,10 @@
   C.result = function (m) {
     if (!m || !m.career || !m.done || (m.winner !== 0 && m.winner !== 1)) return null;
     const habits = FS.RivalTrack.report(m);
-    return Object.assign({ attempt: m.career, score: m.score.slice(), pens: m.pens ? m.pens.n.slice() : null, winner: m.winner, report: FS.Tally.report(m), chem: FS.ChemMatch.report(m), moves: FS.MoveTrack.report(m) }, habits ? { habits } : null);
+    // extra: what a chapter counted on its own match, plain JSON (js/chapters/trip-rules.js).
+    const report = FS.Tally.report(m);
+    if (report && m.extra) report.extra = JSON.parse(JSON.stringify(m.extra));
+    return Object.assign({ attempt: m.career, score: m.score.slice(), pens: m.pens ? m.pens.n.slice() : null, winner: m.winner, report, chem: FS.ChemMatch.report(m), moves: FS.MoveTrack.report(m) }, habits ? { habits } : null);
   };
 
   C.end = function () {

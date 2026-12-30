@@ -2066,6 +2066,9 @@
     }
   }
 
+  // The brushes, for the courts of the countries after this one (trip-courts.js).
+  C.kit = { grad, glow, poly, ell, line, box, ridge, heightAt, pitchPath, quad, arc, markings, speckle, vignette, clump, flowers, city, range, clouds, palm, cabin, bulbsOn, still, puff };
+
   // m: the match, or anything with venueKey and time.
   C.live = function (ctx, m) {
     const key = m && m.venueKey;

@@ -246,7 +246,7 @@ window.FS.CareerEngine = function (rules) {
   const passedOn = (s) => (s.passed && star(s.passed) ? star(s.passed).n : null);
   function words(s, ch, fx) {
     const r = record(s);
-    return { you: me(s).name, rival: them(s).name, signed: passedOn(s), won: r.w, lost: r.l, chapter: ch.id, tries: fx ? (fxOf(s, ch.id, fx.id) || {}).lost || 0 : 0, rookie };
+    return { you: me(s).name, rival: them(s).name, signed: passedOn(s), won: r.w, lost: r.l, chapter: ch.id, tries: fx ? (fxOf(s, ch.id, fx.id) || {}).lost || 0 : 0, rookie, result: (id) => (played(fxOf(s, ch.id, id)) ? result(fxOf(s, ch.id, id)) : null) };
   }
 
   // How far a chapter of either kind has come, in one shape for every shared screen:
@@ -729,7 +729,7 @@ window.FS.CareerEngine = function (rules) {
     return {
       v: 2, attempt, chapter: ch.id, fixture: fx.id, n: Math.max(1, (ch.fixtures || []).indexOf(fx) + 1), kind: fx.kind, title: fx.title, replay,
       venue: r.venue || ch.venue, difficulty: r.difficulty || 'easy', duration: r.duration || 90, items: r.items ? r.items.slice() : null,
-      ending: r.ending || 'pens', fight: r.fight || null, start: fx.start ? copy(fx.start) : null,
+      ending: r.ending || 'pens', fight: r.fight || null, start: copy(Ch.start(fx.start, words(s, ch, fx))),
       sides: [mySide, { name: o.name, short: o.short, full: o.full, kit: Object.assign({}, o.kit), captain: legend, gk: o.gk, out: o.out.slice(), up, duos: o.rival ? chem.theirs(s, !!fx.down) : [] }],
     };
   }

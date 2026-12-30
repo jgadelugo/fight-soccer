@@ -226,7 +226,8 @@ function career(g, opts) {
     const m = FS.CareerMatch.start(plan, { fight: 0, replay: false });
     if (!m) throw new Error('the match would not start: ' + plan.title);
     const ch = FS.CareerChapters.get(plan.chapter);
-    if (own && ch.dress) ch.dress(m, plan);
+    // A told chapter dresses its own fixtures only, as js/road.js does it.
+    if (ch.dress && (own || (ch.fixtures || []).some((f) => f.id === plan.fixture))) ch.dress(m, plan);
     const say = (o.play && o.play(m, { plan, view: q })) || {};
     const style = say.style || (typeof o.style === 'function' ? o.style(q, plan) : o.style);
     drive(FS, m, style);

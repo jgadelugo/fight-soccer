@@ -9,7 +9,7 @@ A chapter is one file in `js/chapters/` that calls `FS.CareerChapters.add(chapte
 | **Told** | `rio` | Data: fixtures, opponents, talk, rewards | Everything else: order, matches, screens |
 | **Runs itself** (has a `plan` function) | `bue`, `par` | Its own state, matches, rules and screens, as pure functions | Saving, awarding, attempts, going in and out |
 
-Use the first unless the chapter needs its own map, cup or match rules.
+Use the first unless the chapter needs its own map or cup. A told chapter can still bend a match with `dress`: [Colombia and Mexico](colombia-mexico.md) do.
 
 `add` returns `false`, and says why on the console, when something is wrong. The game then goes on without that chapter. `node tools/chaptercheck.js` checks every registered chapter with the whole game loaded.
 
@@ -31,7 +31,7 @@ FS.CareerChapters.drop(id)           // for checks only
 
 Script tags in `index.html`, which is also the list the offline copy is made from. Never add a tag for a file that does not exist.
 
-- A told chapter goes right after `js/chapters/rio.js`, before `js/career.js`.
+- A told chapter goes right after `js/chapters/rio.js`, before `js/career.js`. One that needs its own courts or somebody from another chapter goes after those files instead, before `js/crewcode.js`.
 - A chapter that runs itself goes after `js/roadchapter.js` and before `js/touch.js`, helpers first and the file that calls `add` last.
 
 `FS.Ladder`, `FS.UI` and `FS.Render` load late. Read them inside functions.
@@ -44,6 +44,7 @@ Script tags in `index.html`, which is also the list the offline copy is made fro
   unlock: null,                    // or { after: 'rio' }: that chapter must be cleared
   intro: Words,
   captains: { id: Legend },        // people only this chapter has. Must pass FS.Legends.clean unchanged
+  dress: (m, plan) => {},          // optional: the last word on a match of its own fixtures, once it has been made
   fixtures: [Fixture],             // one to nine, in order
   done: { headline, line: Words }, // once it is cleared
   rewards: [Reward],               // once, when it is cleared
@@ -60,6 +61,7 @@ Fixture = {
                                    // left out: the chapter's venue, 'easy', 90, the usual items, 'pens', the player's own setting
   start: { score: [0, 1], meter: [0.5, 0], bin: [[0, 3, 20]], yellow: [[1, 2]] },
                                    // sides are [you, them]. bin: side, place 1 to 3, seconds
+                                   // or (ctx) => one of those, or null: a second leg reads ctx.result('first')
   talk: { hello, again, won, lost: Words, heads: ['when you win', 'when you lose'] },
                                    // again: hello after a defeat in this fixture. A rival brings their own talk: leave it out
   scene: { who: 'rival' | captain id, lines: [Words] },               // before the match, up to four lines
@@ -67,7 +69,8 @@ Fixture = {
   rewards: { done: [Reward], win: [Reward] },                         // once each, the first time
 }
 Words  = 'text' | ['one', 'of', 'these'] | (ctx) => 'text'
-ctx    = { you: 'Barcelona', rival: 'Madrid', signed: 'Zizou' | null, won, lost, chapter, tries }
+ctx    = { you: 'Barcelona', rival: 'Madrid', signed: 'Zizou' | null, won, lost, chapter, tries,
+           result: (fixture) => null | { won, score, pens } }          // an earlier match of this chapter. A preview may leave result out
 Reward = { k: 'pack', pack: 'scout' | 'victory' | 'training' | 'rivalry' | 'poach' | 'boss' | 'champion', must: bool, from: [starId] }
        | { k: 'xp', n: 1..60 }      // for each of the four who played
        | { k: 'star', id }          // or 30 XP when the player has that star already
@@ -184,6 +187,7 @@ Report = {
   late: bool,                    // the goal that decided it came in the last 10 seconds, or after normal time
   clean: bool,                   // you let nothing in
   potm: { team, key },           // player of the match
+  extra: { ... },                // only when the chapter put m.extra on the match: what it counted there
 }
 Tally = { key: 'captain' | starId, team, place: 0..3, pos, legend: bool,
           goals, assists, own, shots, saves, steals, blocks, fights, lost, skills, specials, specialGoals, green, greenGoals,

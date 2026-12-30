@@ -244,7 +244,7 @@ Legends are saved on that device, in that browser. A link is also a way to keep 
 
 ### Road to Legend
 
-A career for one player against the CPU, inside **LEGENDS**. It starts in Rio and goes on to Buenos Aires, Paris and Venezuela.
+A career for one player against the CPU, inside **LEGENDS**. It starts in Rio and goes on to Buenos Aires, Paris, Venezuela, Colombia and Mexico.
 
 **Rookie and Classic.** A new career is a **Rookie** career: everybody in both crews starts at about 75 and grows from there. A career from before is your **Classic** career. It keeps its own save, its players, its ratings and its rules, and nothing in a Rookie career touches it. The **LEGENDS** screen has a door for each.
 
@@ -265,6 +265,8 @@ A career for one player against the CPU, inside **LEGENDS**. It starts in Rio an
 6. **Buenos Aires: No Rules.** Eight events on the hostile end of the street: a crew that hits first, a scout with a player to offer, a match you start with somebody in the sin bin, a cup, two dates with your rival, and Big Moo, who charges. Each has three optional stars. You can replay any of them for the stars you missed.
 7. **Paris: Under the Lights.** A pirate TV channel, a metro line and eight stops where winning is not enough. Mix your moves to fill the flair meter and the city stands up for you; do the same thing twice and it yawns. A courier crew that rushes, a rooftop with one spotlight, a night of three shows, a first fused power, and Lady Pigeon, whose flock lands on whoever stays in the shadow. Walk out of it and they turn on her.
 8. **Venezuela: Falta Una.** A sticker album with one sticker missing, and a trip to find it, open in both kinds of career once Paris is won. A patio in Caracas, two towns out of three, a rooftop with Saint Selfie, a derby, a river at dusk and La Cascada. Your rival goes to the town you left and uses its trick on you in the derby. Seven matches in one trip, and the town you left opens after the derby. Only the last match has to be won. In a Rookie career it is on the **MAP**, below the Legend Tour.
+9. **Colombia: La Vuelta.** Open once Venezuela is won. Bogotá, where the thin air never slows the ball, Medellín and Cartagena. Roll the ball over a pink tejo target and it goes BOOM, with a third of a star meter for you. Chela Mango's crew is back for a tie over two legs, and the second one starts with the score of the first. The last match is against the Accordion King.
+10. **Mexico: La Máscara.** Open once Colombia is won. Guadalajara, Puebla, Xochimilco and the wrestling arena. Three hits open the piñata, one match is a tag team, and a stranger with a sock on their head says they have never met you. The last match is against El Axolote, whose crew grows back twice as fast.
 
 The **LEGENDS** screen opens on your career: who you are up against, how far you have come and what is waiting. A finished chapter stays open: **MAP** in the career shows which stars you still miss, and takes you back and forth.
 
@@ -411,7 +413,7 @@ js/crewcareer.js, js/crewcode.js, js/crewmatch.js, js/crewart.js, js/crewview.js
 js/liveagree.js, js/livematch.js, js/liveview.js, js/live.js
                   Road to Legend: Play Live: two crews on two devices: what they agree on, the match, the screens, and the way in and out
 js/road.js        Road to Legend: joins those three to the rest of the game
-js/chapters/       Road to Legend: Rio, and the eight events each of Buenos Aires, Paris and Venezuela
+js/chapters/       Road to Legend: Rio, the eight events each of Buenos Aires, Paris and Venezuela, and the eight matches each of Colombia and Mexico (trip-rules.js and trip-courts.js: their rules and courts)
 forge-server/     Legends: the optional AI server for typed powers
 js/magicview.js   star draft: Magic Juan's shot through his own eyes
 js/net.js         online play: connecting, snapshots from the host, controls from the guest
@@ -506,6 +508,7 @@ LEGENDS.md        how the parts of Legends fit together
 tools/legend21check.js  Road to Legend from the Legends menu through Buenos Aires and back: prizes, record, old saves
 tools/buenosaires-*.js  Road to Legend: Buenos Aires, its checks and a preview of its own
 tools/paris-*.js  Road to Legend: Paris, the same
+tools/tripcheck.js    Road to Legend: Colombia and Mexico, their rules, the two legs, and whole careers through both
 tools/venezuela-*.js  Road to Legend: Venezuela, the same. venezuela-joincheck.js: old saves, no internet and the family server, on the real page. venezuela-verify.js: every check of the game
 docs/legends/career-interface.md  how the parts of Road to Legend fit together
 docs/legends/bring-your-crew.md, docs/legends/crew-interface.md  Challenge a Friend, and what is in a code
