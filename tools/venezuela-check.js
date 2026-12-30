@@ -241,7 +241,7 @@ function checkState() {
   ok(FS.CareerChapters.get('ven') === full, 'this page knows it');
   // Where it stands on the road, in both kinds of career, and its courts.
   const road = (rules) => Array.from(FS.CareerChapters.list(rules)).map((q) => FS.CareerChapters.info(q).id);
-  same([road('classic'), road('rookie')], [['rio', 'bue', 'par', 'ven'], ['rio', 'bue', 'par', 'tour', 'ven']], 'last on the road');
+  same([road('classic'), road('rookie')], [['rio', 'bue', 'par', 'ven', 'col', 'mex'], ['rio', 'bue', 'par', 'tour', 'ven', 'col', 'mex']], 'after Paris, and the Tour, and before Colombia');
   for (const e of full.EVENTS) {
     const v = FS.VENUES[e.venue || e.court];
     ok(v && v.key && ['rio', 'bue', 'par'].includes(v.song), e.e + ' has a court with a song');

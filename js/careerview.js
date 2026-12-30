@@ -274,14 +274,15 @@
       box(ctx, b.x, b.y, b.w, b.h, c.state === 'now' ? '#4a3d10' : can ? '#2c2a46' : 'rgba(255,255,255,0.05)', hot ? YELLOW : 'rgba(255,255,255,0.2)', hot ? 5 : 2);
       const mid = b.y + b.h / 2;
       const lit = can || c.state === 'now';
-      const two = b.h >= 72;
-      say(ctx, c.n + '.  ' + c.name, b.x + 24, two ? mid - 15 : mid, 30, lit ? '#ffffff' : SOFT, 430, { align: 'left', italic: true });
+      const two = b.h >= 56;
+      const [up, down, big, small] = b.h >= 72 ? [15, 20, 30, 22] : [12, 16, 27, 20]; // six cities or more
+      say(ctx, c.n + '.  ' + c.name, b.x + 24, two ? mid - up : mid, two ? big : 30, lit ? '#ffffff' : SOFT, 430, { align: 'left', italic: true });
       const at = lit ? (c.of ? '  ·  ' + c.done + ' OF ' + c.of : '') + (c.stars ? '  ·  ★ ' + c.stars.got + '/' + c.stars.max : '') : '';
-      if (two) say(ctx, lit ? c.place + at : 'Win the place before it', b.x + 24, mid + 20, 22, SOFT, 430, { align: 'left', font: SANS });
+      if (two) say(ctx, lit ? c.place + at : 'Win the place before it', b.x + 24, mid + down, small, SOFT, 430, { align: 'left', font: SANS });
       const [word, more, color] = rowWords(c);
       const both = two && more;
-      say(ctx, word, b.x + b.w - 24, both ? mid - 15 : mid, 28, color, 260, { align: 'right' });
-      if (both) say(ctx, more, b.x + b.w - 24, mid + 20, 24, starsLeft(c) ? YELLOW : SOFT, 260, { align: 'right' });
+      say(ctx, word, b.x + b.w - 24, both ? mid - up : mid, two ? big - 2 : 28, color, 260, { align: 'right' });
+      if (both) say(ctx, more, b.x + b.w - 24, mid + down, small + 2, starsLeft(c) ? YELLOW : SOFT, 260, { align: 'right' });
     };
     return { can, here, id: 'travel:' + c.id, x: 260, y, w: 760, h, label: c.name, draw };
   }
