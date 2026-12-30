@@ -49,6 +49,12 @@ function run(seed, how) {
   const ctx = w.document.createElement('canvas').getContext('2d');
   const sum = crypto.createHash('sha1');
   const seen = { asked: 0, wrote: 0, comic: 0, replay: 0 };
+  const clips = {}; // who was drawn in what
+  const live = C.live;
+  C.live = (c, who, pal, clip, u, o) => {
+    clips[who.id + ' ' + clip] = 1;
+    return live(c, who, pal, clip, u, o);
+  };
   let steps = 0;
   while (!m.done && steps < 120 * 240) {
     m.update(1 / 120);
@@ -66,7 +72,7 @@ function run(seed, how) {
       sum.update(before);
     }
   }
-  return Object.assign(seen, { sum: sum.digest('hex'), steps, score: m.score.join('-'), fights: m.fightCount });
+  return Object.assign(seen, { sum: sum.digest('hex'), steps, score: m.score.join('-'), fights: m.fightCount, clips });
 }
 
 // One match, told to the process that asked: node matchcheck.js --one seed how
@@ -92,6 +98,7 @@ async function main() {
       ok(now.sum === old.sum && now.steps === old.steps, 'seed ' + s + ' ' + how + ': the same match, ' + now.steps + ' steps, ' + now.score + ', ' + now.fights + ' fights, ' + now.replay + ' pictures of replays');
       ok(now.asked === old.asked, '  asks for no luck of its own');
       ok(now.wrote === 0, '  writes nothing into the match');
+      if (how === 'live') ok(now.clips['pipoca idle'] && now.clips['oscar brace'] && now.clips['chipi ready'] && !now.clips['oscar idle'] && !now.clips['chipi idle'], '  and everybody waits in a way of his own');
       ok(now.comic > 0, '  and it was drawn the new way: ' + now.comic + ' figures');
     }
   }

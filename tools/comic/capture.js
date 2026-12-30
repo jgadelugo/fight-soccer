@@ -14,7 +14,7 @@ const PHONE = { w: 740, h: 340, scale: 2, phone: true };
 const DESK = { w: 1280, h: 720, scale: 1.5 };
 
 async function pump(p) { // until every frame that was asked for is there
-  await p.until('!FS.Comic.Frames || !FS.Comic.Frames.stats().waiting', 20);
+  await p.until('!FS.Comic.set.on || !FS.Comic.Frames || !FS.Comic.Frames.stats().waiting', 20); // the old art makes none
   await wait(0.3);
 }
 

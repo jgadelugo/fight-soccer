@@ -71,7 +71,7 @@
   // ---- stills for comparing: everybody put somewhere and the clock stopped.
   Host.scenes.rio = [ // the moment of docs/art/round-2/rio-740x340.png
     [0, 60, 284], [1, 300, 235, { dir: 1 }], [2, 520, 235, { dir: 1, ball: 1, charging: true, charge: 0.6 }], [3, 505, 430],
-    [4, 1190, 284, { dir: -1 }], [5, 628, 25], [6, 820, 235, { dir: -1, run: 1.2 }], [7, 595, 480, { dir: -1 }],
+    [4, 1190, 284, { dir: -1 }], [5, 628, 25], [6, 820, 235, { dir: -1, run: 6.2 }], [7, 595, 480, { dir: -1 }],
   ];
   Host.scenes.dribble = [ // a crowded dribble between two defenders
     [0, 60, 284], [1, 420, 380, { dir: 1, run: 2.5 }], [2, 640, 300, { dir: 1, ball: 1, run: 0.7 }], [3, 700, 120, { run: 2 }],

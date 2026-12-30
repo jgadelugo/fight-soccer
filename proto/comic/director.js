@@ -73,8 +73,10 @@
           const slow = p && Math.hypot(num(p.vx, 999), num(p.vy, 0)) < STROLL;
           return say(slow ? 'jog' : 'sprint', u);
         }
-        case 'idle':
-          return say('idle', loop('idle'));
+        case 'idle': { // his own way of waiting, at its own pace: Oscar braces
+          const id = Comic.Clips.of(Comic.Cast && Comic.Cast.of(f.look), 'idle');
+          return say(id, loop(id));
+        }
         case 'charge': {
           if (p && p.moving) return say('windup', part(num(f.a, 0) / TAU));
           return say('shoot', p ? winding(num(p.charge, 0)) : U.plant);
