@@ -15,12 +15,12 @@
       shape: { sock: 'rib' },
     },
     oscar: {
-      id: 'oscar', build: 'oscar', head: 'oscar', boot: 'oscar', size: 1.06, acts: { idle: 'brace' }, style: { lean: -3, crouch: 1, stance: 1.15 },
+      id: 'oscar', build: 'oscar', head: 'oscar', boot: 'oscar', size: 0.9, acts: { idle: 'brace' }, style: { lean: -3, crouch: 1, stance: 1.15 },
       colours: { boot: '#26231f', bootShade: '#12100e', bootLight: '#4a4540', sole: '#1b1917', soleShade: '#0d0c0b', lace: '#fbf8f2' },
-      shape: { sock: 'band', muscle: true, hand: 1.5, arm: 1.16, fore: 1.1, wrist: 0.76, fit: 0.92, deltoid: 1.18, traps: 1.25, waist: 0.86, block: 1, vee: 1.35, neck: 1.5, thigh: 1.12, calf: 1, leg: 0.12, shorts: 0.58, flare: 0.9 },
+      shape: { sock: 'band', muscle: true, hand: 1.3, arm: 1.16, fore: 1.1, wrist: 0.76, fit: 0.92, deltoid: 1.18, traps: 1.25, waist: 0.86, block: 1, vee: 1.35, neck: 1.5, thigh: 1.12, calf: 1, leg: 0.12, shorts: 0.58, flare: 0.9 },
     },
     chipi: {
-      id: 'chipi', build: 'chipi', head: 'chipi', boot: 'chipi', size: 0.97, acts: { idle: 'ready' }, style: { lean: 6 },
+      id: 'chipi', build: 'chipi', head: 'chipi', boot: 'chipi', size: 1.03, acts: { idle: 'ready' }, style: { lean: 6 },
       colours: { boot: '#ff7f63', bootShade: '#d9553f', bootLight: '#ffb29c', sole: '#1d1a19', soleShade: '#0e0c0c', lace: '#ffffff' },
       shape: { sock: 'band', collar: 'round', hand: 0.92, waist: 0.8, hips: 1.06, seat: 1.12, thigh: 1.22, neck: 0.86, wristband: true, flash: true, shorts: 0.58, fit: 0.9 },
     },

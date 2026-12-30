@@ -61,8 +61,8 @@ const { Rig, Clips, Director, Frames } = w.FS.Comic;
 const L = Clips.LIST;
 const CAST = [
   { id: 'pipoca', build: 'pipoca' },
-  { id: 'oscar', build: 'oscar', acts: { idle: 'brace' }, style: { lean: -3, crouch: 1, stance: 1.15 } },
-  { id: 'chipi', build: 'chipi', acts: { idle: 'ready' }, style: { lean: 6 }, size: 0.97 },
+  { id: 'oscar', build: 'oscar', acts: { idle: 'brace' }, style: { lean: -3, crouch: 1, stance: 1.15 }, size: 0.9 },
+  { id: 'chipi', build: 'chipi', acts: { idle: 'ready' }, style: { lean: 6 }, size: 1.03 },
   { id: 'big', build: 'oscar', style: { lean: -4, crouch: 2, stance: 1.1, arms: 1.1 }, size: 1.05 },
 ];
 const S = (B) => (B.thigh + B.shin + B.ankle) / (Rig.REF.thigh + Rig.REF.shin + Rig.REF.ankle);
