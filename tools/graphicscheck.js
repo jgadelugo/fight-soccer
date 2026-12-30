@@ -36,6 +36,7 @@ function site(state) {
   };
 }
 const fresh = () => ({ asked: [], broken: [], server: null });
+const OPENED = 0.7; // SETTINGS takes no press in its first 0.4 seconds, against a finger still on its way
 const comic = (state) => state.asked.filter((u) => u.startsWith('/js/comic/')).length;
 const FILES = (fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/<link rel="later"/g) || []).length;
 const press = (k) => `(() => { const b = document.querySelector('#settings [data-k="${k}"]'); b && b.click(); return !!b; })()`;
@@ -54,7 +55,7 @@ const parts = {
       const got = await p.run("performance.getEntriesByType('resource').map((r) => r.name).filter((n) => /js[/]comic[/]/.test(n))");
       say(got.length === 0 && (await p.run('document.scripts.length')) < 200, 'and the page neither fetches nor runs any of it', got);
       await p.run('FS.Playtest.open()');
-      await wait(0.3);
+      await wait(OPENED);
       say(/Player graphics: original/.test(await p.run(words)), 'SETTINGS says so');
       if (PICS) await p.shot(path.join(PICS, 'settings-off.png'));
       say(await p.run(press('graphics')), 'the button is there');
@@ -112,7 +113,7 @@ const parts = {
     try {
       const p = await b.page('', {});
       await p.run('FS.Playtest.open()');
-      await wait(0.5);
+      await wait(OPENED);
       await p.run(press('graphics'));
       say(await p.until("FS.Graphics.state === 'failed'", 20), 'a file is missing: it says it failed');
       say(/could not be loaded/.test(await p.run(words)) && (await p.run('FS.Render.artist === null')), 'the original is drawn, and he is told');
@@ -167,7 +168,7 @@ const parts = {
     try {
       const p = await b.page('', { w: 844, h: 390, scale: 3, phone: true });
       await p.run('FS.Playtest.open()');
-      await wait(0.6);
+      await wait(OPENED);
       const r = await p.run("(() => { const q = document.querySelector('#settings [data-k=\"graphics\"]').getBoundingClientRect(); return { h: q.height, top: q.top, bottom: q.bottom, w: innerHeight }; })()");
       say(r.h >= 44 && r.top >= 0 && r.bottom <= r.w, 'the button is big enough and on the screen without scrolling', r);
       if (PICS) await p.shot(path.join(PICS, 'settings-phone.png'));
