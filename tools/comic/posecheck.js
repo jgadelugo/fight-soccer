@@ -419,6 +419,36 @@ part('Reading a match: tap, charge, pass, punch, recovery');
   ok(d.g.FS.Comic.Director.read({ look: d.me.look, pose: 'sit', t: 1 }) === null, 'an unknown pose goes to the old drawing');
 }
 
+part('Plain heads: every hair on every face, both expressions, no colour missing');
+{
+  const g = load(1);
+  g.Path2D = class {};
+  for (const f of ['kit', 'heads', 'plain']) vm.runInContext(fs.readFileSync(path.join(root, 'proto/comic/art/' + f + '.js'), 'utf8'), g);
+  const { Kit, Heads, Plain } = g.FS.Comic;
+  // A context that only notes which colours it was handed.
+  const used = new Set();
+  const ctx = new Proxy({}, {
+    get: (o, k) => (k in o ? o[k] : () => {}),
+    set: (o, k, v) => { if (k === 'fillStyle' || k === 'strokeStyle') used.add(v); o[k] = v; return true; },
+  });
+  let wrong = '';
+  for (const face in Plain.FACES) {
+    for (const hair in Plain.HAIR) {
+      const look = { face, hair, hc: '#2a1a0e', skin: 3, beard: '#3a2414', stache: true };
+      const pal = Kit.palette(look, g.FS.TEAMS[0]);
+      for (const expression of ['set', 'react']) {
+        for (const lod of [0, 1]) {
+          used.clear();
+          for (const layer of ['back', 'front']) Heads.draw(ctx, 'generic', pal, { layer, face: expression, lod, look });
+          if (!used.size || [...used].some((c) => c === '#ff00ff' || !/^#[0-9a-f]{6}$/i.test(c))) wrong = wrong || [face, hair, expression, lod, ...used].join(' ');
+        }
+      }
+    }
+  }
+  ok(!wrong, 'a slot with no colour: ' + wrong);
+  ok(g.FS.TEAMS.every((t) => new Set(t.players.map((p) => Plain.faceFor(p))).size > 2), 'the four of a team have at least three faces');
+}
+
 }
 
 if (ONE) {
