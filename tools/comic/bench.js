@@ -1,6 +1,10 @@
 'use strict';
 // What eight comic players cost to draw, against the figures the game has now.
 //   node tools/comic/bench.js [--json file] [--frames 240] [--stand-in]
+//   node tools/comic/bench.js --match [--seed 21,5,33] [--secs 30] [--limit 48] [--noblend]
+// --match: the real match instead, everybody comic, on the phone setting: the same match played with
+//   the original figures and with the ready-made frames, one 1/60 s step a screen frame, the whole
+//   screen drawn by the processor. Misses are drawings with no frame ready (drawn live).
 // The same eight players (repeats of the three, both kits) run the same course through the depth of
 // the pitch and through every action, drawn four ways:
 //   original  FS.Render.plain, the shapes of today
@@ -165,7 +169,120 @@ const VIEWS = [
   { name: 'desktop 1920x1080', o: { w: 1920, h: 1080 }, slow: 1 },
   { name: 'phone 844x390@3, processor / 4', o: { w: 844, h: 390, scale: 3, phone: true }, slow: 4 },
 ];
-if (require.main === module) {
+// ---- the real match. Runs in the page.
+async function play(secs, on, limit) {
+  const FS = window.FS;
+  const C = FS.Comic;
+  const F = C.Frames;
+  const Clock = window.ComicClock;
+  C.set.on = on;
+  if (limit) F.LIMIT = limit * 1048576;
+  F.clear();
+  window.ComicHost.start(); // the same seed: the same match, from an empty store
+  const ctx = document.querySelector('canvas').getContext('2d');
+  const inner = FS.Render.match;
+  const pumped = [];
+  const pump = F.pump;
+  F.pump = (ms) => {
+    const t = performance.now();
+    const n = pump(ms);
+    if (n) pumped.push(performance.now() - t);
+    return n;
+  };
+  const got = { draws: 0, misses: 0, stands: 0, lateDraws: 0, late: 0 };
+  const draw = F.draw;
+  let n = 0;
+  F.draw = function () {
+    const ok = draw.apply(F, arguments);
+    got.draws++;
+    if (!ok) got.misses++;
+    if (n >= 300) {
+      got.lateDraws++;
+      if (!ok) got.late++;
+    }
+    return ok;
+  };
+  const cost = [];
+  let blended = 0;
+  let figures = 0;
+  let peak = 0;
+  let early = null;
+  await new Promise((done) => {
+    FS.Render.match = (x, m, o) => {
+      const t = performance.now();
+      inner(x, m, o);
+      ctx.getImageData(0, 0, 1, 1);
+      cost.push(performance.now() - t);
+      blended += C.count.blended;
+      figures += C.count.live + C.count.cached + C.count.old;
+      const s = F.stats();
+      if (s.bytes > peak) peak = s.bytes;
+      if (n === 300) early = s;
+      if (++n >= secs * 60) {
+        FS.Render.match = inner;
+        done();
+      }
+    };
+    Clock.speed = 0;
+    Clock.after.push(() => (Clock.step = 1000 / 60));
+  });
+  Clock.after.length = 0;
+  F.pump = pump;
+  F.draw = draw;
+  const sorted = (a) => a.slice().sort((p, q) => p - q);
+  const at = (a, q) => (a.length ? +a[Math.min(a.length - 1, Math.floor(a.length * q))].toFixed(2) : 0);
+  const f = sorted(cost.slice(300));
+  const p = sorted(pumped);
+  return Object.assign(got, { median: at(f, 0.5), p95: at(f, 0.95), worst: at(f, 1), pumps: p.length, pump95: at(p, 0.95), pumpWorst: at(p, 1), blended, figures, peak, atFive: early, end: F.stats() });
+}
+// Everything in ordinary memory, so that the processor does all of the drawing, as above.
+function soft() {
+  const get = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (kind, o) {
+    return get.call(this, kind, kind === '2d' ? Object.assign({}, o, { willReadFrequently: true }) : o);
+  };
+}
+async function match(b) {
+  const seeds = String(opt('--seed', '21,5,33')).split(',');
+  const secs = Number(opt('--secs', 30));
+  const limit = Number(opt('--limit', 48));
+  const all = [];
+  for (const seed of seeds) {
+    const q = '?auto&nopanel&noreplay&generic&speed=0&seed=' + seed + (args.includes('--noblend') ? '&noblend' : '');
+    const out = { seed };
+    for (const on of [false, true]) {
+      const p = await b.page(q, VIEWS[1].o);
+      await p.say('Page.addScriptToEvaluateOnNewDocument', { source: '(' + soft + ')()' });
+      await p.say('Page.reload');
+      await p.wait(1);
+      await p.until('window.ComicHost && window.FS.App.match', 30);
+      await p.say('Emulation.setCPUThrottlingRate', { rate: VIEWS[1].slow });
+      out[on ? 'comic' : 'original'] = await p.run('(' + play + ')(' + [secs, on, limit] + ')');
+      if (p.errors.length) throw new Error(p.errors.join('\n'));
+      await p.close();
+    }
+    all.push(out);
+    const o = out.original;
+    const c = out.comic;
+    const mb = (v) => (v / 1048576).toFixed(1);
+    const pct = (a, q) => ((100 * a) / Math.max(1, q)).toFixed(2) + '%';
+    console.log('seed ' + seed + ', ' + secs + ' s, limit ' + limit + ' MB');
+    console.log('  ms a frame, median / p95 / worst: original ' + [o.median, o.p95, o.worst].join(' / ') + ', comic ' + [c.median, c.p95, c.worst].join(' / '));
+    console.log('  no frame ready after 5 s: ' + c.late + ' of ' + c.lateDraws + ' (' + pct(c.late, c.lateDraws) + '), whole match ' + c.misses + ' of ' + c.draws);
+    console.log('  making: ' + c.end.made + ' frames, ' + c.pumps + ' turns, p95 ' + c.pump95 + ' worst ' + c.pumpWorst + ' ms' + (c.end.stands === undefined ? '' : ', a neighbour stood in ' + c.end.stands + ' times (' + (c.end.stands - c.atFive.stands) + ' after 5 s)'));
+    console.log('  memory: ' + mb(c.peak) + ' MB at most, ' + c.end.frames + ' frames at the end, ' + c.end.evictions + ' let go');
+    console.log('  drawn live to glide between actions: ' + c.blended + ' of ' + c.figures + ' figures (' + pct(c.blended, c.figures) + ')');
+  }
+  const file = opt('--json');
+  if (file) fs.writeFileSync(file, JSON.stringify(all, null, 1) + '\n');
+}
+
+if (require.main === module && args.includes('--match')) {
+  stage(match).catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
+} else if (require.main === module) {
   stage(async (b) => {
     const all = { when: new Date().toISOString(), cpu: os.cpus()[0].model.trim(), frames: FRAMES, views: [] };
     for (const v of VIEWS) {
