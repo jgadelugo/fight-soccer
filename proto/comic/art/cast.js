@@ -42,7 +42,24 @@
       shape: { sock: 'band', collar: 'round', hand: 0.9, waist: 0.8, hips: 1.04, seat: 1.08, thigh: 1.14, neck: 0.84, shorts: 0.52, fit: 0.9 },
     },
   });
-  const NAMES = { magic: 'magic juan', migue: 'migueldinho', caroloca: 'caroloca' };
+  Object.assign(CAST, {
+    rainha: {
+      id: 'rainha', build: 'rainha', head: 'rainha', boot: 'chipi', size: 0.98, acts: { idle: 'samba' }, style: { lean: -2 },
+      colours: { boot: '#e8358f', bootShade: '#a51a63', bootLight: '#ff9ccb', sole: '#f2c81e', soleShade: '#a87d00', lace: '#ffffff', gold: '#ffd23a', goldShade: '#cf8f0c', gem: '#e8358f', paint: '#c23a86', lip: '#c4304f' },
+      shape: { sock: 'band', collar: 'round', hand: 0.9, waist: 0.8, hips: 1.1, seat: 1.14, thigh: 1.18, neck: 0.86, shorts: 0.52, fit: 0.9 },
+    },
+    josedelu: {
+      id: 'josedelu', build: 'josedelu', head: 'josedelu', boot: 'oscar', size: 0.98, acts: { idle: 'call' }, style: {},
+      colours: { boot: '#f3f0ea', bootShade: '#b9b2a8', bootLight: '#ffffff', sole: '#d5281e', soleShade: '#8d150f', lace: '#d5281e', bootStripe: '#d5281e', beard: '#6b4226', beardShade: '#452613' },
+      shape: { sock: 'rib', thigh: 1.1, neck: 1.1 },
+    },
+    juancho: {
+      id: 'juancho', build: 'juancho', head: 'juancho', boot: 'pipoca', size: 0.94, acts: { idle: 'loom' }, style: { lean: 3, stance: 1.05 },
+      colours: { boot: '#26212f', bootShade: '#120f18', bootLight: '#4e4560', sole: '#9a6bff', soleShade: '#5c35b5', lace: '#9a6bff', beard: '#2f231c', beardShade: '#16100d' },
+      shape: { sock: 'band', muscle: true, hand: 1.24, arm: 1.08, fore: 1.06, deltoid: 1.1, traps: 1.15, neck: 1.35, thigh: 1.08 },
+    },
+  });
+  const NAMES = { magic: 'magic juan', migue: 'migueldinho', caroloca: 'caroloca', rainha: 'a rainha', josedelu: 'josedelu', juancho: 'juancho' };
   // Whose hair alone would give a face that is not theirs (art/plain.js has the faces).
   const FACE = { nonna: 'veteran', titi: 'sunny' };
   const plain = {};

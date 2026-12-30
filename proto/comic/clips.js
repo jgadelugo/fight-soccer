@@ -333,6 +333,26 @@
     [0.75, like(HP, { hip: [1.5, -43], hair: -7, footN: toe(-3, 22), footF: toe(10, 22) })],
   ], true);
 
+  // SAMBA. The Queen hears music: the hips swing, the shoulders answer, the feet take little steps.
+  const SB = pose({ hip: [0, -42], lean: 1, nod: 0, twist: 0.9, turn: 0.8, footN: [-7, 0, 0, 0], footF: [8, 0, 0, 0], armN: [-64, 74, 1], armF: [62, 58, 1], handN: 'open', handF: 'open' });
+  const sambaClip = keyed([
+    [0, like(SB, { hip: [4.6, -41], lean: -7, nod: 3, hair: -6, footN: toe(-9, 26), armN: [-42, 92, 1], armF: [84, 46, 1] })],
+    [0.25, like(SB, { hip: [0.4, -43], lean: 0, nod: 0, hair: 4, footN: [-6, -5, 8, 0.6], armN: [-60, 78, 1], armF: [66, 62, 1] })],
+    [0.5, like(SB, { hip: [-4.4, -41], lean: 9, nod: -4, hair: 8, footF: toe(10, 26), armN: [-88, 48, 1], armF: [42, 88, 1] })],
+    [0.75, like(SB, { hip: [-0.4, -43], lean: 2, nod: 0, hair: -4, footF: [8, -5, 8, 0.6], armN: [-66, 72, 1], armF: [60, 66, 1] })],
+  ], true);
+
+  // CROSS IT IN. Josedelu keeps on his toes, one arm holding off a defender who is not there yet, the
+  // other up in the air, asking for the ball.
+  const CA = pose({ hip: [1, -40.6], lean: 6, nod: -2, twist: 1, turn: 0.8, footN: toe(-13, 12), footF: [12, 0, 0, 0], armN: [-62, 38, 1.02], armF: [36, 60, 0.95] });
+  const UP = like(CA, { hip: [1.8, -42], lean: 2, nod: -7, armN: [-70, 30, 1.02], armF: [146, 14, 1.04], handF: 'open' });
+  const callClip = keyed([[0, CA], [0.2, like(CA, { hip: [2.4, -39], lean: 9, nod: 1, hair: 4 })], [0.38, UP], [0.5, like(UP, { hip: [1.2, -41], hair: -4, armF: [132, 30, 1.02] })], [0.62, UP], [0.84, like(CA, { hip: [-0.4, -39.6], lean: 7, hair: -3 })]], true);
+
+  // LOOM. Juancho rises slowly out of a crouch with his fingers spread, and holds it a little too long.
+  const LO = pose({ hip: [-1, -36.6], lean: 20, nod: 6, twist: 1, turn: 0.9, footN: [-16, 0, 0, 0], footF: [15, 0, 0, 0], armN: [-26, 76, 1.02], armF: [44, 74, 1], handN: 'splay', handF: 'splay' });
+  const BOO = like(LO, { hip: [0.6, -41], lean: 11, nod: 9, armN: [6, 84, 1], armF: [104, 46, 1.04] });
+  const loomClip = keyed([[0, LO], [0.2, like(LO, { hip: [-1.6, -35.6], lean: 23, nod: 4, armN: [-32, 82, 1.02], armF: [38, 80, 1] })], [0.52, BOO], [0.66, like(BOO, { hip: [0.9, -40.4], nod: 11, armN: [12, 76, 1], armF: [109, 38, 1.04] })], [0.84, like(LO, { hip: [-0.4, -38], lean: 17, armN: [-8, 80, 1.02], armF: [66, 68, 1] })]], true);
+
   // ---- the shot. The far foot never moves from load to the end: everything turns over it.
   const FOOT = KEYS.plant.footF;
   // The rear heel is up: the shin stands, or he looks as if he knelt.
@@ -439,6 +459,9 @@
   add('flourish', 'Flourish', 'idle', true, 3.4, 16, { rest: 0, tip: 0.45 }, flourishClip);
   add('storm', 'Charge up', 'idle', true, 1.7, 14, { rest: 0, tap: 0.16 }, stormClip);
   add('hop', 'Hop', 'idle', true, 0.72, 12, { near: 0, far: 0.5 }, hopClip);
+  add('samba', 'Samba', 'idle', true, 1.1, 14, { near: 0, far: 0.5 }, sambaClip, { wide: true });
+  add('call', 'Call for it', 'idle', true, 2.8, 16, { rest: 0, up: 0.38 }, callClip, { wide: true });
+  add('loom', 'Loom', 'idle', true, 3.2, 16, { rest: 0, boo: 0.52 }, loomClip, { wide: true });
   add('sprint', 'Sprint', 'sprint', true, cycle / 282, 16, STEPS, sprint, { gait: true });
   add('dribble', 'Dribble', 'dribble', true, cycle / 190, 16, STEPS, dribble, { gait: true, spread: true });
   add('shoot', 'Shoot', 'shoot', false, 0.72, 24, { load: 0.1, plant: 0.35, strike: 0.5, follow: 0.73, reset: 1 }, shootClip, { lands: 0.84, spread: true });

@@ -66,6 +66,9 @@ const CAST = [
   { id: 'magic', build: 'magic', acts: { idle: 'flourish' }, style: { lean: -3 }, size: 0.98 },
   { id: 'migue', build: 'migue', acts: { idle: 'storm' }, style: { stance: 1.05 }, size: 0.98 },
   { id: 'caroloca', build: 'caroloca', acts: { idle: 'hop' }, style: { lean: 5 }, size: 0.98 },
+  { id: 'rainha', build: 'rainha', acts: { idle: 'samba' }, style: { lean: -2 }, size: 0.98 },
+  { id: 'josedelu', build: 'josedelu', acts: { idle: 'call' }, style: {}, size: 0.98 },
+  { id: 'juancho', build: 'juancho', acts: { idle: 'loom' }, style: { lean: 3, stance: 1.05 }, size: 0.94 },
   { id: 'big', build: 'oscar', style: { lean: -4, crouch: 2, stance: 1.1, arms: 1.1 }, size: 1.05 },
 ];
 const S = (B) => (B.thigh + B.shin + B.ankle) / (Rig.REF.thigh + Rig.REF.shin + Rig.REF.ankle);
@@ -426,7 +429,7 @@ part('A star brings his own colours, never the team\'s');
   for (const f of ['kit', 'heads', 'cast']) vm.runInContext(fs.readFileSync(path.join(root, 'proto/comic/art/' + f + '.js'), 'utf8'), g);
   const { Kit, Cast } = g.FS.Comic;
   const TEAM = ['shirt', 'shirtShade', 'shirtLight', 'trim', 'trimShade', 'stripe', 'stripeShade', 'shorts', 'shortsShade', 'socks', 'socksShade'];
-  for (const n of ['Pipoca', 'Oscar Alba', 'Chipi', 'Magic Juan', 'Migueldinho', 'Caroloca']) {
+  for (const n of ['Pipoca', 'Oscar Alba', 'Chipi', 'Magic Juan', 'Migueldinho', 'Caroloca', 'A Rainha', 'Josedelu', 'Juancho']) {
     const look = { n, skin: 2, hair: 'short', hc: '#2a1a0e' };
     const who = Cast.of(look);
     ok(who && !who.generic, n + ' is found by name');

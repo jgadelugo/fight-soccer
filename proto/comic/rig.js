@@ -33,6 +33,12 @@
     migue: { thigh: 17, shin: 17, torso: 24, shN: [-9.4, 2.4], shF: [7.8, 4.8], girth: 1.14, chest: 1.12 },
     caroloca: { thigh: 19.4, shin: 19.4, torso: 21, shN: [-6.4, 2.2], shF: [5.4, 4.6], upper: 12.4, fore: 11.6, girth: 0.88, chest: 0.86, boot: 0.88, ankle: 9.4 },
   });
+  // The Queen dances from the hips; Josedelu is a nine who holds off defenders; Juancho is a wall that looms.
+  Object.assign(BUILDS, {
+    rainha: { thigh: 19, shin: 18.6, torso: 21.5, shN: [-6.6, 2.2], shF: [5.6, 4.6], upper: 12.6, fore: 11.8, girth: 0.96, chest: 0.9, boot: 0.88, ankle: 9.4 },
+    josedelu: { thigh: 17.4, shin: 17.6, torso: 24.6, shN: [-9, 2.4], shF: [7.4, 4.8], girth: 1.1, chest: 1.1 },
+    juancho: { thigh: 17, shin: 17, torso: 26.5, neck: 3.6, upper: 14.4, fore: 12.8, shN: [-11.6, 3], shF: [10, 4.8], hipN: [-5, 0], hipF: [5, 0], girth: 1.28, chest: 1.28, head: 1.04, boot: 1.04 },
+  });
   for (const k in BUILDS) BUILDS[k] = Object.freeze(Object.assign({}, REF, BUILDS[k], { id: k }));
 
   // ---- poses. Angles in degrees. A limb's angle is from straight down, + is forwards.
