@@ -34,7 +34,7 @@
     const t = ctx.getTransform();
     return Math.sqrt(Math.abs(t.a * t.d - t.b * t.c));
   };
-  Comic.lod = (px) => (px < 2.4 ? 0 : 1);
+  Comic.lod = (px) => (px < 2.2 ? 0 : 1);
 
   // One figure at a moment of a clip, on the skeleton.
   Comic.live = function (ctx, who, pal, clip, u, o) {

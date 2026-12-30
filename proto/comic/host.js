@@ -43,7 +43,6 @@
   }
   function start() {
     if (ask.has('seed')) Math.random = FS.rng(Number(ask.get('seed')) || 1); // the same match again
-    if (Comic.Frames && Comic.Frames.clear) Comic.Frames.clear();
     App.enter(make());
     warm();
     if (ask.has('scene')) scene(ask.get('scene') || 'rio');
@@ -58,12 +57,14 @@
     if (!F || !F.warm || !Comic.Cast) return;
     const m = App.match;
     const list = [];
+    const k = App.k * FS.VIEW.zoom * 1.08; // device pixels a unit at the near line
     for (const p of m.players) {
       const who = Comic.Cast.of(p.look);
       if (!who || (who.generic && !Comic.set.generic)) continue;
       const gk = p.role === 'gk';
-      list.push({ who, pal: Comic.paletteOf(who, p.look, FS.Render.kitOf(p, m.teams[p.team].def), gk), gk });
+      list.push({ who, pal: Comic.paletteOf(who, p.look, FS.Render.kitOf(p, m.teams[p.team].def), gk), gk, k });
     }
+    F.keep(list.map((q) => q.pal.key)); // the shirts nobody wears any more
     F.warm(list);
   }
 
@@ -123,7 +124,7 @@
     T.push(performance.now() - t);
     if (T.length > 240) T.shift();
     // New frames are made after the picture, a little at a time, and not while a shot is on its way out.
-    if (Comic.Frames && Comic.Frames.pump && Comic.set.on && Comic.set.mode === 'cached') Comic.Frames.pump(m.players.some((p) => p.charging || p.state === 'kick') ? 0.5 : 2);
+    if (Comic.Frames && Comic.Frames.pump && Comic.set.on && Comic.set.mode === 'cached') Comic.Frames.pump(m.phase === 'kickoff' || !Clock.speed ? 8 : m.players.some((p) => p.charging || p.state === 'kick' || p.state === 'punch') ? 0 : 3);
   };
 
   // ---- the panel
