@@ -1,8 +1,9 @@
 'use strict';
 // What eight comic players cost to draw, against the figures the game has now.
 //   node tools/comic/bench.js [--json file] [--frames 240] [--stand-in]
-//   node tools/comic/bench.js --match [--seed 21,5,33] [--secs 30] [--limit 48] [--noblend]
-// --match: the real match instead, everybody comic, on the phone setting: the same match played with
+//   node tools/comic/bench.js --match [--seed 21,5,33] [--secs 30] [--limit 48] [--stars] [--noblend] [--comic-only]
+// --match: the real match instead, all eight comic (--stars: only the six with a drawing of their own),
+//   on the phone setting: the same match played with
 //   the original figures and with the ready-made frames, one 1/60 s step a screen frame, the whole
 //   screen drawn by the processor. Misses are drawings with no frame ready (drawn live).
 // The same eight players (repeats of the three, both kits) run the same course through the depth of
@@ -248,9 +249,9 @@ async function match(b) {
   const limit = Number(opt('--limit', 48));
   const all = [];
   for (const seed of seeds) {
-    const q = '?auto&nopanel&noreplay&generic&speed=0&seed=' + seed + (args.includes('--noblend') ? '&noblend' : '');
+    const q = '?auto&nopanel&noreplay&speed=0&seed=' + seed + (args.includes('--stars') ? '' : '&generic') + (args.includes('--noblend') ? '&noblend' : '');
     const out = { seed };
-    for (const on of [false, true]) {
+    for (const on of args.includes('--comic-only') ? [true] : [false, true]) {
       const p = await b.page(q, VIEWS[1].o);
       await p.say('Page.addScriptToEvaluateOnNewDocument', { source: '(' + soft + ')()' });
       await p.say('Page.reload');
@@ -262,11 +263,11 @@ async function match(b) {
       await p.close();
     }
     all.push(out);
-    const o = out.original;
+    const o = out.original || {};
     const c = out.comic;
     const mb = (v) => (v / 1048576).toFixed(1);
     const pct = (a, q) => ((100 * a) / Math.max(1, q)).toFixed(2) + '%';
-    console.log('seed ' + seed + ', ' + secs + ' s, limit ' + limit + ' MB');
+    console.log('seed ' + seed + (args.includes('--stars') ? ', six stars' : ', all eight comic') + ', ' + secs + ' s, limit ' + limit + ' MB');
     console.log('  ms a frame, median / p95 / worst: original ' + [o.median, o.p95, o.worst].join(' / ') + ', comic ' + [c.median, c.p95, c.worst].join(' / '));
     console.log('  no frame ready after 5 s: ' + c.late + ' of ' + c.lateDraws + ' (' + pct(c.late, c.lateDraws) + '), whole match ' + c.misses + ' of ' + c.draws);
     console.log('  making: ' + c.end.made + ' frames, ' + c.pumps + ' turns, p95 ' + c.pump95 + ' worst ' + c.pumpWorst + ' ms' + (c.end.stands === undefined ? '' : ', a neighbour stood in ' + c.end.stands + ' times (' + (c.end.stands - c.atFive.stands) + ' after 5 s)'));

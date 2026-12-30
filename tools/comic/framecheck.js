@@ -143,6 +143,11 @@ function checks(part) {
     let edge = [];
     let lost = [];
     let feet = {};
+    // Packed and unpacked again against the drawing it was made from. A canvas keeps colours
+    // multiplied by how solid they are, so a half clear pixel may come back one step off.
+    let off = 0;
+    let moved = 0;
+    let raw = 0;
     const R = { w: 260 * k, h: 220 * k, x: 130 * k, y: 170 * k }; // room for far more than any box
     for (const a of cast) for (const clip of clips) for (const kit of ['rio', 'bue']) {
       const cuts = F.cuts(clip);
@@ -157,6 +162,11 @@ function checks(part) {
         const drawn = F.draw(y, a.who, a.pal[kit], clip, u, {});
         const dx = data(x);
         const d = differ(dx, data(y));
+        const z = F.loose(a.who, a.pal[kit], clip, i, { k, lod: 1 });
+        off = Math.max(off, differ(data(f.pic.getContext('2d')), data(z.pic.getContext('2d'))).worst);
+        if (f.w !== z.w || f.h !== z.h || f.ox !== z.ox || f.oy !== z.oy) moved++;
+        raw += f.w * f.h * 4;
+        z.pic.width = z.pic.height = 0;
         if (!drawn) lost.push('not drawn ' + a.who.id + ' ' + clip + ' ' + i);
         shares += d.share;
         if (d.share >= same.share) (same = d), (where = a.who.id + ' ' + clip + ' ' + i);
@@ -177,6 +187,10 @@ function checks(part) {
       });
     }
     say(same.share < 0.003 && shares / n < 0.001, cast[0].who.id + ': ' + n + ' frames equal the live drawing', 'pixels that differ: ' + ((shares / n) * 100).toFixed(3) + '% on average, ' + (same.share * 100).toFixed(3) + '% at worst (' + where + ')');
+    say(!moved && off <= 1, 'a packed frame comes back as it was drawn', 'most a colour is off: ' + off.toFixed(2) + ' of 255');
+    const st = F.stats();
+    say(st.packed < raw / 4, 'packed it is small', (st.packed / n / 1024).toFixed(1) + ' KB a frame with the colour tables, ' + (raw / n / 1024).toFixed(1) + ' KB as a canvas');
+    say(st.shown <= 6 * 1048576 && st.canvases < st.frames, 'only some are unpacked at a time', st.canvases + ' canvases, ' + (st.shown / 1048576).toFixed(1) + ' MB');
     say(!edge.length, 'the border of every frame is clear', edge.slice(0, 4).join(', '));
     say(!lost.length, 'nothing is cut off', lost.length + ' ' + lost.slice(0, 6).join(', '));
 
@@ -235,7 +249,9 @@ function checks(part) {
     put(2);
     const first = F.draw(x, a.who, a.pal.rio, 'idle', 0, {});
     say(first === false && !data(x).some((v) => v) && F.waiting() === 1, 'a miss draws nothing and is asked for');
-    F.pump(5);
+    F.pump(0.001);
+    say(F.waiting() === 1 && F.draw(x, a.who, a.pal.rio, 'idle', 0, {}) === false, 'drawing a frame and packing it take a turn each');
+    while (F.waiting()) F.pump(5);
     say(F.draw(x, a.who, a.pal.rio, 'idle', 0, {}) === true, 'the next time it is there');
     put(1.5);
     say(F.draw(x, a.who, a.pal.rio, 'idle', 0, {}) === true && F.stats().near === 1 && !F.waiting(), 'further away the same frame is made smaller');
@@ -300,7 +316,42 @@ function checks(part) {
       }
     }
     const n = F.stats().misses - had.misses;
-    say(had.frames > 0 && n === 0, 'a prepared player needs nothing new in a match', n + ' missed');
+    const stood = F.stats().stands - had.stands;
+    say(had.frames > 0 && n === 0 && stood === 0, 'a prepared player needs nothing new in a match', n + ' missed, ' + stood + ' stood in for');
+  }
+
+  // 9. Eight players, everything they do, at the size of a phone.
+  {
+    F.clear();
+    F.LIMIT = 40 * 1048576;
+    // Six stars and two more of them in other shirts, a keeper in each team.
+    const list = [];
+    for (let i = 0; i < 8; i++) {
+      const a = cast[i % cast.length];
+      list.push({ who: a.who, pal: a.pal[(i < 4) === (i < 6) ? 'rio' : 'bue'], k: 1.55, gk: i % 4 === 0 });
+    }
+    F.warm(list);
+    while (F.waiting() && F.pump(1000));
+    const st = F.stats();
+    say(!st.evictions && !st.refused, 'eight players fit in a phone\u2019s 40 MB', st.frames + ' frames, ' + (st.bytes / 1048576).toFixed(1) + ' MB');
+  }
+
+  // 10. Until a moment of a run is there, the one before or after it does. Never for the strike.
+  {
+    F.clear();
+    F.LIMIT = 48 * 1048576;
+    const a = cast[0];
+    const x = page(300, 300);
+    x.setTransform(1.5, 0, 0, 1.5, 150, 250);
+    const run = F.cuts('sprint');
+    const size = { at: F.STEPS.indexOf(1.6) };
+    F.one(a.who, a.pal.rio, 'sprint', 4, size);
+    const two = F.draw(x, a.who, a.pal.rio, 'sprint', run[6], {});
+    say(two === true && F.stats().stands === 1 && F.waiting() === 1, 'two moments on, the one that is there stands in, and the right one is asked for');
+    say(F.draw(x, a.who, a.pal.rio, 'sprint', run[20], {}) === false, 'half a stride away nothing does');
+    const strike = F.nearest('shoot', C.Clips.LIST.shoot.marks.strike);
+    F.one(a.who, a.pal.rio, 'shoot', strike - 1, size);
+    say(F.draw(x, a.who, a.pal.rio, 'shoot', F.cuts('shoot')[strike], {}) === false, 'nor for the strike of a shot');
   }
   F.clear();
   return out;
