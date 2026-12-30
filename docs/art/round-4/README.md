@@ -2,7 +2,22 @@
 
 The next step after the owner approved the look and the movement of [Round 3](../round-3/README.md) on 2026-12-30. Still a prototype on the branch `claude/comic-proto`: not merged, pushed or deployed, and no file of the shipped game is changed.
 
-Batches one, two and three were approved on 2026-12-30. Batch four waits for the owner's verdict.
+Batches one to four were approved on 2026-12-30. Batch five, the last eight, waits for the owner's verdict. With it all 23 stars are drawn.
+
+## Batch five, the last eight
+
+| | |
+| --- | --- |
+| Kyky | Cropped hair with two lines shaved into the side, one brow up. Lime boots. Waits with his arms folded, tapping a foot |
+| Becks | Fair hair up in points, a stud in the ear, a friendly smile. Green boots with white stripes. Waits by pointing where the run should go |
+| Il Capitano | Long dark hair to the shoulders, a calm face, the captain's armband. Blue boots with white stripes. Waits low, holding the back line with both arms |
+| Hombre Bala | Bald, heavy brow, clenched teeth, the thickest thighs of all. Grey boots with red stripes. Waits pawing the ground like a bull |
+| Tarzán | A curly brown mane, green paint on the cheek, the broadest shoulders. Brown boots with green soles. Waits by gathering himself and roaring with his arms apart |
+| Black Spider | Goalkeeper. Flat black cap with a small spider, narrow eyes, dark gloves. Waits low with long arms out and his fingers spread |
+| El Loco | Goalkeeper. A heap of curls, a thick moustache, one eye bigger than the other. Lime gloves, yellow boots. Waits by kicking up a heel behind his back |
+| Dibu | Goalkeeper. Short hair with a ragged fringe, a trimmed beard, his tongue out. Blue gloves and boots. Waits dancing on the line |
+
+None of the eight has an approved drawing: they come from their roster entry and their lines in `js/persona.js`. The three keepers wear their own gloves with the keeper's shirt of the team.
 
 ## Batch four
 
@@ -51,8 +66,10 @@ None of the three has an approved drawing: they come from their roster entry and
 | | |
 | --- | --- |
 | The three new ones | [batch-one.jpg](batch-one.jpg), moving: [actions.webp](actions.webp) |
+| Batch five | [batch-five.jpg](batch-five.jpg), moving: [actions-five.webp](actions-five.webp) |
+| All 23 stars | [all-stars.jpg](all-stars.jpg) |
 | Batch four | [batch-four.jpg](batch-four.jpg), moving: [actions-four.webp](actions-four.webp) |
-| All fifteen stars | [fifteen-stars.jpg](fifteen-stars.jpg) |
+| The first fifteen | [fifteen-stars.jpg](fifteen-stars.jpg) |
 | Batch three | [batch-three.jpg](batch-three.jpg), moving: [actions-three.webp](actions-three.webp) |
 | The first twelve | [twelve-stars.jpg](twelve-stars.jpg) |
 | Batch two | [batch-two.jpg](batch-two.jpg), moving: [actions-two.webp](actions-two.webp) |
@@ -85,18 +102,20 @@ Phone setting: this computer slowed down four times, limit 48 MB, seed 21. "Befo
 - These are whole screens drawn by a slowed processor, not frame rates of a phone. **No real phone and no Safari was measured.**
 - All pictures of a line-up are there after 8 to 11 s. Until then a neighbouring moment stands in, or the figure is drawn live.
 - What is left of the difference is mostly the gliding between actions, which is drawn live (6 to 10% of the figures). Gliding only the player on the ball would save it, and was not done: smoother movement was asked for.
+- With the last eight, checked on two line-ups of eight comic players: 19 MB, none thrown away.
 - With 24 MB, the limit for a device with little memory, eight players stay under it, but pictures are thrown away and made again.
 
 ## Tests
 
-- `posecheck` 696,941 passed. It now also fails when a star's own colours change the team's: Magic Juan's dark boot stripes had turned the white stripes of the Buenos Aires shirt dark, and that is fixed.
-- `framecheck` 162 fine, one page a player. `matchcheck` good on two seeds: the match is the same to the last number, old art or new.
+- `posecheck` 1,277,493 passed. It now also fails when a star's own colours change the team's: Magic Juan's dark boot stripes had turned the white stripes of the Buenos Aires shirt dark, and that is fixed.
+- `framecheck` 234 fine, one page a player. `matchcheck` good on two seeds: the match is the same to the last number, old art or new.
 - `shotcheck`, `passcheck`, `replaycheck`, `personacheck` and `cardcheck` pass. The other checks of the game were not run, as no shipped file differs.
 - The top hat clears the player tag and stays inside its frame in every clip.
 
 ## Known weaknesses
 
-- The twelve new stars shoot, punch and celebrate with everybody's clips. Only standing still is their own.
+- The twenty new stars shoot, punch and celebrate with everybody's clips, and the three keepers dive alike. Only standing still is their own.
+- El Loco has no scorpion save: his heel kick is only how he waits.
 - Plain faces are more side on than the stars' and have smaller eyes. Two players with the same hair and beard have the same face.
-- Goalkeepers and other plain players keep the old drawing unless `EVERYBODY` is switched on (`?generic`).
+- Plain players, plain goalkeepers too, keep the old drawing unless `EVERYBODY` is switched on (`?generic`).
 - The owner has played it on an iPhone. Heads were missing there at first, because the preview had been started before their files existed; it now reads the list again for every page.
