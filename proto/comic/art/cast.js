@@ -43,6 +43,8 @@
     },
   });
   const NAMES = { magic: 'magic juan', migue: 'migueldinho', caroloca: 'caroloca' };
+  // Whose hair alone would give a face that is not theirs (art/plain.js has the faces).
+  const FACE = { nonna: 'veteran', titi: 'sunny' };
   const plain = {};
   // Anybody else: broad or wiry by what he is good at, with the generic head and boots.
   function generic(look) {
@@ -51,8 +53,9 @@
     const big = pos === 'def' || pos === 'gk' || (st.str || 0) >= 92 ? 1 : (st.spd || 0) >= 93 || (st.str || 100) < 70 ? -1 : 0;
     const build = 'generic' + (big > 0 ? '-broad' : big < 0 ? '-light' : '');
     // Hair and beard are part of who he is: the kept sprites go by the id.
-    const hair = { hair: look.hair, beard: look.beard, stache: look.stache };
-    const id = [build, look.hair || '', look.beard || '', look.stache ? 's' : ''].join('/');
+    const face = look.face || FACE[(look.n || '').trim().toLowerCase()];
+    const hair = { hair: look.hair, beard: look.beard, stache: look.stache, face };
+    const id = [build, look.hair || '', look.beard || '', look.stache ? 's' : '', face || ''].join('/');
     if (!plain[id]) {
       const B = Comic.Rig.BUILDS;
       const base = Comic.Rig.REF;
