@@ -724,11 +724,12 @@
     // Between two spread thighs the cloth is cut up to the crotch.
     const apart = clamp((1 - M.d1[0] * other.d1[0] - M.d1[1] * other.d1[1]) * 1.3 - 0.2, 0, 1);
     const inn = M.n1[0] * other.d1[0] + M.n1[1] * other.d1[1] > 0 ? 1 : -1;
+    const crotch = mid(C, J.hip, 0.38 * apart);
     const side = (t, s) => {
       const p = M.p1(t, w(t) * s);
       if (s !== inn || !apart) return p;
       const e = M.p1(hem - 0.14, w(1) * s);
-      return mid(p, mid(C, e, Math.min(1, t / (hem - 0.14))), apart);
+      return mid(p, mid(crotch, e, Math.min(1, t / (hem - 0.14))), apart);
     };
     for (const u of [0.06, 0.36, 0.68]) {
       const t = u * hem;

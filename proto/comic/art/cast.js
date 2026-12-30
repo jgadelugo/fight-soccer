@@ -17,7 +17,7 @@
     oscar: {
       id: 'oscar', build: 'oscar', head: 'oscar', boot: 'oscar', size: 1.06, acts: { idle: 'brace' }, style: { lean: -3, crouch: 1, stance: 1.15 },
       colours: { boot: '#26231f', bootShade: '#12100e', bootLight: '#4a4540', sole: '#1b1917', soleShade: '#0d0c0b', lace: '#fbf8f2' },
-      shape: { sock: 'band', muscle: true, hand: 1.5, arm: 1.16, fore: 1.1, wrist: 0.76, fit: 0.92, deltoid: 1.28, traps: 1.25, waist: 0.86, neck: 1.5, thigh: 1.12, calf: 1, leg: 0.12, shorts: 0.58, flare: 0.9 },
+      shape: { sock: 'band', muscle: true, hand: 1.5, arm: 1.16, fore: 1.1, wrist: 0.76, fit: 0.92, deltoid: 1.18, traps: 1.25, waist: 0.86, neck: 1.5, thigh: 1.12, calf: 1, leg: 0.12, shorts: 0.58, flare: 0.9 },
     },
     chipi: {
       id: 'chipi', build: 'chipi', head: 'chipi', boot: 'chipi', size: 0.97, acts: { idle: 'ready' }, style: { lean: 6 },
