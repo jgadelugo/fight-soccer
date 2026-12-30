@@ -10,6 +10,20 @@ Choose a drawing style first. Then draw a reusable set of body parts, pose them 
 
 **Decision today** — Explore comic artwork. The exact proportions, line work, tools for final art and implementation remain open. Only round 1 is in the [starter prompt](start-comic-design.md).
 
+## How to coordinate the work
+
+The lead session acts as **orchestrator**. Use parallel subagents for independent work within the current round. Keep a small revision with one person. Before splitting the work, the lead shares the same references, constraints, deliverables and stopping point with everyone. Give each output one owner. A specialist can coordinate a larger group later if several independent tasks need the same art or engineering decisions. The lead still resolves disagreements and presents one review to the owner.
+
+| Round | Work that can run in parallel | What the lead checks before moving on |
+| --- | --- | --- |
+| **1 · Visual choice** | Assign A, B and C to separate design subagents. Each returns its lineup, silhouettes and Rio scene, plus a strength and a risk. | Compare the same players at the same scale against the phone screenshot. Correct inconsistent poses, kits or camera framing. Present all three together and wait for the owner's choice. |
+| **2 · Pose study** | Once the owner picks a look, share the chosen board and any requested changes. One artist studies Pipoca's kick while another checks Oscar and Chipi in swapped kits. | Check proportions, the planted foot, the mirrored strike and identity across kits. Show the drawings and wait for explicit permission to build. |
+| **3 · Playable trial** | After approval, split the prototype into character parts, skeleton and clips, and sprite generation and caching. Each subagent tests its own work. | The lead owns the preview, the connection to the match renderer and the comparison with the original. Integrate Pipoca's three test poses first. Verify them before expanding to all five actions and three players. Stop for a playtest before wider rollout. |
+
+**During design**, keep the handoff in the conversation. No repository edits or production assets. If only the lead can generate images, have subagents prepare distinct briefs and review the results while the lead makes the pictures. If fewer agents are available, finish the same comparisons in batches.
+
+**During the approved build**, the lead checks current main, branches, worktrees and open PRs, then agrees on the part names, joints, pivots, clip timing and frame format with the workers. Commit the shared definitions and one Pipoca test case on the integration branch. Give each coding subagent its own worktree and branch from that exact commit, with exclusive file ownership. Send shared changes back to the lead. Each worker returns its commit, test results, sample frames and remaining issues. The lead reviews and integrates the commits, reruns the combined checks and reports any missing evidence. Keep the temporary preview separate from the shipped game.
+
 ## Round 1 · Pick the drawing
 
 ![Three prior explorations of Oscar Alba, Chipi and Magic Juan in ink, pixel art and modeled toy styles](references/character-styles.jpg)

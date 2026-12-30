@@ -9,6 +9,8 @@ Art-direct the first visual design review for Fight Soccer. Show me three origin
 
 Read that plan and inspect its three reference images, screenshots/bigger-pitch.jpg and screenshots/online-phone-match.jpg. Use the Ink column for inspiration, the real screenshots for scale and the Pipoca strip for body language. The painted Rio concept exaggerates player size. Keep the actual camera, field markings, proportions of the court and ball size. Use the built-in image generator for concept art. No purchases, installs, external uploads to other services or repository edits.
 
+Act as the lead orchestrator. I authorize parallel design subagents for round 1 only. When available, assign one subagent per look, A, B and C. Give each the same references, poses, scale and stop instructions below. Each returns its lineup, silhouette strip, Rio scene, one strength and one risk. If only you can generate images, have the subagents prepare the briefs and critique the images you generate. Use fewer agents or work in batches as needed. Check all three sets against the phone screenshot, correct any mismatches and present one comparison. Keep revisions focused on the affected look. No agent may start later rounds.
+
 Show A, B and C side by side or as matching boards in this order. Vary shape, proportion, line and shadow, keeping the same poses, players, kits, facing, lighting and framing. These are three kinds of ink drawing. Stay within comic art.
 
 A · Street stickers. Compact bodies about 2.6 heads tall, broad boots, thick dark outer contours, one flat shadow and playful faces.
