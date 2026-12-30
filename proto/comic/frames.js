@@ -9,10 +9,10 @@
   const FS = (window.FS = window.FS || {});
   const Comic = (FS.Comic = FS.Comic || {});
 
-  // How finely a clip is cut. A sprint at full speed takes about 18 screen frames a cycle, so 24
-  // is finer than the screen shows; the standing foot is never more than 1.6 units from its place.
+  // How finely a clip is cut. Between two cuts the planted foot goes along with the body, so a run
+  // needs many: with 32 it strays 2.6 world units (84 a cycle) at most, with 24 it is 3.5.
   // Everything else is cut as often as its clip says: Clips.LIST[id].frames.
-  const SAMPLES = { sprint: 24, dribble: 24, jog: 20, windup: 20, punch: 18 };
+  const SAMPLES = { sprint: 32, dribble: 32, jog: 28, windup: 28, punch: 22 };
   const USUAL = 12;
   // Device pixels a unit. A step is at most a quarter, and a frame is only ever made smaller: a
   // player who runs from the near line to the far one needs one or two sets, not one a row.

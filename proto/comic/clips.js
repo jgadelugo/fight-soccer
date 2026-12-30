@@ -128,6 +128,21 @@
   };
 
   const lag = (u, by) => Math.cos(TAU * (u - by));
+  // The same swing, but quick through the middle and slow at the ends, so the two arms are apart
+  // for most of the cycle. When they do cross, the near one passes low and behind, the far one high
+  // and in front: the chest stays clear and both are readable.
+  const snap = (q) => q * (1.2 - 0.2 * q * q); // a little quicker through the middle
+  const NEAR_MID = [-45, 67];
+  const FAR_MID = [-12, 100];
+  function arms(q, near, far) {
+    const k = snap(q);
+    const mid = 1 - Math.abs(k);
+    const one = (side, at, M) => {
+      const a = saw(side, at[0], at[1], at[2]);
+      return [mix(a[0], M[0], mid), mix(a[1], M[1], mid), a[2]];
+    };
+    return { armN: one(k, near, NEAR_MID), armF: one(-k, far, FAR_MID) };
+  }
   // SPRINT. Contact, down, passing, up for each leg. The body falls forwards. As one leg pushes out
   // straight behind, the other thigh is high and the shin reaches: the long diagonal. The front fist
   // stays ahead of the chin, never over the face; the back elbow goes high.
@@ -139,22 +154,56 @@
   });
   const HIP = track([[0, -40.8], [0.07, -39], [0.22, -41.2], [0.4, -43.8]].concat([[0.5, -40.8], [0.57, -39], [0.72, -41.2], [0.9, -43.8]]), true);
   function sprint(u, who, S) {
+    const own = who && SPRINTS[who.id];
+    if (own) return own(u, who, S);
     const s = lag(u, 0.94); // 1: the near leg in front, the far arm in front
     const q = lag(u, 0.97);
     const b = Math.cos(TAU * 2 * (u - 0.08)); // twice a cycle: 1 when the weight comes down
-    return pose({
+    return pose(Object.assign({
       hip: [0.5, HIP(u)],
       lean: 24 + b * 2.5,
       nod: 5 + b * 2.5,
       hair: 13 + Math.cos(TAU * 2 * (u - 0.18)) * 7,
-      twist: 0.62 + q * 0.38,
+      twist: 0.8 + q * 0.2,
       turn: 0.1 - s * 0.85,
       footN: runLeg(u, STRIDE / S),
       footF: runLeg(u + 0.5, STRIDE / S),
-      armN: saw(q, [-100, 56], [47, 62], 1),
-      armF: saw(-q, [-86, 58], [50, 66], 0.97),
-    });
+    }, arms(q, [[-92, 58], [44, 60], 1], [[-88, 60], [50, 62], 0.97])));
   }
+
+  // CHIPI'S SPRINT, as the kit sheet draws it: a deep lunge just after each foot lands, the front
+  // knee bent square over a boot planted far ahead, the other leg long and straight behind, the
+  // chest over the front leg, one fist by the chin and the other arm thrown back and up.
+  // The bones are drawn longer at the two ends of the stride (long), as on the sheet; the hips lag
+  // as she lands and drive on over the planted boot.
+  const lungeLeg = stepper({
+    on: 0.34,
+    from: 36,
+    up: [[0, -4], [0.1, 0], [0.2, 3], [0.24, 16], [0.34, 46]],
+    air: [[0.6, -36, -17.5, 66], [0.71, -18, -18, 54], [0.85, 13, -19, 22], [0.92, 26, -19, -14]],
+  });
+  const LONG = track([[0, 1.2], [0.1, 1.28], [0.27, 1], [0.44, 1], [0.6, 1.02], [0.73, 1], [0.86, 1.02], [0.95, 1.12]], true);
+  const LUNGE_Y = track([[0, -36], [0.1, -33.5], [0.27, -37.5], [0.43, -40], [0.5, -36], [0.6, -33.5], [0.77, -37.5], [0.93, -40]], true);
+  const LUNGE_X = track([[0, -3], [0.1, -4], [0.29, 2], [0.45, 4], [0.5, -3], [0.6, -4], [0.79, 2], [0.95, 4]], true);
+  function lunge(u, who, S) {
+    const s = lag(u, 0.1);
+    const q = lag(u, 0.1);
+    const b = Math.cos(TAU * 2 * (u - 0.1)); // 1 at the two lunges
+    return pose(Object.assign({
+      hip: [LUNGE_X(u), LUNGE_Y(u)],
+      lean: 24 + b * 4,
+      nod: 2 + b * 2,
+      hair: 12 + Math.cos(TAU * 2 * (u - 0.18)) * 7,
+      twist: 0.9 + q * 0.1,
+      turn: 0.15 - s * 0.95,
+      longN: LONG(u),
+      longF: LONG(u + 0.5),
+      footN: lungeLeg(u, STRIDE / S),
+      footF: lungeLeg(u + 0.5, STRIDE / S),
+    }, arms(q, [[-92, 74], [48, 62], 1.1], [[-80, 90], [56, 66], 0.96])));
+  }
+  // Whose sprint is his own, by the id in art/cast.js.
+  const SPRINTS = { chipi: lunge };
 
   // DRIBBLE. Upright and quick: the foot dabs at the ball in front before it comes down, the arms
   // are out for balance, the near one behind him, and the eyes are on the ball.
@@ -188,7 +237,8 @@
   function jog(u, who, S) {
     const p = dribble(u, who, S);
     const q = lag(u, 0);
-    return like(p, { lean: 9, nod: 3, armN: saw(q, [-66, 52], [28, 62], 1), armF: saw(-q, [-56, 52], [36, 62], 0.92), handN: 'fist', handF: 'fist' });
+    // leans and swings like the sprint, only less, so that the two can change places unnoticed
+    return like(p, Object.assign({ lean: 16, nod: 4, twist: 0.8 + q * 0.2, handN: 'fist', handF: 'fist' }, arms(q, [[-76, 56], [38, 62], 1], [[-66, 56], [44, 62], 0.95])));
   }
   // Winding up a shot on the move: the far leg drives, the near one is cocked behind at every step.
   const cockLeg = stepper({
@@ -209,44 +259,55 @@
   const ID = KEYS.idle;
   const idleClip = keyed([
     [0, like(ID, { hip: [2, -40.2], hair: 0 })],
-    [0.25, like(ID, { hip: [3.3, -39.3], lean: 8.5, nod: 1, hair: 2, armN: [-53, 55, 1], armF: [-3, 64, 0.85] })],
-    [0.5, like(ID, { hip: [2.4, -41], lean: 6, nod: -1, hair: -1.5, armN: [-57, 50, 1], armF: [-7, 58, 0.85] })],
-    [0.75, like(ID, { hip: [0.8, -39.9], lean: 6.6, nod: 0, hair: -2.5, armN: [-58, 54, 1], armF: [-6, 63, 0.85] })],
+    [0.25, like(ID, { hip: [4.2, -38.4], lean: 10, nod: 2, hair: 4, armN: [-50, 60, 1], armF: [1, 70, 0.85] })],
+    [0.5, like(ID, { hip: [2.6, -41.6], lean: 5, nod: -2, hair: -3, armN: [-60, 46, 1], armF: [-10, 53, 0.85] })],
+    [0.75, like(ID, { hip: [-0.4, -39.2], lean: 6.4, nod: 0.5, hair: -5, armN: [-62, 57, 1], armF: [-8, 68, 0.85] })],
   ], true);
 
   // READY. Chipi cannot wait: up on the back toes, the weight already over the front foot.
   const RD = pose({ hip: [5, -39.5], lean: 18, nod: 2, hair: 3, twist: 0.95, turn: 0.8, footN: toe(-12, 20), footF: [12, 0, 0, 0], armN: [-68, 72, 1], armF: [24, 72, 0.9] });
   const readyClip = keyed([
     [0, RD],
-    [0.3, like(RD, { hip: [6.4, -37.9], lean: 20, nod: 3, hair: 6, footN: toe(-12, 15), armN: [-64, 76, 1], armF: [28, 76, 0.9] })],
-    [0.55, like(RD, { hip: [5.8, -40.8], lean: 17, nod: 0, hair: -2, footN: toe(-12, 27), armN: [-72, 68, 1], armF: [21, 68, 0.9] })],
-    [0.8, like(RD, { hip: [4.2, -39.8], lean: 17, nod: 1, hair: -3, footN: toe(-12, 21), armN: [-71, 74, 1], armF: [22, 75, 0.9] })],
+    [0.3, like(RD, { hip: [7.4, -36.8], lean: 22, nod: 4, hair: 9, footN: toe(-12, 12), armN: [-59, 82, 1], armF: [33, 82, 0.9] })],
+    [0.55, like(RD, { hip: [6.2, -41.6], lean: 16, nod: -1, hair: -4, footN: toe(-12, 33), armN: [-77, 62, 1], armF: [17, 62, 0.9] })],
+    [0.8, like(RD, { hip: [3.2, -39.6], lean: 17, nod: 1, hair: -5, footN: toe(-12, 22), armN: [-74, 76, 1], armF: [19, 78, 0.9] })],
   ], true);
 
-  // BRACE. Oscar holds the middle: low, wide, chest out, fists hanging by his knees. The knees point
-  // out to both sides because he is seen almost from the front.
-  const BR = pose({ hip: [-1.5, -32], lean: 13, nod: 2, twist: 1, turn: 1, kneeN: -1, kneeF: 1, footN: [-22.5, 0, 0, 0], footF: [20.5, 0, 0, 0], armN: [-50, 18, 1.08], armF: [48, -19, 1.06] });
-  const braceClip = keyed([
+  // BRACE. Oscar holds the middle, as the kit sheet draws him: low and very wide, the thighs nearly
+  // level, the feet wider than the knees, the elbows pushed out to the sides and the fists hovering
+  // beside and outside the knees. He is seen almost from the front, so the knees point out both ways.
+  const BR = pose({ hip: [-1.5, -32.5], lean: 15, nod: 2, twist: 1, turn: 1, kneeN: -1, kneeF: 1, footN: [-27, 0, 0, 0], footF: [23, 0, 0, 0], armN: [-75, 46, 1.14], armF: [80, -44, 1.14] });
+  // One weight shift: where the hips go, the chest, the hair, and the fists a little after.
+  const shift = (x, y, lean, nod, hair, n, f) => like(BR, { hip: [BR.hip[0] + x, BR.hip[1] + y], lean: BR.lean + lean, nod: BR.nod + nod, hair, armN: [BR.armN[0] + n, BR.armN[1], BR.armN[2]], armF: [BR.armF[0] + f, BR.armF[1], BR.armF[2]] });
+  const breathing = keyed([
     [0, BR],
-    [0.25, like(BR, { hip: [1.2, -30.9], lean: 14.5, nod: 1, hair: 2.5, armN: [-47, 19, 1.08], armF: [50, -16, 1.06] })],
-    [0.5, like(BR, { hip: [-0.8, -33], lean: 12, nod: 0, hair: 0, armN: [-52, 15, 1.08], armF: [47, -22, 1.06] })],
-    [0.75, like(BR, { hip: [-3.4, -31.4], lean: 11.5, nod: 3, hair: -2.5, armN: [-53, 21, 1.08], armF: [45, -19, 1.06] })],
+    [0.25, shift(3.6, 2, 2.5, -1, 5, 7, 6)],
+    [0.5, shift(0.6, -2, -2.5, -3, -1, -6, -7)],
+    [0.75, shift(-3.4, 1, -2.5, 2, -5, -4, -2)],
   ], true);
+  const braceClip = (u) => like(breathing(u), { longN: 1.12, longF: 1.12 }); // the sheet's legs are long
 
   // ---- the shot. The far foot never moves from load to the end: everything turns over it.
   const FOOT = KEYS.plant.footF;
-  const LOAD = pose({ hip: [-7, -34], lean: 36, nod: 4, hair: 3, turn: 0.8, footN: [-26, 0, 0, 0], footF: FOOT, armN: [-95, 52, 1], armF: [17, 36, 0.85], handN: 'fist', handF: 'open' });
+  // The rear heel is up: the shin stands, or he looks as if he knelt.
+  const LOAD = pose({ hip: [-5.5, -38.5], lean: 37, nod: 2, hair: 3, turn: 0.8, footN: toe(-20, 24), footF: FOOT, armN: [-95, 52, 1], armF: [17, 36, 0.85], handN: 'fist', handF: 'open' });
   const READY = like(LOAD, { hip: [-6, -38.5], lean: 22, armN: [-80, 56, 1], armF: [8, 48, 0.82] });
   // The hips turn out and back, so that the thigh shows its whole length behind the shirt.
   const PLANT = like(KEYS.plant, { hair: 7, hip: [-7.5, -45], turn: 1.25, footN: [-28, -60.5, 154, 0] });
   const LIFT = pose({ hip: [-7, -40.5], lean: 25, hair: 5, turn: 0.8, footN: [-29, -20, 70, 0], footF: FOOT, armN: [-108, 48, 0.96], armF: [42, 24, 0.75], handN: 'open', handF: 'open' });
   const SWING = pose({ hip: [-4.5, -41], lean: 24, hair: 6, turn: 0, footN: [-17, -16, 52, 0], footF: FOOT, armN: [-101, 52, 0.95], armF: [58, 20, 0.72], handN: 'splay', handF: 'splay' });
-  const STRIKE = like(KEYS.strike, { hair: -5, footN: [31, -4, -38, 0] });
+  // The toe goes down into the ball, as on the sheet.
+  const STRIKE = like(KEYS.strike, { hair: -5, footN: [28.2, -4.5, -26, 0] });
+  // The boot comes through over the standing one, never across it.
+  const PASSING = like(SWING, { hip: [-4.2, -40], footN: [5, -20, 16, 0], armN: [-97, 61, 0.97], armF: [54, 28, 0.74] });
   // The chest comes up and back, the leg goes through and shows the sole.
-  const FOLLOW = pose({ hip: [12.5, -46], lean: -21, nod: -4, hair: -10, twist: 0.95, turn: -0.4, footN: [57, -49, -80, 0], footF: FOOT, armN: [-36, -12, 1], armF: [88, 20, 0.85], handN: 'open', handF: 'splay' });
+  const FOLLOW = pose({ hip: [12.5, -45.5], lean: -12, nod: -2, hair: -10, twist: 0.95, turn: -1, footN: [57, -49, -80, 0], footF: FOOT, armN: [-36, -12, 1], armF: [88, 20, 0.85], handN: 'open', handF: 'splay' });
   const RESET = pose({ hip: [11, -39.5], lean: 8, hair: 4, turn: -0.6, footN: [27, 0, 0, 0], footF: FOOT, armN: [-50, 40, 1], armF: [20, 50, 0.85], handN: 'fist', handF: 'fist' });
   const PASSED = pose({ hip: [4, -41.5], lean: 9, nod: 4, hair: -4, turn: -0.7, footN: [36, -14, -30, 0], footF: FOOT, armN: [-62, 34, 1], armF: [46, 24, 0.8], handN: 'open', handF: 'open' });
-  const shootClip = keyed([[0, READY], [0.1, LOAD], [0.21, LIFT], [0.35, PLANT], [0.43, SWING], [0.5, STRIKE], [0.56, STRIKE], [0.73, FOLLOW], [0.84, like(FOLLOW, { hip: [12, -45.6], footN: [55, -46, -76, 0], hair: 4 })], [1, RESET]]);
+  const shootClip = keyed([[0, READY], [0.1, LOAD], [0.21, LIFT], [0.35, PLANT], [0.43, SWING], [0.465, PASSING], [0.5, STRIKE], [0.56, STRIKE], [0.73, FOLLOW], [0.84, like(FOLLOW, { hip: [12, -45.6], footN: [55, -46, -76, 0], hair: 4 })], [1, RESET]]);
+  // Held charged: he stands on the plant and trembles with it, the cocked boot and the arms most.
+  const tense = (x, y, lean, n, a) => like(PLANT, { hip: [PLANT.hip[0] + x, PLANT.hip[1] + y], lean: PLANT.lean + lean, hair: PLANT.hair + n, footN: [PLANT.footN[0] - n * 0.3, PLANT.footN[1] + y * 1.6, PLANT.footN[2] + a, 0], armN: [PLANT.armN[0] - a, PLANT.armN[1], PLANT.armN[2]], armF: [PLANT.armF[0] + a, PLANT.armF[1], PLANT.armF[2]] });
+  const chargedClip = keyed([[0, PLANT], [0.25, tense(-0.8, 1.4, 3, 4, 5)], [0.5, tense(0.2, -0.3, -0.5, -2, -2)], [0.75, tense(-0.5, 1, 2, 3, 3)]], true);
   const passClip = keyed([[0, STRIKE], [0.12, STRIKE], [0.5, PASSED], [0.68, PASSED], [1, like(RESET, { hip: [8.5, -40.5], footN: [21, 0, 0, 0] })]]);
   // A keeper's throw, or a punt with nobody to throw to: over the top with the near arm.
   const TH = pose({ hip: [3, -40], lean: -10, twist: 1, footN: toe(-6.5, 0), footF: [13, 0, 0, 0], armN: [-160, 40, 1], armF: [70, 20, 0.9], handN: 'open', handF: 'open' });
@@ -257,12 +318,16 @@
   const PF = [17, 0, 0, 0];
   const PN = (a) => toe(-13, a);
   const WIND = pose({ hip: [-5, -38], lean: -8, nod: 6, hair: -4, twist: 1.25, turn: 1.1, footN: PN(0), footF: PF, armN: [-106, 146, 1], armF: [52, 84, 0.95] });
-  const DRIVE = like(WIND, { hip: [6, -37], lean: 8, hair: 7, twist: 0.85, turn: -0.5, footN: PN(14), armN: [-70, 122, 1], armF: [36, 96, 0.95] });
-  const PUSH = like(DRIVE, { hip: [9.6, -36.5], lean: 16, nod: -2, hair: 10, twist: 0, turn: -0.8, footN: PN(24), armN: [10, 78, 1.03], armF: [4, 106, 0.95] });
+  // The fist is cocked high by the ribs, then comes through ahead of the chest, under the chin, while
+  // the other arm pulls back: one path to follow, never two fists in a heap.
+  const DRIVE = like(WIND, { hip: [6, -37], lean: 8, hair: 7, twist: 0.85, turn: -0.5, footN: PN(14), armN: [-52, 128, 1], armF: [16, 98, 0.95] });
+  const PUSH = like(DRIVE, { hip: [9.6, -36.5], lean: 16, nod: -2, hair: 10, twist: 0.1, turn: -0.8, footN: PN(24), armN: [26, 68, 1.12], armF: [-14, 108, 0.95] });
   const HIT = like(WIND, { hip: [11.6, -35.2], lean: 23, nod: -7, hair: 13, twist: -0.6, turn: -1, footN: PN(34), armN: [79, 5, 1.12], armF: [-30, 112, 0.95] });
-  const HOLD = like(HIT, { hip: [12.6, -34.8], lean: 25, nod: -8, hair: -6, footN: PN(37), armN: [77, 7, 1.1], armF: [-34, 114, 0.95] });
+  // Follow-through: the weight runs on past the fist, the hair whips over, then he gathers himself.
+  const OVER_ = like(HIT, { hip: [14.4, -33.8], lean: 29, nod: -10, hair: -2, footN: PN(40), armN: [82, 3, 1.13], armF: [-44, 112, 0.95] });
+  const HOLD = like(HIT, { hip: [12.6, -34.8], lean: 23, nod: -5, hair: -10, footN: PN(36), armN: [73, 11, 1.08], armF: [-30, 108, 0.95] });
   const BACK = like(WIND, { hip: [4, -38.5], lean: 9, nod: 1, hair: 2, twist: 0.9, turn: 0.6, footN: PN(6), armN: [-44, 74, 1], armF: [20, 72, 0.9] });
-  const punchClip = keyed([[0, WIND], [0.05, like(WIND, { hip: [-4, -37.6], lean: -7 })], [0.115, DRIVE], [0.18, PUSH], [0.25, HIT], [0.4, HOLD], [0.67, like(HOLD, { hip: [12, -35], hair: 2, lean: 23 })], [0.82, like(BACK, { hip: [9, -37], lean: 19, twist: 0.2, turn: -0.2, footN: PN(20), armN: [30, 80, 1], armF: [-4, 92, 0.92] })], [1, BACK]]);
+  const punchClip = keyed([[0, WIND], [0.05, like(WIND, { hip: [-4, -37.6], lean: -7 })], [0.115, DRIVE], [0.18, PUSH], [0.25, HIT], [0.36, OVER_], [0.52, HOLD], [0.67, like(HOLD, { hip: [11.6, -35.4], hair: 3, lean: 21, armN: [78, 8, 1.1] })], [0.82, like(BACK, { hip: [9, -37], lean: 19, twist: 0.2, turn: -0.2, footN: PN(20), armN: [30, 80, 1], armF: [-4, 92, 0.92] })], [1, BACK]]);
 
   // ---- stand-ins, so that a player keeps his new drawing through ordinary play. One pose or two each.
   // The renderer turns slide, down, dive and tuck over by itself: here the figure is upright.
@@ -291,9 +356,10 @@
   const buildOf = (who) => (who && who.build ? (typeof who.build === 'string' ? BUILDS[who.build] : who.build) : BUILDS.pipoca) || BUILDS.pipoca;
   const legs = (B) => (B.thigh + B.shin + B.ankle) / (REF.thigh + REF.shin + REF.ankle);
   const FEET = ['footN', 'footF'];
+  const RAISE = { oscar: 17 }; // degrees, by the id in art/cast.js
   // His own way of doing it. The feet of a run stay on their line; a stance may be wider.
-  function own(p, clip, st, u) {
-    if (st === NONE) return p;
+  function own(p, clip, st, u, id) {
+    if (st === NONE && !RAISE[id]) return p;
     const o = like(p, {});
     if (st.lean) o.lean += st.lean * (clip.gait ? 1 : 0.5);
     if (st.crouch) o.hip = [o.hip[0], o.hip[1] + st.crouch];
@@ -303,6 +369,11 @@
       const far = (st.stance - 1) * 45 * ((u - clip.lands) / (1 - clip.lands));
       o.footN = [o.footN[0] + far, o.footN[1], o.footN[2], o.footN[3]];
       o.hip = [o.hip[0] + far / 2, o.hip[1] + far / 4];
+    }
+    // Hands that are spread for balance stay up and wide on a low, broad man.
+    const up = RAISE[id];
+    if (up && clip.spread) {
+      for (const k of ['armN', 'armF']) o[k] = [o[k][0] + up * Math.max(-1, Math.min(1, o[k][0] / 30)), o[k][1], o[k][2]];
     }
     if (st.arms && clip.gait) {
       o.armN = [o.armN[0] * st.arms, o.armN[1], o.armN[2]];
@@ -320,12 +391,13 @@
   add('brace', 'Brace', 'idle', true, 2.6, 12, { rest: 0, weight: 0.25, rise: 0.5, back: 0.75 }, braceClip);
   add('ready', 'Ready', 'idle', true, 1.5, 12, { rest: 0, low: 0.3, high: 0.55 }, readyClip, { wide: true });
   add('sprint', 'Sprint', 'sprint', true, cycle / 282, 16, STEPS, sprint, { gait: true });
-  add('dribble', 'Dribble', 'dribble', true, cycle / 190, 16, STEPS, dribble, { gait: true });
-  add('shoot', 'Shoot', 'shoot', false, 0.72, 24, { load: 0.1, plant: 0.35, strike: 0.5, follow: 0.73, reset: 1 }, shootClip, { lands: 0.84 });
-  add('punch', 'Punch', 'punch', false, 0.36, 12, { wind: 0, drive: 0.115, contact: 0.25, hold: 0.5, recover: 1 }, punchClip, { wide: true, hits: [0.25, 0.667] });
+  add('dribble', 'Dribble', 'dribble', true, cycle / 190, 16, STEPS, dribble, { gait: true, spread: true });
+  add('shoot', 'Shoot', 'shoot', false, 0.72, 24, { load: 0.1, plant: 0.35, strike: 0.5, follow: 0.73, reset: 1 }, shootClip, { lands: 0.84, spread: true });
+  add('punch', 'Punch', 'punch', false, 0.36, 12, { wind: 0, cock: 0.082, drive: 0.115, reach: 0.218, contact: 0.25, hold: 0.5, recover: 1 }, punchClip, { wide: true, hits: [0.25, 0.667] });
   add('jog', 'Jog', 'sprint', true, cycle / 110, 16, STEPS, jog, { gait: true, extra: true });
-  add('windup', 'Wind up on the run', 'shoot', true, cycle / 133, 16, STEPS, windup, { gait: true, extra: true });
-  add('pass', 'Pass', 'shoot', false, 0.16, 8, { strike: 0, follow: 0.5, reset: 1 }, passClip, { lands: 0.7, extra: true });
+  add('windup', 'Wind up on the run', 'shoot', true, cycle / 133, 16, STEPS, windup, { gait: true, extra: true, spread: true });
+  add('charged', 'Shot held', 'shoot', true, 0.25, 8, {}, chargedClip, { extra: true, spread: true });
+  add('pass', 'Pass', 'shoot', false, 0.16, 8, { strike: 0, follow: 0.5, reset: 1 }, passClip, { lands: 0.7, extra: true, spread: true });
   add('throw', 'Throw', 'throw', false, 0.2, 8, { back: 0, release: 0.35, through: 0.7 }, throwClip, { extra: true });
   const more = { jump: ['Jump', false, 0.6, 6], slide: ['Slide', false, 0.46, 1], down: ['Down', false, 0.8, 1], dive: ['Dive', false, 0.5, 1], cheer: ['Cheer', true, 0.7, 8], guard: ['Guard', true, 0.7, 6], feint: ['Elastico', false, 0.42, 8], flick: ['Rainbow', false, 0.6, 8], spin: ['Roulette', false, 0.5, 1], tuck: ['Flip', false, 0.72, 1], hold: ['Hold the ball', false, 1, 1], scared: ['Scared', false, 1, 1] };
   for (const id in more) add(id, more[id][0], id, more[id][1], more[id][2], more[id][3], {}, EXTRA[id], { extra: true });
@@ -338,7 +410,7 @@
       const c = LIST[id] || LIST.idle;
       u = c.loop ? u - Math.floor(u) : Math.max(0, Math.min(1, u));
       const size = (who && who.size) || 1;
-      return own(c.make(u, who, legs(buildOf(who)) * size), c, (who && who.style) || NONE, u);
+      return own(c.make(u, who, legs(buildOf(who)) * size), c, (who && who.style) || NONE, u, who && who.id);
     },
     // Which clip this player uses for an action: Oscar's idle is a brace.
     of: (who, id) => (who && who.acts && LIST[who.acts[id]] ? who.acts[id] : id),

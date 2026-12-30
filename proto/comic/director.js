@@ -13,7 +13,17 @@
 
   const PUNCH = 0.36; // Match.PUNCH_TIME
   const KICK = { shoot: 0.22, pass: 0.16, throw: 0.2 }; // seconds of kick state: js/game.js shoot(), pass(), throwOut()
-  const STROLL = 130; // world units a second: slower than this is a jog
+  // Running or standing, sprint or jog. All from the match's own numbers at this moment, so a pause and
+  // a replay answer the same. What he is told to do (ix, iy) counts as much as how fast he goes: a man
+  // turning round passes through no speed at all and must not stand up for one frame.
+  const TOLD = 0.5; // of a full push: he is on his way
+  const MOVING = 40; // world units a second: slower, and not told to go, he stands
+  const KEEPER = 45; // a keeper shuffles his feet all the time
+  const RUSH = 140; // this fast is a sprint whatever he is told
+  const COAST = 60; // and a runner who eases off keeps his stride down to this
+  const PUSH = 0.4;
+  // Charging longer than this he is held on the plant, and trembles with it.
+  const HELD = 0.42;
   // Charging, in seconds: down into the load at once, so a tap reads; then up on to the standing foot.
   const LOAD = 0.09;
   const PLANT = 0.36;
@@ -66,12 +76,21 @@
       const time = num(f.t, 0) + num(f.seed, 0);
       const loop = (id) => (calm ? 0 : part(time / L[id].secs));
       if (p && p.scared > 0) return say('scared', 0);
-      switch (f.pose) {
+      let pose = f.pose;
+      const told = p ? Math.hypot(num(p.ix, 0), num(p.iy, 0)) : 0;
+      const speed = p ? Math.hypot(num(p.vx, 999), num(p.vy, 0)) : 999;
+      const keeper = f.gk === true || !!(p && p.role === 'gk');
+      if (p && (pose === 'run' || pose === 'idle') && !(p.frozen > 0)) {
+        const moving = keeper ? speed > KEEPER : told > TOLD || speed > MOVING || (pose === 'run' && hasBall(m, p));
+        pose = moving ? 'run' : 'idle';
+      }
+      switch (pose) {
         case 'run': {
           const u = part(num(f.a, 0) / TAU);
-          if (p && f.gk !== true && p.role !== 'gk' && hasBall(m, p)) return say('dribble', u);
-          const slow = p && Math.hypot(num(p.vx, 999), num(p.vy, 0)) < STROLL;
-          return say(slow ? 'jog' : 'sprint', u);
+          if (p && !keeper && hasBall(m, p)) return say('dribble', u);
+          const held = p && (p.slowT > 0 || p.dizzy > 0); // he cannot do better than a trot
+          const sprint = !p || speed >= RUSH || (!keeper && !held && (speed >= COAST || told > PUSH));
+          return say(sprint ? 'sprint' : 'jog', u);
         }
         case 'idle': { // his own way of waiting, at its own pace: Oscar braces
           const id = Comic.Clips.of(Comic.Cast && Comic.Cast.of(f.look), 'idle');
@@ -79,7 +98,9 @@
         }
         case 'charge': {
           if (p && p.moving) return say('windup', part(num(f.a, 0) / TAU));
-          return say('shoot', p ? winding(num(p.charge, 0)) : U.plant);
+          const c = p ? num(p.charge, 0) : HELD;
+          if (c > HELD) return say('charged', calm ? 0 : part((c - HELD) * (3 + c - HELD))); // quicker as it builds
+          return say('shoot', p ? winding(c) : U.plant);
         }
         case 'kick': {
           if (!p || !Number.isFinite(p.st)) return say('shoot', U.strike); // a card: the moment itself
@@ -107,7 +128,7 @@
         case 'tuck':
         case 'dive':
         case 'hold':
-          return say(f.pose, 0);
+          return say(pose, 0);
         case 'down':
           return say('down', 0, 'react');
         default:

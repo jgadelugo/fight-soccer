@@ -36,6 +36,7 @@
   //   footN [x, y, a, k]  the sole's pivot on the ground, the pitch of the sole (+ toes down), and
   //                       where on the sole the pivot is: 0 under the ankle, 1 the ball of the foot
   //   kneeN 1 the knee bends forwards, -1 backwards, between: it points at the viewer
+  //   longN, longF  optional: the leg's bones drawn longer than the build's, as a comic lunge asks
   //   armN  [angle of the upper arm, bend of the elbow, length] length is optional: under 1 it points at the viewer
   //   handN 'fist' | 'open' | 'splay'            face  'set' | 'react'
   //   twist 1 the chest is open to the viewer, 0 side on, -1 turned away. Hips have their own: turn
@@ -119,7 +120,8 @@
       J['foot' + n] = { a, sole };
       J['ankle' + n] = add(sole, turn(-k * B.ball * B.boot, -B.ankle, a));
       J['toe' + n] = add(sole, turn((B.toe - k * B.ball) * B.boot, -B.ankle * 0.35, a));
-      const q = knee(J['hip' + n], J['ankle' + n], B.thigh, B.shin, ps['knee' + n]);
+      const long = ps['long' + n] || 1;
+      const q = knee(J['hip' + n], J['ankle' + n], B.thigh * long, B.shin * long, ps['knee' + n]);
       J['knee' + n] = q.p;
       J['short' + n] = q.short;
       const m = ps['arm' + n];
