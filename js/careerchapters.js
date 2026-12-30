@@ -73,6 +73,7 @@
         need(!l || sameAs(l, raw), 'captain ' + id + ': the creator would change him (budget, name, or a wrong word). See FS.Legends.clean');
       }
     }
+    need(ch.dress === undefined || typeof ch.dress === 'function', 'dress: a function');
     rewards(ch.rewards, 'rewards', need);
     need(obj(ch.done) && word(ch.done.headline) && text(ch.done.line), 'done: { headline, line }');
     need(Array.isArray(ch.fixtures) && ch.fixtures.length > 0 && ch.fixtures.length <= 9, 'fixtures: one to nine');
@@ -182,7 +183,13 @@
     say(text(q.hint), 'coach.hint: words');
     rules(q.rules || {}, say);
   }
+  const BEFORE = [null, { won: true, score: [9, 0], pens: null }, { won: false, score: [0, 9], pens: null }, { won: true, score: [1, 1], pens: [3, 2] }];
+  const opening = (s, ctx) => (typeof s === 'function' ? s(ctx) : s) || null;
+  // How a fixture begins: start, or what it says for this career. See words in js/career.js.
+  Ch.start = opening;
   function start(s, say) {
+    // One that depends on an earlier match: tried here with every way that could have gone.
+    if (typeof s === 'function') return BEFORE.forEach((r) => start(opening(s, { result: () => r }), say));
     if (s === undefined || s === null) return;
     if (!obj(s)) return say(false, 'start: an object');
     const two = (a, lo, hi) => Array.isArray(a) && a.length === 2 && a.every((v) => Number.isFinite(v) && v >= lo && v <= hi);

@@ -18,7 +18,7 @@ Offer **Travel to Venezuela** on a cleared Paris save, including old clears. Kee
 
 ## After Venezuela
 
-Pick the next trip from what players enjoyed most. These are pitches, not commitments.
+**Colombia and Mexico are built:** [what is in them](colombia-mexico.md). Japan and Spain are still pitches, not commitments. Pick the next trip from what players enjoyed most.
 
 | Country | Route idea | A new reason to travel |
 | --- | --- | --- |

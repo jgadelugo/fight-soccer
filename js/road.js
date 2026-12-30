@@ -164,7 +164,10 @@
   function kick(what) {
     const plan = c.begin(what);
     if (!plan) return HELP.told() || rest();
-    if (start(plan)) mine = false;
+    // A told chapter may have the last word on its own fixtures too.
+    const ch = FS.CareerChapters.get(plan.chapter);
+    const rules = ch && ch.dress && (ch.fixtures || []).some((f) => f.id === plan.fixture);
+    if (start(plan, rules && ((m) => ch.dress(m, plan)))) mine = false;
   }
   // dress: the last word on the match, for a chapter with rules of its own.
   function start(plan, dress) {

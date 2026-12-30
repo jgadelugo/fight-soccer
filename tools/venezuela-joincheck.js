@@ -97,7 +97,7 @@ async function career(b, slot) {
   ok(await tap(p, 'map'), slot + ': the map opens', await at(p));
   await picture(p, slot + '-2-map');
   const list = await p.run("FS.Career.live.view().chapters.map((c) => c.n + ' ' + c.id + ' ' + c.state)");
-  const want = slot === 'classic' ? ['1 rio done', '2 bue done', '3 par now', '4 ven open'] : ['1 rio done', '2 bue done', '3 par now', '4 tour open', '5 ven open'];
+  const want = slot === 'classic' ? ['1 rio done', '2 bue done', '3 par now', '4 ven open', '5 col locked', '6 mex locked'] : ['1 rio done', '2 bue done', '3 par now', '4 tour open', '5 ven open', '6 col locked', '7 mex locked'];
   ok(JSON.stringify(list) === JSON.stringify(want), slot + ': Caracas is open after Paris', list);
   ok(await tap(p, 'travel:ven'), slot + ': it can be tapped');
   for (let i = 0; i < 6 && !(await at(p)).startsWith('ven/'); i++) await tap(p, (await p.run("FS.CareerView.items().some((i) => i.id === 'play')")) ? 'play' : '');
@@ -150,7 +150,7 @@ async function career(b, slot) {
     down = true;
     await again(p);
     const got = await p.run("[!!(window.FS && FS.App), !!(window.FS && FS.CareerChapters.get('ven')), Object.keys(FS.VENUES).length]").catch((e) => String(e));
-    ok(JSON.stringify(got) === '[true,true,11]', 'with no internet the whole game opens, Venezuela too', got);
+    ok(JSON.stringify(got) === '[true,true,18]', 'with no internet the whole game opens, Venezuela too', got);
     await p.close();
     down = false;
   } finally {
