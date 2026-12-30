@@ -1,12 +1,22 @@
 'use strict';
 // Comic players, prototype: ready-made frames. The live skeleton is the only source of a drawing:
-// a frame is one sampled pose of it, drawn once into a small transparent picture and used again.
+// a frame is one sampled pose of it, drawn once, packed small and used again.
 //   Frames.draw(ctx, who, pal, clip, u, o)  true when a frame was drawn. false: nothing was drawn, draw it live.
-//   Frames.pump(ms)    once a drawn frame, after the picture: makes frames that were missed
+//   Frames.pump(ms)    once a drawn frame, after the picture: makes frames that are waiting
 //   Frames.warm(list)  [{ who, pal, clip?, face?, gk?, k }] before play: puts likely frames in the queue
+// Eight players have some two thousand frames: as canvases over 100 MB, far more than a phone gives a
+// page. So every frame is kept packed (a seventh of the size) and only the ones on the
+// screen a moment ago are unpacked into canvases, which takes a fraction of a millisecond.
+// Drawing one takes 6 ms on a slow processor, too long to fit beside a match two thousand times. After
+// Frames.offThread() this same file runs a second time, in a worker, and draws and packs them there:
+// another processor does the work and the screen never waits. Without a worker it is done here.
 // Works with contract.md of docs/art/round-3. Owner: sprites.
 (function () {
+  const inWorker = typeof document === 'undefined' && typeof importScripts === 'function';
+  if (inWorker) self.window = self;
   const FS = (window.FS = window.FS || {});
+  if (inWorker) FS.now = () => performance.now();
+  const HERE = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : '';
   const Comic = (FS.Comic = FS.Comic || {});
 
   // How finely a clip is cut. Between two cuts the planted foot goes along with the body, so a run
@@ -18,32 +28,38 @@
   // player who runs from the near line to the far one needs one or two sets, not one a row.
   const STEPS = [0.75, 1, 1.25, 1.6, 2, 2.5, 3.2, 4, 5];
   const PAD = 2; // clear pixels round a frame, so that its edge stays soft when it is scaled
-  const LOOK = 1; // pixels a unit when the size of a drawing is measured
 
-  // One player's five actions are about 100 frames and 5 to 6 MB at the size of a phone or a full HD
-  // screen: eight different players fit, a very small phone gets half of them.
+  // Eight players at the size of a phone, everything prepared, are about 25 MB.
   const MB = 1048576;
   function room0() {
     const n = typeof navigator === 'undefined' ? {} : navigator;
     if (n.deviceMemory && n.deviceMemory <= 2) return 24 * MB;
-    return (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 48 : 64) * MB;
+    return (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 40 : 64) * MB;
   }
+  const PICS = 6 * MB; // of that, unpacked canvases: some 80 at the size of a phone
   const REST = 90; // drawn frames a picture has to go unused before another may take its place
+  const ENTRY = 24; // bytes a colour costs in the table that finds it again, roughly
 
-  let frames = new Map(); // key -> frame. A Map keeps its order: the first is the one used longest ago
+  let frames = new Map(); // key -> packed frame. A Map keeps its order: the first is the one used longest ago
+  let pics = new Map(); // key -> unpacked frame on a canvas, the same order
+  let books = new Map(); // pal.key -> the colours his packed frames are written in
   let queue = new Map(); // key -> what to make. Wanted now goes before prepared
-  let boxes = new Map(); // how big a drawing is, whatever its colours and size
+  let drawn = null; // drawn and not packed yet: a frame is made in two turns
+  let warmed = new Map(); // pal.key -> the size he was prepared at
   let cuts = {}; // clip -> the moments it is cut at
   const faces = new Map(); // the face of each of those moments
-  let bytes = 0;
+  let packed = 0; // bytes of the packed frames and their colour tables
+  let shown = 0; // bytes of the canvases
   let turn = 0; // drawn frames so far, counted by pump
-  let spare = null; // the canvas a drawing is measured on
-  const zero = () => ({ hits: 0, near: 0, misses: 0, made: 0, evictions: 0, refused: 0, peak: bytes, msMade: 0, worstMake: 0, msMeasure: 0 });
+  let pad = null; // the canvas frames are drawn on
+  let words = new Uint32Array(1 << 16); // one unpacked picture, on its way to a canvas
+  const zero = () => ({ hits: 0, near: 0, stands: 0, misses: 0, made: 0, unpacked: 0, evictions: 0, refused: 0, peak: packed + shown, msMade: 0, worstMake: 0, msUnpack: 0, msThere: 0, worstThere: 0 });
   let count = zero();
+  const total = () => packed + shown;
 
-  // One small canvas a frame, kept in ordinary memory (willReadFrequently). Measured in Chrome with
-  // 300 frames: on a graphics card this, bitmaps and 2048 px atlas pages draw equally fast, but 300
-  // canvases on the card stall for 185 ms when first used, and wherever the page is drawn without the
+  // One small canvas an unpacked frame, kept in ordinary memory (willReadFrequently). Measured in
+  // Chrome with 300 frames: on a graphics card this, bitmaps and 2048 px atlas pages draw equally
+  // fast, but canvases on the card stall when first used, and wherever the page is drawn without the
   // card an atlas costs 9 ms a player against 0.03. It is also the simplest one to let go of.
   function sheet(w, h) {
     let c;
@@ -68,6 +84,7 @@
     if (kept && kept.of === L) return kept;
     const n = Math.max(1, Frames.SAMPLES[id] || L.frames || USUAL);
     const at = [];
+    let marked = [];
     if (L.loop) for (let i = 0; i < n; i++) at.push(i / n);
     else {
       const raw = L.marks ? (Array.isArray(L.marks) ? L.marks : Object.values(L.marks)) : [];
@@ -78,9 +95,10 @@
         if (!marks.some((m) => Math.abs(m - u) < near)) at.push(u);
       }
       for (const m of marks) if (!at.includes(m)) at.push(m);
+      marked = marks;
       at.sort((a, b) => a - b);
     }
-    return (cuts[id] = { of: L, loop: !!L.loop, at });
+    return (cuts[id] = { of: L, loop: !!L.loop, at, marks: new Set(marked) });
   }
   // Which of them is nearest to u.
   function pick(c, u) {
@@ -121,111 +139,365 @@
     Comic.Body.draw(ctx, Comic.Rig.solve(pose, build(q.who)), q.who, q.pal, { lod: q.lod, gk: q.gk });
   }
 
-  // How far one drawing reaches, in units. Seen once, at a small size: a kit does not change it.
-  // Body.box is where to look first. A drawing that touches the edge of that is looked at again with
-  // more room, so a new clip that reaches further than anybody thought is not cut off.
-  function reach(q) {
-    const kept = boxes.get(q.shape);
-    if (kept) return kept;
-    const t0 = FS.now();
-    const B = Comic.Body.box(q.who);
-    let box = null;
-    for (let more = 0; !box; more += 40) box = look(q, B.x - more, B.y - more, B.w + 2 * more, B.h + 2 * more, more >= 120);
-    boxes.set(q.shape, box);
-    count.msMeasure += FS.now() - t0;
-    return box;
+  // ---- packing
+  // Flat drawings repeat themselves. A frame is a row of 16 bit words: below 32768, the next pixel is
+  // that colour of the book; above, so many pixels are the same as the ones to the left, above, above
+  // left or above right. Packing loses nothing. Before it, each of red, green, blue and alpha is
+  // rounded to every fourth step, which no eye can see: soft edges then use 4,000 colours a player
+  // instead of 30,000, and the books that list them stay small.
+  const ROUND = new Uint8Array(256).map((v, c) => Math.min(255, (c + 2) & ~3));
+  const COPY = 0x8000;
+  const LONG = 0x1fff;
+  let out = new Uint16Array(1 << 16);
+  function newBook() {
+    return { colors: [], list: new Uint32Array(1024), index: new Map(), bytes: 0, used: 0 };
   }
-  function look(q, bx, by, bw, bh, last) {
-    const w = Math.ceil(bw * LOOK);
-    const h = Math.ceil(bh * LOOK);
-    if (!spare || spare.c.width < w || spare.c.height < h) {
-      const old = spare ? spare.c : { width: 0, height: 0 };
-      const next = sheet(Math.max(w, old.width), Math.max(h, old.height));
-      if (spare) free(old);
-      spare = next;
+  function ink(book, v) {
+    let n = book.index.get(v);
+    if (n === undefined) {
+      n = book.used;
+      if (n >= COPY) return -1;
+      if (n >= book.list.length) {
+        const more = new Uint32Array(n * 2);
+        more.set(book.list);
+        book.list = more;
+      }
+      book.list[n] = v;
+      book.index.set(v, n);
+      book.used++;
     }
-    const x = spare.ctx;
-    x.setTransform(1, 0, 0, 1, 0, 0);
-    x.clearRect(0, 0, spare.c.width, spare.c.height);
-    x.setTransform(LOOK, 0, 0, LOOK, -bx * LOOK, -by * LOOK);
-    x.save();
-    paint(x, q);
-    x.restore();
-    const d = x.getImageData(0, 0, w, h).data;
-    let x0 = w;
-    let y0 = h;
-    let x1 = -1;
-    let y1 = -1;
-    for (let j = 0, p = 3; j < h; j++) {
-      for (let i = 0; i < w; i++, p += 4) {
-        if (!d[p]) continue;
-        if (i < x0) x0 = i;
-        if (i > x1) x1 = i;
-        if (j < y0) y0 = j;
-        if (j > y1) y1 = j;
+    return n;
+  }
+  const weigh = (book) => book.list.byteLength + book.used * ENTRY;
+  // null when the book has no room for his colours.
+  function encode(px, w, book) {
+    const n = px.length;
+    if (out.length < n) out = new Uint16Array(n);
+    const d1 = w + 1;
+    const d2 = w - 1;
+    let m = 0;
+    for (let i = 0; i < n; ) {
+      const v = px[i];
+      let best = 0;
+      let way = 0;
+      const max = Math.min(LONG, n - i);
+      if (i >= 1 && px[i - 1] === v) {
+        let l = 1;
+        while (l < max && px[i + l - 1] === px[i + l]) l++;
+        best = l;
+      }
+      if (i >= w && px[i - w] === v) {
+        let l = 1;
+        while (l < max && px[i + l - w] === px[i + l]) l++;
+        if (l > best) (best = l), (way = 1);
+      }
+      if (i >= d1 && px[i - d1] === v) {
+        let l = 1;
+        while (l < max && px[i + l - d1] === px[i + l]) l++;
+        if (l > best) (best = l), (way = 2);
+      }
+      if (d2 > 0 && i >= d2 && px[i - d2] === v) {
+        let l = 1;
+        while (l < max && px[i + l - d2] === px[i + l]) l++;
+        if (l > best) (best = l), (way = 3);
+      }
+      if (best) {
+        out[m++] = COPY | (way << 13) | best;
+        i += best;
+      } else {
+        const c = ink(book, v);
+        if (c < 0) return null;
+        out[m++] = c;
+        i++;
       }
     }
-    if (x1 < 0) x0 = y0 = x1 = y1 = 0;
-    else if (!last && (x0 === 0 || y0 === 0 || x1 === w - 1 || y1 === h - 1)) return null;
-    const m = 0.5; // half a pixel of ink can be too thin to see at this size
-    return { x: x0 / LOOK + bx - m, y: y0 / LOOK + by - m, w: (x1 - x0 + 1) / LOOK + 2 * m, h: (y1 - y0 + 1) / LOOK + 2 * m };
+    return out.slice(0, m);
+  }
+  function decode(f, to) {
+    const src = f.data;
+    const list = f.book.list;
+    const w = f.w;
+    const far = [1, w, w + 1, w - 1];
+    let i = 0;
+    for (let s = 0; s < src.length; s++) {
+      const t = src[s];
+      if (t < COPY) {
+        to[i++] = list[t];
+        continue;
+      }
+      const len = t & LONG;
+      const d = far[(t >> 13) & 3];
+      if (len > 24 && d === 1) to.fill(to[i - 1], i, i + len);
+      else if (len > 24 && d >= len) to.copyWithin(i, i - d, i - d + len);
+      else for (let j = i, end = i + len; j < end; j++) to[j] = to[j - d];
+      i += len;
+    }
   }
 
+  // ---- making
   function drop(key, f) {
     frames.delete(key);
-    bytes -= f.bytes;
-    free(f.pic);
+    packed -= f.bytes;
+    hide(key);
   }
+  function hide(key) {
+    const p = pics.get(key);
+    if (!p) return;
+    pics.delete(key);
+    shown -= p.bytes;
+    free(p.pic);
+  }
+  // What the unpacked canvases may take; the packed frames leave that much free.
+  const most = () => Math.min(PICS, Frames.LIMIT / 4);
   // Room for more: what was used longest ago goes first, but not what was on the screen a moment ago.
-  // Without that rest a full cache would throw out each step of a run just before it comes round
+  // Without that rest a full store would throw out each step of a run just before it comes round
   // again, and making pictures all the time costs more than drawing live. A frame that is only
   // prepared pushes nothing out.
   function room(more, now) {
-    if (!now) return bytes + more <= Frames.LIMIT;
+    const fits = () => packed + more <= Frames.LIMIT - most();
+    if (!now) return fits();
     for (const [key, f] of frames) {
-      if (bytes + more <= Frames.LIMIT) return true;
+      if (fits()) return true;
       if (f.turn >= turn - Frames.REST) return false;
       drop(key, f);
       count.evictions++;
     }
-    return bytes + more <= Frames.LIMIT;
+    return fits();
   }
 
-  // Where the feet are in the picture, and how big it is. The pivot falls on a whole pixel, the same
-  // in every frame: a planted sole cannot shiver.
-  function plan(q) {
-    const r = reach(q);
+  // Draws one frame where there is room for far more than it needs and cuts it down to what is on
+  // it. The pivot falls on a whole pixel, the same in every frame: a planted sole cannot shiver.
+  // Body.box is where to look first. A drawing that reaches the edge is made again with more room, so
+  // a new clip that reaches further than anybody thought is not cut off.
+  function raster(q) {
+    const B = Comic.Body.box(q.who);
     const k = q.k;
-    const ox = Math.ceil(-r.x * k) + PAD;
-    const oy = Math.ceil(-r.y * k) + PAD;
-    return { k, ox, oy, w: Math.max(1, ox + Math.ceil((r.x + r.w) * k) + PAD), h: Math.max(1, oy + Math.ceil((r.y + r.h) * k) + PAD) };
+    for (let more = 0; ; more += 40) {
+      const ox = Math.ceil((more - B.x) * k) + PAD;
+      const oy = Math.ceil((more - B.y) * k) + PAD;
+      const w = ox + Math.ceil((B.x + B.w + more) * k) + PAD;
+      const h = oy + Math.ceil((B.y + B.h + more) * k) + PAD;
+      if (!pad || pad.c.width < w || pad.c.height < h) {
+        const old = pad ? pad.c : { width: 0, height: 0 };
+        const next = sheet(Math.max(w, old.width), Math.max(h, old.height));
+        if (pad) free(old);
+        pad = next;
+      }
+      const x = pad.ctx;
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      x.clearRect(0, 0, pad.c.width, pad.c.height);
+      x.setTransform(k, 0, 0, k, ox, oy);
+      x.save();
+      paint(x, q);
+      x.restore();
+      // Reading it back is also what makes the browser paint now, not in the middle of play.
+      const d = x.getImageData(0, 0, w, h).data;
+      const all = new Uint32Array(d.buffer);
+      let x0 = w;
+      let y0 = -1;
+      let x1 = -1;
+      let y1 = -1;
+      for (let j = 0, p = 0; j < h; j++, p += w) {
+        let a = 0;
+        while (a < w && !all[p + a]) a++;
+        if (a === w) continue;
+        let b = w - 1;
+        while (!all[p + b]) b--;
+        if (a < x0) x0 = a;
+        if (b > x1) x1 = b;
+        if (y0 < 0) y0 = j;
+        y1 = j;
+      }
+      if (y1 < 0) x0 = y0 = x1 = y1 = PAD;
+      else if (more < 120 && (x0 === 0 || y0 === 0 || x1 === w - 1 || y1 === h - 1)) continue;
+      return { all, row: w, x: x0 - PAD, y: y0 - PAD, w: x1 - x0 + 1 + 2 * PAD, h: y1 - y0 + 1 + 2 * PAD, ox: ox - x0 + PAD, oy: oy - y0 + PAD };
+    }
   }
-  function render(q, f) {
-    const s = sheet(f.w, f.h);
-    s.ctx.setTransform(f.k, 0, 0, f.k, f.ox, f.oy);
-    paint(s.ctx, q);
-    s.ctx.getImageData(0, 0, 1, 1); // browsers put the painting off until it is needed: that would be in the middle of play
-    return Object.assign(f, { pic: s.c, clip: q.clip, i: q.i, u: q.u, who: q.who.id });
+  // The part of a drawn sheet that the frame is, on its own.
+  function crop(r) {
+    const px = new Uint32Array(r.w * r.h);
+    const rows = r.all.length / r.row;
+    for (let j = 0; j < r.h; j++) {
+      const from = r.y + j;
+      if (from < 0 || from >= rows) continue;
+      const a = Math.max(0, r.x);
+      const b = Math.min(r.row, r.x + r.w);
+      px.set(r.all.subarray(from * r.row + a, from * r.row + b), j * r.w + a - r.x);
+    }
+    const c = new Uint8Array(px.buffer);
+    for (let i = 0; i < c.length; i += 4) {
+      if (!c[i + 3]) continue;
+      c[i] = ROUND[c[i]];
+      c[i + 1] = ROUND[c[i + 1]];
+      c[i + 2] = ROUND[c[i + 2]];
+      c[i + 3] = ROUND[c[i + 3]];
+    }
+    return px;
+  }
+  const bytesOf = (px) => new Uint8ClampedArray(px.buffer, 0, px.length * 4);
+
+  // Second half of making one: cut out, packed and put away.
+  function pack(q, r) {
+    const px = crop(r);
+    let book = books.get(q.pal.key);
+    if (!book) books.set(q.pal.key, (book = newBook()));
+    const was = weigh(book);
+    const got = write(px, r.w, book);
+    if (got.book !== book) books.set(q.pal.key, got.book);
+    packed += weigh(got.book) - (got.book === book ? was : 0);
+    return store(q, frame(q, got.data, got.book, r));
   }
   function make(q) {
     const t0 = FS.now();
-    const f = plan(q);
-    f.bytes = f.w * f.h * 4;
+    const f = pack(q, raster(q));
+    const ms = FS.now() - t0;
+    count.msMade += ms;
+    if (ms > count.worstMake) count.worstMake = ms;
+    return f;
+  }
+
+  // Puts a new packed frame into the store, unless there is no room for it.
+  function store(q, f) {
     if (!room(f.bytes, q.now)) {
       count.refused++;
       return null;
     }
-    render(q, f);
-    f.team = q.pal.key;
-    f.turn = turn - Frames.REST - 1;
     frames.set(q.key, f);
-    bytes += f.bytes;
-    const ms = FS.now() - t0;
+    packed += f.bytes;
     count.made++;
-    count.msMade += ms;
-    if (ms > count.worstMake) count.worstMake = ms;
-    if (bytes > count.peak) count.peak = bytes;
+    if (total() > count.peak) count.peak = total();
     return f;
+  }
+  const frame = (q, data, book, r) => ({ data, book, w: r.w, h: r.h, ox: r.ox, oy: r.oy, k: q.k, clip: q.clip, i: q.i, u: q.u, who: q.who.id, team: q.pal.key, bytes: data.byteLength + 200, turn: turn - Frames.REST - 1 });
+  // Full: the old book stays with the frames written in it, a new one takes over.
+  function write(px, w, book) {
+    const data = encode(px, w, book);
+    if (data) return { data, book };
+    const next = newBook();
+    return { data: encode(px, w, next), book: next };
+  }
+
+  // ---- the worker, seen from the page
+  const inflight = new Map(); // key -> what it is drawing
+  const AHEAD = 6; // jobs it may have waiting: enough to stay busy, few enough that a miss is not last
+  let helper = null; // the worker
+  let theirs = new Map(); // pal.key -> { epoch, books }: the colours of the frames it has packed
+  let epoch = 0; // a new one whenever books are thrown away, so that what was under way is ignored
+  function dispatch() {
+    while (helper && inflight.size < AHEAD && queue.size) {
+      const q = next();
+      if (frames.has(q.key)) continue;
+      let t = theirs.get(q.pal.key);
+      if (!t) theirs.set(q.pal.key, (t = { epoch: ++epoch, books: [] }));
+      q.epoch = t.epoch;
+      inflight.set(q.key, q);
+      helper.postMessage({ job: { key: q.key, epoch: q.epoch, who: q.who, build: build(q.who), pal: q.pal, clip: q.clip, u: q.u, face: q.face, gk: q.gk, lod: q.lod, k: q.k, slow: Frames.SLOW } });
+    }
+  }
+  function hear(m) {
+    if (m.failed) return stop(m.failed);
+    const q = inflight.get(m.key);
+    if (!q || q.epoch !== m.epoch) return;
+    inflight.delete(m.key);
+    const t = theirs.get(q.pal.key);
+    const book = t.books[m.no] || (t.books[m.no] = { list: new Uint32Array(1024), used: 0, bytes: 0 });
+    const was = t.books[m.no].used ? weigh(book) : 0;
+    const used = book.used + m.fresh.length;
+    if (used > book.list.length) {
+      const more = new Uint32Array(Math.max(used, book.list.length * 2));
+      more.set(book.list);
+      book.list = more;
+    }
+    book.list.set(m.fresh, book.used);
+    book.used = used;
+    packed += weigh(book) - was;
+    if (!frames.has(q.key) && !store(q, frame(q, m.data, book, m)) && !q.now) queue.clear();
+    count.msThere += m.ms;
+    if (m.ms > count.worstThere) count.worstThere = m.ms;
+    dispatch();
+  }
+  // No worker after all: everything is made here, as before.
+  function stop(why) {
+    if (!helper) return;
+    helper.terminate();
+    helper = null;
+    console.warn('comic frames are made on the page: ' + why);
+    for (const [key, q] of inflight) queue.set(key, q);
+    inflight.clear();
+  }
+  function next() {
+    let q = null;
+    for (const [, w] of queue) {
+      if (w.now) {
+        q = w;
+        break;
+      }
+    }
+    if (!q) q = queue.values().next().value;
+    queue.delete(q.key);
+    return q;
+  }
+
+  // ---- the worker itself: the same drawing and packing, one job a message
+  function serve() {
+    const mine = new Map(); // epoch -> { book, no, sent }
+    self.onmessage = (e) => {
+      const m = e.data;
+      try {
+        if (m.load) return importScripts(...m.load);
+        if (m.forget) return m.forget.forEach((n) => mine.delete(n));
+        const q = m.job;
+        const t0 = FS.now();
+        if (typeof q.who.build === 'string' && !Comic.Rig.BUILDS[q.who.build]) Comic.Rig.BUILDS[q.who.build] = q.build;
+        const r = raster(q);
+        let t = mine.get(q.epoch);
+        if (!t) mine.set(q.epoch, (t = { book: newBook(), no: 0, sent: 0 }));
+        const got = write(crop(r), r.w, t.book);
+        if (got.book !== t.book) (t.book = got.book), t.no++, (t.sent = 0);
+        for (const end = t0 + (FS.now() - t0) * q.slow; FS.now() < end; ); // see SLOW
+        const fresh = t.book.list.slice(t.sent, t.book.used);
+        t.sent = t.book.used;
+        self.postMessage({ key: q.key, epoch: q.epoch, no: t.no, fresh, data: got.data, w: r.w, h: r.h, ox: r.ox, oy: r.oy, ms: FS.now() - t0 }, [fresh.buffer, got.data.buffer]);
+      } catch (err) {
+        self.postMessage({ failed: String((err && err.stack) || err) });
+      }
+    };
+  }
+
+  // A packed frame on a canvas: the one already there, or unpacked now.
+  function unpack(key, f) {
+    let p = pics.get(key);
+    if (p) {
+      if (p.turn !== turn) {
+        p.turn = turn;
+        pics.delete(key); // to the back of the row
+        pics.set(key, p);
+      }
+      return p;
+    }
+    const t0 = FS.now();
+    const n = f.w * f.h;
+    if (words.length < n) words = new Uint32Array(n);
+    decode(f, words);
+    // The canvases used longest ago are let go, or taken over when they are the right size.
+    const max = most();
+    let s = null;
+    for (const [old, q] of pics) {
+      if (shown + n * 4 <= max) break;
+      pics.delete(old);
+      shown -= q.bytes;
+      if (!s && q.pic.width === f.w && q.pic.height === f.h) s = q.sheet;
+      else free(q.pic);
+    }
+    s = s || sheet(f.w, f.h);
+    s.ctx.putImageData(new ImageData(bytesOf(words).subarray(0, n * 4), f.w, f.h), 0, 0);
+    p = { pic: s.c, sheet: s, w: f.w, h: f.h, ox: f.ox, oy: f.oy, k: f.k, clip: f.clip, i: f.i, u: f.u, who: f.who, bytes: n * 4, turn };
+    pics.set(key, p);
+    shown += p.bytes;
+    if (total() > count.peak) count.peak = total();
+    count.unpacked++;
+    count.msUnpack += FS.now() - t0;
+    return p;
   }
 
   function ask(who, pal, clip, i, u, o, at) {
@@ -233,6 +505,36 @@
     const lod = lodFor(o, at);
     const art = shape(who, clip, i, face, o.gk, lod);
     return { key: art + '|' + pal.key + '|' + at, shape: art, who, pal, clip, i, u, face, gk: !!o.gk, lod, k: STEPS[at], at };
+  }
+  // The frame for q, or the next size up: that will do, and no second set is made for the far side of
+  // the pitch.
+  function held(q, o) {
+    let f = frames.get(q.key);
+    if (f) return { key: q.key, f };
+    for (let j = q.at + 1; j < STEPS.length && j <= q.at + 2; j++) {
+      if (lodFor(o, j) !== q.lod) break;
+      const key = q.shape + '|' + q.pal.key + '|' + j;
+      f = frames.get(key);
+      if (f) return { key, f, up: true };
+    }
+    return null;
+  }
+  // A frame that is not there yet: the moment just before or after it does until it is. Not for a
+  // mark of a kick or a punch, which has to be seen.
+  function beside(q, c, o) {
+    const n = c.at.length;
+    const far = c.loop ? (n >= 24 ? 2 : 1) : 1;
+    if (n < 6 || (!c.loop && c.marks.has(c.at[q.i]))) return null;
+    for (let d = 1; d <= far; d++) {
+      for (const s of [-1, 1]) {
+        let i = q.i + s * d;
+        if (c.loop) i = (i + n) % n;
+        else if (i < 0 || i >= n) continue;
+        const got = held(ask(q.who, q.pal, q.clip, i, c.at[i], o, q.at), o);
+        if (got) return got;
+      }
+    }
+    return null;
   }
 
   // Is this clip the one he uses for its action? Oscar braces where others idle.
@@ -242,6 +544,10 @@
     return own ? own === id : action === id || !Comic.Clips.LIST[action];
   }
 
+  // What a match shows most is prepared first.
+  const RANK = { sprint: 1, idle: 2, down: 3, slide: 4, jog: 5, dribble: 6, shoot: 7, punch: 8, windup: 9, pass: 10, charged: 11, jump: 12, cheer: 13, rest: 14 };
+  const KEEPERS = ['throw', 'dive', 'hold'];
+
   const Frames = (Comic.Frames = {
     REV: 1, // the art's edition: Frames.clear() raises it
     SAMPLES,
@@ -249,6 +555,7 @@
     LIMIT: room0(),
     REST,
     on: true,
+    SLOW: 1, // for measuring: the worker takes this many times as long, as on a slower processor
 
     // o: { face, gk, lod, live }. live: something about him changes all the time (a swelling mane),
     // so there is nothing to keep. The transform of ctx mirrors, scales and lifts; nothing here does.
@@ -262,80 +569,103 @@
       if (at < 0) return false;
       const i = pick(c, u);
       const q = ask(who, pal, clip, i, c.at[i], o, at);
-      let key = q.key;
-      let f = frames.get(key);
-      if (!f) {
-        // The next size up will do, and no second set is made for the far side of the pitch.
-        for (let j = at + 1; j < STEPS.length && j <= at + 2 && !f; j++) {
-          if (lodFor(o, j) !== q.lod) break;
-          key = q.shape + '|' + pal.key + '|' + j;
-          f = frames.get(key);
+      let got = held(q, o);
+      if (got) {
+        count.hits++;
+        if (got.up) count.near++;
+      } else {
+        // Make it at the size he was prepared at, not a second set for where he happens to stand.
+        const up = warmed.get(pal.key);
+        const want = up > at && up <= at + 2 && lodFor(o, up) === q.lod ? ask(who, pal, clip, i, c.at[i], o, up) : q;
+        const had = queue.get(want.key);
+        if ((!had || !had.now) && !inflight.has(want.key)) {
+          queue.delete(want.key);
+          want.now = true;
+          if (!drawn || drawn.q.key !== want.key) queue.set(want.key, want);
+          dispatch();
         }
-        if (f) count.near++;
-      }
-      if (!f) {
-        count.misses++;
-        const had = queue.get(q.key);
-        if (!had || !had.now) {
-          queue.delete(q.key);
-          q.now = true;
-          queue.set(q.key, q);
+        got = beside(q, c, o);
+        if (!got) {
+          count.misses++;
+          return false;
         }
-        return false;
+        count.stands++;
       }
-      count.hits++;
+      const { key, f } = got;
       if (f.turn !== turn) {
         f.turn = turn;
         frames.delete(key); // to the back of the row
         frames.set(key, f);
       }
-      ctx.drawImage(f.pic, -f.ox / f.k, -f.oy / f.k, f.w / f.k, f.h / f.k);
+      const p = unpack(key, f);
+      ctx.drawImage(p.pic, -p.ox / p.k, -p.oy / p.k, p.w / p.k, p.h / p.k);
       return true;
     },
 
-    // Makes waiting frames for about ms milliseconds, what was missed on the screen first. At least
-    // one a call, so that a slow phone gets there too; 0 or less makes none.
+    // Makes waiting frames for about ms milliseconds, what was missed on the screen first. A frame
+    // takes two turns, drawing it and packing it, so that no one call holds the screen for long. At
+    // least one turn a call, so that a slow phone gets there too; 0 or less does nothing. Returns
+    // the turns taken. With a worker nothing is made here, whatever ms is.
     pump(ms) {
       turn++;
-      if (!(ms > 0) || !queue.size) return 0;
+      if (helper) {
+        dispatch();
+        return 0;
+      }
+      if (!(ms > 0)) return 0;
       const end = FS.now() + ms;
       let n = 0;
-      for (const now of [true, false]) {
-        for (const [key, q] of queue) {
-          if (!!q.now !== now) continue;
-          queue.delete(key);
-          if (!frames.has(key)) {
-            if (!make(q) && !now) {
-              queue.clear(); // full: preparing more would only push out what is in use
-              return n;
-            }
-            n++;
-          }
-          if (FS.now() >= end) return n;
+      let last = 0;
+      while (drawn || queue.size) {
+        const t0 = FS.now();
+        if (n && t0 + last > end) break; // the next turn would run over
+        if (drawn) {
+          const { q, r } = drawn;
+          drawn = null;
+          if (!frames.has(q.key) && !pack(q, r) && !q.now) queue.clear(); // full: preparing more would only push out what is in use
+        } else {
+          const q = next();
+          if (frames.has(q.key)) continue;
+          drawn = { q, r: raster(q) };
         }
+        n++;
+        last = FS.now() - t0;
+        count.msMade += last;
+        if (last > count.worstMake) count.worstMake = last;
       }
       return n;
     },
 
-    // No clip: every clip there is, except the ones he has under another name. k: device pixels a
-    // unit where he is drawn biggest.
+    // No clip: every clip there is, except the ones he has under another name, and a keeper's for
+    // nobody else. What a match shows most comes first, for everybody, a few moments of a run before
+    // the ones between. k: device pixels a unit where he is drawn biggest.
     warm(list) {
-      let n = 0;
+      const todo = [];
       for (const w of list) {
         const at = step(w.k || 1.6);
         if (at < 0) continue;
+        warmed.set(w.pal.key, at);
         const all = w.clip ? [].concat(w.clip) : Object.keys(Comic.Clips.LIST);
         for (const id of all) {
           const c = cut(id);
-          if (!c || (!w.clip && !does(w.who, id))) continue;
+          if (!c || (!w.clip && (!does(w.who, id) || (!w.gk && KEEPERS.includes(id))))) continue;
+          const action = Comic.Clips.LIST[id].action || id;
+          const rank = RANK[action === 'idle' ? 'idle' : id] || RANK.rest;
           c.at.forEach((u, i) => {
-            const q = ask(w.who, w.pal, id, i, u, w, at);
-            if (frames.has(q.key) || queue.has(q.key)) return;
-            queue.set(q.key, q);
-            n++;
+            const fine = c.loop && c.at.length >= 24 ? (i % 4 === 0 ? 0 : i % 4 === 2 ? 1 : 2) : c.at.length > 8 && i % 2 ? 1 : 0;
+            todo.push({ order: (fine ? 100 + fine * 10 : 0) + rank, w, id, i, u, at });
           });
         }
       }
+      todo.sort((a, b) => a.order - b.order);
+      let n = 0;
+      for (const t of todo) {
+        const q = ask(t.w.who, t.w.pal, t.id, t.i, t.u, t.w, t.at);
+        if (frames.has(q.key) || queue.has(q.key) || inflight.has(q.key)) continue;
+        queue.set(q.key, q);
+        n++;
+      }
+      dispatch();
       return n;
     },
     // Only these palettes play on (pal.key): the rest is let go.
@@ -343,41 +673,86 @@
       const on = new Set(keys);
       for (const [key, f] of frames) if (!on.has(f.team)) drop(key, f);
       for (const [key, q] of queue) if (!on.has(q.pal.key)) queue.delete(key);
+      if (drawn && !on.has(drawn.q.pal.key)) drawn = null;
+      for (const [key, book] of books) {
+        if (on.has(key)) continue;
+        packed -= weigh(book);
+        books.delete(key);
+      }
+      for (const [key, q] of inflight) if (!on.has(q.pal.key)) inflight.delete(key);
+      const gone = [];
+      for (const [key, t] of theirs) {
+        if (on.has(key)) continue;
+        for (const book of t.books) packed -= weigh(book);
+        gone.push(t.epoch);
+        theirs.delete(key);
+      }
+      if (helper && gone.length) helper.postMessage({ forget: gone });
     },
     // Everything goes: the art has changed, or the match is over.
     clear() {
-      for (const f of frames.values()) free(f.pic);
+      for (const p of pics.values()) free(p.pic);
+      if (helper) helper.postMessage({ forget: [...theirs.values()].map((t) => t.epoch) });
+      theirs = new Map();
+      inflight.clear();
       frames = new Map();
+      pics = new Map();
+      books = new Map();
       queue = new Map();
-      boxes = new Map();
+      warmed = new Map();
+      drawn = null;
       cuts = {};
       faces.clear();
-      bytes = 0;
-      if (spare) free(spare.c);
-      spare = null;
+      packed = shown = 0;
+      if (pad) free(pad.c);
+      pad = null;
       Frames.REV++;
       count = zero();
     },
-    waiting: () => queue.size,
-    stats: () => Object.assign({ frames: frames.size, bytes, waiting: queue.size, limit: Frames.LIMIT }, count, { msMade: +count.msMade.toFixed(2), worstMake: +count.worstMake.toFixed(2), msMeasure: +count.msMeasure.toFixed(2) }),
+    waiting: () => queue.size + (drawn ? 1 : 0) + inflight.size,
+
+    // From here on frames are made in a worker. false where that cannot be: then as before.
+    offThread() {
+      if (helper) return true;
+      if (!HERE || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return false;
+      // What the page has loaded to draw with. The order is the page's own.
+      const load = Array.from(document.scripts, (e) => e.src).filter((u) => /proto[/]comic[/](rig|art[/][a-z]+|clips)[.]js/.test(u));
+      try {
+        helper = new Worker(HERE);
+      } catch (e) {
+        return false;
+      }
+      helper.onmessage = (e) => hear(e.data);
+      helper.onerror = (e) => stop(e.message || 'the worker would not start');
+      helper.postMessage({ load });
+      dispatch();
+      return true;
+    },
+    stats: () => Object.assign({ worker: !!helper, frames: frames.size, canvases: pics.size, bytes: total(), packed, shown, waiting: Frames.waiting(), limit: Frames.LIMIT }, count, { msMade: +count.msMade.toFixed(2), worstMake: +count.worstMake.toFixed(2), msUnpack: +count.msUnpack.toFixed(2), msThere: +count.msThere.toFixed(2), worstThere: +count.worstThere.toFixed(2) }),
 
     // For the inspector, the sheets and the checks: one frame as it is kept, made now.
-    // { pic, w, h, ox, oy, k, u, i }: ox, oy is where his feet are.
+    // { pic, w, h, ox, oy, k, u, i }: ox, oy is where his feet are. The canvas is the caller's to look
+    // at now: it is let go, or used again, when others are wanted.
     one(who, pal, clip, i, o) {
       o = o || {};
       const c = cut(clip);
       const at = o.at === undefined ? step(o.k || 1.6) : o.at;
       const q = ask(who, pal, clip, i, c.at[i], o, at);
       q.now = true;
-      return frames.get(q.key) || make(q);
+      const f = frames.get(q.key) || make(q);
+      return f && unpack(q.key, f);
     },
-    // The same at any size (o.k pixels a unit) and not kept: whoever asks has it, for a sheet.
+    // The same at any size (o.k pixels a unit), not packed and not kept: whoever asks has it.
     loose(who, pal, clip, i, o) {
       const q = ask(who, pal, clip, i, cut(clip).at[i], Object.assign({ lod: o.k < 2.2 ? 0 : 1 }, o), 0);
       q.k = o.k;
-      return render(q, plan(q));
+      const r = raster(q);
+      const s = sheet(r.w, r.h);
+      s.ctx.putImageData(new ImageData(bytesOf(crop(r)), r.w, r.h), 0, 0);
+      return { pic: s.c, w: r.w, h: r.h, ox: r.ox, oy: r.oy, k: q.k, clip, i, u: q.u, who: who.id };
     },
     cuts: (clip) => cut(clip).at.slice(),
     nearest: (clip, u) => pick(cut(clip), u),
   });
+  if (inWorker) serve();
 })();
