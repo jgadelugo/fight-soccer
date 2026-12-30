@@ -57,7 +57,7 @@
   // The roster's skin, as warm as the approved sheets print it.
   function warm(c) {
     const [h, s, v] = hsv(c);
-    return fromHsv(h - 1.5, Math.min(1, s * 1.22), Math.min(1, v * 1.08));
+    return fromHsv(h - 1, Math.min(1, s + 0.21 * (1.3 - s) * Math.min(1, v / 0.8)), Math.min(1, v * 1.13));
   }
 
   const kept = {};
@@ -70,6 +70,7 @@
     // Brown hair is drawn a step lighter than the roster has it, or its curls drown in the ink.
     const dark = hsv(hc)[2] < 0.35;
     const hair = dark ? mix(hc, '#7a4a2e', 0.42) : hc;
+    const gold = hsv(hc)[0] > 42 && hsv(hc)[0] < 68 && hsv(hc)[1] > 0.4; // blond darkens to gold, not to olive
     const shirt = cloth(kit.c1);
     const shorts = cloth(kit.shorts);
     const socks = cloth(kit.socks);
@@ -77,8 +78,8 @@
     const trim = cloth(kit.stripes ? kit.shorts : kit.c2 === kit.c1 ? '#ffffff' : kit.c2);
     const p = {
       ink: INK,
-      skin, skinShade: shade(skin, 0.8), skinLight: light(skin, 0.4),
-      hair, hairShade: dark ? mix(hair, INK, 0.6) : shade(hair), hairLight: dark ? mix(hair, '#e0a882', 0.42) : light(hair, 0.45),
+      skin, skinShade: shade(skin, 0.72), skinLight: light(skin, 0.42),
+      hair, hairShade: dark ? mix(hair, INK, 0.6) : gold ? fromHsv(44, 0.91, Math.min(1, hsv(hair)[2] * 0.885)) : shade(hair), hairLight: dark ? mix(hair, '#e0a882', 0.42) : light(hair, 0.45),
       shave: '#4a332c',
       shirt, shirtShade: shade(shirt), stripe: kit.c2, stripeShade: shade(kit.c2, 0.85),
       trim, trimShade: shade(trim),
@@ -93,15 +94,15 @@
     return (kept[key] = p);
   }
 
-  // The same clothes and skin one value darker, for the limbs on the far side.
-  function far(pal) {
-    if (pal.farther) return pal.farther;
-    const o = { key: pal.key + 'f', stripes: pal.stripes, gk: pal.gk };
-    for (const k in pal) if (typeof pal[k] === 'string' && pal[k][0] === '#') o[k] = k === 'ink' ? pal[k] : k === 'key' ? pal[k] : mix(pal[k], shade(pal[k]), 0.24);
-    o.key = pal.key + 'f';
-    Object.defineProperty(pal, 'farther', { value: o });
-    Object.defineProperty(o, 'farther', { value: o });
-    return o;
+  // The same clothes and skin one value darker, for the limbs on the far side. by: how much; at match
+  // size it takes more to tell a far leg from a near one.
+  function far(pal, by) {
+    const k = by === undefined ? 0.24 : by;
+    if (!pal.farther) Object.defineProperty(pal, 'farther', { value: {} });
+    if (pal.farther[k]) return pal.farther[k];
+    const o = { key: pal.key + 'f' + k, stripes: pal.stripes, gk: pal.gk };
+    for (const s in pal) if (typeof pal[s] === 'string' && pal[s][0] === '#' && s !== 'key') o[s] = s === 'ink' ? pal[s] : mix(pal[s], shade(pal[s]), k);
+    return (pal.farther[k] = o);
   }
 
   // The same palette with some slots changed: a player's own boots.

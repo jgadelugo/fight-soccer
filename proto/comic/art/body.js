@@ -20,7 +20,7 @@
   const SHADOW = [0.52, 0.854]; // light comes from the upper left
 
   // Ink, in units. Match size gets a heavier contour and drops the thin lines.
-  const INK = [1.7, 1.38];
+  const INK = [1.6, 1.15];
 
   // ------------------------------------------------------------ outlines
   // A smooth line through points; [x, y, 1] is a sharp corner. shut closes it.
@@ -180,32 +180,51 @@
     return { A, B, C, d1, d2, n1, n2, l1, l2, w1, w2, wj, p1, p2, bend, inner, nb, crease, R, L, path };
   }
 
-  // Hard-edged shade along whichever side of the limb looks away from the light. How deep it goes
-  // depends on how far it looks away, so nothing jumps while a limb turns.
-  function limbShade(path, M, prof) {
-    const wave = [0.05, 0.3, -0.06, 0.24, 0, 0.2, -0.05, 0.12, 0, 0];
+  // Hard-edged planes along the two sides of a limb. plane(face, w, i) says how deep one goes in from
+  // the edge; face is how far that side looks away from the light, so nothing jumps while a limb
+  // turns. A bent limb gets a plane for each bone, or it would run straight across the bend.
+  function planes(path, M, prof, from, to, split, least, plane) {
     for (const s of [1, -1]) {
-      const inn = [];
-      const out = [];
-      let most = 0;
+      const fold = split && s === M.inner && M.bend > 1;
+      const a = [];
+      const b = [];
+      const one = (t) => a.push([M.n1, M.w1(t, s), (o) => M.p1(t, o)]);
+      const two = (t) => b.push([M.n2, M.w2(t, s), (o) => M.p2(t, o)]);
+      if (split) {
+        const e = fold ? 0.76 : 1;
+        for (let k = 0; k < 5; k++) one(lerp(from, e, k / 4));
+        for (let k = 0; k < 5; k++) two(lerp(fold ? 0.34 : 0.06, to, k / 4));
+      } else {
+        for (const q of prof.a) if (q[0] > from) one(q[0]);
+        for (const q of prof.b) if (q[0] < to) two(q[0]);
+      }
       let i = 0;
-      const put = (n, p, w) => {
-        const face = (n[0] * SHADOW[0] + n[1] * SHADOW[1]) * s;
-        const deep = clamp(0.06 + face * 0.4, 0, 0.5);
-        most = Math.max(most, deep);
-        const e = w * (1 - 2 * deep * (0.62 + wave[i % wave.length]));
-        inn.push(p(e * s));
-        out.push(p((w + 3) * s));
-        i++;
-      };
-      for (const q of prof.a) if (q[0] > (prof === ARM ? 0.2 : 0)) put(M.n1, (o) => M.p1(q[0], o), M.w1(q[0], s));
-      for (const q of prof.b) if (q[0] < 1.05) put(M.n2, (o) => M.p2(q[0], o), M.w2(q[0], s));
-      if (most < 0.12) continue;
-      // Taper to nothing at both ends.
-      inn[0] = out[0];
-      const c = (p) => [p[0], p[1], 1];
-      trace(path, round([c(inn[0]), ...inn.slice(1, -1), c(inn[inn.length - 1]), ...out.slice().reverse().map(c)]), true);
+      for (const part of split ? [a, b] : [a.concat(b)]) {
+        const inn = [];
+        const out = [];
+        let most = 0;
+        for (const [n, w, p] of part) {
+          const deep = plane((n[0] * SHADOW[0] + n[1] * SHADOW[1]) * s, w, i++);
+          most = Math.max(most, deep);
+          inn.push(p((w - deep) * s));
+          out.push(p((w + 3) * s));
+        }
+        if (most < least || inn.length < 3) continue;
+        // Taper to nothing at the ends.
+        const c = (p) => [p[0], p[1], 1];
+        const z = inn.length - 1;
+        trace(path, round([c(out[0]), ...inn.slice(1, -1), c(split ? out[z] : inn[z]), ...out.slice().reverse().map(c)]), true);
+      }
     }
+  }
+  const WAVE = [0.05, 0.3, -0.06, 0.24, 0, 0.2, -0.05, 0.12, 0, 0];
+  function limbShade(path, M, prof, more) {
+    const m = more || 0;
+    planes(path, M, prof, prof === ARM ? 0.2 : 0.4, 1.05, M.bend > 1.2, 0.5, (face, w, i) => 2 * w * clamp(0.06 + face * (0.4 + m), 0, 0.5 + m) * (0.62 + WAVE[i % WAVE.length]));
+  }
+  // The rim of light down the side that looks up and to the left: narrow, and gone where the side turns.
+  function limbLight(path, M, prof, from) {
+    planes(path, M, prof, from, 0.95, true, 0.3, (face, w, i) => clamp(-face * 1.7 - 0.2, 0, 1) * (0.45 + 0.13 * w) * (i % 2 ? 1 : 0.75));
   }
 
   const put = (ctx, fill, path) => {
@@ -220,7 +239,20 @@
 
   // ------------------------------------------------------------ leg
   // How far down the thigh the shorts come. A folded leg pulls them up.
-  const hemOf = (M, S) => (S.shorts || 0.7) - 0.15 * clamp((M.bend - 0.7) / 1.3, 0, 1);
+  const hemOf = (M, S) => (S.shorts || 0.66) - 0.1 * clamp((M.bend - 0.7) / 1.3, 0, 1);
+  // A tightly folded leg is seen a little from the front, so the shin is drawn shorter and the thigh
+  // comes out from under the shorts; S.leg makes the thigh of a crouch longer. Hip and foot stay put.
+  function kneeOf(J, n, S) {
+    const B = J.build;
+    const hip = J['hip' + n];
+    const ankle = J['ankle' + n];
+    const full = B.thigh + B.shin;
+    const d = dist(hip, ankle) / full;
+    const tight = clamp((0.72 - d) / 0.32, 0, 1);
+    const low = clamp((1 - d) / 0.2, 0, 1) * (S.leg || 0);
+    if (!tight && !low) return J['knee' + n];
+    return Comic.Rig.knee(hip, ankle, B.thigh * (1 + 0.05 * tight + low), B.shin * (1 - 0.22 * tight + low * 0.5), J.pose['knee' + n]).p;
+  }
 
   function leg(ctx, M, pal, who, J, n, lod, W) {
     const S = who.shape || {};
@@ -229,7 +261,7 @@
     ctx.save();
     ctx.clip(M.path);
     const sh = new Path2D();
-    limbShade(sh, M, LEG);
+    limbShade(sh, M, LEG, S.muscle ? 0.1 : 0);
     // The shorts throw a shadow on the thigh, longer on the dark side.
     const h = hemOf(M, S);
     const dark = M.n1[0] * SHADOW[0] + M.n1[1] * SHADOW[1] > 0 ? 1 : -1;
@@ -237,9 +269,8 @@
     put(ctx, pal.skinShade, sh);
     if (lod) {
       // Light on the shin and along the thigh.
-      const s = -dark;
       const hi = new Path2D();
-      brush(hi, M.p1(h + 0.06, M.w1(h, s) * s * 0.8), M.p1(0.93, M.w1(0.9, s) * s * 0.8), 0.35);
+      limbLight(hi, M, LEG, h - 0.1);
       put(ctx, pal.skinLight, hi);
     }
     // Sock.
@@ -335,8 +366,9 @@
     if (P && P.boot) {
       // The drawing's own ankle may sit higher or lower than this skeleton's: the sole decides.
       const own = (P.BOOTS && P.BOOTS[who.boot]) || (P.BOOTS && P.BOOTS.generic) || Comic.Rig.REF;
+      // On the sheets it sits a little further back under the ankle than it is drawn.
       const k = J.build.boot;
-      ctx.translate(0, J.build.ankle - (own.ankle || Comic.Rig.REF.ankle) * k);
+      ctx.translate(-0.6 * k, J.build.ankle - (own.ankle || Comic.Rig.REF.ankle) * k);
       ctx.scale(k, k);
       P.boot(ctx, who.boot, pal, { lod });
     } else {
@@ -374,7 +406,7 @@
     ctx.scale(k, k);
     // An id without a drawing gets the plain shape, never a player with no head.
     const H = Comic.Heads;
-    if (H && (!H.LIST || H.LIST[who.head])) H.draw(ctx, who.head, pal, { layer, face: J.pose.face, hair: J.hair, lod });
+    if (H && (!H.LIST || H.LIST[who.head])) H.draw(ctx, who.head, pal, { layer, face: J.pose.face, hair: J.hair, lod, look: who.look });
     else if (layer === 'front') {
       const b = shape([[-5, -3], [-6, -10], [0, -14], [7, -11], [8, -4], [8.5, 0], [6, 4], [0, 1]]);
       inked(ctx, pal, b, 1.4);
@@ -405,18 +437,15 @@
     ctx.save();
     ctx.clip(M.path);
     const sh = new Path2D();
-    limbShade(sh, M, ARM);
+    limbShade(sh, M, ARM, S.muscle ? 0.12 : 0);
     const dark = M.n1[0] * SHADOW[0] + M.n1[1] * SHADOW[1] > 0 ? 1 : -1;
     if (!gk) {
       poly(sh, [M.p1(CUFF, 9), M.p1(CUFF + (dark > 0 ? 0.32 : 0.14), 9), M.p1(CUFF + 0.12, 0), M.p1(CUFF + (dark > 0 ? 0.14 : 0.32), -9), M.p1(CUFF, -9)]);
     }
     put(ctx, gk ? pal.shirtShade : pal.skinShade, sh);
     if (lod) {
-      const s = -dark;
       const hi = new Path2D();
-      const s2 = M.n2[0] * SHADOW[0] + M.n2[1] * SHADOW[1] > 0 ? -1 : 1;
-      brush(hi, M.p2(0.16, M.w2(0.2, s2) * s2 * 0.78), M.p2(0.7, M.w2(0.7, s2) * s2 * 0.74), 0.32);
-      brush(hi, M.p1(CUFF + 0.05, M.w1(0.7, s) * s * 0.78), M.p1(0.92, M.w1(0.9, s) * s * 0.78), 0.28);
+      limbLight(hi, M, ARM, CUFF - 0.2);
       put(ctx, gk ? Comic.Kit.light(pal.shirt) : pal.skinLight, hi);
     }
     const k = new Path2D();
@@ -426,10 +455,11 @@
     }
     if (M.crease && M.bend > 0.7) spike(k, mid(M.crease, M.B, -0.4), mid(M.crease, M.B, clamp(M.bend * 0.42, 0.3, 0.72)), 0.55);
     if (lod && S.muscle) {
+      // Biceps against triceps, the long muscle over the elbow, the split of the forearm.
       const o = M.inner;
-      brush(k, M.p1(1.02, M.w1(0.9, o) * o * 0.7), M.p1(0.68, M.w1(0.7, o) * o * 0.1), 0.6, 0.4);
-      brush(k, M.p1(0.72, M.w1(0.7, -o) * -o * 0.45), M.p1(0.98, M.w1(0.9, -o) * -o * 0.15), 0.42);
-      brush(k, M.p2(0.2, M.w2(0.2, -o) * -o * 0.35), M.p2(0.72, M.w2(0.7, -o) * -o * 0.2), 0.32, 0.4);
+      spike(k, M.p1(1, M.w1(0.9, o) * o * 0.95), M.p1(0.7, M.w1(0.7, o) * o * 0.05), 0.75, 0.25);
+      brush(k, M.p1(0.74, M.w1(0.7, -o) * -o * 0.5), M.p2(0.16, M.w2(0.2, -o) * -o * 0.45), 0.6, 0.5 * o);
+      brush(k, M.p2(0.1, M.w2(0.2, o) * o * 0.15), M.p2(0.66, M.w2(0.7, o) * o * 0.4), 0.6, 0.5 * o);
     }
     put(ctx, pal.ink, k);
     if (S.wristband && n === 'N' && !gk) {
@@ -448,11 +478,13 @@
   // The sleeve: a flared tube from the shoulder to the cuff. Gives its outline, stripes and trim.
   function sleeve(M, who, g) {
     const fit = (who.shape && who.shape.fit) || 1;
-    const w = (t) => lerp(3.5, 5, clamp(t / 0.42, 0, 1)) * g * fit;
+    // Round over the deltoid, then down to the cuff.
+    const w = (t) => lerp(3.4, 4.7, clamp(t / 0.42, 0, 1)) * g * fit;
+    const dl = (who.shape && who.shape.deltoid) || 1;
     const p = M.p1;
     const c = CUFF;
-    const cap = [p(-0.2, 1.4 * g), p(-0.23, -1.2 * g), p(-0.06, -w(0) * 1.0)];
-    const pts = [p(-0.04, w(0)), p(0.2, w(0.2)), [...p(c - 0.02, w(c) * 0.98), 1], p(c + 0.045, 0), [...p(c, -w(c) * 0.94), 1], p(0.3, -w(0.3) * 0.9), cap[2], cap[1], cap[0]];
+    const cap = [p(-0.2, 1.4 * g), p(-0.2, -1.1 * g), p(-0.02, -w(0) * 0.92 * dl)];
+    const pts = [p(-0.04, w(0)), p(0.2, w(0.2)), [...p(c - 0.02, w(c) * 0.98), 1], p(c + 0.045, 0), [...p(c, -w(c) * 0.86), 1], p(0.28, -w(0.42) * 0.93 * dl), cap[2], cap[1], cap[0]];
     const band = 0.17 / Math.max(0.7, g * 0.8);
     const trim = new Path2D();
     const a = p(c - band, 12);
@@ -486,7 +518,7 @@
     const s = M.n1[0] * SHADOW[0] + M.n1[1] * SHADOW[1] > 0 ? 1 : -1;
     const w = sl.w(1);
     const sh = new Path2D();
-    trace(sh, [[...M.p1(-0.12, s * w * 1.4), 1], [...M.p1(0.02, s * w * 0.55), 1], M.p1(0.3, s * w * 0.42), [...M.p1(CUFF + 0.1, s * w * 0.12), 1], [...M.p1(CUFF + 0.2, s * w * 1.6), 1]], true);
+    trace(sh, [[...M.p1(-0.12, s * w * 1.4), 1], [...M.p1(0.06, s * w * 0.72), 1], M.p1(0.3, s * w * 0.56), [...M.p1(CUFF + 0.1, s * w * 0.3), 1], [...M.p1(CUFF + 0.2, s * w * 1.6), 1]], true);
     cloth(ctx, pal, sh);
     put(ctx, pal.trim, sl.trim);
     ctx.save();
@@ -530,8 +562,8 @@
     };
     return at;
   }
-  const BACK = [[0.03, -11], [0.13, -10.6], [0.24, -9.1], [0.32, -8.9], [0.48, -9.1], [0.7, -8.8]];
-  const FRONT = [[0.05, 6], [0.13, 6], [0.22, 4.7], [0.34, 5.7], [0.5, 7.8], [0.64, 8.2]];
+  const BACK = [[0.03, -11.1], [0.1, -10.8], [0.18, -10], [0.28, -8.5], [0.4, -7.7], [0.55, -7.8], [0.7, -8.4]];
+  const FRONT = [[0.05, 5.8], [0.12, 5.2], [0.21, 4.1], [0.33, 4.6], [0.47, 6.3], [0.62, 7.6]];
   const chest = (J, x, y) => add(J.neck, rot(x, y, J.lean)); // from the base of the neck, the chest upright
 
   function trunk(J, who, at, AN, AF) {
@@ -544,31 +576,32 @@
     const back = J.pose.twist >= 0 ? near : far;
     const fore = J.pose.twist >= 0 ? far : near;
     const br = J.build.chest;
+    const S = who.shape || {};
     // A raised arm lifts the shoulder of the shirt with it.
     const M = back === near ? AN : AF;
     const up = Math.abs(M.n1[1]);
     const s = M.n1[1] > 0 ? -1 : 1;
-    const dome = rot(0.2, -3.9 * g, J.lean);
-    const cap = [lerp(dome[0], M.n1[0] * s * 4.2 * g, up), lerp(dome[1], M.n1[1] * s * 4.2 * g, up)];
+    const dome = rot(0.2, -3 * g * (S.traps || 1), J.lean);
+    const cap = [lerp(dome[0], M.n1[0] * s * 3.6 * g, up), lerp(dome[1], M.n1[1] * s * 3.6 * g, up)];
     const top = [
       add(back, rot(-2.6 * g, -0.4, J.lean)),
       add(back, cap),
-      chest(J, -2 * br, -3),
+      chest(J, -2 * br, -2.4 * (S.traps || 1)),
       chest(J, 4.6 * br, 0.4),
-      add(fore, rot(-0.6, -2 * g, J.lean)),
+      add(fore, rot(-0.6, -2 * g * (S.traps || 1), J.lean)),
       add(fore, rot(1.5 * g, 1.2, J.lean)),
     ];
     const hem = [[...b[0], 1], at(-0.015, -5), at(-0.02, 1), [...f[0], 1]];
     return shape(hem.concat(f.slice(1), top.slice().reverse(), b.slice(1).reverse()));
   }
 
-  function paintTrunk(ctx, J, who, pal, at, path, lod) {
+  function paintTrunk(ctx, J, who, pal, at, path, lod, again) {
     put(ctx, pal.shirt, path);
     ctx.save();
     ctx.clip(path);
     if (pal.stripes) {
       const st = new Path2D();
-      const n = 4;
+      const n = lod ? 4 : 3;
       for (let i = 0; i < n; i++) {
         const u0 = (i + 0.28) / n;
         const u1 = (i + 0.76) / n;
@@ -581,13 +614,14 @@
     const sh = new Path2D();
     const fold = (q) => poly(sh, q.map((p) => at(p[0], p[1])));
     // Under the near arm, with the folds that run to the chest.
-    fold([[0.82, -14], [0.74, -6.5], [0.6, -5], [0.72, 1.4], [0.53, -2.8], [0.45, 2], [0.4, -4.2], [0.26, -7], [0.3, -14]]);
+    fold([[0.82, -14], [0.72, -6.6], [0.61, -5.4], [0.7, 0.6], [0.54, -3.4], [0.46, 1], [0.42, -4.6], [0.27, -7], [0.3, -14]]);
     // Under the chest, up the front.
-    fold([[0.68, 14], [0.7, 9], [0.52, 6.6], [0.42, 1.5], [0.3, -3.6], [0.27, 1], [0.3, 5], [0.34, 14]]);
+    fold([[0.62, 14], [0.62, 8], [0.46, 5], [0.38, 1], [0.27, -4.4], [0.26, 0.6], [0.28, 4], [0.34, 14]]);
     // The waist gathers over the hem.
-    fold([[0.29, -14], [0.2, -8.6], [0.24, -5], [0.17, -1], [0.2, 2.4], [0.15, 5.2], [0.22, 14], [0.27, 6], [0.24, 1], [0.29, -5]]);
+    fold([[0.26, -14], [0.18, -8.8], [0.21, -5], [0.15, -0.6], [0.2, -3.4], [0.25, -7]]);
     fold([[-0.3, -9], [0.045, -8], [0.02, -3], [0.03, 2], [0.1, 5], [0.12, 14], [-0.3, 14]]);
     cloth(ctx, pal, sh);
+    if (again) return ctx.restore(); // only the cloth
     const k = new Path2D();
     if (who.shape && who.shape.muscle) brush(k, at(0.6, -8.6), at(0.5, 2.2), 0.75, -1.8); // under the chest
     else spike(k, at(0.62, -9.6), at(0.72, -0.4), 0.8, 0.3);
@@ -654,6 +688,19 @@
     ctx.strokeStyle = pal.ink;
     ctx.lineWidth = tw + (lod ? 1.25 : 1.3);
     ctx.stroke(open);
+    // A band of cloth has ends: ink closes them.
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 1.2;
+    const ends = new Path2D();
+    for (const [p, q] of [[L, front > -0.35 ? c0 : R], [R, front > -0.35 ? c1 : L]]) {
+      const d = dist(p, q) || 1;
+      const u = [((q[0] - p[0]) / d) * -0.2, ((q[1] - p[1]) / d) * -0.2];
+      const n = [(-(q[1] - p[1]) / d) * tw * 0.52, ((q[0] - p[0]) / d) * tw * 0.52];
+      ends.moveTo(p[0] + u[0] + n[0], p[1] + u[1] + n[1]);
+      ends.lineTo(p[0] + u[0] - n[0], p[1] + u[1] - n[1]);
+    }
+    ctx.stroke(ends);
+    ctx.lineCap = 'butt';
     ctx.strokeStyle = pal.trim;
     ctx.lineWidth = tw;
     ctx.stroke(open);
@@ -662,7 +709,7 @@
 
   // ------------------------------------------------------------ shorts
   // One leg of them, with the seat: from the waist down the thigh to an open hem.
-  function tube(J, n, M, at, who, C) {
+  function tube(J, n, M, at, who, C, other) {
     const S = who.shape || {};
     const hem = hemOf(M, S);
     const g = lerp(1, J.build.girth, 0.8) * (S.hips || 1);
@@ -670,17 +717,31 @@
     const up = [Math.sin(J.lean * 0.35), -Math.cos(J.lean * 0.35)];
     const high = (p) => (p[0] - J.hip[0]) * up[0] + (p[1] - J.hip[1]) * up[1];
     const w = (t) => lerp(6.6, 5.6, t) * g;
-    const flare = 0.6;
+    const flare = S.flare || 0.6;
     const back = [];
     const fore = [];
     // What would stand higher than the waist is left out, a raised thigh a little less strictly.
-    for (const t of [0.04, 0.24, 0.46]) {
-      const top = t > 0.4 ? 4.5 : t > 0.2 ? 2.4 : 1;
-      let p = M.p1(t, -w(t));
+    // Between two spread thighs the cloth is cut up to the crotch.
+    const apart = clamp((1 - M.d1[0] * other.d1[0] - M.d1[1] * other.d1[1]) * 1.3 - 0.2, 0, 1);
+    const inn = M.n1[0] * other.d1[0] + M.n1[1] * other.d1[1] > 0 ? 1 : -1;
+    const side = (t, s) => {
+      const p = M.p1(t, w(t) * s);
+      if (s !== inn || !apart) return p;
+      const e = M.p1(hem - 0.14, w(1) * s);
+      return mid(p, mid(C, e, Math.min(1, t / (hem - 0.14))), apart);
+    };
+    for (const u of [0.06, 0.36, 0.68]) {
+      const t = u * hem;
+      const top = u > 0.6 ? 4.5 : u > 0.3 ? 2.4 : 1;
+      let p = side(t, -1);
       if (high(p) < top) back.push(p);
-      p = M.p1(t, w(t));
+      p = side(t, 1);
       if (high(p) < top) fore.push(p);
     }
+    // The seat: round behind a leg that is in front, and part of the thigh once that goes back.
+    const seat = add(J.hip, rot(-7.3 * g * (S.seat || 1), 4.4 * g, J.lean * 0.35));
+    const kb = clamp((M.d1[0] + 0.25) / 0.55, 0, 1);
+    if (back.length) back[0] = mid(back[0], seat, kb);
     const hb = M.p1(hem, -(w(1) + flare));
     const hf = M.p1(hem - 0.02 * (way || 1), w(1) + flare);
     const wb = at(0.14, -9.4);
@@ -689,7 +750,7 @@
     const pts = [[...wb, 1], ...back, [...hb, 1], arch, [...hf, 1], ...fore.reverse(), [...wf, 1]];
     // The inside of the far edge shows in the open hem.
     const inside = shape([[...hb, 1], M.p1(hem - 0.2, 0), [...hf, 1], M.p1(hem + 0.07, w(1) * 0.55), M.p1(hem + 0.09, 0), M.p1(hem + 0.07, -w(1) * 0.55)]);
-    return { waist: at(0.16, -3.2), path: shape(pts), inside, hb, hf, arch, back, fore, w, hem, C };
+    return { waist: at(0.15, -2.8), path: shape(pts), inside, hb, hf, arch, back, fore, w, hem, C };
   }
   function paintShorts(ctx, T, M, pal, who, J, lod, n) {
     put(ctx, pal.shorts, T.path);
@@ -708,9 +769,10 @@
     if (who.shape && who.shape.flash && n === 'N') {
       // Chipi's white accent runs down the side and turns along the hem.
       ctx.strokeStyle = pal.white;
-      ctx.lineWidth = 1.7;
+      ctx.lineWidth = 2;
       ctx.lineCap = 'butt';
-      ctx.stroke(line([T.waist, M.p1(0.02, -3.4), M.p1(0.24, -2.6), M.p1(T.hem, -0.6)]));
+      const u = J.lean * 0.35;
+      ctx.stroke(line([T.waist, add(J.hip, rot(-4.9, -0.6, u)), mid(add(J.hip, rot(-4.6, 2.6, u)), M.p1(0.22, -1.4), 0.4), M.p1(T.hem * 0.75, 0.2), M.p1(T.hem + 0.1, 0.9)]));
       ctx.lineCap = 'round';
     }
     const k = new Path2D();
@@ -732,13 +794,13 @@
     const gk = !!o.gk;
     const W = INK[lod ? 1 : 0];
     const S = who.shape || {};
-    const far = Comic.Kit.far(pal);
+    const far = Comic.Kit.far(pal, lod ? 0.24 : 0.42);
     const g = J.build.girth;
     const at = spine(J, who);
-    const LF = limb(J.hipF, J.kneeF, J.ankleF, LEG, g * 0.98, J.pose.kneeF, S.thigh, S.calf);
-    const LN = limb(J.hipN, J.kneeN, J.ankleN, LEG, g, J.pose.kneeN, S.thigh, S.calf);
-    const AF = limb(J.shF, J.elbowF, J.wristF, ARM, g * 0.96 * (S.arm || 1), 1, 1, 1, S.wrist);
-    const AN = limb(J.shN, J.elbowN, J.wristN, ARM, g * (S.arm || 1), 1, 1, 1, S.wrist);
+    const LF = limb(J.hipF, kneeOf(J, 'F', S), J.ankleF, LEG, g * 0.98, J.pose.kneeF, S.thigh, S.calf);
+    const LN = limb(J.hipN, kneeOf(J, 'N', S), J.ankleN, LEG, g, J.pose.kneeN, S.thigh, S.calf);
+    const AF = limb(J.shF, J.elbowF, J.wristF, ARM, g * 0.96 * (S.arm || 1), 1, 1, S.fore, S.wrist);
+    const AN = limb(J.shN, J.elbowN, J.wristN, ARM, g * (S.arm || 1), 1, 1, S.fore, S.wrist);
     ctx.save();
     if (who.size && who.size !== 1) ctx.scale(who.size, who.size);
     ctx.lineJoin = ctx.lineCap = 'round';
@@ -758,7 +820,7 @@
     const ml = Math.hypot(mean[0], mean[1]);
     const C = ml > 0.3 ? add(J.hip, [(mean[0] / ml) * 6.6, (mean[1] / ml) * 6.6]) : add(J.hip, rot(0, 6.6, J.lean * 0.35));
     for (const [n, M, p] of [['F', LF, far], ['N', LN, pal]]) {
-      const T = tube(J, n, M, at, who, C);
+      const T = tube(J, n, M, at, who, C, n === 'F' ? LN : LF);
       put(ctx, pal.ink, T.inside);
       leg(ctx, M, p, who, J, n, lod, W);
       bootAt(ctx, J, n, who, p, lod);
@@ -778,7 +840,7 @@
     const joint = new Path2D();
     joint.arc(J.shN[0], J.shN[1], r, 0, TAU);
     ctx.clip(joint);
-    paintTrunk(ctx, J, who, pal, at, body, 0);
+    paintTrunk(ctx, J, who, pal, at, body, lod, true);
     ctx.restore();
     neck(ctx, J, who, pal, lod, W);
     headAt(ctx, J, who, pal, lod, 'front');
@@ -808,7 +870,7 @@
   // Room for every clip, hair and stretched boots included.
   function box(who) {
     const k = (who && who.size) || 1;
-    return { x: -68 * k, y: -116 * k, w: 142 * k, h: 140 * k };
+    return { x: -76 * k, y: -118 * k, w: 156 * k, h: 144 * k };
   }
 
   Comic.Body = { draw, box, limb, trace, brush, spike, LEG, ARM };
