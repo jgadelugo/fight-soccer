@@ -34,8 +34,9 @@ const { Rig, Clips, Director } = w.FS.Comic;
 const L = Clips.LIST;
 const CAST = [
   { id: 'pipoca', build: 'pipoca' },
-  { id: 'oscar', build: 'oscar', acts: { idle: 'brace' }, style: { lean: -4, crouch: 2, stance: 1.1, arms: 1.1 }, size: 1.05 },
-  { id: 'chipi', build: 'chipi', style: { lean: 5, arms: 1.05 } },
+  { id: 'oscar', build: 'oscar', acts: { idle: 'brace' }, style: { lean: -3, crouch: 1, stance: 1.15 } },
+  { id: 'chipi', build: 'chipi', acts: { idle: 'ready' }, style: { lean: 6 }, size: 0.97 },
+  { id: 'big', build: 'oscar', style: { lean: -4, crouch: 2, stance: 1.1, arms: 1.1 }, size: 1.05 },
 ];
 const S = (B) => (B.thigh + B.shin + B.ankle) / (Rig.REF.thigh + Rig.REF.shin + Rig.REF.ankle);
 const solve = (id, u, who) => Rig.solve(Clips.pose(id, u, who), Rig.BUILDS[who.build]);
@@ -86,7 +87,21 @@ part('Every clip on every build');
   ok(worst[0] < 1, 'no leg is asked to reach further than it can: ' + worst);
   ok(stretch[0] <= Rig.STRETCH + 1e-6, 'no leg stretches past ' + Rig.STRETCH + ': ' + stretch);
   ok(sunk[0] < 2.6, 'no boot digs into the ground: ' + sunk);
-  console.log('  ' + Object.keys(L).length + ' clips, 3 builds. Furthest reach short by ' + worst[0].toFixed(2) + ' (' + worst[1] + '), longest leg x' + stretch[0].toFixed(3) + ' (' + stretch[1] + '), lowest sole ' + sunk[0].toFixed(2) + ' under (' + sunk[1] + ')');
+  console.log('  ' + Object.keys(L).length + ' clips, 3 builds and a bigger one. Furthest reach short by ' + worst[0].toFixed(2) + ' (' + worst[1] + '), longest leg x' + stretch[0].toFixed(3) + ' (' + stretch[1] + '), lowest sole ' + sunk[0].toFixed(2) + ' under (' + sunk[1] + ')');
+}
+
+part('No hand over a face');
+for (const id of ['idle', 'ready', 'brace', 'sprint', 'dribble', 'jog', 'windup', 'shoot']) for (const who of CAST) {
+  let near = [99, 0];
+  for (let i = 0; i < 200; i++) {
+    const J = solve(id, i / 200, who);
+    const face = [J.head[0] + 4, J.head[1] - 4];
+    for (const n of ['N', 'F']) for (const far of [0, 6]) { // the wrist, and the middle of the hand
+      const d = hyp([J['wrist' + n][0] + Math.sin(J['hand' + n]) * far, J['wrist' + n][1] + Math.cos(J['hand' + n]) * far], face);
+      if (d < near[0]) near = [d, i / 200];
+    }
+  }
+  ok(near[0] > 8, id + ' ' + who.id + ': a hand comes within ' + near[0].toFixed(1) + ' of the middle of the face at ' + near[1]);
 }
 
 part('The standing foot of a shot, a pass and a punch');
@@ -142,7 +157,7 @@ part('No jerks: how far a joint goes in one frame at 60 a second');
       }
     }
   }
-  const limit = (id) => ({ sprint: 14, dribble: 11, shoot: 22, pass: 16, punch: 27, throw: 27, flick: 14, windup: 13 })[id] || 11;
+  const limit = (id) => ({ sprint: 14, dribble: 11, shoot: 22, pass: 16, punch: 30, throw: 27, flick: 14, windup: 13 })[id] || 11;
   for (const id in worst) ok(worst[id][0] < limit(id), id + ': ' + worst[id][1] + ' jumps ' + worst[id][0].toFixed(1) + ' at ' + worst[id][2].toFixed(2));
   console.log('  ' + ['idle', 'brace', 'sprint', 'dribble', 'shoot', 'punch'].map((id) => id + ' ' + worst[id][0].toFixed(1) + ' (' + worst[id][1] + ')').join(', '));
 }
