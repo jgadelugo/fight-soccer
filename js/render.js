@@ -1231,20 +1231,8 @@
   // eyes, drawn from photos: curled up asleep, or sitting up with a hairball on its way.
   // Mostly head and eyes, as kittens are. FUR is the place to change her colours.
   const FUR = { main: '#9a999d', dark: '#626168', light: '#fbf8f3', pale: '#dcd8d4', ear: '#f2b3ab', nose: '#d9808a', blush: 'rgba(255,140,150,0.5)', eye: '#eaa53c', line: '#2b2930', ball: '#a9a6a3' };
-  function drawCat(ctx, it, m) {
-    const g = pr(it.x, it.y, 0);
-    const s = g.s * 1.15;
-    const awake = it.up > 0;
-    ctx.save();
-    ctx.globalAlpha = Math.min(1, it.t / 0.5) * (!awake && it.t > 15 ? 0.6 + Math.sin(m.time * 20) * 0.35 : 1);
-    ctx.translate(g.x, g.y);
-    ctx.fillStyle = 'rgba(0,0,0,0.33)';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, (awake ? 25 : 32) * s, 9 * s, 0, 0, TAU);
-    ctx.fill();
-    ctx.scale((it.dir || 1) < 0 !== FS.VIEW.flip ? -s : s, s);
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
+  // What she is drawn with, on this canvas.
+  function catPens(ctx) {
     const shape = (path, c) => {
       ctx.beginPath();
       path();
@@ -1268,12 +1256,6 @@
       ctx.ellipse(x, y, w, h, 0, 0, TAU);
       ctx.fill();
     };
-    // The tip of her tail is white.
-    const tail = (path, x, y) => {
-      line(path, 10, FUR.line);
-      line(path, 7, FUR.main);
-      dot(x, y, 3.5, 3.5, FUR.light);
-    };
     // Her stripes: [from x, y, bend x, y, to x, y] each.
     const stripes = (list, w) => line(() => {
       for (const q of list) {
@@ -1281,86 +1263,132 @@
         ctx.quadraticCurveTo(q[2], q[3], q[4], q[5]);
       }
     }, w, FUR.dark);
-    const paw = (x, y, w, h) => shape(() => ctx.ellipse(x, y, w, h, 0, 0, TAU), FUR.light);
-    // Her head around (0, 0), a little to the right. mood: 'asleep', 'hack' (eyes
-    // squeezed shut) or 'blep' (wide awake, the tip of her tongue out).
-    const head = (mood) => {
-      const twitch = mood === 'asleep' && (m.time * 0.4) % 1 < 0.06 ? 0.2 : 0;
-      for (const e of [-1, 1]) {
-        ctx.save();
-        ctx.translate(e * 11, -9);
-        ctx.rotate(e * 0.32 + (e > 0 ? twitch : 0));
-        shape(() => {
-          ctx.moveTo(-8, 4);
-          ctx.quadraticCurveTo(-5, -11, -1, -14);
-          ctx.quadraticCurveTo(1, -15, 2, -13);
-          ctx.quadraticCurveTo(7, -6, 8, 5);
-        }, FUR.main);
-        ctx.fillStyle = FUR.ear;
-        ctx.beginPath();
-        ctx.moveTo(-4, 2);
-        ctx.quadraticCurveTo(-2.5, -8, 0.3, -10);
-        ctx.quadraticCurveTo(4, -5, 4.5, 2);
-        ctx.fill();
-        ctx.restore();
-      }
-      shape(() => ctx.ellipse(0, 0, 20, 16, 0, 0, TAU), FUR.main);
-      // the tabby's M on her forehead, and stripes on her cheeks
-      stripes([[-4, -14.5, -4, -11, -3, -8.5], [1.5, -15, 1.5, -12, 1.5, -9.5], [7, -14, 7, -11, 6, -8.5], [-18.5, -2, -16, -1, -14.5, 0], [-18, 4, -16, 4, -14, 4], [18.8, -1, 18, 0, 17, 0.5]], 2);
-      dot(-1, 8, 6, 4.8, FUR.light);
-      dot(5, 8, 6, 4.8, FUR.light);
-      dot(-11, 7, 3.8, 2.4, FUR.blush);
-      dot(14, 7, 3.4, 2.4, FUR.blush);
-      line(() => {
-        for (const y of [6, 9]) {
-          ctx.moveTo(11, y);
-          ctx.lineTo(25, y * 1.6 - 6);
-          ctx.moveTo(-8, y);
-          ctx.lineTo(-24, y * 1.6 - 6);
-        }
-      }, 0.9, 'rgba(255,255,255,0.9)');
-      if (mood === 'hack') {
-        line(() => {
-          ctx.moveTo(-10, -3);
-          ctx.lineTo(-4, 0.5);
-          ctx.lineTo(-10, 3);
-          ctx.moveTo(14, -3);
-          ctx.lineTo(8, 0.5);
-          ctx.lineTo(14, 3);
-        }, 2.2, FUR.line);
-        shape(() => ctx.ellipse(2, 10.5, 3.6, 3.2 + Math.sin(it.up * 40) * 0.8, 0, 0, TAU), '#a8404e');
-      } else if (mood === 'asleep') {
-        line(() => {
-          ctx.moveTo(-11, 0);
-          ctx.quadraticCurveTo(-7, 4.5, -3, 0);
-          ctx.moveTo(7, 0);
-          ctx.quadraticCurveTo(11, 4.5, 15, 0);
-        }, 2.2, FUR.line);
-      } else {
-        for (const x of [-7, 11]) {
-          dot(x, 0, 6, 6.6, FUR.line);
-          dot(x, 0.3, 4.9, 5.5, FUR.eye);
-          dot(x + 0.4, 0.2, 3.7, 4.6, '#17151b');
-          dot(x + 1.8, -2.2, 1.8, 2, '#ffffff');
-          dot(x - 1.4, 2.4, 0.9, 0.9, '#ffffff');
-        }
-      }
-      if (mood === 'blep') shape(() => ctx.ellipse(2, 11, 2, 2.8, 0, 0, TAU), '#ff8fa3');
-      if (mood !== 'hack') {
-        line(() => {
-          ctx.moveTo(-2.4, 8.4);
-          ctx.quadraticCurveTo(0, 11, 2, 8);
-          ctx.quadraticCurveTo(4, 11, 6.4, 8.4);
-        }, 1.4, FUR.line);
-      }
-      ctx.fillStyle = FUR.nose;
+    return { shape, line, dot, stripes };
+  }
+  // Her head around (0, 0), a little to the right. mood: 'asleep', 'hack' (eyes
+  // squeezed shut) or 'blep' (wide awake, the tip of her tongue out).
+  function catHead(ctx, mood, time, up) {
+    const { shape, line, dot, stripes } = catPens(ctx);
+    const twitch = mood === 'asleep' && (time * 0.4) % 1 < 0.06 ? 0.2 : 0;
+    for (const e of [-1, 1]) {
+      ctx.save();
+      ctx.translate(e * 11, -9);
+      ctx.rotate(e * 0.32 + (e > 0 ? twitch : 0));
+      shape(() => {
+        ctx.moveTo(-8, 4);
+        ctx.quadraticCurveTo(-5, -11, -1, -14);
+        ctx.quadraticCurveTo(1, -15, 2, -13);
+        ctx.quadraticCurveTo(7, -6, 8, 5);
+      }, FUR.main);
+      ctx.fillStyle = FUR.ear;
       ctx.beginPath();
-      ctx.moveTo(-0.4, 4.8);
-      ctx.quadraticCurveTo(2, 4, 4.4, 4.8);
-      ctx.quadraticCurveTo(3.6, 7.4, 2, 7.6);
-      ctx.quadraticCurveTo(0.4, 7.4, -0.4, 4.8);
+      ctx.moveTo(-4, 2);
+      ctx.quadraticCurveTo(-2.5, -8, 0.3, -10);
+      ctx.quadraticCurveTo(4, -5, 4.5, 2);
       ctx.fill();
+      ctx.restore();
+    }
+    shape(() => ctx.ellipse(0, 0, 20, 16, 0, 0, TAU), FUR.main);
+    // the tabby's M on her forehead, and stripes on her cheeks
+    stripes([[-4, -14.5, -4, -11, -3, -8.5], [1.5, -15, 1.5, -12, 1.5, -9.5], [7, -14, 7, -11, 6, -8.5], [-18.5, -2, -16, -1, -14.5, 0], [-18, 4, -16, 4, -14, 4], [18.8, -1, 18, 0, 17, 0.5]], 2);
+    dot(-1, 8, 6, 4.8, FUR.light);
+    dot(5, 8, 6, 4.8, FUR.light);
+    dot(-11, 7, 3.8, 2.4, FUR.blush);
+    dot(14, 7, 3.4, 2.4, FUR.blush);
+    line(() => {
+      for (const y of [6, 9]) {
+        ctx.moveTo(11, y);
+        ctx.lineTo(25, y * 1.6 - 6);
+        ctx.moveTo(-8, y);
+        ctx.lineTo(-24, y * 1.6 - 6);
+      }
+    }, 0.9, 'rgba(255,255,255,0.9)');
+    if (mood === 'hack') {
+      line(() => {
+        ctx.moveTo(-10, -3);
+        ctx.lineTo(-4, 0.5);
+        ctx.lineTo(-10, 3);
+        ctx.moveTo(14, -3);
+        ctx.lineTo(8, 0.5);
+        ctx.lineTo(14, 3);
+      }, 2.2, FUR.line);
+      shape(() => ctx.ellipse(2, 10.5, 3.6, 3.2 + Math.sin(up * 40) * 0.8, 0, 0, TAU), '#a8404e');
+    } else if (mood === 'asleep') {
+      line(() => {
+        ctx.moveTo(-11, 0);
+        ctx.quadraticCurveTo(-7, 4.5, -3, 0);
+        ctx.moveTo(7, 0);
+        ctx.quadraticCurveTo(11, 4.5, 15, 0);
+      }, 2.2, FUR.line);
+    } else {
+      for (const x of [-7, 11]) {
+        dot(x, 0, 6, 6.6, FUR.line);
+        dot(x, 0.3, 4.9, 5.5, FUR.eye);
+        dot(x + 0.4, 0.2, 3.7, 4.6, '#17151b');
+        dot(x + 1.8, -2.2, 1.8, 2, '#ffffff');
+        dot(x - 1.4, 2.4, 0.9, 0.9, '#ffffff');
+      }
+    }
+    if (mood === 'blep') shape(() => ctx.ellipse(2, 11, 2, 2.8, 0, 0, TAU), '#ff8fa3');
+    if (mood !== 'hack') {
+      line(() => {
+        ctx.moveTo(-2.4, 8.4);
+        ctx.quadraticCurveTo(0, 11, 2, 8);
+        ctx.quadraticCurveTo(4, 11, 6.4, 8.4);
+      }, 1.4, FUR.line);
+    }
+    ctx.fillStyle = FUR.nose;
+    ctx.beginPath();
+    ctx.moveTo(-0.4, 4.8);
+    ctx.quadraticCurveTo(2, 4, 4.4, 4.8);
+    ctx.quadraticCurveTo(3.6, 7.4, 2, 7.6);
+    ctx.quadraticCurveTo(0.4, 7.4, -0.4, 4.8);
+    ctx.fill();
+  }
+  // Her face as a picture: the menus' icon for her, where the emoji would be an orange cat.
+  // Painted once, whole, so that it can also be drawn half see-through.
+  let face = null;
+  function catFace(ctx, x, y, size) {
+    if (!face) {
+      face = document.createElement('canvas');
+      face.width = face.height = 192;
+      const c = face.getContext('2d');
+      c.translate(92, 112);
+      c.scale(3.8, 3.8);
+      c.lineCap = c.lineJoin = 'round';
+      catHead(c, 'blep', 0, 0);
+    }
+    const w = size * 1.3;
+    ctx.drawImage(face, x - w / 2, y - w / 2, w, w);
+  }
+  // A power-up's icon in a menu.
+  R.itemIcon = function (ctx, key, x, y, size) {
+    if (key === 'chocochita') catFace(ctx, x, y, size);
+    else emoji(ctx, FS.ITEMS[key].icon, x, y, size);
+  };
+
+  function drawCat(ctx, it, m) {
+    const g = pr(it.x, it.y, 0);
+    const s = g.s * 1.15;
+    const awake = it.up > 0;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, it.t / 0.5) * (!awake && it.t > 15 ? 0.6 + Math.sin(m.time * 20) * 0.35 : 1);
+    ctx.translate(g.x, g.y);
+    ctx.fillStyle = 'rgba(0,0,0,0.33)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, (awake ? 25 : 32) * s, 9 * s, 0, 0, TAU);
+    ctx.fill();
+    ctx.scale((it.dir || 1) < 0 !== FS.VIEW.flip ? -s : s, s);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const { shape, line, dot, stripes } = catPens(ctx);
+    // The tip of her tail is white.
+    const tail = (path, x, y) => {
+      line(path, 10, FUR.line);
+      line(path, 7, FUR.main);
+      dot(x, y, 3.5, 3.5, FUR.light);
     };
+    const paw = (x, y, w, h) => shape(() => ctx.ellipse(x, y, w, h, 0, 0, TAU), FUR.light);
     if (!awake) {
       const br = Math.sin(m.time * 2.4); // breathing
       shape(() => ctx.ellipse(-7, -13 - br * 0.7, 23, 15 + br * 0.9, 0, 0, TAU), FUR.main);
@@ -1372,7 +1400,7 @@
       paw(5, -1.5, 5.5, 3.6);
       ctx.translate(13, -15 - br * 0.5);
       ctx.rotate(0.1);
-      head('asleep');
+      catHead(ctx, 'asleep', m.time, 0);
       ctx.rotate(-0.1);
       paw(12, 14 + br * 0.5, 6, 3.8); // tucked under her chin
     } else {
@@ -1410,7 +1438,7 @@
       }
       ctx.translate(4 + heave, -37);
       ctx.rotate(u < 0.55 ? 0.08 : -0.06);
-      head(u < 0.6 ? 'hack' : 'blep');
+      catHead(ctx, u < 0.6 ? 'hack' : 'blep', m.time, u);
     }
     ctx.restore();
     if (!awake && it.t > 0.6) {
@@ -1859,7 +1887,12 @@
       const bn = m.banner;
       const k = Math.min(1, bn.t / 0.2);
       ctx.globalAlpha = bn.t > bn.dur - 0.3 ? Math.max(0, (bn.dur - bn.t) / 0.3) : 1;
-      txt(ctx, bn.txt, 640, 122 - (1 - FS.easeOutBack(k)) * 30, 30, bn.color, { italic: true, font: FONT + ', ' + EMOJI });
+      const y = 122 - (1 - FS.easeOutBack(k)) * 30;
+      const cat = FS.ITEMS.chocochita.icon + ' ';
+      const hers = bn.txt.startsWith(cat); // her own face in front, not the emoji
+      const words = hers ? bn.txt.slice(cat.length) : bn.txt;
+      txt(ctx, words, hers ? 660 : 640, y, 30, bn.color, { italic: true, font: FONT + ', ' + EMOJI });
+      if (hers) catFace(ctx, 636 - ctx.measureText(words).width / 2, y, 34);
       ctx.globalAlpha = 1;
     }
     if (opts.attract) return;

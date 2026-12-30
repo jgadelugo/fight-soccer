@@ -332,7 +332,7 @@
     const count = FS.ITEM_KEYS.filter((k, i) => c.items & (1 << i)).length;
     txt(ctx, count ? 'POWER-UPS  ·  ' + count + ' of ' + FS.ITEM_KEYS.length + ' drop' : 'POWER-UPS  ·  none drop', E.x + 14, E.y + 18, 17, '#ffe600', { stroke: false, align: 'left' });
     txt(ctx, guest ? 'your friend chooses these' : kb ? 'keys 0 to 9, - and = switch them, V the replay' : 'tap to switch on or off', E.x + E.w - 14, E.y + 18, 13, 'rgba(255,255,255,0.6)', { stroke: false, align: 'right', font: SANS });
-    const chip = (x, w, on, icon, color, label) => {
+    const chip = (x, w, on, icon, color, label) => { // icon: (x, y, size) draws it
       const y = E.y + 34;
       ctx.fillStyle = on ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.35)';
       rr(ctx, x, y, w, 56, 10);
@@ -341,7 +341,7 @@
       ctx.lineWidth = on ? 2.5 : 1.5;
       ctx.stroke();
       ctx.globalAlpha = on ? 1 : 0.45;
-      R.emoji(ctx, icon, x + w / 2, y + 22, 26);
+      icon(x + w / 2, y + 22, 26);
       ctx.globalAlpha = 1;
       if (!on) {
         ctx.strokeStyle = '#ff4b4b';
@@ -356,9 +356,9 @@
     FS.ITEM_KEYS.forEach((k, i) => {
       const it = FS.ITEMS[k];
       const on = !!(c.items & (1 << i));
-      chip(E.cx + i * (E.cw + E.gap), E.cw, on, it.icon, it.color, kb ? UI.itemKey(i) + (on ? '' : ' OFF') : on ? 'ON' : 'OFF');
+      chip(E.cx + i * (E.cw + E.gap), E.cw, on, (...q) => R.itemIcon(ctx, k, ...q), it.color, kb ? UI.itemKey(i) + (on ? '' : ' OFF') : on ? 'ON' : 'OFF');
     });
-    chip(E.rx, E.rw, !!c.replay, '🎬', '#ffffff', (kb ? 'V ' : '') + 'REPLAY');
+    chip(E.rx, E.rw, !!c.replay, (...q) => R.emoji(ctx, '🎬', ...q), '#ffffff', (kb ? 'V ' : '') + 'REPLAY');
 
     teamCard(ctx, FS.TEAMS[c.t1], 60, 524, 270, net ? (guest ? 'FRIEND' : 'YOU') : 'P1', R.PCOL[0], 1, app.t);
     txt(ctx, 'VS', 340 + 5, 612, 44, '#ffffff', { italic: true });
@@ -573,7 +573,7 @@
       ctx.strokeStyle = it.color;
       ctx.lineWidth = 2.5;
       ctx.stroke();
-      R.emoji(ctx, it.icon, b[0] + b[2] / 2, b[1] + 20, 25);
+      R.itemIcon(ctx, k, b[0] + b[2] / 2, b[1] + 20, 25);
       txt(ctx, (kb ? UI.itemKey(i) + '  ' : '') + it.name, b[0] + b[2] / 2, b[1] + 44, 13, got ? '#111111' : it.color, { stroke: false });
     });
     button(ctx, 'pBall', kb ? 'NEW BALL  ·  R' : 'NEW BALL', '#ffe600', '#111111', 26);
