@@ -99,6 +99,8 @@
     playa: { icon: '🏖️', name: 'BEACH BALL', color: '#ffd60a', tip: 'A huge, slow, floaty ball for 8s' },
     banana: { icon: '🍌', name: 'BANANA TRAIL', color: '#ffe135', tip: 'You drop 3 peels. The other team slips on them' },
     kenta: { icon: '🦮', name: 'KENTA', color: '#f2cf8a', tip: 'He fetches the ball and brings it to your team' },
+    // ask: she only turns up where somebody has switched her on, never in a match told nothing.
+    chocochita: { icon: '🐈', name: 'CHOCOCHITA', color: '#e0a878', tip: 'Asleep on the pitch. Touch her and the other team gets the ball', ask: true },
   };
   FS.ITEM_KEYS = Object.keys(FS.ITEMS);
   // The ones that drop unless somebody chooses, a bit for each.

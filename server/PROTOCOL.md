@@ -55,6 +55,7 @@ The same snapshots as the two-player mode, with:
 - `c`: for every seat, the index of the player it controls, or -1.
 - `aw`: bit mask of away seats (left out when 0). `cl`: bit mask of seats that are calling (left out when 0).
 - `b[9]`: seconds the beach ball has left, or 0. `p[i][24]`: seconds of bubble shield left, or 0. `p[i][25]`: 1 while he is dropping banana skins.
+- `it`: the power-ups on the pitch, `[type, x, y, z, age]` each. Chocochita is one of them, on the ground from the start; once somebody has woken her, two more follow: seconds awake and the way she faces (1 or -1).
 - `pe`: the banana skins on the ground, `[x, y, team that dropped it, age]` each (left out when there are none).
 - `dg`: Kenta, `[x, y, direction, team, mood, vx, vy]` (left out when he is not on the pitch). Mood: 0 looking for the ball, 1 carrying it, 2 sitting, 3 leaving. While he carries it `b[7]` is -1: nobody has the ball.
 - `b[10]`: the player a pass is on its way to (left out when there is none). He runs to meet it on the server, so his own device follows the server until he has it.

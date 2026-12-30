@@ -38,7 +38,7 @@ const near = (a, b, tol, what) => {
 };
 
 for (let i = 0; i < N; i++) {
-  const opts = { venue: FS.VENUE_ORDER[i % 3], teams: [i % 6, (i + 2) % 6], attract: true, duration: 90 };
+  const opts = { venue: FS.VENUE_ORDER[i % 3], teams: [i % 6, (i + 2) % 6], attract: true, duration: 90, items: FS.ITEM_KEYS };
   if (i % 2 === 0) opts.squads = [[i % 4 ? 0 : 2, i % 4 ? 3 : 6, 7, 8 + (i % 4)], [1, 4, 16 - (i % 4), 13 - (i % 4)]]; // a star draft
   const host = new FS.Match(opts);
   const guest = new FS.Match(opts);
@@ -96,6 +96,9 @@ for (let i = 0; i < N; i++) {
     }
     if (host.fight && host.players.indexOf(host.fight.a) !== guest.players.indexOf(guest.fight.a)) fail('fighter');
     if (host.items.length !== guest.items.length) fail('items');
+    host.items.forEach((q, k) => {
+      if (guest.items[k] && (q.type !== guest.items[k].type || !!q.up !== !!guest.items[k].up)) fail('power-up ' + q.type);
+    });
     if (host.peels.length !== guest.peels.length || host.peels.some((q, k) => q.team !== guest.peels[k].team)) fail('banana skins');
     if (!!host.dog !== !!guest.dog || (host.dog && (host.dog.mood !== guest.dog.mood || host.dog.team !== guest.dog.team))) fail('Kenta');
     if (host.dog) near(host.dog.x, guest.dog._tx, 0.06, 'Kenta x');

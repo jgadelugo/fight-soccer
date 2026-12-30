@@ -32,6 +32,7 @@ function make() {
   Object.assign(m.ball, { x: 60, y: 480, z: 0, vx: 0, vy: 0, vz: 0, owner: null });
   return { m, a: a[0], z: z[0] };
 }
+const make0 = () => new FS.Match({ venue: 'rio', teams: [0, 1], attract: true });
 const at = (p, x, y) => Object.assign(p, { x, y, z: 0, vx: 0, vy: 0, state: 'free' });
 const run = (m, secs, f) => {
   for (let i = 0; i < secs * 120; i++) {
@@ -45,6 +46,7 @@ console.log('which ones drop:');
   const on = FS.ITEM_KEYS.filter((k, i) => FS.ITEMS_ON & (1 << i));
   check(on.join() === 'fuego,turbo,gol,shield,playa,banana,kenta', 'unless somebody chooses: ' + on.join(', '));
   check(FS.ITEM_KEYS.slice(0, 7).join() === 'fuego,turbo,giant,hielo,gallina,gol,fist', 'the old ones keep their places, so saved choices still fit');
+  check(FS.ITEM_KEYS.indexOf('chocochita') === 11 && !make0().itemKeys.includes('chocochita'), 'Chocochita is off, and stays away from a match that was told nothing');
 }
 
 console.log('the bubble shield:');
@@ -197,6 +199,130 @@ console.log('the banana trail:');
   check(t > 0.4 && t < 1.2, 'he is up again after ' + t.toFixed(1) + ' s');
   run(m, 8);
   check(m.peels.length === 0, 'peels go away by themselves');
+}
+
+console.log('Chocochita:');
+{
+  const nap = () => {
+    const q = make();
+    at(q.a, 300, 260);
+    at(q.z, 700, 300);
+    q.m.napCat(500, 260);
+    run(q.m, 1);
+    return q;
+  };
+  const cat = (m) => m.items.find((i) => i.type === 'chocochita');
+  {
+    const { m, a, z } = nap();
+    check(cat(m) && cat(m).z === 0 && !cat(m).up, 'she is asleep on the ground');
+    m.give(a);
+    at(a, 500, 260);
+    let far = 0;
+    let x = m.ball.x;
+    run(m, 0.5, () => {
+      far = Math.max(far, Math.abs(m.ball.x - x));
+      x = m.ball.x;
+    });
+    check(m.ball.owner === z && a.dizzy > 0 && a.state !== 'down', 'he runs into her with the ball: a hairball, and the other team has it');
+    check(far < 30, 'the ball travels there, it does not jump (' + far.toFixed(0) + ' at most in a step)');
+    check(cat(m).up > 0, 'she is awake');
+    m.give(a);
+    run(m, 0.5);
+    check(m.ball.owner === a, 'and does it only once');
+    run(m, 1);
+    check(!cat(m), 'then she is gone');
+  }
+  {
+    const { m, a, z } = nap();
+    const o = m.players.find((p) => p.team === 0 && p !== a && p.role !== 'gk');
+    at(o, 200, 100);
+    m.give(o);
+    at(a, 500, 260);
+    run(m, 0.5);
+    check(m.ball.owner === z, 'without the ball: his team-mate loses it all the same');
+  }
+  {
+    const { m, a, z } = nap();
+    at(z, 500, 260);
+    run(m, 0.5);
+    check(m.ball.owner && m.ball.owner.team === 0, 'nobody has the ball: it goes to the other team, whichever that is');
+    const q = nap();
+    q.m.give(q.z);
+    at(q.a, 500, 260);
+    run(q.m, 0.5);
+    check(q.m.ball.owner === q.z && cat(q.m).up > 0, 'they have it already: they keep it');
+  }
+  {
+    const { m, a } = nap();
+    m.give(a);
+    at(a, 500, 260);
+    a.z = 40;
+    m.stepCat(cat(m), STEP);
+    check(!cat(m).up && m.ball.owner === a, 'jumping over her is safe');
+    a.z = 0;
+    const gk = m.players.find((p) => p.team === 0 && p.role === 'gk');
+    at(a, 300, 260);
+    at(gk, 500, 260);
+    m.stepCat(cat(m), STEP);
+    check(!cat(m).up, 'keepers do not wake her');
+    at(gk, 60, 40);
+    at(a, 500, 260);
+    Object.assign(m.ball, { owner: null, shot: true, lastTeam: 0, x: 900, y: 260 });
+    m.stepCat(cat(m), STEP);
+    check(!cat(m).up, 'nor does anybody while his team has a shot on its way');
+    m.ball.shot = false;
+    m.kickoff(0, false);
+    check(!cat(m), 'she is off the pitch for a kick-off');
+  }
+  {
+    const { m, a } = nap();
+    m.applyItem('chocochita', a);
+    m.applyItem('chocochita', a);
+    check(m.items.length === 1 && Math.abs(m.items[0].x - a.x) === 120, 'handed out in practice she lies down in front of him, and there is only one of her');
+    let near = 1e9;
+    for (let i = 0; i < 40; i++) {
+      const q = make().m;
+      q.itemKeys = ['chocochita'];
+      q.itemT = 0;
+      q.stepItems(STEP);
+      q.itemT = 0;
+      q.stepItems(STEP);
+      if (q.items.length !== 1) near = -1;
+      else near = Math.min(near, ...q.players.map((p) => Math.hypot(p.x - q.items[0].x, p.y - q.items[0].y)));
+    }
+    check(near > 120, 'by herself she lies down away from everybody (' + near.toFixed(0) + ' at least)');
+  }
+  {
+    // Whole matches between computers: they walk around her, mostly, and nothing breaks.
+    let naps = 0;
+    let woken = 0;
+    let lost = 0;
+    let bad = 0;
+    for (let i = 0; i < 6; i++) {
+      const m = new FS.Match({ venue: 'rio', teams: [0, 1], duration: 150, items: ['chocochita'], ending: 'draw' });
+      const nap0 = m.napCat;
+      m.napCat = function (...q) {
+        const ok = nap0.apply(this, q);
+        if (ok) naps++;
+        return ok;
+      };
+      const wake = m.wakeCat;
+      m.wakeCat = function (it, p) {
+        const mine = !!m.ball.owner && m.ball.owner.team === p.team;
+        const ok = wake.call(this, it, p);
+        if (ok) {
+          woken++;
+          if (mine) lost++;
+          if (!m.ball.owner ? m.ball.lastTeam === p.team : m.ball.owner.team === p.team) bad++;
+        }
+        return ok;
+      };
+      for (let k = 0; k < 120 * 400 && !m.done; k++) m.update(STEP);
+      if (!m.done || !Number.isFinite(m.ball.x)) bad++;
+    }
+    check(naps > 30 && !bad, 'six whole matches: ' + naps + ' naps, woken ' + woken + ' times, ' + lost + ' of them cost a team the ball');
+    check(woken < naps * 0.5, 'computer players mostly let her sleep');
+  }
 }
 
 console.log('Kenta:');

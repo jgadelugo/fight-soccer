@@ -182,7 +182,7 @@
       if (plan.id !== 'distance') s.man = q.p;
       if (q.p !== p) return;
       // A power-up at his feet is still worth picking up.
-      if (this.items.some((it) => it.z < 120 && hyp(it.x - p.x, it.y - p.y) < 90)) return;
+      if (this.items.some((it) => it.type !== 'chocochita' && it.z < 120 && hyp(it.x - p.x, it.y - p.y) < 90)) return;
       const d = hyp(q.x - p.x, q.y - p.y);
       p.ix = p.iy = 0;
       p.sprint = false;

@@ -110,6 +110,12 @@
   // it any team-mate will do, and after `most` he lets go. sit: his moment afterwards.
   // again: how long a skill move keeps him busy.
   const DOG = { time: 12, run: 340, carry: 300, turn: 7, grab: 30, jump: 64, hot: 700, hand: 32, patient: 4, most: 7, sit: 0.9, again: 0.7 };
+  // Chocochita, a cat asleep on the pitch. Whoever steps on her gets a hairball, and the
+  // other team the ball. r: how close is a step on her. settle: seconds before she can be
+  // woken. room: how far from everybody she lies down. up: how long she is awake.
+  // roll: seconds the ball takes to the other team. daze: how long he is dizzy.
+  // berth: how wide the computer's players go around her.
+  const CAT = { r: 26, settle: 0.8, room: 130, up: 1.5, roll: 0.28, daze: 0.8, berth: 62 };
   // A pass on its way. reach: how close the ball has to come to the team-mate it is
   // meant for (anyone else needs 22). steer: how much the stick bends his run to it.
   // time: seconds before it counts as a loose ball. roll: seconds a ball he
@@ -168,7 +174,7 @@
       this.players = [];
       for (let t = 0; t < 2; t++) for (let s = 0; s < 4; s++) this.players.push(this.makePlayer(t, s));
       this.ball = {
-        x: W / 2, y: H / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: null, lastTeam: 0, lastKicker: null, passTo: null, passAt: -9, rollT: 0, rollX: 0, rollY: 0,
+        x: W / 2, y: H / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: null, lastTeam: 0, lastKicker: null, passTo: null, passAt: -9, rollT: 0, rollLen: PASS.roll, rollX: 0, rollY: 0,
         shot: false, fire: false, chicken: 0, beach: 0, chT: 0, squirmT: 1, spin: 0, kickId: 0, lob: -1, tight: -1, special: -1, specialName: '', curve: null, mega: 0, sure: -1, inNet: null,
       };
       this.duration = o.duration || 150;
@@ -187,8 +193,8 @@
       this.peels = []; // { x, y, team, t }: banana skins on the ground
       this.dog = null; // Kenta, while he is on the pitch: callDog()
       this.itemT = 5;
-      // items: which power-ups may drop this match (all of them unless told).
-      this.itemKeys = Array.isArray(o.items) ? o.items.filter((k) => !!FS.ITEMS[k]) : FS.ITEM_KEYS;
+      // items: which power-ups may drop this match (unless told, all but those that have to be asked for).
+      this.itemKeys = Array.isArray(o.items) ? o.items.filter((k) => !!FS.ITEMS[k]) : FS.ITEM_KEYS.filter((k) => !FS.ITEMS[k].ask);
       this.bigGoal = [0, 0]; // per goal side: 0 = left goal, 1 = right goal
       this.parts = [];
       this.texts = [];
@@ -380,6 +386,7 @@
       if (this.mvs) FS.Moves.reset(this);
       this.peels = [];
       this.dog = null;
+      this.items = this.items.filter((it) => it.type !== 'chocochita'); // or somebody might start on top of her
       this.trip = null;
       for (const p of this.players) {
         if (p.hurt > 0) this.injure(p);
@@ -1378,7 +1385,10 @@
           if (p.spot) this.moveTo(p, p.spot[0], p.spot[1], false);
         } else if (p.role === 'gk') this.aiKeeper(p, dt);
         else if (this.pens) this.aiPen(p, dt);
-        else this.aiOutfield(p, dt);
+        else {
+          this.aiOutfield(p, dt);
+          this.aroundCat(p);
+        }
       }
       if (this.stars) {
         if (p.fooled > 0) {
@@ -1615,7 +1625,7 @@
       }
       // Off the ball: grab a nearby power-up or hold shape.
       for (const it of this.items) {
-        if (it.z < 120 && hyp(it.x - p.x, it.y - p.y) < 210) {
+        if (it.type !== 'chocochita' && it.z < 120 && hyp(it.x - p.x, it.y - p.y) < 210) {
           this.moveTo(p, it.x, it.y, true);
           return;
         }
@@ -1892,6 +1902,7 @@
       b.sure = -1;
       b.mega = 0;
       b.rollT = 0;
+      b.rollLen = PASS.roll;
       b.owner = p; b.shot = false; b.fire = false; b.passTo = null;
       b.lastTeam = p.team; b.lastKicker = p; b.vz = 0;
       b.squirmT = rand(0.8, 1.5);
@@ -2155,7 +2166,7 @@
         b.z = o.z + (o.role === 'gk' ? 36 : 0);
         if (b.rollT > 0) {
           b.rollT -= dt;
-          const k = clamp(b.rollT / PASS.roll, 0, 1);
+          const k = clamp(b.rollT / b.rollLen, 0, 1);
           b.x += (o.x + b.rollX - b.x) * k;
           b.y += (o.y + b.rollY - b.y) * k;
         }
@@ -2394,12 +2405,20 @@
       this.itemT -= dt;
       if (this.itemT <= 0) {
         this.itemT = rand(7, 11);
-        if (this.items.length < 2 && this.itemKeys.length) this.items.push({ type: pick(this.itemKeys), x: rand(170, W - 170), y: rand(70, H - 70), z: 430, t: 0 });
+        if (this.items.length < 2 && this.itemKeys.length) {
+          const it = { type: pick(this.itemKeys), x: rand(170, W - 170), y: rand(70, H - 70), z: 430, t: 0 };
+          if (it.type === 'chocochita') this.napCat();
+          else this.items.push(it);
+        }
       }
       this.stepPeels(dt);
       for (let i = this.items.length - 1; i >= 0; i--) {
         const it = this.items[i];
         it.t += dt;
+        if (it.type === 'chocochita') {
+          if (this.stepCat(it, dt)) this.items.splice(i, 1);
+          continue;
+        }
         if (it.z > 0) it.z = Math.max(0, it.z - 250 * dt);
         if (it.t > 18) {
           this.puff('dust', it.x, it.y, 10, 6, '#ffffff');
@@ -2416,6 +2435,103 @@
           }
         }
       }
+    }
+
+    // ------------------------------------------------------------ Chocochita
+    // She lies among the items: { type, x, y, z: 0, t }, and up (seconds awake) and dir
+    // (the way she faces) once somebody has woken her. There is only one of her.
+    // Without a place she finds one with nobody near; false if there is none.
+    napCat(x, y) {
+      if (x === undefined) {
+        if (this.items.some((it) => it.type === 'chocochita')) return false;
+        for (let n = 0; n < 20 && x === undefined; n++) {
+          const tx = rand(170, W - 170);
+          const ty = rand(70, H - 70);
+          if (this.players.every((p) => p.state === 'bin' || hyp(p.x - tx, p.y - ty) > CAT.room)) [x, y] = [tx, ty];
+        }
+        if (x === undefined) return false;
+      }
+      this.items = this.items.filter((it) => it.type !== 'chocochita');
+      this.items.push({ type: 'chocochita', x, y, z: 0, t: 0, blind: 1 + Math.floor(rand(3)) });
+      this.puff('dust', x, y, 0, 6, this.venue.dust);
+      this.say('Zzz', x, y, 50, FS.ITEMS.chocochita.color, 26);
+      return true;
+    }
+
+    // True when she is gone.
+    stepCat(it, dt) {
+      if (it.up) it.up += dt;
+      if (it.up ? it.up > CAT.up : it.t > 18) {
+        this.puff('dust', it.x, it.y, 10, 6, '#ffffff');
+        return true;
+      }
+      if (it.up || it.t < CAT.settle) return false;
+      const p = this.players.find((o) => o.role !== 'gk' && o.z <= 4 && o.frozen <= 0 && (o.state === 'free' || o.state === 'kick' || o.state === 'slide') && hyp(o.x - it.x, o.y - it.y) < CAT.r);
+      if (p) this.wakeCat(it, p);
+      return false;
+    }
+
+    // Somebody has stepped on her. While a shot is flying or a star is in the middle of
+    // a special she sleeps on: the ball cannot change hands then.
+    wakeCat(it, p) {
+      const b = this.ball;
+      const o = b.owner;
+      const them = 1 - p.team;
+      const theirs = o ? o.team === them : this.carried(them) || (b.shot && b.lastTeam === them) || (!!b.passTo && b.passTo.team === them && this.passFor(b.passTo));
+      let to = null;
+      if (!theirs) {
+        if (o ? o.eff.star > 0 || o.trick === TRICK.SPECIAL : b.shot || b.fire || b.sure === b.kickId || (this.stars && this.isSpecial())) return false;
+        for (const q of this.players) {
+          if (q.team !== them || q.role === 'gk' || q.state === 'bin' || q.state === 'down' || q.frozen > 0) continue;
+          if (!to || hyp(q.x - b.x, q.y - b.y) < hyp(to.x - b.x, to.y - b.y)) to = q;
+        }
+        if (!to) return false;
+      }
+      it.up = 0.001;
+      it.dir = p.x < it.x ? -1 : 1;
+      p.dizzy = Math.max(p.dizzy, CAT.daze);
+      p.charging = false;
+      p.noBallT = Math.max(p.noBallT, CAT.daze);
+      if (to) {
+        const x = clamp(b.x, 5, W - 5);
+        const y = clamp(b.y, 5, H - 5);
+        if (o) {
+          o.charging = false;
+          o.trick = 0;
+          o.noBallT = Math.max(o.noBallT, 0.6);
+        }
+        b.curve = null;
+        b.lob = -1;
+        b.kickId++;
+        this.give(to);
+        if (b.owner === to) {
+          b.rollLen = b.rollT = CAT.roll;
+          b.rollX = x - to.x;
+          b.rollY = y - to.y;
+        }
+      }
+      const def = FS.ITEMS.chocochita;
+      this.banner = { txt: def.icon + ' HAIRBALL! · ' + this.teams[them].def.name + ' GET THE BALL', color: def.color, t: 0, dur: 2.4, team: them };
+      this.say('HACK! HACK!', it.x, it.y, 74, def.color, 34);
+      this.puff('dust', p.x, p.y, 30, 9, '#8a5a3c');
+      FS.Audio.sfx('hairball');
+      return true;
+    }
+
+    // The computer's players let a sleeping cat lie: they go around her. Only one in each
+    // team that is all computer has not seen her (blind: his place in the team).
+    aroundCat(p) {
+      const it = this.items.find((q) => q.type === 'chocochita' && !q.up);
+      if (!it || (!p.ix && !p.iy)) return;
+      if (this.teams[p.team].human === null && p.slot === SLOTS[it.blind]) return;
+      const dx = it.x - p.x;
+      const dy = it.y - p.y;
+      const d = hyp(dx, dy);
+      if (d > CAT.berth || d < 1 || p.ix * dx + p.iy * dy <= 0) return;
+      const l = hyp(p.ix, p.iy);
+      const side = p.ix * dy - p.iy * dx > 0 ? 1 : -1; // past her on the side he is on already
+      p.ix = (l * (dy * side - dx * 0.3)) / (d * 1.044);
+      p.iy = (l * (-dx * side - dy * 0.3)) / (d * 1.044);
     }
 
     // What pulls the ball down right now.
@@ -2623,6 +2739,11 @@
         case 'shield': p.eff.shield = SHIELD.time; break;
         case 'banana': p.eff.banana = PEEL.time; break;
         case 'kenta': this.callDog(p); break;
+        case 'chocochita': { // handed out in practice: she lies down in front of him
+          const ahead = (p.x + p.dir * 120 > 60 && p.x + p.dir * 120 < W - 60 ? 120 : -120) * p.dir;
+          this.napCat(p.x + ahead, clamp(p.y, 20, H - 20));
+          break;
+        }
         case 'playa':
           b.beach = BEACH.time;
           b.chicken = 0;

@@ -350,7 +350,7 @@
         ...(p.scared > 0 || p.injured ? [r1(Math.max(0, p.scared)), p.injured ? 1 : 0] : []),
       ]),
       b: [r1(b.x), r1(b.y), r1(b.z), Math.round(b.vx), b.fire ? 1 : 0, r2(b.chicken), r2(b.spin), idx(b.owner), b.mega > 0 ? r2(b.mega) : 0, b.beach > 0 ? r1(b.beach) || 0.1 : 0, ...(b.passTo && m.passFor(b.passTo) ? [idx(b.passTo)] : [])],
-      it: m.items.map((i) => [i.type, r1(i.x), r1(i.y), r1(i.z), r2(i.t)]),
+      it: m.items.map((i) => [i.type, r1(i.x), r1(i.y), r1(i.z), r2(i.t), ...(i.up ? [r2(i.up) || 0.01, i.dir] : [])]),
       ...(m.peels.length ? { pe: m.peels.map((q) => [Math.round(q.x), Math.round(q.y), q.team, r1(q.t)]) } : {}),
       ...(m.dog ? { dg: [r1(m.dog.x), r1(m.dog.y), m.dog.dir, m.dog.team, MOODS.indexOf(m.dog.mood), Math.round(m.dog.vx), Math.round(m.dog.vy)] } : {}),
       st: m.stats.map((q) => [q.shots, q.steals, q.fights, q.yellow, q.red, q.saves, q.skills]),
@@ -723,7 +723,7 @@
       aim(m.dog, g[0], g[1], 0, snap || fresh);
       Object.assign(m.dog, { dir: g[2], team: g[3], mood: MOODS[g[4]], vx: g[5], vy: g[6] });
     } else m.dog = null;
-    m.items = s.it.map((i) => ({ type: i[0], x: i[1], y: i[2], z: i[3], t: i[4] }));
+    m.items = s.it.map((i) => ({ type: i[0], x: i[1], y: i[2], z: i[3], t: i[4], up: i[5] || 0, dir: i[6] || 1 }));
     for (let t = 0; t < 2; t++) {
       const q = s.st[t];
       m.stats[t] = { shots: q[0], steals: q[1], fights: q[2], yellow: q[3], red: q[4], saves: q[5], skills: q[6] };

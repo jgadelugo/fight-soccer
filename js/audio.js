@@ -124,6 +124,11 @@
         noise(0.09, { at, vol: 0.35, ft: 'bandpass', f: 900, fto: 450 });
       }
     },
+    hairball() {
+      for (const at of [0, 0.16, 0.32]) noise(0.1, { at, vol: 0.35, ft: 'bandpass', f: 700, fto: 350, q: 2 });
+      tone(170, 0.3, { at: 0.46, to: 80, type: 'sawtooth', vol: 0.25 });
+      noise(0.2, { at: 0.5, vol: 0.4, ft: 'bandpass', f: 500, fto: 200 });
+    },
     card() { tone(2400, 0.2, { vol: 0.13, type: 'square' }); },
     save() { noise(0.1, { vol: 0.4, f: 900 }); tone(200, 0.1, { to: 120, vol: 0.4 }); },
     fire() { noise(0.5, { vol: 0.5, ft: 'bandpass', f: 300, fto: 1500 }); tone(80, 0.4, { to: 220, type: 'sawtooth', vol: 0.25 }); },

@@ -1156,10 +1156,10 @@
     if (navigator.share) navigator.share({ title: 'Fight Soccer', text: 'Play me at Fight Soccer! Code ' + N.code, url }).catch(() => {});
     else navigator.clipboard.writeText(url).then(() => (App.copied = App.t), () => {});
   });
-  // The power-up a key stands for: 1 to 9, 0, then the minus key next to it. -1 for none.
+  // The power-up a key stands for: 1 to 9, 0, then the minus and equals keys next to it. -1 for none.
   function itemOf(code) {
     const d = /^(?:Digit|Numpad)(\d)$/.exec(code);
-    return d ? (+d[1] + 9) % 10 : code === 'Minus' || code === 'NumpadSubtract' ? 10 : -1;
+    return d ? (+d[1] + 9) % 10 : code === 'Minus' || code === 'NumpadSubtract' ? 10 : code === 'Equal' || code === 'NumpadAdd' ? 11 : -1;
   }
   window.addEventListener('keydown', (e) => {
     if (e.repeat) return;

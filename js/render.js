@@ -1227,7 +1227,159 @@
     ctx.fill();
   }
 
+  // Chocochita, a chocolate brown cat: curled up asleep, or sitting up with a hairball
+  // on its way. FUR is the place to change her colours.
+  const FUR = { main: '#7a4a2e', dark: '#54301c', light: '#c99a72', ear: '#e9a5a0', eye: '#d8e26a', line: '#2a160c', ball: '#a5754e' };
+  function drawCat(ctx, it, m) {
+    const g = pr(it.x, it.y, 0);
+    const s = g.s * 1.15;
+    const awake = it.up > 0;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, it.t / 0.5) * (!awake && it.t > 15 ? 0.6 + Math.sin(m.time * 20) * 0.35 : 1);
+    ctx.translate(g.x, g.y);
+    ctx.fillStyle = 'rgba(0,0,0,0.33)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 32 * s, 10 * s, 0, 0, TAU);
+    ctx.fill();
+    ctx.scale((it.dir || 1) < 0 !== FS.VIEW.flip ? -s : s, s);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const shape = (path, c) => {
+      ctx.beginPath();
+      path();
+      ctx.closePath();
+      ctx.fillStyle = c;
+      ctx.fill();
+      ctx.strokeStyle = FUR.line;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    };
+    const line = (path, w, c) => {
+      ctx.beginPath();
+      path();
+      ctx.strokeStyle = c;
+      ctx.lineWidth = w;
+      ctx.stroke();
+    };
+    const tail = (path) => {
+      line(path, 9, FUR.line);
+      line(path, 6, FUR.dark);
+    };
+    // Her head around (0, 0), looking right.
+    const head = () => {
+      for (const e of [-1, 1]) {
+        shape(() => {
+          ctx.moveTo(e * 11, -4);
+          ctx.lineTo(e * 10, -18);
+          ctx.lineTo(e * 2, -10);
+        }, FUR.dark);
+        ctx.fillStyle = FUR.ear;
+        ctx.beginPath();
+        ctx.moveTo(e * 9, -8);
+        ctx.lineTo(e * 9, -14);
+        ctx.lineTo(e * 5, -10);
+        ctx.fill();
+      }
+      shape(() => ctx.ellipse(0, 0, 13, 11, 0, 0, TAU), FUR.main);
+      ctx.fillStyle = FUR.light;
+      ctx.beginPath();
+      ctx.ellipse(3, 5, 6.5, 4.2, 0, 0, TAU);
+      ctx.fill();
+      for (const y of [3, 6]) {
+        line(() => {
+          ctx.moveTo(9, y);
+          ctx.lineTo(19, y - 2 + (y - 3));
+          ctx.moveTo(-4, y);
+          ctx.lineTo(-14, y - 2 + (y - 3));
+        }, 0.9, 'rgba(255,255,255,0.75)');
+      }
+      ctx.fillStyle = FUR.ear;
+      ctx.beginPath();
+      ctx.ellipse(3.5, 2.2, 2, 1.4, 0, 0, TAU);
+      ctx.fill();
+    };
+    if (!awake) {
+      const br = Math.sin(m.time * 2.4); // breathing
+      shape(() => ctx.ellipse(-3, -11 - br * 0.6, 27, 13 + br * 0.8, 0, 0, TAU), FUR.main);
+      line(() => {
+        ctx.moveTo(-19, -15);
+        ctx.quadraticCurveTo(-15, -23, -6, -22);
+      }, 2, FUR.dark); // her haunch
+      tail(() => {
+        ctx.moveTo(-27, -7);
+        ctx.quadraticCurveTo(-18, 4, 6, 0);
+      });
+      ctx.translate(16, -10 - br * 0.3);
+      ctx.rotate(0.16);
+      head();
+      line(() => {
+        ctx.moveTo(-5, -1);
+        ctx.quadraticCurveTo(-2.5, 1.5, 0, -1);
+        ctx.moveTo(5, -1);
+        ctx.quadraticCurveTo(7.5, 1.5, 10, -1);
+      }, 1.8, '#f6e6d2'); // eyes shut
+    } else {
+      const u = it.up;
+      const heave = u < 0.55 ? Math.sin(u * 40) * 3 : 0;
+      tail(() => {
+        ctx.moveTo(-14, -5);
+        ctx.quadraticCurveTo(-34, -6, -30, -28 + Math.sin(m.time * 20) * 4);
+      });
+      shape(() => {
+        ctx.moveTo(8, -34);
+        ctx.bezierCurveTo(17, -24, 15, -8, 14, -1);
+        ctx.lineTo(-14, -1);
+        ctx.bezierCurveTo(-24, -10, -18, -32 - heave, 0, -36 - heave);
+      }, FUR.main);
+      line(() => {
+        ctx.moveTo(6, -14);
+        ctx.lineTo(6, -3);
+      }, 1.8, FUR.dark);
+      if (u > 0.4 && u < 1.3) {
+        // out it comes, and lands in front of her
+        const k = Math.min(1, (u - 0.4) / 0.4);
+        const x = 24 + k * 34;
+        const y = -36 + k * 32 - Math.sin(k * Math.PI) * 16;
+        shape(() => ctx.ellipse(x, y, 7, 5.5, 0, 0, TAU), FUR.ball);
+        line(() => {
+          for (let i = 0; i < 6; i++) {
+            const a = i * 1.05 + 0.3;
+            ctx.moveTo(x + Math.cos(a) * 5, y + Math.sin(a) * 4);
+            ctx.lineTo(x + Math.cos(a) * 11, y + Math.sin(a) * 8);
+          }
+        }, 1.4, FUR.dark);
+      }
+      ctx.translate(10 + heave, -42);
+      head();
+      ctx.fillStyle = FUR.eye;
+      ctx.strokeStyle = FUR.line;
+      ctx.lineWidth = 1.2;
+      for (const x of [-3, 7]) {
+        ctx.beginPath();
+        ctx.arc(x, -2.5, 3.2, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+        line(() => {
+          ctx.moveTo(x, -4.5);
+          ctx.lineTo(x, -0.5);
+        }, 1.6, FUR.line);
+      }
+      if (u < 0.8) shape(() => ctx.ellipse(5, 7, 4, 3.4, 0, 0, TAU), '#8e2f3a');
+    }
+    ctx.restore();
+    if (!awake && it.t > 0.6) {
+      for (let i = 0; i < 3; i++) {
+        const k = (m.time * 0.45 + i / 3) % 1;
+        ctx.globalAlpha = Math.sin(k * Math.PI);
+        txt(ctx, 'z', g.x + (24 + k * 20 + Math.sin(k * 7) * 4) * g.s, g.y - (32 + k * 42) * g.s, 13 + k * 13, '#ffffff', { italic: true });
+      }
+      ctx.globalAlpha = 1;
+    }
+    txt(ctx, 'CHOCOCHITA', g.x, g.y + 20 * s, 14, FS.ITEMS.chocochita.color, { italic: true });
+  }
+
   function drawItem(ctx, it, m) {
+    if (it.type === 'chocochita') return drawCat(ctx, it, m);
     const def = FS.ITEMS[it.type];
     const g = pr(it.x, it.y, 0);
     const bob = it.z > 0 ? 0 : Math.sin(m.time * 4 + it.x) * 4;
@@ -1678,7 +1830,7 @@
     const two = m.teams[1].human !== null && !m.net;
     if (m.prac) {
       txt(ctx, 'WASD move · J shoot (hold) / slide tackle · K pass / switch player · L PUNCH · SPACE skill move · SHIFT sprint', 640, 678, 13, '#ffffff', { stroke: false, font: 'Arial, sans-serif' });
-      txt(ctx, 'PRACTICE:  R new ball · F start a fight · 0-9 and - power-ups · T slow motion · P practice menu', 640, 697, 12.5, '#6dfc9a', { stroke: false, font: 'Arial, sans-serif' });
+      txt(ctx, 'PRACTICE:  R new ball · F start a fight · 0-9, - and = power-ups · T slow motion · P practice menu', 640, 697, 12.5, '#6dfc9a', { stroke: false, font: 'Arial, sans-serif' });
     } else if (two) {
       txt(ctx, 'P1  WASD move · J shoot/slide · K pass/switch · L punch · SPACE skill · L-SHIFT sprint · charging: W/S aim', 640, 678, 12.5, PCOL[0], { stroke: false, font: 'Arial, sans-serif' });
       txt(ctx, 'P2  ARROWS move · , shoot/slide · . pass/switch · / punch · R-SHIFT skill · ENTER sprint · charging: ↑/↓ aim', 640, 697, 12.5, PCOL[1], { stroke: false, font: 'Arial, sans-serif' });

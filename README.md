@@ -41,7 +41,7 @@ Arcade street soccer where you can also jump, punch and dive. Land a punch and t
 
 The menu also hands out any power-up, puts the ball back at your feet (**NEW BALL**) and starts a fight on the spot (**FIGHT NOW**). Punching a dummy starts one too. After every shot the top right corner shows its power, whether it was in the green, and its speed.
 
-While you play, on a keyboard: `R` new ball, `F` fight, `1` to `9`, `0` and `-` power-ups, `T` slow motion. On a phone there are NEW and FIGHT buttons beside the pause button.
+While you play, on a keyboard: `R` new ball, `F` fight, `1` to `9`, `0`, `-` and `=` power-ups, `T` slow motion. On a phone there are NEW and FIGHT buttons beside the pause button.
 
 ## On a phone
 
@@ -335,7 +335,7 @@ Leaving a match gives you nothing and costs you nothing: you play it again. The 
 
 Crates parachute onto the pitch. Run over one to use it.
 
-Seven of the eleven drop unless you choose: the first seven in the table. On the setup screen, under the street picture, tap a power-up to switch it off or on (keys `1` to `9`, then `0` and `-`). Switch them all off for a match with no crates. Online, the host chooses and the joiner sees the choice. The choice is remembered on that device.
+Seven of the twelve drop unless you choose: the first seven in the table. On the setup screen, under the street picture, tap a power-up to switch it off or on (keys `1` to `9`, then `0`, `-` and `=`). Switch them all off for a match with no crates. Online, the host chooses and the joiner sees the choice. The choice is remembered on that device.
 
 | | | |
 | --- | --- | --- |
@@ -350,6 +350,7 @@ Seven of the eleven drop unless you choose: the first seven in the table. On the
 | 🧊 | Freeze | Off unless you turn it on. The other team is frozen for 3 seconds |
 | 🐔 | Chicken Ball | Off unless you turn it on. The ball turns into a chicken that will not sit still |
 | 🥊 | Iron Fist | Off unless you turn it on. A big head start in your next fight |
+| 🐈 | Chocochita | Off unless you turn it on. No crate: a chocolate brown cat asleep on the pitch. Step on her and she coughs up a hairball: you are dizzy for a moment and the ball goes to the other team, wherever it was. Go around her or jump over. Keepers never wake her, computer players mostly go around her (your team-mates always try to), and she sleeps through a shot on its way or a star's special |
 
 ## Project layout
 
