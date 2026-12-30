@@ -35,7 +35,7 @@ if (!ONE && process.argv[2] !== '--poses') {
 }
 
 const root = path.join(__dirname, '..', '..');
-const FILES = ['rig', 'clips', 'director'].map((n) => 'proto/comic/' + n + '.js');
+const FILES = ['rig', 'clips', 'director', 'frames'].map((n) => 'proto/comic/' + n + '.js');
 let bad = 0;
 let done = 0;
 const ok = (is, what) => {
@@ -57,7 +57,7 @@ function load(seed) {
 }
 
 const w = load(1);
-const { Rig, Clips, Director } = w.FS.Comic;
+const { Rig, Clips, Director, Frames } = w.FS.Comic;
 const L = Clips.LIST;
 const CAST = [
   { id: 'pipoca', build: 'pipoca' },
@@ -68,6 +68,8 @@ const CAST = [
 const S = (B) => (B.thigh + B.shin + B.ankle) / (Rig.REF.thigh + Rig.REF.shin + Rig.REF.ankle);
 const solve = (id, u, who) => Rig.solve(Clips.pose(id, u, who), Rig.BUILDS[who.build]);
 const PTS = ['hip', 'neck', 'head', 'hipN', 'hipF', 'kneeN', 'kneeF', 'ankleN', 'ankleF', 'shN', 'shF', 'elbowN', 'elbowF', 'wristN', 'wristF'];
+const LONGEST = 1.3;
+const DRIFT = 3.2; // about a pixel at match size on a phone
 const TURNED = ['slide', 'down', 'dive', 'tuck', 'jump']; // off the ground, or the renderer turns the whole figure
 const flat = (o) => JSON.stringify(o);
 
@@ -94,6 +96,7 @@ part('Every clip on every build');
   let worst = [0, ''];
   let stretch = [1, ''];
   let sunk = [0, ''];
+  let longest = [1, 'none'];
   for (const id in L) for (const who of CAST) {
     const B = Rig.BUILDS[who.build];
     for (let i = 0; i <= 200; i++) {
@@ -112,7 +115,11 @@ part('Every clip on every build');
         ok(s > 0 || Math.abs(t - h) < 0.01, 'thigh and shin keep their proportion: ' + id + ' ' + who.id + ' ' + u);
         const a = (p['arm' + n][2] === undefined ? 1 : p['arm' + n][2]);
         ok(Math.abs(hyp(J['sh' + n], J['elbow' + n]) - B.upper * a) < 1e-6 && a > 0.6 && a < 1.15, 'the arm keeps its length: ' + id + ' ' + u);
-        const st = Math.max(t, h);
+        // A comic lunge may draw its bones longer (long), within a bound of its own.
+        const long = p['long' + n] || 1;
+        ok(long >= 1 && long <= LONGEST, 'a leg is drawn at most x' + LONGEST + ' longer: ' + id + ' ' + who.id + ' ' + u + ' ' + long);
+        if (long > longest[0]) longest = [long, id + ' ' + who.id + ' ' + u];
+        const st = Math.max(t, h) / long;
         if (st > stretch[0]) stretch = [st, id + ' ' + who.id + ' ' + u];
         // How far under the ground the lowest corner of the boot goes.
         if (!TURNED.includes(id)) for (const x of [B.heel, B.toe]) {
@@ -133,6 +140,7 @@ part('Every clip on every build');
   ok(stretch[0] <= Rig.STRETCH + 1e-6, 'no leg stretches past ' + Rig.STRETCH + ': ' + stretch);
   ok(sunk[0] < 2.6, 'no boot digs into the ground: ' + sunk);
   console.log('  ' + Object.keys(L).length + ' clips, 3 builds and a bigger one. Furthest reach short by ' + worst[0].toFixed(2) + ' (' + worst[1] + '), longest leg x' + stretch[0].toFixed(3) + ' (' + stretch[1] + '), lowest sole ' + sunk[0].toFixed(2) + ' under (' + sunk[1] + ')');
+  console.log('  bones drawn longer in a lunge: x' + longest[0].toFixed(2) + ' at most (' + longest[1] + ')');
 }
 
 part('No hand over a face');
@@ -183,6 +191,38 @@ for (const who of CAST) for (const id of ['sprint', 'dribble', 'jog', 'windup'])
     ok(slide < 0.6, id + ' ' + who.id + ' ' + n + ' slides ' + slide.toFixed(2));
     ok(down > 0.3, id + ' ' + who.id + ' ' + n + ' is on the ground for ' + down);
   }
+}
+
+// The same, in world units, as it is seen: live, and as kept frames at the real cuts, where the
+// drawing stands still between two cuts while the player goes on (proto/comic/frames.js).
+part('Planted foot drift in one stance, world units: live, and from kept frames');
+for (const who of CAST) {
+  const size = who.size || 1;
+  const world = 84 / Clips.STRIDE; // world units for one unit of the drawing
+  const line = [];
+  for (const id of ['sprint', 'dribble', 'jog', 'windup']) {
+    const cuts = Frames.cuts(id);
+    const worst = { live: 0, kept: 0 };
+    for (const [foot, from] of [['footN', 0], ['footF', 0.5]]) {
+      const range = { live: [1e9, -1e9], kept: [1e9, -1e9] };
+      for (let i = 0; i <= 1000; i++) {
+        const gone = i / 2000; // half a cycle from the moment this foot lands
+        const u = (from + gone) % 1;
+        if (solve(id, u, who)[foot].sole[1] < -0.02) continue;
+        for (const [how, at] of [['live', u], ['kept', cuts[Frames.nearest(id, u)]]]) {
+          const q = solve(id, at, who)[foot].sole;
+          if (q[1] < -0.02) continue; // that frame shows the foot in the air
+          const x = (Clips.STRIDE * gone + size * q[0]) * world;
+          range[how] = [Math.min(range[how][0], x), Math.max(range[how][1], x)];
+        }
+      }
+      for (const how in worst) worst[how] = Math.max(worst[how], range[how][1] - range[how][0]);
+    }
+    ok(worst.live < 0.7, id + ' ' + who.id + ': the live foot drifts ' + worst.live.toFixed(2));
+    ok(worst.kept < DRIFT, id + ' ' + who.id + ': in ' + cuts.length + ' kept frames the foot drifts ' + worst.kept.toFixed(2));
+    line.push(id + ' ' + worst.live.toFixed(2) + ' / ' + worst.kept.toFixed(2));
+  }
+  console.log('  ' + who.id.padEnd(7) + line.join(', '));
 }
 
 part('No jerks: how far a joint goes in one frame at 60 a second');
@@ -266,6 +306,13 @@ part('Reading a match: tap, charge, pass, punch, recovery');
   ok(d.log[first].u >= 0.5 && d.log[first].u < 0.53 && d.log[first].clip === 'shoot', 'let go: strike');
 
   d = drill();
+  d.go(0.1, {});
+  d.go(1, { shoot: true, shootP: true });
+  const held = d.log.filter((r) => r.clip === 'charged');
+  ok(held.length > 20 && new Set(held.map((r) => r.u.toFixed(2))).size > 20, 'held charged, he trembles');
+  ok(flat(d.read()) === flat(d.read()), 'and only the charge moves him');
+
+  d = drill();
   d.go(0.3, { mx: 1 });
   ok(d.log[d.log.length - 1].clip === 'dribble', 'running with the ball is a dribble');
   d.go(0.4, { mx: 1, shoot: true, shootP: true });
@@ -325,7 +372,14 @@ part('Reading a match: tap, charge, pass, punch, recovery');
   ok(flat(d.read()) === frozen, 'pause: the same moment is the same pose');
   d.me.vx = d.me.vy = 0;
   d.me.moving = false;
+  ok(d.read().clip === 'sprint', 'turning round: no speed for a moment, but told to go, and he does not stand up');
+  d.me.ix = d.me.iy = 0;
   ok(d.read().clip === 'idle', 'standing is an idle');
+  for (const [v, clip] of [[25, 'idle'], [39, 'idle'], [50, 'jog'], [61, 'sprint']]) {
+    d.me.vx = v;
+    ok(d.read().clip === clip, 'easing off at ' + v + ' is ' + clip + ', got ' + d.read().clip);
+  }
+  d.me.vx = 0;
   d.g.FS.Comic.set = { calm: true };
   ok(d.read().u === 0, 'less movement: he stands still');
   ok(d.g.FS.Comic.Director.read(Object.assign(asked(d.FS, d.m, d.me), { mane: 0.5 })).live === true, 'a swelling mane is never a kept frame');
