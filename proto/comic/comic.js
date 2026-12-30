@@ -67,6 +67,7 @@
   }
 
   const calm = typeof matchMedia !== 'undefined' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  Object.defineProperty(set, 'calm', { enumerable: true, get: () => calm.matches }); // the clips keep still loops still
 
   Comic.figure = function (ctx, f) {
     if (!set.on || !Comic.Cast || !Comic.Director) return count.old++, false;
