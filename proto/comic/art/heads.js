@@ -127,8 +127,8 @@
   // sheets with bodies).
   const HEADS = {
     pipoca: { order: ['crest', 'head'], sway: { crest: [0.5, 2, -13] }, ink: { set: [0.55, 0], react: [0.7, 0.3] }, top: 32, box: { x: -20, y: -32, w: 42, h: 44 } },
-    // One curl of the mane falls in front of the shoulder.
-    oscar: { back: ['mane'], order: ['curl', 'head'], sway: { mane: [0.35, -2, -8], curl: [0.35, -2, -8] }, share: { mane: 'set', curl: 'set' }, ink: { set: [0.55, 0], react: [0.7, 0.35] }, top: 29, box: { x: -43, y: -31, w: 64, h: 42 } },
+    // His hair is separate curls (art/curls.js), behind the trunk and over the forehead.
+    oscar: { curls: 'OSCAR', order: ['head'], sway: {}, ink: { set: [0.55, 0], react: [0.7, 0.35] }, top: 27, box: { x: -24, y: -29, w: 46, h: 44 } },
     chipi: { order: ['buns', 'head', 'lock'], sway: { buns: [0.4, -4, -14], lock: [0.8, 13, -8] }, ink: { set: [0.7, 0.35], react: [0.7, 0.35] }, top: 24, box: { x: -17, y: -26, w: 44, h: 38 } },
   };
 
@@ -179,6 +179,8 @@
     if (!H) return false;
     const face = DRAWN[id][o.face] ? o.face : 'set';
     const back = H.back || [];
+    const curls = H.curls && Comic.Curls && Comic.Curls[H.curls];
+    if (curls && o.layer === 'back') Comic.Curls.draw(ctx, pal, curls.back, Object.assign({}, curls, o));
     for (const g of o.layer === 'back' ? back : H.order) {
       const from = H.share && H.share[g] ? H.share[g] : face;
       const layers = DRAWN[id][from][g];
@@ -193,6 +195,7 @@
       paint(ctx, layers, pal, H.ink[from][o.lod ? 1 : 0]);
       if (s && o.hair) ctx.restore();
     }
+    if (curls && o.layer !== 'back') Comic.Curls.draw(ctx, pal, curls.front, Object.assign({}, curls, o, { fill: null }));
     return true;
   }
 

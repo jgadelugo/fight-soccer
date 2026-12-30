@@ -17,13 +17,13 @@ Figure units: feet at the origin, facing +x, y down, about 80 tall in a ready st
 | File | Owner | Gives |
 | --- | --- | --- |
 | `rig.js` | lead | `Rig.REF, BUILDS, BASE, KEYS, pose(), lerp(a,b,t), solve(pose, build) → J, sticks()` |
-| `art/heads.js`, `art/plain.js` (everybody without a drawing of his own), `art/parts.js`, `tools/comic/trace.py` | artwork | heads, hair, faces, hands, boots |
+| `art/heads.js`, `art/curls.js` (hair curl by curl), `art/plain.js` (everybody without a drawing of his own), `art/parts.js`, `tools/comic/trace.py` | artwork | heads, hair, faces, hands, boots |
 | `art/kit.js`, `art/body.js`, `art/cast.js` | body | palettes, limbs, trunk, shirts, the whole figure, who is who |
 | `clips.js`, `director.js`, `tools/comic/posecheck.js` | animation | clips, sampling, reading a match |
 | `frames.js`, `tools/comic/bench.js`, `tools/comic/framecheck.js`, `tools/comic/sheet.js` | sprites | cached frames, sheets, measurements |
 | `comic.js`, `host.js`, `inspect.html/js`, `preview.js`, `shot.js`, `stage.*` | lead | the switch, the match, the inspector |
 
-Load order: rig, art/kit, art/heads, art/plain, art/parts, art/body, art/cast, clips, director, frames, comic. A missing file is left out of the page, so each branch runs by itself.
+Load order: rig, art/kit, art/heads, art/curls, art/plain, art/parts, art/body, art/cast, clips, director, frames, comic. A missing file is left out of the page, so each branch runs by itself.
 
 ## Interfaces
 
