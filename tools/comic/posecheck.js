@@ -75,6 +75,14 @@ const CAST = [
   { id: 'rei', build: 'rei', acts: { idle: 'court' }, style: { lean: -3 }, size: 0.96 },
   { id: 'diez', build: 'diez', acts: { idle: 'heart' }, style: { lean: 2 }, size: 0.98 },
   { id: 'zizou', build: 'zizou', acts: { idle: 'calm' }, style: { lean: -3 }, size: 0.95 },
+  { id: 'kyky', build: 'kyky', acts: { idle: 'wait' }, style: { lean: 3 }, size: 0.95 },
+  { id: 'becks', build: 'becks', acts: { idle: 'point' }, style: { lean: -2 }, size: 0.97 },
+  { id: 'capitano', build: 'capitano', acts: { idle: 'line' }, style: { crouch: 1, stance: 1.05 }, size: 0.95 },
+  { id: 'bala', build: 'bala', acts: { idle: 'fuse' }, style: { lean: 3 }, size: 0.97 },
+  { id: 'tarzan', build: 'tarzan', acts: { idle: 'roar' }, style: { lean: 2, stance: 1.08 }, size: 0.92 },
+  { id: 'arana', build: 'arana', acts: { idle: 'web' }, style: { stance: 1.05 }, size: 0.95 },
+  { id: 'loco', build: 'loco', acts: { idle: 'heel' }, style: { lean: 2 }, size: 1 },
+  { id: 'dibu', build: 'dibu', acts: { idle: 'tease' }, style: { stance: 1.05 }, size: 0.95 },
   { id: 'big', build: 'oscar', style: { lean: -4, crouch: 2, stance: 1.1, arms: 1.1 }, size: 1.05 },
 ];
 const S = (B) => (B.thigh + B.shin + B.ankle) / (Rig.REF.thigh + Rig.REF.shin + Rig.REF.ankle);
@@ -435,7 +443,7 @@ part('A star brings his own colours, never the team\'s');
   for (const f of ['kit', 'heads', 'cast']) vm.runInContext(fs.readFileSync(path.join(root, 'proto/comic/art/' + f + '.js'), 'utf8'), g);
   const { Kit, Cast } = g.FS.Comic;
   const TEAM = ['shirt', 'shirtShade', 'shirtLight', 'trim', 'trimShade', 'stripe', 'stripeShade', 'shorts', 'shortsShade', 'socks', 'socksShade'];
-  for (const n of ['Pipoca', 'Oscar Alba', 'Chipi', 'Magic Juan', 'Migueldinho', 'Caroloca', 'A Rainha', 'Josedelu', 'Juancho', 'El Bicho', 'Dinho', 'La Pulga', 'O Rei', 'El Diez', 'Zizou']) {
+  for (const n of ['Pipoca', 'Oscar Alba', 'Chipi', 'Magic Juan', 'Migueldinho', 'Caroloca', 'A Rainha', 'Josedelu', 'Juancho', 'El Bicho', 'Dinho', 'La Pulga', 'O Rei', 'El Diez', 'Zizou', 'Kyky', 'Becks', 'Il Capitano', 'Hombre Bala', 'Tarzán', 'Black Spider', 'El Loco', 'Dibu']) {
     const look = { n, skin: 2, hair: 'short', hc: '#2a1a0e' };
     const who = Cast.of(look);
     ok(who && !who.generic, n + ' is found by name');

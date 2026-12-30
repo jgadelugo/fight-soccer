@@ -3,6 +3,7 @@
 // skeleton, head and boots to use. The team never enters into it. Owner: body.
 //   colours: slots of the palette that are his own (boots). size: the whole figure.
 //   shape: how the trunk and limbs differ from the usual, see SHAPE in body.js.
+//   mood: a clip of his in which his face does as the clip says.
 //   acts: an action that he plays with a clip of his own. style: how he bends the others, see clips.js.
 (function () {
   const FS = (window.FS = window.FS || {});
@@ -93,7 +94,49 @@
       shape: { sock: 'band', neck: 1.12, thigh: 1.06 },
     },
   });
-  const NAMES = { magic: 'magic juan', migue: 'migueldinho', caroloca: 'caroloca', rainha: 'a rainha', josedelu: 'josedelu', juancho: 'juancho', bicho: 'el bicho', dinho: 'dinho', pulga: 'la pulga', rei: 'o rei', diez: 'el diez', zizou: 'zizou' };
+  Object.assign(CAST, {
+    kyky: {
+      id: 'kyky', build: 'kyky', head: 'kyky', boot: 'oscar', size: 0.95, acts: { idle: 'wait' }, style: { lean: 3 },
+      colours: { boot: '#c6f432', bootShade: '#83ab0c', bootLight: '#ecffa6', sole: '#1d1a19', soleShade: '#0e0c0c', lace: '#1d1a19', bootStripe: '#1d1a19' },
+      shape: { sock: 'band', thigh: 1.14, calf: 1.08 },
+    },
+    becks: {
+      id: 'becks', build: 'becks', head: 'becks', boot: 'oscar', size: 0.97, acts: { idle: 'point' }, style: { lean: -2 },
+      colours: { boot: '#12a06c', bootShade: '#086243', bootLight: '#7ee0b8', sole: '#fbf8f2', soleShade: '#b9b2a8', lace: '#ffffff', bootStripe: '#ffffff' },
+      shape: { sock: 'band' },
+    },
+    capitano: {
+      id: 'capitano', build: 'capitano', head: 'capitano', boot: 'oscar', size: 0.95, acts: { idle: 'line' }, style: { crouch: 1, stance: 1.05 },
+      colours: { boot: '#22409a', bootShade: '#12245e', bootLight: '#7f9bea', sole: '#fbf8f2', soleShade: '#b9b2a8', lace: '#ffffff', bootStripe: '#ffffff', armband: '#ffd23a' },
+      shape: { sock: 'rib', neck: 1.1, thigh: 1.06 },
+    },
+    bala: {
+      id: 'bala', build: 'bala', head: 'bala', boot: 'oscar', size: 0.97, acts: { idle: 'fuse' }, style: { lean: 3 },
+      colours: { boot: '#565b66', bootShade: '#2f333b', bootLight: '#a7aebb', sole: '#ff4b1f', soleShade: '#a82405', lace: '#ff4b1f', bootStripe: '#ff4b1f', gold: '#ffd23a' },
+      shape: { sock: 'rib', muscle: true, thigh: 1.3, calf: 1.2, neck: 1.4, traps: 1.12, deltoid: 1.06 },
+    },
+    tarzan: {
+      id: 'tarzan', build: 'tarzan', head: 'tarzan', boot: 'pipoca', size: 0.92, mood: 'roar', acts: { idle: 'roar' }, style: { lean: 2, stance: 1.08 },
+      colours: { boot: '#8a5327', bootShade: '#573012', bootLight: '#c98d56', sole: '#4fb53c', soleShade: '#2a7420', lace: '#f2e3c2', paint: '#2f9a45' },
+      shape: { sock: 'band', muscle: true, hand: 1.22, arm: 1.12, fore: 1.1, deltoid: 1.14, traps: 1.2, waist: 0.88, neck: 1.42, thigh: 1.1 },
+    },
+    arana: {
+      id: 'arana', build: 'arana', head: 'arana', boot: 'pipoca', size: 0.95, acts: { idle: 'web' }, style: { stance: 1.05 },
+      colours: { boot: '#23232c', bootShade: '#101016', bootLight: '#565666', sole: '#f3f0ea', soleShade: '#aaa49b', lace: '#f3f0ea', hat: '#23232c', hatShade: '#13131a', hatLight: '#5b5b6e', web: '#f3f0ea', glove: '#34343f', gloveShade: '#1a1a22' },
+      shape: { sock: 'band', hand: 1.12 },
+    },
+    loco: {
+      id: 'loco', build: 'loco', head: 'loco', boot: 'chipi', size: 1, mood: 'heel', acts: { idle: 'heel' }, style: { lean: 2 },
+      colours: { boot: '#ffcf1f', bootShade: '#c78e00', bootLight: '#fff0a0', sole: '#e8358f', soleShade: '#9c1558', lace: '#e8358f', glove: '#b8f03c', gloveShade: '#7cb010' },
+      shape: { sock: 'rib' },
+    },
+    dibu: {
+      id: 'dibu', build: 'dibu', head: 'dibu', boot: 'oscar', size: 0.95, mood: 'tease', acts: { idle: 'tease' }, style: { stance: 1.05 },
+      colours: { boot: '#6cc6ff', bootShade: '#2c82bd', bootLight: '#c9ecff', sole: '#fbf8f2', soleShade: '#b9b2a8', lace: '#ffffff', bootStripe: '#ffffff', beard: '#5a3a22', beardShade: '#38210f', glove: '#6cc6ff', gloveShade: '#2c82bd' },
+      shape: { sock: 'rib', hand: 1.1, neck: 1.2, thigh: 1.06 },
+    },
+  });
+  const NAMES = { magic: 'magic juan', migue: 'migueldinho', caroloca: 'caroloca', rainha: 'a rainha', josedelu: 'josedelu', juancho: 'juancho', bicho: 'el bicho', dinho: 'dinho', pulga: 'la pulga', rei: 'o rei', diez: 'el diez', zizou: 'zizou', kyky: 'kyky', becks: 'becks', capitano: 'il capitano', bala: 'hombre bala', tarzan: 'tarzán', arana: 'black spider', loco: 'el loco', dibu: 'dibu' };
   // Whose hair alone would give a face that is not theirs (art/plain.js has the faces).
   const FACE = { nonna: 'veteran', titi: 'sunny' };
   const plain = {};

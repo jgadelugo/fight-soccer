@@ -25,14 +25,22 @@
     rei: { n: 'O Rei', skin: 5, hair: 'short', hc: '#120c06' },
     diez: { n: 'El Diez', skin: 1, hair: 'curls', hc: '#17100a' },
     zizou: { n: 'Zizou', skin: 1, hair: 'ring', hc: '#2a1a0c' },
+    kyky: { n: 'Kyky', skin: 4, hair: 'short', hc: '#0f0b08' },
+    becks: { n: 'Becks', skin: 0, hair: 'mohawk', hc: '#d9b45a' },
+    capitano: { n: 'Il Capitano', skin: 0, hair: 'long', hc: '#2b1a0e' },
+    bala: { n: 'Hombre Bala', skin: 3, hair: 'bald', hc: '#111111' },
+    tarzan: { n: 'Tarzán', skin: 1, hair: 'curls', hc: '#4a2c14' },
+    arana: { n: 'Black Spider', skin: 0, hair: 'cap', hc: '#15151c' },
+    loco: { n: 'El Loco', skin: 3, hair: 'curls', hc: '#17100a', stache: true },
+    dibu: { n: 'Dibu', skin: 1, hair: 'short', hc: '#2a1a0c', beard: '#3a2414' },
   };
-  const NUM = { oscar: 3, chipi: 12, pipoca: 10, magic: 8, migue: 21, caroloca: 11, rainha: 14, josedelu: 9, juancho: 4, bicho: 7, dinho: 80, pulga: 10, rei: 10, diez: 10, zizou: 5 };
-  // Who stands where: player 0 to 7 of the match. Only the looks and names change, not a single number
+  const NUM = { oscar: 3, chipi: 12, pipoca: 10, magic: 8, migue: 21, caroloca: 11, rainha: 14, josedelu: 9, juancho: 4, bicho: 7, dinho: 80, pulga: 10, rei: 10, diez: 10, zizou: 5, kyky: 9, becks: 23, capitano: 3, bala: 6, tarzan: 5, arana: 1, loco: 22, dibu: 23 };
+  // Who stands where: player 0 to 7 of the match, 0 and 4 are the keepers. Only the looks and names change, not a single number
   // the engine plays with.
   const LINES = [
-    ['Newest', { 1: 'rei', 2: 'diez', 3: 'zizou', 5: 'bicho', 6: 'dinho', 7: 'pulga' }],
+    ['Newest', { 0: 'arana', 1: 'capitano', 2: 'kyky', 3: 'becks', 4: 'loco', 5: 'bala', 6: 'tarzan', 7: 'zizou' }],
     ['First six', { 1: 'oscar', 2: 'pipoca', 3: 'migue', 5: 'magic', 6: 'chipi', 7: 'caroloca' }],
-    ['Mixed', { 1: 'juancho', 2: 'zizou', 3: 'rei', 5: 'bicho', 6: 'diez', 7: 'rainha' }],
+    ['Mixed', { 0: 'dibu', 1: 'tarzan', 2: 'rei', 3: 'pulga', 4: 'arana', 5: 'bicho', 6: 'kyky', 7: 'rainha' }],
   ];
   let line = LINES[Number(ask.get('team'))] ? Number(ask.get('team')) : 0;
   let CAST = LINES[line][1];

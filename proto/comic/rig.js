@@ -51,6 +51,18 @@
     diez: { thigh: 15.8, shin: 16, torso: 23.8, shN: [-9.8, 2.6], shF: [8.2, 5], girth: 1.2, chest: 1.2, head: 1.04 },
     zizou: { thigh: 18.6, shin: 19, torso: 25, shN: [-8.8, 2.4], shF: [7.2, 4.8], girth: 1.04, chest: 1.07 },
   });
+  // The last eight. Kyky is a sprinter, Becks slim, the captain long, Hombre Bala all thigh, Tarzán all
+  // shoulder; of the keepers the Spider is long in the arm, El Loco small and quick, Dibu a wardrobe.
+  Object.assign(BUILDS, {
+    kyky: { thigh: 19, shin: 19, torso: 23, shN: [-8, 2.4], shF: [6.4, 5], girth: 1, chest: 1 },
+    becks: { thigh: 17.8, shin: 18.4, torso: 23.6, shN: [-8, 2.4], shF: [6.4, 5], girth: 0.98, chest: 1.01 },
+    capitano: { thigh: 18.4, shin: 18.6, torso: 25, shN: [-9, 2.4], shF: [7.4, 4.8], girth: 1.05, chest: 1.08 },
+    bala: { thigh: 16.4, shin: 16.6, torso: 24.6, shN: [-10.4, 2.6], shF: [8.8, 5], girth: 1.24, chest: 1.22 },
+    tarzan: { thigh: 17, shin: 17.4, torso: 26.4, neck: 3.8, upper: 14.2, fore: 12.6, shN: [-12, 3], shF: [10.4, 4.8], hipN: [-5, 0], hipF: [5, 0], girth: 1.28, chest: 1.3 },
+    arana: { thigh: 18.8, shin: 19, torso: 24.6, upper: 14.4, fore: 13, shN: [-8.4, 2.4], shF: [6.8, 5], girth: 0.98, chest: 1.02 },
+    loco: { thigh: 16.6, shin: 17, torso: 23, shN: [-8, 2.4], shF: [6.4, 5], girth: 1.02, chest: 1.02 },
+    dibu: { thigh: 18, shin: 18, torso: 25.6, upper: 13.8, fore: 12.2, shN: [-10, 2.6], shF: [8.4, 5], girth: 1.14, chest: 1.17 },
+  });
   for (const k in BUILDS) BUILDS[k] = Object.freeze(Object.assign({}, REF, BUILDS[k], { id: k }));
 
   // ---- poses. Angles in degrees. A limb's angle is from straight down, + is forwards.

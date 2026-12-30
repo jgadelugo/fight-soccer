@@ -387,6 +387,47 @@
   const CM = pose({ hip: [-0.8, -44.4], lean: -3, nod: 0, twist: 1, turn: 0.8, footN: [-9, 0, 0, 0], footF: [10, 0, 0, 0], armN: [-56, 100, 0.98], armF: [54, -96, 0.98] });
   const calmClip = keyed([[0, CM], [0.3, like(CM, { hip: [-0.6, -45], lean: -5, nod: -2, armN: [-59, 102, 0.98], armF: [57, -98, 0.98] })], [0.52, like(CM, { hip: [-1, -44.2], lean: -2, nod: 1 })], [0.62, like(CM, { hip: [-0.8, -44], lean: 0, nod: 11 })], [0.74, like(CM, { hip: [-0.8, -44.4], nod: -2 })]], true);
 
+  // WAIT. Kyky has been here for ages: arms folded, one foot tapping, a look over to the others.
+  const WT = pose({ hip: [-1.2, -44.2], lean: -4, nod: 0, twist: 0.9, turn: 0.8, footN: [-9, 0, 0, 0], footF: [10, 0, 0, 0], armN: [-8, 100, 0.98], armF: [34, -122, 0.94] });
+  const TAP = like(WT, { footF: [10, -2.2, -18, 0] });
+  const waitClip = keyed([[0, WT], [0.1, TAP], [0.2, WT], [0.3, TAP], [0.4, WT], [0.6, like(WT, { hip: [0.6, -43.8], lean: 1, nod: 7 })], [0.8, like(WT, { hip: [-1.6, -44.4], lean: -7, nod: -6 })]], true);
+
+  // POINT. Becks sees the run before the runner does: a look, an arm out, a nod.
+  const PT = pose({ hip: [0, -41.4], lean: 4, nod: 0, twist: 1, turn: 0.8, footN: [-11, 0, 0, 0], footF: [11, 0, 0, 0], armN: [-40, 50, 1], armF: [24, 56, 0.95] });
+  const THERE = like(PT, { hip: [1.6, -41.8], lean: 6, nod: -3, armN: [-52, 46, 1], armF: [88, 4, 1.06], handF: 'open' });
+  const pointClip = keyed([[0, PT], [0.2, like(PT, { hip: [-0.8, -40.6], lean: 6, nod: 3, hair: 2 })], [0.36, THERE], [0.48, like(THERE, { hip: [2, -41.2], nod: 2, armF: [94, 2, 1.08] })], [0.6, THERE], [0.82, like(PT, { hip: [0.4, -40.8], lean: 3, hair: -2 })]], true);
+
+  // LINE. Il Capitano holds the back four with his arms: nobody past this one, nobody ahead of that.
+  const LI = pose({ hip: [0, -37.6], lean: 8, nod: 0, twist: 1, turn: 0.9, footN: [-19, 0, 0, 0], footF: [18, 0, 0, 0], armN: [-70, 14, 1.04], armF: [62, 26, 1], handN: 'open', handF: 'open' });
+  const lineClip = keyed([[0, LI], [0.25, like(LI, { hip: [3.4, -37], lean: 10, nod: 2, hair: 5, armN: [-62, 20, 1.04], armF: [72, 18, 1.02] })], [0.5, like(LI, { hip: [0.4, -38.6], lean: 5, nod: -3, hair: -2 })], [0.75, like(LI, { hip: [-3.2, -37], lean: 6, nod: 1, hair: -5, armN: [-80, 8, 1.06], armF: [54, 36, 1] })]], true);
+
+  // FUSE. Hombre Bala paws the ground behind him like a bull and shakes: any moment now.
+  const FU = pose({ hip: [2, -37.4], lean: 20, nod: 2, twist: 1, turn: 0.8, footN: toe(-16, 16), footF: [13, 0, 0, 0], armN: [-62, 66, 1], armF: [28, 74, 0.95] });
+  const fuseClip = keyed([[0, FU], [0.16, like(FU, { hip: [2.6, -38], footN: [-10, -5, 24, 1], armN: [-70, 72, 1] })], [0.32, like(FU, { hip: [1.6, -36.8], lean: 23, footN: [-22, -3.4, 44, 1], armN: [-54, 62, 1] })], [0.46, like(FU, { hip: [2.6, -38], footN: [-10, -5, 24, 1], armN: [-70, 72, 1] })], [0.62, like(FU, { hip: [1.6, -36.8], lean: 23, footN: [-22, -3.4, 44, 1], armN: [-54, 62, 1] })], [0.78, like(FU, { hip: [3, -36.6], lean: 25, nod: 5 })], [0.88, like(FU, { hip: [2.4, -37.4], lean: 21, nod: 0 })]], true);
+
+  // ROAR. Tarzán gathers himself, throws the arms apart and tells the whole jungle.
+  const RO = pose({ hip: [0, -36.8], lean: 16, nod: 4, twist: 1, turn: 0.9, footN: [-18, 0, 0, 0], footF: [17, 0, 0, 0], armN: [-34, 50, 1.02], armF: [36, 54, 1] });
+  const LOUD = like(RO, { hip: [0.6, -39.4], lean: -6, nod: -12, hair: 6, armN: [-86, -64, 1.02], armF: [96, 58, 1.02], face: 'react' });
+  const roarClip = keyed([[0, RO], [0.2, like(RO, { hip: [-0.8, -35.2], lean: 24, nod: 9, hair: -4, armN: [-24, 70, 1.02], armF: [44, 78, 1] })], [0.36, LOUD], [0.46, like(LOUD, { hip: [0.9, -39], nod: -9, hair: 9 })], [0.56, like(LOUD, { hip: [0.3, -39.6], nod: -13, hair: 4 })], [0.66, like(LOUD, { hip: [0.8, -39], nod: -10, hair: 8 })], [0.82, like(RO, { hip: [0.4, -37.6], lean: 10, nod: 0 })]], true);
+
+  // WEB. The Spider fills the goal: low, long arms out, the fingers never quite still.
+  const WB = pose({ hip: [0, -37.8], lean: 9, nod: 1, twist: 1, turn: 0.95, footN: [-17, 0, 0, 0], footF: [16, 0, 0, 0], armN: [-66, 34, 1.06], armF: [68, 30, 1.06], handN: 'splay', handF: 'splay' });
+  const webClip = keyed([[0, WB], [0.25, like(WB, { hip: [2.4, -37.2], lean: 11, armN: [-52, 40, 1.06], armF: [86, 24, 1.06] })], [0.5, like(WB, { hip: [0, -38.6], lean: 7, nod: -1, armN: [-72, 22, 1.08], armF: [74, 18, 1.08] })], [0.75, like(WB, { hip: [-2.4, -37.2], lean: 7, armN: [-84, 24, 1.06], armF: [54, 40, 1.06] })]], true);
+
+  // HEEL. El Loco is bored: he kicks up a heel behind his back and laughs about it.
+  const HL = pose({ hip: [0.6, -40.6], lean: 6, nod: 0, twist: 0.95, turn: 0.8, footN: [-10, 0, 0, 0], footF: [9, 0, 0, 0], armN: [-46, 62, 1], armF: [46, 60, 1], handN: 'open', handF: 'open' });
+  const KICK = like(HL, { hip: [4, -41], lean: 24, nod: 2, hair: 6, footN: [-21, -25, 96, 0], armN: [-88, 20, 1.02], armF: [84, 22, 1.02], face: 'react' });
+  const heelClip = keyed([[0, HL], [0.16, like(HL, { hip: [-1.4, -39.6], lean: 0, nod: 3, hair: -3, armN: [-36, 80, 1], armF: [58, 80, 1] })], [0.36, KICK], [0.48, like(KICK, { hip: [4.2, -40.4], footN: [-22, -29, 108, 0] })], [0.66, like(HL, { hip: [0.8, -39.8], lean: 8, hair: -4, face: 'react' })], [0.84, like(HL, { hip: [-0.8, -41.2], lean: 2, nod: -4 })]], true);
+
+  // TEASE. Dibu dances for the man at the penalty spot: elbows out, forearms swinging, hips the other way.
+  const TE = pose({ hip: [0, -39], lean: 3, nod: 0, twist: 1, turn: 0.9, footN: [-14, 0, 0, 0], footF: [14, 0, 0, 0], armN: [-72, 72, 0.98], armF: [72, -72, 0.98], handN: 'open', handF: 'open' });
+  const teaseClip = keyed([
+    [0, like(TE, { hip: [4.4, -37.6], lean: -7, nod: 6, armN: [-78, 34, 0.98], armF: [66, -30, 0.98], face: 'react' })],
+    [0.25, like(TE, { hip: [0, -40] })],
+    [0.5, like(TE, { hip: [-4.4, -37.6], lean: 13, nod: -6, armN: [-66, 104, 0.98], armF: [78, -108, 0.98] })],
+    [0.75, like(TE, { hip: [0, -40] })],
+  ], true);
+
   // ---- the shot. The far foot never moves from load to the end: everything turns over it.
   const FOOT = KEYS.plant.footF;
   // The rear heel is up: the shin stands, or he looks as if he knelt.
@@ -502,6 +543,14 @@
   add('court', 'Court', 'idle', true, 4, 18, { rest: 0, bow: 0.56 }, courtClip, { wide: true });
   add('heart', 'Heart', 'idle', true, 2.2, 18, { rest: 0, beat: 0.14 }, heartClip);
   add('calm', 'Calm', 'idle', true, 4, 12, { rest: 0, nod: 0.62 }, calmClip);
+  add('wait', 'Wait', 'idle', true, 3, 20, { rest: 0, tap: 0.1 }, waitClip);
+  add('point', 'Point', 'idle', true, 3.2, 16, { rest: 0, there: 0.36 }, pointClip);
+  add('line', 'Line', 'idle', true, 2.6, 14, { rest: 0, up: 0.25, back: 0.75 }, lineClip, { wide: true });
+  add('fuse', 'Fuse', 'idle', true, 1.9, 18, { rest: 0, paw: 0.32 }, fuseClip);
+  add('roar', 'Roar', 'idle', true, 3.6, 18, { rest: 0, roar: 0.36 }, roarClip, { wide: true });
+  add('web', 'Web', 'idle', true, 2.8, 14, { rest: 0, up: 0.25, down: 0.75 }, webClip, { wide: true });
+  add('heel', 'Heel', 'idle', true, 2.4, 18, { rest: 0, heel: 0.48 }, heelClip);
+  add('tease', 'Tease', 'idle', true, 1.1, 14, { left: 0, right: 0.5 }, teaseClip);
   add('sprint', 'Sprint', 'sprint', true, cycle / 282, 16, STEPS, sprint, { gait: true });
   add('dribble', 'Dribble', 'dribble', true, cycle / 190, 16, STEPS, dribble, { gait: true, spread: true });
   add('shoot', 'Shoot', 'shoot', false, 0.72, 24, { load: 0.1, plant: 0.35, strike: 0.5, follow: 0.73, reset: 1 }, shootClip, { lands: 0.84, spread: true });

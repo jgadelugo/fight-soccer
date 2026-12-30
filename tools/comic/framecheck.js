@@ -23,7 +23,7 @@ function standIn() {
     },
   };
   const cast = {};
-  for (const [n, id] of [['Pipoca', 'pipoca'], ['Oscar Alba', 'oscar'], ['Chipi', 'chipi'], ['Magic Juan', 'magic'], ['Migueldinho', 'migue'], ['Caroloca', 'caroloca'], ['A Rainha', 'rainha'], ['Josedelu', 'josedelu'], ['Juancho', 'juancho'], ['El Bicho', 'bicho'], ['Dinho', 'dinho'], ['La Pulga', 'pulga'], ['O Rei', 'rei'], ['El Diez', 'diez'], ['Zizou', 'zizou']]) cast[n] = { id, build: id, size: 1, acts: id === 'oscar' ? { idle: 'brace' } : {} };
+  for (const [n, id] of [['Pipoca', 'pipoca'], ['Oscar Alba', 'oscar'], ['Chipi', 'chipi'], ['Magic Juan', 'magic'], ['Migueldinho', 'migue'], ['Caroloca', 'caroloca'], ['A Rainha', 'rainha'], ['Josedelu', 'josedelu'], ['Juancho', 'juancho'], ['El Bicho', 'bicho'], ['Dinho', 'dinho'], ['La Pulga', 'pulga'], ['O Rei', 'rei'], ['El Diez', 'diez'], ['Zizou', 'zizou'], ['Kyky', 'kyky'], ['Becks', 'becks'], ['Il Capitano', 'capitano'], ['Hombre Bala', 'bala'], ['Tarzán', 'tarzan'], ['Black Spider', 'arana'], ['El Loco', 'loco'], ['Dibu', 'dibu']]) cast[n] = { id, build: id, size: 1, acts: id === 'oscar' ? { idle: 'brace' } : {} };
   C.Cast = { of: (look) => cast[look.n] || null };
   const line = (ctx, w, c, ps) => {
     ctx.lineCap = ctx.lineJoin = 'round';
@@ -76,6 +76,14 @@ function actors() {
     { n: 'O Rei', skin: 5, hair: 'short', hc: '#120c06' },
     { n: 'El Diez', skin: 1, hair: 'curls', hc: '#17100a' },
     { n: 'Zizou', skin: 1, hair: 'ring', hc: '#2a1a0c' },
+    { n: 'Kyky', skin: 4, hair: 'short', hc: '#0f0b08' },
+    { n: 'Becks', skin: 0, hair: 'mohawk', hc: '#d9b45a' },
+    { n: 'Il Capitano', skin: 0, hair: 'long', hc: '#2b1a0e' },
+    { n: 'Hombre Bala', skin: 3, hair: 'bald', hc: '#111111' },
+    { n: 'Tarzán', skin: 1, hair: 'curls', hc: '#4a2c14' },
+    { n: 'Black Spider', skin: 0, hair: 'cap', hc: '#15151c' },
+    { n: 'El Loco', skin: 3, hair: 'curls', hc: '#17100a', stache: true },
+    { n: 'Dibu', skin: 1, hair: 'short', hc: '#2a1a0c', beard: '#3a2414' },
   ];
   const kits = { rio: FS.TEAMS[0], bue: FS.TEAMS[1] };
   return looks.map((look) => {
@@ -210,7 +218,7 @@ function checks(part) {
       say(Math.max(...row) - Math.min(...row) <= 1, 'the sole stays on its row', a.who.id + ' ' + id + ' ' + Math.min(...row) + ' to ' + Math.max(...row));
     }
   }
-  say(cast.length === 15, 'everybody is there', cast.map((a) => a.who.id).join(' '));
+  say(cast.length === 23, 'everybody is there', cast.map((a) => a.who.id).join(' '));
 
   const S = C.Clips.LIST.shoot;
   if (S) {
@@ -428,7 +436,9 @@ if (require.main === module) {
         errors.push(...p.errors);
       }
     };
-    const [rest] = await Promise.all([first.run('(' + checks + ')()'), some(), some(), some()]); // four at a time
+    // Four at a time, more on a computer with processors to spare.
+    const lanes = Math.max(3, Math.min(9, Math.floor(require('os').cpus().length / 3)));
+    const [rest] = await Promise.all([first.run('(' + checks + ')()'), ...Array.from({ length: lanes }, some)]);
     list.push(...found.flat(), ...rest, ...(await first.run('(' + beside + ')()')));
     errors.push(...first.errors);
     for (const [ok, what] of list) console.log((ok ? 'ok    ' : 'FAIL  ') + what);

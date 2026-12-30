@@ -129,7 +129,7 @@
     }
     const pal = palette(who, f.look, f.kit, f.gk);
     ctx.save();
-    const o = { lod: Comic.lod(Comic.px(ctx)), gk: !!f.gk, face: st.face, live: !!st.live, mane: f.mane || 0, big: !!f.big };
+    const o = { lod: Comic.lod(Comic.px(ctx)), gk: !!f.gk, face: st.face === 'set' && who.mood === st.clip ? undefined : st.face, live: !!st.live, mane: f.mane || 0, big: !!f.big };
     const g = set.blend ? glide(f, who, st) : null;
     if (g && g.flip < 1 && !calm.matches && !TURNED[st.clip]) ctx.scale(0.5 + 0.5 * ease(g.flip), 1);
     if (g && g.pose) {

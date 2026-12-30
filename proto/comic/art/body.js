@@ -530,6 +530,19 @@
     trim.closePath();
     return { path: shape(pts), trim, edge, w };
   }
+  // The captain's, on the near sleeve above the cuff.
+  function armband(ctx, M, sl, pal, lod) {
+    const b = new Path2D();
+    [M.p1(0.2, 12), M.p1(0.2, -12), M.p1(0.42, -12), M.p1(0.42, 12)].forEach((p, i) => (i ? b.lineTo(p[0], p[1]) : b.moveTo(p[0], p[1])));
+    b.closePath();
+    ctx.save();
+    ctx.clip(sl.path);
+    put(ctx, pal.armband, b);
+    ctx.strokeStyle = pal.ink;
+    ctx.lineWidth = lod ? 0.7 : 0.9;
+    ctx.stroke(b);
+    ctx.restore();
+  }
   function paintSleeve(ctx, M, sl, pal, lod) {
     put(ctx, pal.shirt, sl.path);
     ctx.save();
@@ -936,6 +949,7 @@
     inked(ctx, pal, sN.path, W);
     ctx.restore();
     paintSleeve(ctx, AN, sN, pal, lod);
+    if (pal.armband) armband(ctx, AN, sN, pal, lod);
     if (lod) {
       // The seam round the shoulder; a heavy one has only the crease of the armpit.
       const k = new Path2D();
