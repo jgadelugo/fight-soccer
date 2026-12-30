@@ -279,7 +279,7 @@
       ctx.lineWidth = on ? 4 : 2;
       ctx.stroke();
       ctx.globalAlpha = on ? 1 : 0.4;
-      R.emoji(ctx, it.icon, x + 150, y + 60, 68);
+      R.itemIcon(ctx, k, x + 150, y + 60, 68);
       ctx.globalAlpha = 1;
       txt(ctx, it.name, x + 150, y + 122, 28, on ? it.color : 'rgba(255,255,255,0.5)', { stroke: false });
       txt(ctx, on ? 'ON' : 'OFF', x + 150, y + 157, 24, on ? '#6dfc9a' : '#ff6b5a', { stroke: false });
