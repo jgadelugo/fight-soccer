@@ -28,7 +28,7 @@
   Object.assign(CAST, {
     magic: {
       id: 'magic', build: 'magic', head: 'magic', boot: 'oscar', size: 0.98, acts: { idle: 'flourish' }, style: { lean: -3 },
-      colours: { boot: '#2a2433', bootShade: '#15111b', bootLight: '#564a68', sole: '#15111b', soleShade: '#0b090f', lace: '#4a4058', stripe: '#4a4058', hat: '#1f1a29', hatLight: '#f6f0ff', band: '#a85fc0', bandShade: '#7d3f96' },
+      colours: { boot: '#2a2433', bootShade: '#15111b', bootLight: '#564a68', sole: '#15111b', soleShade: '#0b090f', lace: '#4a4058', bootStripe: '#4a4058', hat: '#1f1a29', hatLight: '#f6f0ff', band: '#a85fc0', bandShade: '#7d3f96' },
       shape: { sock: 'band' },
     },
     migue: {

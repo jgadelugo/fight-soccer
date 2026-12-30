@@ -2,7 +2,7 @@
 // Films a match that the computer plays against itself, picture by picture, so nothing is dropped
 // however slow this computer is. Needs ffmpeg. Development only.
 //   node tools/comic/record.js out.mp4 [--seed 5] [--secs 40] [--from 0] [--slow] [--q "art=old&generic"]
-// --from: match seconds to let go by first. --slow: a quarter of the speed while one of the three
+// --from: match seconds to let go by first. --slow: a quarter of the speed while one of the stars
 // shoots or punches. What happened and when is written to the screen.
 const { spawn } = require('child_process');
 const { stage } = require('./shot.js');
@@ -15,7 +15,7 @@ const FPS = 60;
 function film(secs, from, slow) {
   const C = window.ComicClock;
   const canvas = document.getElementById('game');
-  const three = [1, 2, 6];
+  const stars = [1, 2, 3, 5, 6, 7]; // the stars
   const R = (window.REC = { pics: [], log: [], done: false, n: 0 });
   const was = {};
   let t = 0;
@@ -29,7 +29,7 @@ function film(secs, from, slow) {
     if (asked) {
       asked = false;
       const now = t.toFixed(1);
-      for (const i of three) {
+      for (const i of stars) {
         const p = m.players[i];
         if (p.state !== was[i] && (p.state === 'kick' || p.state === 'punch')) {
           R.log.push(now + ' ' + p.name + ' ' + p.state);

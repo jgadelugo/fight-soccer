@@ -419,6 +419,26 @@ part('Reading a match: tap, charge, pass, punch, recovery');
   ok(d.g.FS.Comic.Director.read({ look: d.me.look, pose: 'sit', t: 1 }) === null, 'an unknown pose goes to the old drawing');
 }
 
+part('A star brings his own colours, never the team\'s');
+{
+  const g = load(1);
+  g.Path2D = class {};
+  for (const f of ['kit', 'heads', 'cast']) vm.runInContext(fs.readFileSync(path.join(root, 'proto/comic/art/' + f + '.js'), 'utf8'), g);
+  const { Kit, Cast } = g.FS.Comic;
+  const TEAM = ['shirt', 'shirtShade', 'shirtLight', 'trim', 'trimShade', 'stripe', 'stripeShade', 'shorts', 'shortsShade', 'socks', 'socksShade'];
+  for (const n of ['Pipoca', 'Oscar Alba', 'Chipi', 'Magic Juan', 'Migueldinho', 'Caroloca']) {
+    const look = { n, skin: 2, hair: 'short', hc: '#2a1a0e' };
+    const who = Cast.of(look);
+    ok(who && !who.generic, n + ' is found by name');
+    for (const t of g.FS.TEAMS) {
+      const plain = Kit.palette(look, t, false);
+      const own = Cast.palette(who, look, t, false);
+      const lost = TEAM.filter((s) => s in plain && plain[s] !== own[s]);
+      ok(!lost.length, n + ' changes ' + lost.join(' ') + ' of the shirt');
+    }
+  }
+}
+
 part('Plain heads: every hair on every face, both expressions, no colour missing');
 {
   const g = load(1);
