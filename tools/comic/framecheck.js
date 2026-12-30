@@ -268,6 +268,26 @@ function checks() {
     });
     say(twice[0].w === twice[1].w && twice[0].ox === twice[1].ox && twice[0].d.every((v, i) => v === twice[1].d[i]), 'made twice, the same twice');
   }
+
+  // 8. What was prepared is what a match asks for: the director names the face, preparing does not.
+  {
+    F.clear();
+    const a = cast[0];
+    // His five actions. The side clips (a jog, a pass) are made when they first come up, to save memory.
+    const main = ['sprint', 'dribble', 'shoot', 'punch', FS.Comic.Clips.of(a.who, 'idle')];
+    F.warm([{ who: a.who, pal: a.pal.rio, k: 1.6 }]);
+    while (F.waiting() && F.pump(50));
+    const had = F.stats();
+    const x = page(300, 300);
+    for (const clip of main) {
+      for (let i = 0; i < 40; i++) {
+        x.setTransform(1.3, 0, 0, 1.3, 150, 250);
+        F.draw(x, a.who, a.pal.rio, clip, i / 40, { lod: 0, face: FS.Comic.Clips.pose(clip, i / 40, a.who).face });
+      }
+    }
+    const n = F.stats().misses - had.misses;
+    say(had.frames > 0 && n === 0, 'a prepared player needs nothing new in a match', n + ' missed');
+  }
   F.clear();
   return out;
 }

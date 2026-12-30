@@ -34,6 +34,7 @@
   let queue = new Map(); // key -> what to make. Wanted now goes before prepared
   let boxes = new Map(); // how big a drawing is, whatever its colours and size
   let cuts = {}; // clip -> the moments it is cut at
+  const faces = new Map(); // the face of each of those moments
   let bytes = 0;
   let turn = 0; // drawn frames so far, counted by pump
   let spare = null; // the canvas a drawing is measured on
@@ -98,6 +99,13 @@
   function step(k) {
     for (let i = 0; i < STEPS.length; i++) if (STEPS[i] >= k * 0.995) return i;
     return -1; // a close-up: draw it live
+  }
+  // The face a clip has by itself at one of its moments.
+  function ownFace(who, clip, i, u) {
+    const k = who.id + '|' + clip + '|' + i;
+    let f = faces.get(k);
+    if (f === undefined) faces.set(k, (f = Comic.Clips.pose(clip, u, who).face || 'set'));
+    return f;
   }
   const lodFor = (o, i) => (o.lod === undefined ? (STEPS[i] < 2.2 ? 0 : 1) : o.lod);
 
@@ -221,7 +229,7 @@
   }
 
   function ask(who, pal, clip, i, u, o, at) {
-    const face = o.face || '';
+    const face = o.face && o.face !== ownFace(who, clip, i, u) ? o.face : ''; // asked for by name or not, it is one picture
     const lod = lodFor(o, at);
     const art = shape(who, clip, i, face, o.gk, lod);
     return { key: art + '|' + pal.key + '|' + at, shape: art, who, pal, clip, i, u, face, gk: !!o.gk, lod, k: STEPS[at], at };
@@ -343,6 +351,7 @@
       queue = new Map();
       boxes = new Map();
       cuts = {};
+      faces.clear();
       bytes = 0;
       if (spare) free(spare.c);
       spare = null;
