@@ -353,6 +353,25 @@
   const BOO = like(LO, { hip: [0.6, -41], lean: 11, nod: 9, armN: [6, 84, 1], armF: [104, 46, 1.04] });
   const loomClip = keyed([[0, LO], [0.2, like(LO, { hip: [-1.6, -35.6], lean: 23, nod: 4, armN: [-32, 82, 1.02], armF: [38, 80, 1] })], [0.52, BOO], [0.66, like(BOO, { hip: [0.9, -40.4], nod: 11, armN: [12, 76, 1], armF: [109, 38, 1.04] })], [0.84, like(LO, { hip: [-0.4, -38], lean: 17, armN: [-8, 80, 1.02], armF: [66, 68, 1] })]], true);
 
+  // FLEX. El Bicho stands as if for a photograph, feet wide and chest out, and shows one arm.
+  const FX = pose({ hip: [0, -39.8], lean: -3, nod: 1, twist: 1, turn: 0.9, footN: [-18, 0, 0, 0], footF: [17, 0, 0, 0], armN: [-38, 18, 1.02], armF: [36, 16, 1] });
+  const ARM = like(FX, { hip: [0.8, -40.6], lean: -5, nod: -3, armN: [-44, 26, 1.02], armF: [101, 68, 1.06] });
+  const flexClip = keyed([[0, FX], [0.18, like(FX, { hip: [0, -41], lean: -7, nod: -4, hair: 2, armN: [-46, 14, 1.02], armF: [44, 12, 1] })], [0.36, like(FX, { hip: [0.4, -38.6], lean: 1, nod: 3, hair: -2, armF: [64, 62, 1] })], [0.5, ARM], [0.6, like(ARM, { hip: [0.9, -40], armF: [106, 84, 1.06] })], [0.7, ARM], [0.86, like(FX, { hip: [0.2, -39.2], lean: -1, nod: 2, armF: [58, 44, 1] })]], true);
+
+  // GROOVE. Dinho has a song in his head: loose knees, two bounces to the bar, the hands go along.
+  const GR = pose({ hip: [0, -41], lean: -3, nod: 2, twist: 1, turn: 0.8, footN: [-10, 0, 0, 0], footF: [11, 0, 0, 0], armN: [-34, 76, 1], armF: [52, 76, 1], handN: 'open', handF: 'open' });
+  const grooveClip = keyed([
+    [0, like(GR, { hip: [-2.8, -38.2], lean: 6, nod: -5, hair: 6, armN: [-58, 58, 1], armF: [78, 48, 1] })],
+    [0.25, like(GR, { hip: [-0.4, -42], hair: -5, footF: [11, -3.4, 10, 0.6], armN: [-40, 78, 1], armF: [58, 72, 1] })],
+    [0.5, like(GR, { hip: [2.8, -38.2], lean: -9, nod: 6, hair: 6, armN: [-10, 98, 1], armF: [30, 98, 1] })],
+    [0.75, like(GR, { hip: [0.4, -42], hair: -5, footN: [-10, -3.4, 10, 0.6], armN: [-30, 80, 1], armF: [48, 80, 1] })],
+  ], true);
+
+  // SCUFF. La Pulga makes no fuss: he looks at the grass, brushes it with his boot, and then looks up.
+  const SC = pose({ hip: [-0.6, -40.8], lean: 6, nod: 9, twist: 0.9, turn: 0.75, footN: [-7, 0, 0, 0], footF: [8, 0, 0, 0], armN: [-20, 24, 1], armF: [14, 28, 1], handN: 'open', handF: 'open' });
+  const LOOK = like(SC, { hip: [0.4, -41.6], lean: 1, nod: -5, hair: -2, armN: [-24, 32, 1], armF: [18, 36, 1] });
+  const scuffClip = keyed([[0, SC], [0.14, like(SC, { hip: [-1.4, -40.6], footF: [12, -2.8, -16, 0], armN: [-26, 28, 1] })], [0.26, like(SC, { hip: [-1, -41], hair: 2, footF: [4, -2.6, 16, 0], armN: [-14, 22, 1] })], [0.38, like(SC, { hip: [-0.4, -40.2] })], [0.56, LOOK], [0.76, like(LOOK, { hip: [0.6, -41.1], nod: -4 })], [0.9, like(SC, { hip: [0, -40.6], lean: 5, nod: 6 })]], true);
+
   // ---- the shot. The far foot never moves from load to the end: everything turns over it.
   const FOOT = KEYS.plant.footF;
   // The rear heel is up: the shin stands, or he looks as if he knelt.
@@ -462,6 +481,9 @@
   add('samba', 'Samba', 'idle', true, 1.1, 14, { near: 0, far: 0.5 }, sambaClip, { wide: true });
   add('call', 'Call for it', 'idle', true, 2.8, 16, { rest: 0, up: 0.38 }, callClip, { wide: true });
   add('loom', 'Loom', 'idle', true, 3.2, 16, { rest: 0, boo: 0.52 }, loomClip, { wide: true });
+  add('flex', 'Flex', 'idle', true, 3.4, 16, { rest: 0, arm: 0.5 }, flexClip, { wide: true });
+  add('groove', 'Groove', 'idle', true, 1.1, 14, { left: 0, right: 0.5 }, grooveClip);
+  add('scuff', 'Scuff', 'idle', true, 3.4, 16, { rest: 0, look: 0.56 }, scuffClip);
   add('sprint', 'Sprint', 'sprint', true, cycle / 282, 16, STEPS, sprint, { gait: true });
   add('dribble', 'Dribble', 'dribble', true, cycle / 190, 16, STEPS, dribble, { gait: true, spread: true });
   add('shoot', 'Shoot', 'shoot', false, 0.72, 24, { load: 0.1, plant: 0.35, strike: 0.5, follow: 0.73, reset: 1 }, shootClip, { lands: 0.84, spread: true });

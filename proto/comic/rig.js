@@ -39,6 +39,12 @@
     josedelu: { thigh: 17.4, shin: 17.6, torso: 24.6, shN: [-9, 2.4], shF: [7.4, 4.8], girth: 1.1, chest: 1.1 },
     juancho: { thigh: 17, shin: 17, torso: 26.5, neck: 3.6, upper: 14.4, fore: 12.8, shN: [-11.6, 3], shF: [10, 4.8], hipN: [-5, 0], hipF: [5, 0], girth: 1.28, chest: 1.28, head: 1.04, boot: 1.04 },
   });
+  // El Bicho is built in the gym; Dinho is loose and light; La Pulga is short in the leg, close to the ball.
+  Object.assign(BUILDS, {
+    bicho: { thigh: 18, shin: 18, torso: 24.6, shN: [-9.8, 2.4], shF: [8.2, 4.8], girth: 1.12, chest: 1.16 },
+    dinho: { thigh: 17.8, shin: 18.2, torso: 23.2, shN: [-7.8, 2.4], shF: [6.2, 5], girth: 0.98, chest: 1 },
+    pulga: { thigh: 16.2, shin: 16.6, torso: 22.8, shN: [-7.8, 2.4], shF: [6.2, 5], girth: 1.06, chest: 1.03, head: 1.05 },
+  });
   for (const k in BUILDS) BUILDS[k] = Object.freeze(Object.assign({}, REF, BUILDS[k], { id: k }));
 
   // ---- poses. Angles in degrees. A limb's angle is from straight down, + is forwards.

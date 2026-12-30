@@ -19,14 +19,17 @@
     rainha: { n: 'A Rainha', skin: 3, hair: 'pony', hc: '#17100a' },
     josedelu: { n: 'Josedelu', skin: 1, hair: 'quiff', hc: '#2a1a0c', beard: '#3a2414' },
     juancho: { n: 'Juancho', skin: 2, hair: 'short', hc: '#17100a', beard: '#17100a' },
+    bicho: { n: 'El Bicho', skin: 1, hair: 'quiff', hc: '#17100a' },
+    dinho: { n: 'Dinho', skin: 3, hair: 'tail', hc: '#17100a' },
+    pulga: { n: 'La Pulga', skin: 0, hair: 'short', hc: '#6b3f1d', beard: '#8a5426' },
   };
-  const NUM = { oscar: 3, chipi: 12, pipoca: 10, magic: 8, migue: 21, caroloca: 11, rainha: 14, josedelu: 9, juancho: 4 };
+  const NUM = { oscar: 3, chipi: 12, pipoca: 10, magic: 8, migue: 21, caroloca: 11, rainha: 14, josedelu: 9, juancho: 4, bicho: 7, dinho: 80, pulga: 10 };
   // Who stands where: player 0 to 7 of the match. Only the looks and names change, not a single number
   // the engine plays with.
   const LINES = [
-    ['Newest', { 1: 'juancho', 2: 'josedelu', 3: 'rainha', 5: 'oscar', 6: 'pipoca', 7: 'chipi' }],
+    ['Newest', { 1: 'bicho', 2: 'dinho', 3: 'pulga', 5: 'juancho', 6: 'josedelu', 7: 'rainha' }],
     ['First six', { 1: 'oscar', 2: 'pipoca', 3: 'migue', 5: 'magic', 6: 'chipi', 7: 'caroloca' }],
-    ['Mixed', { 1: 'juancho', 2: 'caroloca', 3: 'josedelu', 5: 'magic', 6: 'rainha', 7: 'migue' }],
+    ['Mixed', { 1: 'oscar', 2: 'bicho', 3: 'pulga', 5: 'magic', 6: 'dinho', 7: 'chipi' }],
   ];
   let line = LINES[Number(ask.get('team'))] ? Number(ask.get('team')) : 0;
   let CAST = LINES[line][1];

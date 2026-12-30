@@ -23,8 +23,8 @@ function standIn() {
     },
   };
   const cast = {};
-  for (const [hair, id] of [['mohawk', 'pipoca'], ['mane', 'oscar'], ['buns', 'chipi'], ['tophat', 'magic'], ['band', 'migue'], ['long', 'caroloca'], ['pony', 'rainha'], ['quiff', 'josedelu'], ['short', 'juancho']]) cast[hair] = { id, build: id, size: 1, acts: id === 'oscar' ? { idle: 'brace' } : {} };
-  C.Cast = { of: (look) => cast[look.hair] || null };
+  for (const [n, id] of [['Pipoca', 'pipoca'], ['Oscar Alba', 'oscar'], ['Chipi', 'chipi'], ['Magic Juan', 'magic'], ['Migueldinho', 'migue'], ['Caroloca', 'caroloca'], ['A Rainha', 'rainha'], ['Josedelu', 'josedelu'], ['Juancho', 'juancho'], ['El Bicho', 'bicho'], ['Dinho', 'dinho'], ['La Pulga', 'pulga']]) cast[n] = { id, build: id, size: 1, acts: id === 'oscar' ? { idle: 'brace' } : {} };
+  C.Cast = { of: (look) => cast[look.n] || null };
   const line = (ctx, w, c, ps) => {
     ctx.lineCap = ctx.lineJoin = 'round';
     ctx.lineWidth = w;
@@ -70,6 +70,9 @@ function actors() {
     { n: 'A Rainha', skin: 3, hair: 'pony', hc: '#17100a' },
     { n: 'Josedelu', skin: 1, hair: 'quiff', hc: '#2a1a0c', beard: '#3a2414' },
     { n: 'Juancho', skin: 2, hair: 'short', hc: '#17100a', beard: '#17100a' },
+    { n: 'El Bicho', skin: 1, hair: 'quiff', hc: '#17100a' },
+    { n: 'Dinho', skin: 3, hair: 'tail', hc: '#17100a' },
+    { n: 'La Pulga', skin: 0, hair: 'short', hc: '#6b3f1d', beard: '#8a5426' },
   ];
   const kits = { rio: FS.TEAMS[0], bue: FS.TEAMS[1] };
   return looks.map((look) => {
@@ -204,7 +207,7 @@ function checks(part) {
       say(Math.max(...row) - Math.min(...row) <= 1, 'the sole stays on its row', a.who.id + ' ' + id + ' ' + Math.min(...row) + ' to ' + Math.max(...row));
     }
   }
-  say(cast.length === 9, 'everybody is there', cast.map((a) => a.who.id).join(' '));
+  say(cast.length === 12, 'everybody is there', cast.map((a) => a.who.id).join(' '));
 
   const S = C.Clips.LIST.shoot;
   if (S) {
