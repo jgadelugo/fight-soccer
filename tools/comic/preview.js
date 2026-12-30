@@ -13,7 +13,7 @@ const root = path.join(__dirname, '..', '..');
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json', '.css': 'text/css', '.json': 'application/json' };
 const tag = (f) => '<script src="' + f + '"></script>';
 // In order. A file that is not there yet is left out, so every worker's branch runs.
-const COMIC = ['rig', 'art/kit', 'art/heads', 'art/curls', 'art/plain', 'art/parts', 'art/body', 'art/cast', 'clips', 'director', 'frames', 'comic'].map((n) => 'proto/comic/' + n + '.js');
+const COMIC = ['rig', 'art/kit', 'art/heads', 'art/curls', 'art/stars', 'art/plain', 'art/parts', 'art/body', 'art/cast', 'clips', 'director', 'frames', 'comic'].map((n) => 'proto/comic/' + n + '.js');
 const comic = () => COMIC.filter((f) => fs.existsSync(path.join(root, f)));
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 

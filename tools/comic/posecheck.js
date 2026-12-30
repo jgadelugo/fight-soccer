@@ -63,6 +63,9 @@ const CAST = [
   { id: 'pipoca', build: 'pipoca' },
   { id: 'oscar', build: 'oscar', acts: { idle: 'brace' }, style: { lean: -3, crouch: 1, stance: 1.15 }, size: 0.9 },
   { id: 'chipi', build: 'chipi', acts: { idle: 'ready' }, style: { lean: 6 }, size: 1.03 },
+  { id: 'magic', build: 'magic', acts: { idle: 'flourish' }, style: { lean: -3 }, size: 0.98 },
+  { id: 'migue', build: 'migue', acts: { idle: 'storm' }, style: { stance: 1.05 }, size: 0.98 },
+  { id: 'caroloca', build: 'caroloca', acts: { idle: 'hop' }, style: { lean: 5 }, size: 0.98 },
   { id: 'big', build: 'oscar', style: { lean: -4, crouch: 2, stance: 1.1, arms: 1.1 }, size: 1.05 },
 ];
 const S = (B) => (B.thigh + B.shin + B.ankle) / (Rig.REF.thigh + Rig.REF.shin + Rig.REF.ankle);

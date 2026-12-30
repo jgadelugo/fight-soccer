@@ -91,8 +91,9 @@
     paint(ctx, layers, pal, o.lod ? HANDS[kind] : 0.35, o.glove ? GLOVE : null);
     if (o.flip) ctx.restore();
   }
+  const STRIPE = { white: 'stripe' }; // a star can have boots with stripes in a colour of their own
   function boot(ctx, kind, pal, o) {
-    paint(ctx, (DRAWN.boots[WORN[kind] || kind] || DRAWN.boots.chunk).all, pal, o && o.lod ? 0 : 0.35);
+    paint(ctx, (DRAWN.boots[WORN[kind] || kind] || DRAWN.boots.chunk).all, pal, o && o.lod ? 0 : 0.35, pal.stripe ? STRIPE : null);
   }
 
   Comic.Parts = { DRAWN, BOOTS, hand, boot };

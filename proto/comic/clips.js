@@ -313,6 +313,26 @@
   ], true);
   const braceClip = (u) => like(breathing(u), { longN: 1.12, longF: 1.12 }); // the sheet's legs are long
 
+  // FLOURISH. Magic Juan has all the time in the world: tall, one hand on his hip, and now and then
+  // two fingers to the brim of the hat.
+  const FL = pose({ hip: [-1, -43.6], lean: -3, nod: 0, twist: 0.9, turn: 0.8, footN: [-9, 0, 0, 0], footF: [9, 0, 0, 0], armN: [-58, 104, 0.95], armF: [34, 52, 0.95], handF: 'open' });
+  const BRIM = like(FL, { hip: [0.6, -42.6], lean: 1, nod: 9, hair: -3, armN: [-62, 108, 0.95], armF: [92, 72, 1] });
+  const flourishClip = keyed([[0, FL], [0.3, like(FL, { hip: [-1.8, -43], lean: -5, nod: -3, hair: 2, armF: [70, 60, 0.98] })], [0.45, BRIM], [0.62, like(BRIM, { hip: [0.9, -42.2], nod: 11 })], [0.82, like(FL, { hip: [-0.4, -44], nod: -2, hair: 2, armF: [52, 40, 0.98] })]], true);
+
+  // CHARGE UP. Migueldinho plants himself wide, fists low and away from the body, and taps the front
+  // boot as if there were current in the ground.
+  const ST = pose({ hip: [-1.5, -38.4], lean: 5, nod: 2, twist: 1, turn: 0.9, footN: [-17, 0, 0, 0], footF: [16, 0, 0, 0], armN: [-46, 30, 1.04], armF: [40, 26, 1] });
+  const stormClip = keyed([[0, ST], [0.16, like(ST, { hip: [-2.4, -37.6], lean: 7, footF: [16, -2.4, -20, 0], armN: [-50, 36, 1.04], armF: [44, 32, 1] })], [0.32, like(ST, { hip: [-1.2, -38.8], hair: -3 })], [0.48, like(ST, { hip: [-2.2, -37.4], lean: 8, nod: 4, footF: [16, -2.4, -20, 0], armN: [-52, 38, 1.04], armF: [46, 34, 1] })], [0.66, like(ST, { hip: [0.4, -39.6], lean: 2, nod: -1, hair: -5, armN: [-40, 24, 1.04], armF: [33, 20, 1] })]], true);
+
+  // HOP. Caroloca has done ten laps already and runs on the spot until something happens.
+  const HP = pose({ hip: [1.5, -42], lean: 9, nod: 2, twist: 0.9, turn: 0.7, footN: toe(-3, 14), footF: toe(10, 14), armN: [-46, 82, 0.96], armF: [10, 88, 0.9] });
+  const hopClip = keyed([
+    [0, like(HP, { hip: [1.2, -39.6], hair: 7, footN: [-5, 0, 0, 0], footF: [11, -11, 26, 1], armN: [-22, 92, 0.96], armF: [-6, 82, 0.9] })],
+    [0.25, like(HP, { hip: [1.5, -43], hair: -7, footN: toe(-3, 22), footF: toe(10, 22) })],
+    [0.5, like(HP, { hip: [1.8, -39.6], hair: 7, footN: [-1, -11, 26, 1], footF: [8, 0, 0, 0], armN: [-66, 78, 0.96], armF: [32, 92, 0.9] })],
+    [0.75, like(HP, { hip: [1.5, -43], hair: -7, footN: toe(-3, 22), footF: toe(10, 22) })],
+  ], true);
+
   // ---- the shot. The far foot never moves from load to the end: everything turns over it.
   const FOOT = KEYS.plant.footF;
   // The rear heel is up: the shin stands, or he looks as if he knelt.
@@ -416,6 +436,9 @@
   add('idle', 'Idle', 'idle', true, 2.1, 12, { rest: 0, breathe: 0.25, rise: 0.5, shift: 0.75 }, idleClip, { wide: true });
   add('brace', 'Brace', 'idle', true, 2.6, 12, { rest: 0, weight: 0.25, rise: 0.5, back: 0.75 }, braceClip);
   add('ready', 'Ready', 'idle', true, 1.5, 12, { rest: 0, low: 0.3, high: 0.55 }, readyClip, { wide: true });
+  add('flourish', 'Flourish', 'idle', true, 3.4, 16, { rest: 0, tip: 0.45 }, flourishClip);
+  add('storm', 'Charge up', 'idle', true, 1.7, 14, { rest: 0, tap: 0.16 }, stormClip);
+  add('hop', 'Hop', 'idle', true, 0.72, 12, { near: 0, far: 0.5 }, hopClip);
   add('sprint', 'Sprint', 'sprint', true, cycle / 282, 16, STEPS, sprint, { gait: true });
   add('dribble', 'Dribble', 'dribble', true, cycle / 190, 16, STEPS, dribble, { gait: true, spread: true });
   add('shoot', 'Shoot', 'shoot', false, 0.72, 24, { load: 0.1, plant: 0.35, strike: 0.5, follow: 0.73, reset: 1 }, shootClip, { lands: 0.84, spread: true });

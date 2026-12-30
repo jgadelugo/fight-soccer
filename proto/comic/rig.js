@@ -27,6 +27,12 @@
     oscar: { thigh: 16, shin: 16, torso: 28, neck: 3, upper: 14.5, fore: 12.5, shN: [-14.5, 3], shF: [13.5, 4], hipN: [-6, 0], hipF: [6, 0], girth: 1.45, chest: 1.45, boot: 1.02 },
     chipi: { thigh: 18, shin: 18, torso: 21.5, shN: [-6.4, 2.2], shF: [5.4, 4.6], upper: 12.5, fore: 11.5, girth: 0.95, chest: 0.88, boot: 0.86, ankle: 9.2 },
   };
+  // Magic Juan is slim and stands tall; Migueldinho is a striker, all thigh; Caroloca is long legs.
+  Object.assign(BUILDS, {
+    magic: { thigh: 17.4, shin: 18.6, torso: 23, upper: 12.6, fore: 11.6, shN: [-7, 2.4], shF: [5.6, 4.8], girth: 0.94, chest: 0.96, head: 1.1 },
+    migue: { thigh: 17, shin: 17, torso: 24, shN: [-9.4, 2.4], shF: [7.8, 4.8], girth: 1.14, chest: 1.12 },
+    caroloca: { thigh: 19.4, shin: 19.4, torso: 21, shN: [-6.4, 2.2], shF: [5.4, 4.6], upper: 12.4, fore: 11.6, girth: 0.88, chest: 0.86, boot: 0.88, ankle: 9.4 },
+  });
   for (const k in BUILDS) BUILDS[k] = Object.freeze(Object.assign({}, REF, BUILDS[k], { id: k }));
 
   // ---- poses. Angles in degrees. A limb's angle is from straight down, + is forwards.

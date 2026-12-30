@@ -25,6 +25,24 @@
       shape: { sock: 'band', collar: 'round', hand: 0.92, waist: 0.8, hips: 1.06, seat: 1.12, thigh: 1.22, neck: 0.86, wristband: true, flash: true, shorts: 0.58, fit: 0.9 },
     },
   };
+  Object.assign(CAST, {
+    magic: {
+      id: 'magic', build: 'magic', head: 'magic', boot: 'oscar', size: 0.98, acts: { idle: 'flourish' }, style: { lean: -3 },
+      colours: { boot: '#2a2433', bootShade: '#15111b', bootLight: '#564a68', sole: '#15111b', soleShade: '#0b090f', lace: '#4a4058', stripe: '#4a4058', hat: '#1f1a29', hatLight: '#f6f0ff', band: '#a85fc0', bandShade: '#7d3f96' },
+      shape: { sock: 'band' },
+    },
+    migue: {
+      id: 'migue', build: 'migue', head: 'migue', boot: 'pipoca', size: 0.98, acts: { idle: 'storm' }, style: { stance: 1.05 },
+      colours: { boot: '#ffd21f', bootShade: '#d69a00', bootLight: '#fff0a0', sole: '#1d1a19', soleShade: '#0e0c0c', lace: '#1d1a19' },
+      shape: { sock: 'rib', thigh: 1.16, calf: 1.08, neck: 1.1 },
+    },
+    caroloca: {
+      id: 'caroloca', build: 'caroloca', head: 'caroloca', boot: 'chipi', size: 0.98, acts: { idle: 'hop' }, style: { lean: 5 },
+      colours: { boot: '#27c4b4', bootShade: '#138a80', bootLight: '#9af0e6', sole: '#1d1a19', soleShade: '#0e0c0c', lace: '#ffffff', gold: '#ffd23a' },
+      shape: { sock: 'band', collar: 'round', hand: 0.9, waist: 0.8, hips: 1.04, seat: 1.08, thigh: 1.14, neck: 0.84, shorts: 0.52, fit: 0.9 },
+    },
+  });
+  const NAMES = { magic: 'magic juan', migue: 'migueldinho', caroloca: 'caroloca' };
   const plain = {};
   // Anybody else: broad or wiry by what he is good at, with the generic head and boots.
   function generic(look) {
@@ -53,10 +71,12 @@
     if (look.id === 'oscar' || n === 'oscar alba') return CAST.oscar;
     if (look.id === 'chipi' || n === 'chipi') return CAST.chipi;
     if (n === 'pipoca') return CAST.pipoca;
+    for (const id in NAMES) if (look.id === id || n === NAMES[id]) return CAST[id];
     // Drawn from the same parts wherever somebody has the very same hair.
     if (!n && look.hair === 'mane') return CAST.oscar;
     if (!n && look.hair === 'buns') return CAST.chipi;
     if (!n && look.hair === 'mohawk') return CAST.pipoca;
+    if (!n && look.hair === 'tophat') return CAST.magic;
     return Comic.set && Comic.set.generic ? generic(look) : null;
   }
 

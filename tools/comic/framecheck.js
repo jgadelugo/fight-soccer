@@ -23,7 +23,7 @@ function standIn() {
     },
   };
   const cast = {};
-  for (const [hair, id] of [['mohawk', 'pipoca'], ['mane', 'oscar'], ['buns', 'chipi']]) cast[hair] = { id, build: id, size: 1, acts: id === 'oscar' ? { idle: 'brace' } : {} };
+  for (const [hair, id] of [['mohawk', 'pipoca'], ['mane', 'oscar'], ['buns', 'chipi'], ['tophat', 'magic'], ['band', 'migue'], ['long', 'caroloca']]) cast[hair] = { id, build: id, size: 1, acts: id === 'oscar' ? { idle: 'brace' } : {} };
   C.Cast = { of: (look) => cast[look.hair] || null };
   const line = (ctx, w, c, ps) => {
     ctx.lineCap = ctx.lineJoin = 'round';
@@ -64,6 +64,9 @@ function actors() {
     { n: 'Pipoca', skin: 2, hair: 'mohawk', hc: '#f5e642' },
     { n: 'Oscar Alba', skin: 2, hair: 'mane', hc: '#2a1a0e' },
     { n: 'Chipi', skin: 1, hair: 'buns', hc: '#2b1a0e' },
+    { n: 'Magic Juan', skin: 2, hair: 'tophat', hc: '#17100a' },
+    { n: 'Migueldinho', skin: 2, hair: 'band', hc: '#17100a' },
+    { n: 'Caroloca', skin: 1, hair: 'long', hc: '#7a3b1d' },
   ];
   const kits = { rio: FS.TEAMS[0], bue: FS.TEAMS[1] };
   return looks.map((look) => {
@@ -83,8 +86,9 @@ async function ready(p, force) {
   return !plain;
 }
 
-// Runs in the page.
-function checks() {
+// Runs in the page. part: the number of a player for all his pictures against the live drawing, or
+// nothing for the rest. One page a player: all of them together do not fit in the memory of one.
+function checks(part) {
   const C = window.FS.Comic;
   const F = C.Frames;
   const out = [];
@@ -116,65 +120,75 @@ function checks() {
     return { worst, mean: sum / a.length, share: off / Math.max(1, ink) };
   };
   const live = (x, a, kit, clip, u, lod) => C.Body.draw(x, C.Rig.solve(C.Clips.pose(clip, u, a.who), typeof a.who.build === 'string' ? C.Rig.BUILDS[a.who.build] : a.who.build), a.who, a.pal[kit], { lod, gk: false });
-  const cast = window.actors();
+  const everybody = window.actors();
+  const cast = part === undefined ? everybody : [everybody[part]];
   const clips = Object.keys(C.Clips.LIST);
   F.LIMIT = 400 * 1048576;
   F.clear();
 
-  // 1. The same picture as the live one, whole, at two sizes and in both kits.
   const k = 2.5;
   const at = F.STEPS.indexOf(k);
-  let same = { worst: 0, share: 0 };
-  let shares = 0;
-  let where = '';
-  let n = 0;
-  let edge = [];
-  let lost = [];
-  let feet = {};
-  const R = { w: 260 * k, h: 220 * k, x: 130 * k, y: 170 * k }; // room for far more than any box
-  for (const a of cast) for (const clip of clips) for (const kit of ['rio', 'bue']) {
-    const cuts = F.cuts(clip);
-    cuts.forEach((u, i) => {
-      const f = F.one(a.who, a.pal[kit], clip, i, { at });
-      n++;
-      const x = page(R.w, R.h);
-      x.setTransform(k, 0, 0, k, R.x, R.y);
-      live(x, a, kit, clip, u, 1);
-      const y = page(R.w, R.h);
-      y.setTransform(k, 0, 0, k, R.x, R.y);
-      const drawn = F.draw(y, a.who, a.pal[kit], clip, u, {});
-      const dx = data(x);
-      const d = differ(dx, data(y));
-      if (!drawn) lost.push('not drawn ' + a.who.id + ' ' + clip + ' ' + i);
-      shares += d.share;
-      if (d.share >= same.share) (same = d), (where = a.who.id + ' ' + clip + ' ' + i);
-      // Nothing outside the frame, nothing on its border.
-      const own = f.pic.getContext('2d').getImageData(0, 0, f.w, f.h).data;
-      let ring = 0;
-      let low = -1;
-      for (let q = 0; q < f.h; q++) for (let p = 0; p < f.w; p++) {
-        const v = own[(q * f.w + p) * 4 + 3];
-        if (v && (p === 0 || q === 0 || p === f.w - 1 || q === f.h - 1)) ring++;
-        if (v > 127) low = q;
-      }
-      if (ring) edge.push(a.who.id + ' ' + clip + ' ' + i);
-      let out0 = 0;
-      for (let q = 0; q < R.h; q++) for (let p = 0; p < R.w; p++) if (dx[(q * R.w + p) * 4 + 3] && (p < R.x - f.ox || p >= R.x - f.ox + f.w || q < R.y - f.oy || q >= R.y - f.oy + f.h)) out0++;
-      if (out0) lost.push(a.who.id + ' ' + clip + ' ' + i + ' ' + out0 + ' px');
-      if (kit === 'rio') ((feet[a.who.id] = feet[a.who.id] || {})[clip] = feet[a.who.id][clip] || []).push(low - f.oy);
-    });
+  if (part !== undefined) {
+    pictures();
+    F.clear();
+    return out;
   }
-  say(cast.length === 3, 'everybody is there', cast.map((a) => a.who.id).join(' '));
-  say(same.share < 0.003 && shares / n < 0.001, n + ' frames equal the live drawing', 'pixels that differ: ' + ((shares / n) * 100).toFixed(3) + '% on average, ' + (same.share * 100).toFixed(3) + '% at worst (' + where + ')');
-  say(!edge.length, 'the border of every frame is clear', edge.slice(0, 4).join(', '));
-  say(!lost.length, 'nothing is cut off', lost.length + ' ' + lost.slice(0, 6).join(', '));
 
-  // 2. Feet. Standing clips keep the sole on one row; the shot's standing boot stays on its place.
-  for (const a of cast) for (const id of ['idle', 'brace']) {
-    const row = feet[a.who.id][id];
-    if (!row) continue;
-    say(Math.max(...row) - Math.min(...row) <= 1, 'the sole stays on its row', a.who.id + ' ' + id + ' ' + Math.min(...row) + ' to ' + Math.max(...row));
+  // 1. The same picture as the live one, whole, at two sizes and in both kits.
+  function pictures() {
+    let same = { worst: 0, share: 0 };
+    let shares = 0;
+    let where = '';
+    let n = 0;
+    let edge = [];
+    let lost = [];
+    let feet = {};
+    const R = { w: 260 * k, h: 220 * k, x: 130 * k, y: 170 * k }; // room for far more than any box
+    for (const a of cast) for (const clip of clips) for (const kit of ['rio', 'bue']) {
+      const cuts = F.cuts(clip);
+      cuts.forEach((u, i) => {
+        const f = F.one(a.who, a.pal[kit], clip, i, { at });
+        n++;
+        const x = page(R.w, R.h);
+        x.setTransform(k, 0, 0, k, R.x, R.y);
+        live(x, a, kit, clip, u, 1);
+        const y = page(R.w, R.h);
+        y.setTransform(k, 0, 0, k, R.x, R.y);
+        const drawn = F.draw(y, a.who, a.pal[kit], clip, u, {});
+        const dx = data(x);
+        const d = differ(dx, data(y));
+        if (!drawn) lost.push('not drawn ' + a.who.id + ' ' + clip + ' ' + i);
+        shares += d.share;
+        if (d.share >= same.share) (same = d), (where = a.who.id + ' ' + clip + ' ' + i);
+        // Nothing outside the frame, nothing on its border.
+        const own = f.pic.getContext('2d').getImageData(0, 0, f.w, f.h).data;
+        let ring = 0;
+        let low = -1;
+        for (let q = 0; q < f.h; q++) for (let p = 0; p < f.w; p++) {
+          const v = own[(q * f.w + p) * 4 + 3];
+          if (v && (p === 0 || q === 0 || p === f.w - 1 || q === f.h - 1)) ring++;
+          if (v > 127) low = q;
+        }
+        if (ring) edge.push(a.who.id + ' ' + clip + ' ' + i);
+        let out0 = 0;
+        for (let q = 0; q < R.h; q++) for (let p = 0; p < R.w; p++) if (dx[(q * R.w + p) * 4 + 3] && (p < R.x - f.ox || p >= R.x - f.ox + f.w || q < R.y - f.oy || q >= R.y - f.oy + f.h)) out0++;
+        if (out0) lost.push(a.who.id + ' ' + clip + ' ' + i + ' ' + out0 + ' px');
+        if (kit === 'rio') ((feet[a.who.id] = feet[a.who.id] || {})[clip] = feet[a.who.id][clip] || []).push(low - f.oy);
+      });
+    }
+    say(same.share < 0.003 && shares / n < 0.001, cast[0].who.id + ': ' + n + ' frames equal the live drawing', 'pixels that differ: ' + ((shares / n) * 100).toFixed(3) + '% on average, ' + (same.share * 100).toFixed(3) + '% at worst (' + where + ')');
+    say(!edge.length, 'the border of every frame is clear', edge.slice(0, 4).join(', '));
+    say(!lost.length, 'nothing is cut off', lost.length + ' ' + lost.slice(0, 6).join(', '));
+
+    // 2. Feet. Standing clips keep the sole on one row; the shot's standing boot stays on its place.
+    for (const a of cast) for (const id of ['idle', 'brace', 'flourish']) {
+      const row = feet[a.who.id][id];
+      if (!row) continue;
+      say(Math.max(...row) - Math.min(...row) <= 1, 'the sole stays on its row', a.who.id + ' ' + id + ' ' + Math.min(...row) + ' to ' + Math.max(...row));
+    }
   }
+  say(cast.length === 6, 'everybody is there', cast.map((a) => a.who.id).join(' '));
+
   const S = C.Clips.LIST.shoot;
   if (S) {
     const cuts = F.cuts('shoot');
@@ -303,13 +317,29 @@ function inNode() {
 module.exports = { ready, standIn, actors };
 if (require.main === module) {
   stage(async (b) => {
-    const p = await b.page('stage', { w: 800, h: 600 });
-    const real = await ready(p, process.argv.includes('--stand-in'));
+    const force = process.argv.includes('--stand-in');
+    const first = await b.page('stage', { w: 800, h: 600 });
+    const real = await ready(first, force);
     console.log(real ? 'With the real drawings.' : 'With a stand-in figure: the drawings are not here yet.');
-    const list = [[inNode(), 'loads without a browser']].concat(await p.run('(' + checks + ')()'));
+    const list = [[inNode(), 'loads without a browser']];
+    const errors = [];
+    const parts = [...Array(await first.run('window.actors().length')).keys()]; // a page a player
+    const found = parts.map(() => []);
+    const some = async () => {
+      while (parts.length) {
+        const i = parts.shift();
+        const p = await b.page('stage', { w: 800, h: 600 });
+        await ready(p, force);
+        found[i] = await p.run('(' + checks + ')(' + i + ')');
+        errors.push(...p.errors);
+      }
+    };
+    const [rest] = await Promise.all([first.run('(' + checks + ')()'), some(), some(), some()]); // four at a time
+    list.push(...found.flat(), ...rest);
+    errors.push(...first.errors);
     for (const [ok, what] of list) console.log((ok ? 'ok    ' : 'FAIL  ') + what);
-    for (const e of p.errors) console.log('ERROR ' + e);
-    const bad = list.filter((l) => !l[0]).length + p.errors.length;
+    for (const e of errors) console.log('ERROR ' + e);
+    const bad = list.filter((l) => !l[0]).length + errors.length;
     console.log(bad ? bad + ' wrong' : 'All ' + list.length + ' fine.');
     if (bad) process.exitCode = 1;
   }).catch((e) => {

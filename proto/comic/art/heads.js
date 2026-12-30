@@ -175,6 +175,7 @@
   function draw(ctx, id, pal, o) {
     o = o || {};
     if (id === 'generic') return Comic.Plain.draw(ctx, pal, o); // art/plain.js
+    if (Comic.Stars && Comic.Stars.STARS[id]) return Comic.Stars.draw(ctx, id, pal, o); // art/stars.js
     const H = HEADS[id];
     if (!H) return false;
     const face = DRAWN[id][o.face] ? o.face : 'set';

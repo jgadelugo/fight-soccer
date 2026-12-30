@@ -13,11 +13,14 @@
     pipoca: { n: 'Pipoca', skin: 2, hair: 'mohawk', hc: '#f5e642' },
     oscar: { n: 'Oscar Alba', skin: 2, hair: 'mane', hc: '#2a1a0e' },
     chipi: { n: 'Chipi', skin: 1, hair: 'buns', hc: '#2b1a0e' },
+    magic: { n: 'Magic Juan', skin: 2, hair: 'tophat', hc: '#17100a' },
+    migue: { n: 'Migueldinho', skin: 2, hair: 'band', hc: '#17100a' },
+    caroloca: { n: 'Caroloca', skin: 1, hair: 'long', hc: '#7a3b1d' },
   };
-  const NUM = { oscar: 3, chipi: 12, pipoca: 10 };
+  const NUM = { oscar: 3, chipi: 12, pipoca: 10, magic: 8, migue: 21, caroloca: 11 };
   // Who stands where: player 0 to 7 of the match. Only the looks and names change, not a single number
   // the engine plays with.
-  const CAST = { 1: 'oscar', 2: 'pipoca', 6: 'chipi' };
+  const CAST = { 1: 'oscar', 2: 'pipoca', 3: 'migue', 5: 'magic', 6: 'chipi', 7: 'caroloca' };
   const Host = (window.ComicHost = { LOOKS, scenes: {}, times: { draw: [] } });
 
   // ---- shirts
