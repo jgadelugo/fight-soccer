@@ -102,7 +102,7 @@
     joint: [4.5, 3.7],
   };
   const ARM = {
-    a: [[0, 2.9, 3.4], [0.22, 3.5, 3.7], [0.45, 3.5, 3.3], [0.7, 3, 2.9], [0.88, 2.7, 2.9]],
+    a: [[0.34, 3.4, 3.2], [0.45, 3.5, 3.3], [0.7, 3, 2.9], [0.88, 2.7, 2.9]], // it starts inside the sleeve
     b: [[0.12, 2.8, 3.1], [0.3, 2.9, 3.3], [0.5, 2.6, 2.8], [0.75, 2.1, 2.2], [1, 1.9, 1.95], [1.1, 2, 2]],
     joint: [2.6, 3.1],
   };
@@ -112,8 +112,9 @@
     return tab[tab.length - 1][i];
   };
 
-  // A, B, C: the joints. g: how thick. way: 1 the middle joint points forwards, -1 backwards.
-  function limb(A, B, C, prof, g, way, ga, gb) {
+  // A, B, C: the joints. g: how thick; ga, gb: more for one bone. way: 1 the middle joint points
+  // forwards, -1 backwards. end: narrower or wider where the hand or foot joins.
+  function limb(A, B, C, prof, g, way, ga, gb, end) {
     const l1 = dist(A, B) || 1e-3;
     const l2 = dist(B, C) || 1e-3;
     const d1 = [(B[0] - A[0]) / l1, (B[1] - A[1]) / l1];
@@ -124,7 +125,7 @@
     const g1 = g * (ga || 1);
     const g2 = g * (gb || 1);
     const w1 = (t, s) => (s > 0 ? lerp(row(prof.a, t, 2), row(prof.a, t, 1), k) : lerp(row(prof.a, t, 1), row(prof.a, t, 2), k)) * g1;
-    const w2 = (t, s) => (s > 0 ? lerp(row(prof.b, t, 2), row(prof.b, t, 1), k) : lerp(row(prof.b, t, 1), row(prof.b, t, 2), k)) * g2;
+    const w2 = (t, s) => (s > 0 ? lerp(row(prof.b, t, 2), row(prof.b, t, 1), k) : lerp(row(prof.b, t, 1), row(prof.b, t, 2), k)) * g2 * lerp(1, end || 1, clamp(t * 2 - 1, 0, 1));
     const wj = (s) => ((s > 0 ? lerp(prof.joint[1], prof.joint[0], k) : lerp(prof.joint[0], prof.joint[1], k)) * (g1 + g2)) / 2;
     const p1 = (t, o) => [A[0] + d1[0] * t * l1 + n1[0] * o, A[1] + d1[1] * t * l1 + n1[1] * o];
     const p2 = (t, o) => [B[0] + d2[0] * t * l2 + n2[0] * o, B[1] + d2[1] * t * l2 + n2[1] * o];
@@ -190,7 +191,7 @@
       let i = 0;
       const put = (n, p, w) => {
         const face = (n[0] * SHADOW[0] + n[1] * SHADOW[1]) * s;
-        const deep = clamp(0.08 + face * 0.44, 0, 0.6);
+        const deep = clamp(0.06 + face * 0.4, 0, 0.5);
         most = Math.max(most, deep);
         const e = w * (1 - 2 * deep * (0.62 + wave[i % wave.length]));
         inn.push(p(e * s));
@@ -232,7 +233,7 @@
     // The shorts throw a shadow on the thigh, longer on the dark side.
     const h = hemOf(M, S);
     const dark = M.n1[0] * SHADOW[0] + M.n1[1] * SHADOW[1] > 0 ? 1 : -1;
-    poly(sh, [M.p1(h - 0.2, 9), M.p1(h + (dark > 0 ? 0.24 : 0.08), 9), M.p1(h + 0.05, dark * 1.5), M.p1(h + (dark > 0 ? 0.08 : 0.24), -9), M.p1(h - 0.2, -9)]);
+    poly(sh, [M.p1(h - 0.2, 9), M.p1(h + (dark > 0 ? 0.19 : 0.07), 9), M.p1(h + 0.05, dark * 1.5), M.p1(h + (dark > 0 ? 0.07 : 0.19), -9), M.p1(h - 0.2, -9)]);
     put(ctx, pal.skinShade, sh);
     if (lod) {
       // Light on the shin and along the thigh.
@@ -310,6 +311,10 @@
     if (lod) {
       brush(k, add(M.B, rot(-0.4 * way, -2.6, 0)), add(M.B, [M.d2[0] * 2.4 + 0.9 * way, M.d2[1] * 2.4]), 0.42, 0.5 * way);
       brush(k, M.p2(0.12, 1.3 * way), M.p2(0.25, 1.9 * way), 0.22);
+      if (S.muscle) {
+        brush(k, M.p1(1, -way * 3), M.p1(0.76, -way * 0.6), 0.65, 0.4);
+        brush(k, M.p1(0.74, way * 3.4), M.p1(0.96, way * 2.4), 0.4);
+      }
     }
     if (M.crease && M.bend > 0.7) spike(k, mid(M.crease, M.B, -0.4), mid(M.crease, M.B, clamp(M.bend * 0.45, 0.3, 0.85)), M.bend > 1.3 ? 1.25 : 0.8);
     put(ctx, pal.ink, k);
@@ -323,6 +328,9 @@
     ctx.save();
     ctx.translate(a[0], a[1]);
     ctx.rotate(J['foot' + n].a);
+    // A knee that points the other way takes the boot with it: a wide stance seen from the front.
+    const way = J.pose['knee' + n];
+    if (way < 0) ctx.scale(Math.min(-0.6, way * 0.86), 1);
     const P = Comic.Parts;
     if (P && P.boot) {
       // The drawing's own ankle may sit higher or lower than this skeleton's: the sole decides.
@@ -364,7 +372,9 @@
     ctx.rotate(J.nod);
     const k = J.build.head || 1;
     ctx.scale(k, k);
-    if (Comic.Heads) Comic.Heads.draw(ctx, who.head, pal, { layer, face: J.pose.face, hair: J.hair, lod });
+    // An id without a drawing gets the plain shape, never a player with no head.
+    const H = Comic.Heads;
+    if (H && (!H.LIST || H.LIST[who.head])) H.draw(ctx, who.head, pal, { layer, face: J.pose.face, hair: J.hair, lod });
     else if (layer === 'front') {
       const b = shape([[-5, -3], [-6, -10], [0, -14], [7, -11], [8, -4], [8.5, 0], [6, 4], [0, 1]]);
       inked(ctx, pal, b, 1.4);
@@ -376,8 +386,21 @@
   // ------------------------------------------------------------ arm
   const CUFF = 0.64; // how far down the upper arm a sleeve comes
   function arm(ctx, M, pal, who, J, n, lod, W, gk) {
-    const S = who.shape || {};
     inked(ctx, pal, M.path, W);
+    flesh(ctx, M, pal, who, n, lod, gk);
+  }
+  // The hand is a drawing of its own. Laying the end of the forearm over its cut edge joins the two.
+  function joinHand(ctx, M, pal, who, n, lod, gk) {
+    if (gk) return; // a glove ends in a cuff
+    ctx.save();
+    const c = new Path2D();
+    poly(c, [M.p2(0.86, 9), M.p2(0.86, -9), M.p2(1.1, -9), M.p2(1.1, 9)]);
+    ctx.clip(c);
+    flesh(ctx, M, pal, who, n, 0, gk);
+    ctx.restore();
+  }
+  function flesh(ctx, M, pal, who, n, lod, gk) {
+    const S = who.shape || {};
     put(ctx, gk ? pal.shirt : pal.skin, M.path);
     ctx.save();
     ctx.clip(M.path);
@@ -402,6 +425,12 @@
       brush(k, M.p2(0.22, M.w2(0.3, M.inner) * M.inner * 0.5), M.p2(0.62, M.w2(0.6, M.inner) * M.inner * 0.28), 0.2);
     }
     if (M.crease && M.bend > 0.7) spike(k, mid(M.crease, M.B, -0.4), mid(M.crease, M.B, clamp(M.bend * 0.42, 0.3, 0.72)), 0.55);
+    if (lod && S.muscle) {
+      const o = M.inner;
+      brush(k, M.p1(1.02, M.w1(0.9, o) * o * 0.7), M.p1(0.68, M.w1(0.7, o) * o * 0.1), 0.6, 0.4);
+      brush(k, M.p1(0.72, M.w1(0.7, -o) * -o * 0.45), M.p1(0.98, M.w1(0.9, -o) * -o * 0.15), 0.42);
+      brush(k, M.p2(0.2, M.w2(0.2, -o) * -o * 0.35), M.p2(0.72, M.w2(0.7, -o) * -o * 0.2), 0.32, 0.4);
+    }
     put(ctx, pal.ink, k);
     if (S.wristband && n === 'N' && !gk) {
       const b = new Path2D();
@@ -560,13 +589,13 @@
     fold([[-0.3, -9], [0.045, -8], [0.02, -3], [0.03, 2], [0.1, 5], [0.12, 14], [-0.3, 14]]);
     cloth(ctx, pal, sh);
     const k = new Path2D();
-    spike(k, at(0.62, -9.6), at(0.72, 0.6), 0.75);
-    spike(k, at(0.6, -8.2), at(0.43, -1.2), 0.7);
+    if (who.shape && who.shape.muscle) brush(k, at(0.6, -8.6), at(0.5, 2.2), 0.75, -1.8); // under the chest
+    else spike(k, at(0.62, -9.6), at(0.72, -0.4), 0.8, 0.3);
+    spike(k, at(0.6, -8.6), at(0.45, -2.4), 0.8, -0.3);
     if (lod) {
-      brush(k, at(0.31, -7.6), at(0.16, 3.6), 0.28, -1.4);
-      brush(k, at(0.22, 5.6), at(0.17, 0.4), 0.26, 0.6);
-      brush(k, at(0.56, 9), at(0.3, 4), 0.3, 1.2);
-      brush(k, at(0.33, 5), at(0.24, -1.8), 0.24, 0.9);
+      brush(k, at(0.31, -7.6), at(0.16, 3.6), 0.42, -1.4);
+      brush(k, at(0.22, 5.6), at(0.17, 0.4), 0.34, 0.6);
+      brush(k, at(0.54, 7.8), at(0.3, 3), 0.42, 1.2);
       brush(k, at(0.26, -9), at(0.2, -5.6), 0.24);
     }
     put(ctx, pal.ink, k);
@@ -591,7 +620,7 @@
     const low = chest(J, (4.3 + slide) * lerp(1, br, 0.4), round ? 4.6 : 7.2);
     const h = J.head;
     const up = (x, y) => add(h, rot(x * g, y, (J.nod + J.lean) / 2));
-    const col = shape([[...L, 1], up(-2.9, 0.5), [...up(-2.6, -5), 1], [...up(4.4, -5), 1], up(3.6, 1), [...R, 1]]);
+    const col = shape([[...L, 1], up(-2.9, 0.5), [...up(-1.6, -2.6), 1], [...up(4, -4), 1], up(3.6, 1), [...R, 1]]);
     inked(ctx, pal, col, W);
     const open = new Path2D();
     open.moveTo(L[0], L[1]);
@@ -660,7 +689,7 @@
     const pts = [[...wb, 1], ...back, [...hb, 1], arch, [...hf, 1], ...fore.reverse(), [...wf, 1]];
     // The inside of the far edge shows in the open hem.
     const inside = shape([[...hb, 1], M.p1(hem - 0.2, 0), [...hf, 1], M.p1(hem + 0.07, w(1) * 0.55), M.p1(hem + 0.09, 0), M.p1(hem + 0.07, -w(1) * 0.55)]);
-    return { path: shape(pts), inside, hb, hf, arch, back, fore, w, hem, C };
+    return { waist: at(0.16, -3.2), path: shape(pts), inside, hb, hf, arch, back, fore, w, hem, C };
   }
   function paintShorts(ctx, T, M, pal, who, J, lod, n) {
     put(ctx, pal.shorts, T.path);
@@ -669,8 +698,7 @@
     const s = M.n1[0] * SHADOW[0] + M.n1[1] * SHADOW[1] > 0 ? 1 : -1;
     const w = T.w(1);
     const sh = new Path2D();
-    trace(sh, [[...M.p1(T.hem + 0.15, s * w * 1.6), 1], [...M.p1(T.hem + 0.1, s * w * 0.1), 1], [...M.p1(T.hem * 0.55, s * w * 0.5), 1], [...M.p1(T.hem * 0.5, -s * w * 0.1), 1], [...M.p1(0.1, s * w * 0.5), 1], [...M.p1(0, s * w * 1.6), 1]], true);
-    // The shirt's shadow on the waist.
+    trace(sh, [[...M.p1(T.hem + 0.15, s * w * 1.6), 1], [...M.p1(T.hem + 0.1, s * w * 0.3), 1], [...M.p1(T.hem * 0.6, s * w * 0.62), 1], [...M.p1(T.hem * 0.5, s * w * 0.12), 1], [...M.p1(0.1, s * w * 0.62), 1], [...M.p1(0, s * w * 1.6), 1]], true);
     put(ctx, pal.shortsShade, sh);
     if (lod) {
       const hi = new Path2D();
@@ -682,7 +710,7 @@
       ctx.strokeStyle = pal.white;
       ctx.lineWidth = 1.7;
       ctx.lineCap = 'butt';
-      ctx.stroke(line([M.p1(-0.42, -1), M.p1(-0.16, -2.6), M.p1(0.08, -2.2), M.p1(T.hem - 0.13, 0.6)]));
+      ctx.stroke(line([T.waist, M.p1(0.02, -3.4), M.p1(0.24, -2.6), M.p1(T.hem, -0.6)]));
       ctx.lineCap = 'round';
     }
     const k = new Path2D();
@@ -709,8 +737,8 @@
     const at = spine(J, who);
     const LF = limb(J.hipF, J.kneeF, J.ankleF, LEG, g * 0.98, J.pose.kneeF, S.thigh, S.calf);
     const LN = limb(J.hipN, J.kneeN, J.ankleN, LEG, g, J.pose.kneeN, S.thigh, S.calf);
-    const AF = limb(J.shF, J.elbowF, J.wristF, ARM, g * 0.96, 1);
-    const AN = limb(J.shN, J.elbowN, J.wristN, ARM, g, 1);
+    const AF = limb(J.shF, J.elbowF, J.wristF, ARM, g * 0.96 * (S.arm || 1), 1, 1, 1, S.wrist);
+    const AN = limb(J.shN, J.elbowN, J.wristN, ARM, g * (S.arm || 1), 1, 1, 1, S.wrist);
     ctx.save();
     if (who.size && who.size !== 1) ctx.scale(who.size, who.size);
     ctx.lineJoin = ctx.lineCap = 'round';
@@ -720,47 +748,51 @@
     // Far arm, behind everything.
     arm(ctx, AF, far, who, J, 'F', lod, W, gk);
     handAt(ctx, J, 'F', who, far, lod, gk);
-    const sF = sleeve(AF, who, g * 0.94);
+    joinHand(ctx, AF, far, who, 'F', lod, gk);
+    const sF = sleeve(AF, who, g * 0.94 * (S.arm || 1));
     inked(ctx, pal, sF.path, W);
     paintSleeve(ctx, AF, sF, far, lod);
 
-    // Legs: the far one with its boot, then the near one, then the shorts over both.
-    leg(ctx, LF, far, who, J, 'F', lod, W);
-    bootAt(ctx, J, 'F', who, far, lod);
+    // Legs: the far one, then the near one. Each lies between the inside of its hem and the shorts.
     const mean = [LN.d1[0] + LF.d1[0], LN.d1[1] + LF.d1[1]];
     const ml = Math.hypot(mean[0], mean[1]);
     const C = ml > 0.3 ? add(J.hip, [(mean[0] / ml) * 6.6, (mean[1] / ml) * 6.6]) : add(J.hip, rot(0, 6.6, J.lean * 0.35));
-    const TF = tube(J, 'F', LF, at, who, C);
-    const TN = tube(J, 'N', LN, at, who, C);
-    inked(ctx, pal, TF.path, W);
-    put(ctx, far.ink, TF.inside);
-    // The leg again inside the open hem, so that the dark of the hem lies behind it.
-    leg.call(null, ctx, LF, far, who, J, 'F', lod, 0.7);
-    bootAt(ctx, J, 'F', who, far, lod);
-    paintShorts(ctx, TF, LF, far, who, J, lod, 'F');
-    leg(ctx, LN, pal, who, J, 'N', lod, W);
-    bootAt(ctx, J, 'N', who, pal, lod);
-    inked(ctx, pal, TN.path, W);
-    paintShorts(ctx, TN, LN, pal, who, J, lod, 'N');
+    for (const [n, M, p] of [['F', LF, far], ['N', LN, pal]]) {
+      const T = tube(J, n, M, at, who, C);
+      put(ctx, pal.ink, T.inside);
+      leg(ctx, M, p, who, J, n, lod, W);
+      bootAt(ctx, J, n, who, p, lod);
+      inked(ctx, pal, T.path, W);
+      paintShorts(ctx, T, M, p, who, J, lod, n);
+    }
 
-    // Trunk.
+    // Trunk. The near sleeve grows out of it: both are inked, then the trunk's cloth goes over the
+    // ink that fell inside the shoulder.
     const body = trunk(J, who, at, AN, AF);
+    const sN = sleeve(AN, who, g * (S.arm || 1));
+    const r = 6.2 * g;
     inked(ctx, pal, body, W);
     paintTrunk(ctx, J, who, pal, at, body, lod);
+    inked(ctx, pal, sN.path, W);
+    ctx.save();
+    const joint = new Path2D();
+    joint.arc(J.shN[0], J.shN[1], r, 0, TAU);
+    ctx.clip(joint);
+    paintTrunk(ctx, J, who, pal, at, body, 0);
+    ctx.restore();
     neck(ctx, J, who, pal, lod, W);
     headAt(ctx, J, who, pal, lod, 'front');
 
-    // Near arm. The sleeve grows out of the trunk: ink it, then lay the trunk's cloth back over
-    // the ink that fell inside the shoulder.
+    // Near arm, over the face if a pose takes it there. Its ink stays out of the shoulder.
     arm(ctx, AN, pal, who, J, 'N', lod, W, gk);
     handAt(ctx, J, 'N', who, pal, lod, gk);
-    const sN = sleeve(AN, who, g);
-    inked(ctx, pal, sN.path, W);
+    joinHand(ctx, AN, pal, who, 'N', lod, gk);
     ctx.save();
-    const patch = new Path2D();
-    patch.arc(J.shN[0], J.shN[1], 6.2 * g, 0, TAU);
-    ctx.clip(patch);
-    paintTrunk(ctx, J, who, pal, at, body, 0);
+    const rest = new Path2D();
+    rest.rect(-200, -200, 400, 400);
+    rest.arc(J.shN[0], J.shN[1], r, 0, TAU);
+    ctx.clip(rest, 'evenodd');
+    inked(ctx, pal, sN.path, W);
     ctx.restore();
     paintSleeve(ctx, AN, sN, pal, lod);
     if (lod) {
@@ -776,7 +808,7 @@
   // Room for every clip, hair and stretched boots included.
   function box(who) {
     const k = (who && who.size) || 1;
-    return { x: -58 * k, y: -112 * k, w: 116 * k, h: 122 * k };
+    return { x: -68 * k, y: -116 * k, w: 142 * k, h: 140 * k };
   }
 
   Comic.Body = { draw, box, limb, trace, brush, spike, LEG, ARM };

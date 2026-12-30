@@ -82,7 +82,7 @@
       shave: '#4a332c',
       shirt, shirtShade: shade(shirt), stripe: kit.c2, stripeShade: shade(kit.c2, 0.85),
       trim, trimShade: shade(trim),
-      shorts, shortsShade: shade(shorts, 1.15), socks, sockShade: shade(socks, 0.8), sockLine: mix(socks, INK, 0.62),
+      shorts, shortsShade: shade(shorts, 0.85), socks, sockShade: shade(socks, 0.8), sockLine: mix(socks, INK, 0.62),
       white: '#fffdf8', mouth: '#1c0a0a', tongue: '#d9706a', tooth: '#fffdf8', stubble: mix(skin, INK, 0.72),
       boot: '#2c2c30', bootShade: '#17171a', bootLight: '#54545c', sole: '#5fd35f', soleShade: '#2f8f3c', lace: '#b9b9bd',
       gold: '#f2c81e', glove: '#ffffff', gloveShade: shade('#ffffff'),

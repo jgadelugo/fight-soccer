@@ -17,12 +17,12 @@
     oscar: {
       id: 'oscar', build: 'oscar', head: 'oscar', boot: 'oscar', size: 1, acts: { idle: 'brace' },
       colours: { boot: '#26231f', bootShade: '#12100e', bootLight: '#4a4540', sole: '#1b1917', soleShade: '#0d0c0b', lace: '#fbf8f2' },
-      shape: { sock: 'band', hand: 1.32, waist: 1.12, neck: 1.45, calf: 0.92 },
+      shape: { sock: 'band', muscle: true, hand: 1.5, arm: 1.2, wrist: 0.84, fit: 0.84, waist: 0.92, neck: 1.45, calf: 0.92 },
     },
     chipi: {
       id: 'chipi', build: 'chipi', head: 'chipi', boot: 'chipi', size: 0.97, acts: {},
       colours: { boot: '#ff7f63', bootShade: '#d9553f', bootLight: '#ffb29c', sole: '#1d1a19', soleShade: '#0e0c0c', lace: '#ffffff' },
-      shape: { sock: 'band', collar: 'round', hand: 0.92, waist: 0.8, hips: 1.06, thigh: 1.12, neck: 0.86, wristband: true, flash: true, shorts: 0.5, fit: 0.9 },
+      shape: { sock: 'band', collar: 'round', hand: 0.92, waist: 0.8, hips: 1.06, thigh: 1.12, neck: 0.86, wristband: true, flash: true, shorts: 0.58, fit: 0.9 },
     },
   };
   const plain = {};
