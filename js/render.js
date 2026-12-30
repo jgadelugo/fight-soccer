@@ -1228,9 +1228,9 @@
   }
 
   // Chocochita, a grey tabby kitten with white paws, a pale chest, big ears and amber
-  // eyes, drawn from photos: curled up asleep, or sitting up with a hairball
-  // on its way. FUR is the place to change her colours.
-  const FUR = { main: '#8b8a8c', dark: '#56555a', light: '#f4f1ec', pale: '#bdbab8', ear: '#e3aea4', nose: '#6b4a4c', eye: '#d79a45', line: '#232226', ball: '#9a9794' };
+  // eyes, drawn from photos: curled up asleep, or sitting up with a hairball on its way.
+  // Mostly head and eyes, as kittens are. FUR is the place to change her colours.
+  const FUR = { main: '#9a999d', dark: '#626168', light: '#fbf8f3', pale: '#dcd8d4', ear: '#f2b3ab', nose: '#d9808a', blush: 'rgba(255,140,150,0.5)', eye: '#eaa53c', line: '#2b2930', ball: '#a9a6a3' };
   function drawCat(ctx, it, m) {
     const g = pr(it.x, it.y, 0);
     const s = g.s * 1.15;
@@ -1240,7 +1240,7 @@
     ctx.translate(g.x, g.y);
     ctx.fillStyle = 'rgba(0,0,0,0.33)';
     ctx.beginPath();
-    ctx.ellipse(0, 0, 32 * s, 10 * s, 0, 0, TAU);
+    ctx.ellipse(0, 0, (awake ? 25 : 32) * s, 9 * s, 0, 0, TAU);
     ctx.fill();
     ctx.scale((it.dir || 1) < 0 !== FS.VIEW.flip ? -s : s, s);
     ctx.lineCap = 'round';
@@ -1262,9 +1262,17 @@
       ctx.lineWidth = w;
       ctx.stroke();
     };
-    const tail = (path) => {
-      line(path, 9, FUR.line);
-      line(path, 6, FUR.dark);
+    const dot = (x, y, w, h, c) => {
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.ellipse(x, y, w, h, 0, 0, TAU);
+      ctx.fill();
+    };
+    // The tip of her tail is white.
+    const tail = (path, x, y) => {
+      line(path, 10, FUR.line);
+      line(path, 7, FUR.main);
+      dot(x, y, 3.5, 3.5, FUR.light);
     };
     // Her stripes: [from x, y, bend x, y, to x, y] each.
     const stripes = (list, w) => line(() => {
@@ -1274,122 +1282,142 @@
       }
     }, w, FUR.dark);
     const paw = (x, y, w, h) => shape(() => ctx.ellipse(x, y, w, h, 0, 0, TAU), FUR.light);
-    // Her head around (0, 0), looking right.
-    const head = () => {
+    // Her head around (0, 0), a little to the right. mood: 'asleep', 'hack' (eyes
+    // squeezed shut) or 'blep' (wide awake, the tip of her tongue out).
+    const head = (mood) => {
+      const twitch = mood === 'asleep' && (m.time * 0.4) % 1 < 0.06 ? 0.2 : 0;
       for (const e of [-1, 1]) {
+        ctx.save();
+        ctx.translate(e * 11, -9);
+        ctx.rotate(e * 0.32 + (e > 0 ? twitch : 0));
         shape(() => {
-          ctx.moveTo(e * 12, -2);
-          ctx.lineTo(e * 15, -22);
-          ctx.lineTo(e * 2, -9);
+          ctx.moveTo(-8, 4);
+          ctx.quadraticCurveTo(-5, -11, -1, -14);
+          ctx.quadraticCurveTo(1, -15, 2, -13);
+          ctx.quadraticCurveTo(7, -6, 8, 5);
         }, FUR.main);
         ctx.fillStyle = FUR.ear;
         ctx.beginPath();
-        ctx.moveTo(e * 11, -7);
-        ctx.lineTo(e * 13.2, -18);
-        ctx.lineTo(e * 5.5, -10);
+        ctx.moveTo(-4, 2);
+        ctx.quadraticCurveTo(-2.5, -8, 0.3, -10);
+        ctx.quadraticCurveTo(4, -5, 4.5, 2);
         ctx.fill();
+        ctx.restore();
       }
-      shape(() => ctx.ellipse(0, 0, 13, 11, 0, 0, TAU), FUR.main);
-      // the tabby's M on her forehead, and a stripe on each cheek
-      stripes([[-3, -9.5, -3, -7, -2, -5.5], [2, -10, 2, -8, 2, -6], [7, -9, 6.5, -7, 5.5, -5.5], [-12, 0, -9, 1, -7, 3], [12, 0, 11.5, 1.5, 11, 3]], 1.7);
-      ctx.fillStyle = FUR.light;
-      ctx.beginPath();
-      ctx.ellipse(3, 5, 6.5, 4.2, 0, 0, TAU);
-      ctx.fill();
-      for (const y of [3, 6]) {
+      shape(() => ctx.ellipse(0, 0, 20, 16, 0, 0, TAU), FUR.main);
+      // the tabby's M on her forehead, and stripes on her cheeks
+      stripes([[-4, -14.5, -4, -11, -3, -8.5], [1.5, -15, 1.5, -12, 1.5, -9.5], [7, -14, 7, -11, 6, -8.5], [-18.5, -2, -16, -1, -14.5, 0], [-18, 4, -16, 4, -14, 4], [18.8, -1, 18, 0, 17, 0.5]], 2);
+      dot(-1, 8, 6, 4.8, FUR.light);
+      dot(5, 8, 6, 4.8, FUR.light);
+      dot(-11, 7, 3.8, 2.4, FUR.blush);
+      dot(14, 7, 3.4, 2.4, FUR.blush);
+      line(() => {
+        for (const y of [6, 9]) {
+          ctx.moveTo(11, y);
+          ctx.lineTo(25, y * 1.6 - 6);
+          ctx.moveTo(-8, y);
+          ctx.lineTo(-24, y * 1.6 - 6);
+        }
+      }, 0.9, 'rgba(255,255,255,0.9)');
+      if (mood === 'hack') {
         line(() => {
-          ctx.moveTo(9, y);
-          ctx.lineTo(23, y - 2 + (y - 3));
-          ctx.moveTo(-4, y);
-          ctx.lineTo(-18, y - 2 + (y - 3));
-        }, 1, 'rgba(255,255,255,0.9)');
+          ctx.moveTo(-10, -3);
+          ctx.lineTo(-4, 0.5);
+          ctx.lineTo(-10, 3);
+          ctx.moveTo(14, -3);
+          ctx.lineTo(8, 0.5);
+          ctx.lineTo(14, 3);
+        }, 2.2, FUR.line);
+        shape(() => ctx.ellipse(2, 10.5, 3.6, 3.2 + Math.sin(it.up * 40) * 0.8, 0, 0, TAU), '#a8404e');
+      } else if (mood === 'asleep') {
+        line(() => {
+          ctx.moveTo(-11, 0);
+          ctx.quadraticCurveTo(-7, 4.5, -3, 0);
+          ctx.moveTo(7, 0);
+          ctx.quadraticCurveTo(11, 4.5, 15, 0);
+        }, 2.2, FUR.line);
+      } else {
+        for (const x of [-7, 11]) {
+          dot(x, 0, 6, 6.6, FUR.line);
+          dot(x, 0.3, 4.9, 5.5, FUR.eye);
+          dot(x + 0.4, 0.2, 3.7, 4.6, '#17151b');
+          dot(x + 1.8, -2.2, 1.8, 2, '#ffffff');
+          dot(x - 1.4, 2.4, 0.9, 0.9, '#ffffff');
+        }
+      }
+      if (mood === 'blep') shape(() => ctx.ellipse(2, 11, 2, 2.8, 0, 0, TAU), '#ff8fa3');
+      if (mood !== 'hack') {
+        line(() => {
+          ctx.moveTo(-2.4, 8.4);
+          ctx.quadraticCurveTo(0, 11, 2, 8);
+          ctx.quadraticCurveTo(4, 11, 6.4, 8.4);
+        }, 1.4, FUR.line);
       }
       ctx.fillStyle = FUR.nose;
       ctx.beginPath();
-      ctx.ellipse(3.5, 2.2, 2, 1.4, 0, 0, TAU);
+      ctx.moveTo(-0.4, 4.8);
+      ctx.quadraticCurveTo(2, 4, 4.4, 4.8);
+      ctx.quadraticCurveTo(3.6, 7.4, 2, 7.6);
+      ctx.quadraticCurveTo(0.4, 7.4, -0.4, 4.8);
       ctx.fill();
     };
     if (!awake) {
       const br = Math.sin(m.time * 2.4); // breathing
-      shape(() => ctx.ellipse(-3, -11 - br * 0.6, 27, 13 + br * 0.8, 0, 0, TAU), FUR.main);
-      stripes([[-26, -15, -21, -14, -19, -9], [-21, -19, -15, -17, -13, -10], [-14, -22, -8, -19, -7, -12], [-6, -23, -1, -20, 0, -14]], 2.4);
+      shape(() => ctx.ellipse(-7, -13 - br * 0.7, 23, 15 + br * 0.9, 0, 0, TAU), FUR.main);
+      stripes([[-28, -18, -22, -16, -20, -10], [-22, -24, -15, -21, -14, -13], [-13, -27, -7, -24, -7, -18]], 2.8);
       tail(() => {
-        ctx.moveTo(-27, -7);
-        ctx.quadraticCurveTo(-18, 4, 2, 0);
-      });
-      paw(9, -2, 6, 3.6);
-      paw(21, -1.5, 6.5, 3.8); // her chin rests on them
-      ctx.translate(16, -10 - br * 0.3);
-      ctx.rotate(0.16);
-      head();
-      line(() => {
-        ctx.moveTo(-5, -1);
-        ctx.quadraticCurveTo(-2.5, 1.5, 0, -1);
-        ctx.moveTo(5, -1);
-        ctx.quadraticCurveTo(7.5, 1.5, 10, -1);
-      }, 1.8, FUR.line); // eyes shut
+        ctx.moveTo(-26, -7);
+        ctx.quadraticCurveTo(-18, 3, -5, -1);
+      }, -5, -1);
+      paw(5, -1.5, 5.5, 3.6);
+      ctx.translate(13, -15 - br * 0.5);
+      ctx.rotate(0.1);
+      head('asleep');
+      ctx.rotate(-0.1);
+      paw(12, 14 + br * 0.5, 6, 3.8); // tucked under her chin
     } else {
       const u = it.up;
-      const heave = u < 0.55 ? Math.sin(u * 40) * 3 : 0;
+      const heave = u < 0.55 ? Math.sin(u * 40) * 2.5 : 0;
+      const wag = Math.sin(m.time * 9) * 4;
       tail(() => {
-        ctx.moveTo(-14, -5);
-        ctx.quadraticCurveTo(-34, -6, -30, -28 + Math.sin(m.time * 20) * 4);
-      });
+        ctx.moveTo(-10, -5);
+        ctx.quadraticCurveTo(-29, -4, -25 + wag * 0.4, -23 + wag);
+      }, -25 + wag * 0.4, -23 + wag);
       shape(() => {
-        ctx.moveTo(8, -34);
-        ctx.bezierCurveTo(17, -24, 15, -8, 14, -1);
-        ctx.lineTo(-14, -1);
-        ctx.bezierCurveTo(-24, -10, -18, -32 - heave, 0, -36 - heave);
+        ctx.moveTo(6, -27);
+        ctx.bezierCurveTo(14, -20, 15, -8, 13, -1);
+        ctx.lineTo(-12, -1);
+        ctx.bezierCurveTo(-20, -8, -15, -25 - heave, -2, -28 - heave);
       }, FUR.main);
-      stripes([[-17, -20, -11, -20, -8, -16], [-18, -13, -12, -13, -8, -9], [-13, -27, -8, -27, -5, -23]], 2.4);
-      ctx.fillStyle = FUR.pale; // her chest
-      ctx.beginPath();
-      ctx.ellipse(8, -21, 5, 10, -0.15, 0, TAU);
-      ctx.fill();
-      line(() => {
-        ctx.moveTo(5, -11);
-        ctx.lineTo(5, -4);
-      }, 1.6, FUR.dark);
-      paw(-9, -2, 6.5, 3.6);
-      paw(1, -2, 5, 3.6);
-      paw(12, -2, 5.5, 3.6);
+      stripes([[-15, -15, -10, -15, -8, -12], [-15.5, -9, -11, -9, -8, -6]], 2.6);
+      dot(6, -17, 6, 8, FUR.pale); // her chest
+      paw(-8, -2, 5.5, 3.6);
+      paw(2, -2, 4.8, 3.8);
+      paw(11, -2, 4.8, 3.8);
       if (u > 0.4 && u < 1.3) {
         // out it comes, and lands in front of her
         const k = Math.min(1, (u - 0.4) / 0.4);
-        const x = 24 + k * 34;
-        const y = -36 + k * 32 - Math.sin(k * Math.PI) * 16;
-        shape(() => ctx.ellipse(x, y, 7, 5.5, 0, 0, TAU), FUR.ball);
+        const x = 24 + k * 30;
+        const y = -28 + k * 23 - Math.sin(k * Math.PI) * 16;
         line(() => {
-          for (let i = 0; i < 6; i++) {
-            const a = i * 1.05 + 0.3;
-            ctx.moveTo(x + Math.cos(a) * 5, y + Math.sin(a) * 4);
-            ctx.lineTo(x + Math.cos(a) * 11, y + Math.sin(a) * 8);
+          for (let i = 0; i < 8; i++) {
+            const a = i * 0.785 + 0.3;
+            ctx.moveTo(x + Math.cos(a) * 4, y + Math.sin(a) * 3);
+            ctx.lineTo(x + Math.cos(a) * 9.5, y + Math.sin(a) * 7.5);
           }
-        }, 1.4, FUR.dark);
+        }, 1.6, FUR.dark);
+        shape(() => ctx.ellipse(x, y, 6.5, 5.5, 0, 0, TAU), FUR.ball);
       }
-      ctx.translate(10 + heave, -42);
-      head();
-      ctx.fillStyle = FUR.eye;
-      ctx.strokeStyle = FUR.line;
-      ctx.lineWidth = 1.2;
-      for (const x of [-3, 7]) {
-        ctx.beginPath();
-        ctx.arc(x, -2.5, 3.2, 0, TAU);
-        ctx.fill();
-        ctx.stroke();
-        line(() => {
-          ctx.moveTo(x, -4.5);
-          ctx.lineTo(x, -0.5);
-        }, 1.6, FUR.line);
-      }
-      if (u < 0.8) shape(() => ctx.ellipse(5, 7, 4, 3.4, 0, 0, TAU), '#8e2f3a');
+      ctx.translate(4 + heave, -37);
+      ctx.rotate(u < 0.55 ? 0.08 : -0.06);
+      head(u < 0.6 ? 'hack' : 'blep');
     }
     ctx.restore();
     if (!awake && it.t > 0.6) {
       for (let i = 0; i < 3; i++) {
         const k = (m.time * 0.45 + i / 3) % 1;
         ctx.globalAlpha = Math.sin(k * Math.PI);
-        txt(ctx, 'z', g.x + (24 + k * 20 + Math.sin(k * 7) * 4) * g.s, g.y - (32 + k * 42) * g.s, 13 + k * 13, '#ffffff', { italic: true });
+        txt(ctx, 'z', g.x + (30 + k * 20 + Math.sin(k * 7) * 4) * g.s, g.y - (40 + k * 42) * g.s, 13 + k * 13, '#ffffff', { italic: true });
       }
       ctx.globalAlpha = 1;
     }
