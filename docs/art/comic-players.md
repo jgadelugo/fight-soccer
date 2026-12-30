@@ -1,14 +1,14 @@
 # Fight Soccer | Comic-book players
 
-**Design proposal · 30 December 2026**
+**Visual design approved · 30 December 2026**
 
-[Start the visual review](start-comic-design.md) · [Game design](../../DESIGN.md) · [Current match on a phone](../../screenshots/online-phone-match.jpg)
+[Approved drawings and style guide](approved-hybrid.md) · [Claude Code handoff](claude-code-handoff.md) · [Game design](../../DESIGN.md) · [Original review prompt](start-comic-design.md)
 
 **The test is a moment at midfield.** Pipoca drops a shoulder. Chipi closes in. Oscar plants his boots behind them. With the names hidden, can you tell who is about to shoot, who can catch him and who you would rather run around? That should work on a phone before anyone sees a close-up.
 
-Choose a drawing style first. Then draw a reusable set of body parts, pose them with a shared skeleton and generate 2D frames locally. The artist decides where the weight goes and what makes a player memorable. The computer repeats the movement across kits, faces and body types.
+**Rounds 1 and 2 are complete.** The owner chose B’s movement with A’s personality and approved the hybrid with C’s broad kit colors. The [Round 2 model sheets](approved-hybrid.md) take precedence over the early studies below.
 
-**Decision today** — Explore comic artwork. The exact proportions, line work, tools for final art and implementation remain open. Only round 1 is in the [starter prompt](start-comic-design.md).
+**Round 3 awaits explicit build approval.** The proposed trial would pose reusable body parts with a shared skeleton and generate 2D frames locally. The artist decides where the weight goes and what makes a player memorable. The computer repeats the movement across kits, faces and body types.
 
 ## How to coordinate the work
 
@@ -20,11 +20,11 @@ The lead session acts as **orchestrator**. Use parallel subagents for independen
 | **2 · Pose study** | Once the owner picks a look, share the chosen board and any requested changes. One artist studies Pipoca's kick while another checks Oscar and Chipi in swapped kits. | Check proportions, the planted foot, the mirrored strike and identity across kits. Show the drawings and wait for explicit permission to build. |
 | **3 · Playable trial** | After approval, split the prototype into character parts, skeleton and clips, and sprite generation and caching. Each subagent tests its own work. | The lead owns the preview, the connection to the match renderer and the comparison with the original. Integrate Pipoca's three test poses first. Verify them before expanding to all five actions and three players. Stop for a playtest before wider rollout. |
 
-**During design**, keep the handoff in the conversation. No repository edits or production assets. If only the lead can generate images, have subagents prepare distinct briefs and review the results while the lead makes the pictures. If fewer agents are available, finish the same comparisons in batches.
+**During design**, keep unapproved studies in the conversation. The owner authorized archiving the reviewed artwork, specifications and handoff as documentation after visual approval. The PNGs are reference materials only.
 
 **During the approved build**, the lead checks current main, branches, worktrees and open PRs, then agrees on the part names, joints, pivots, clip timing and frame format with the workers. Commit the shared definitions and one Pipoca test case on the integration branch. Give each coding subagent its own worktree and branch from that exact commit, with exclusive file ownership. Send shared changes back to the lead. Each worker returns its commit, test results, sample frames and remaining issues. The lead reviews and integrates the commits, reruns the combined checks and reports any missing evidence. Keep the temporary preview separate from the shipped game.
 
-## Round 1 · Pick the drawing
+## Round 1 · Drawing comparison (complete)
 
 ![Three prior explorations of Oscar Alba, Chipi and Magic Juan in ink, pixel art and modeled toy styles](references/character-styles.jpg)
 
@@ -36,9 +36,7 @@ The left column is the starting point. Keep the personality of Oscar's defensive
 | **B · Sports comic** | 3.4 heads tall, long lines of action, tapered ink, angular shadows, springy limbs | Best starting point for a kick. Do the wrists and ankles disappear? |
 | **C · Court mural** | 3 heads tall, geometric shapes, brush-cut edges, bold areas of color, almost no interior detail | Strong team shapes. Can you tell the players apart in identical kits? |
 
-**My first bet is B with A's boots and eyebrows.** Show the three pure versions first so the owner can make a different combination. Hold hair, skin, pose, facing, lighting, colors and camera constant. Changing the venue or adding more effects to one option would make the comparison unfair.
-
-For each option show a full-body lineup, a black silhouette strip and the same small Rio scene. Oscar braces in yellow and blue, Chipi sprints in sky blue and white, Pipoca plants beside the ball in yellow and blue. Show the real screenshot alongside. Give each design a strength and a risk. **Stop for a choice**, including the possibility of another drawing pass. Record the selected pictures and specific features when the owner chooses.
+The [three reviewed boards and Rio scenes](approved-hybrid.md#round-1-references) compare Oscar bracing, Chipi sprinting and Pipoca planting. Each board includes the same players in silhouette. The owner kept B’s open stride and angular shadows, A’s expressive brows, contours and boots, and C’s simple color blocks.
 
 ## What changes at match scale
 
@@ -69,13 +67,11 @@ On the standard pitch, the [projection](../../js/core.js) and [player drawing](.
 
 Use the looks from [team data](../../js/data.js) and [stars](../../js/stars.js). The prototype kits are examples. A drafted player must still read in another team's colors.
 
-## Round 2 · Check one shot before building the rig
+## Round 2 · Shot and identity review (approved)
 
-![Five drawings of Pipoca loading, planting, striking, following through and resetting](references/pipoca-kick.jpg)
+![Approved drawings of Pipoca loading, planting, striking, following through and resetting](round-2/pipoca-shot.png)
 
-*Pose reference only. Its proportions differ from the lineup. Redraw in the selected style. The illustrated ball and ground line are guides for the artist.*
-
-After the style choice, show Pipoca in the five poses above, right-facing on a shared baseline, plus a mirrored contact pose. Mark the ankle that bears his weight, his hip and the point where the boot meets the ball. Compare the planted foot across frames. Show Oscar and Chipi wearing a second kit to catch identity problems. Ask for a visual sign-off before building a playable prototype.
+Use the [mirrored contact study](round-2/pipoca-contact.png) to align the support ankle, hip and boot contact. The drawn ball and baseline are guides. The [kit swap](round-2/kit-swap.png), [faces](round-2/expressions.png) and [phone concept](round-2/rio-740x340.png) show how the same three characters should read at different distances. The [original kick sketch](references/pipoca-kick.jpg) remains available for context.
 
 | Pose | What the player should feel | What drives the picture |
 | --- | --- | --- |

@@ -2,7 +2,7 @@
 
 [Full artwork and animation plan](comic-players.md) · [Current phone view](../../screenshots/online-phone-match.jpg)
 
-Copy the prompt below into a new Fight Soccer session. The first deliverable is a set of pictures. Choosing a style and authorizing a playable prototype are separate decisions.
+**Archived Round 1 prompt.** The owner has approved the [Round 2 hybrid designs](approved-hybrid.md). Start with the [Claude Code handoff](claude-code-handoff.md) for future work. The playable prototype still needs separate permission.
 
 ```text
 Art-direct the first visual design review for Fight Soccer. Show me three original comic-book treatments of the same players. I want to choose the look before we build anything. Do only round 1 of docs/art/comic-players.md.

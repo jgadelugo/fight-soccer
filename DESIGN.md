@@ -57,7 +57,7 @@ So the question every few seconds is "is this worth a card?" That is the hook to
 6. **Crew stats.** Fast, strong and skilled players, so who you send into a fight matters.
 7. **Tournament.** Win on all three streets, then a final on a rooftop.
 8. **More streets.** Lagos beach, Tokyo rooftop cage, Naples alley, Brooklyn blacktop.
-9. **Real art and voices.** See the [comic artwork and automatic sprite plan](docs/art/comic-players.md) and [first design prompt](docs/art/start-comic-design.md). A shouting commentator could follow.
+9. **Real art and voices.** The [hybrid player art](docs/art/approved-hybrid.md) is approved. The [Claude Code handoff](docs/art/claude-code-handoff.md) and [animation plan](docs/art/comic-players.md) outline a playable trial awaiting separate approval. A shouting commentator could follow.
 10. **Online play.** Big job; only worth it once local play is clearly fun.
 
 ### Star draft, next steps
