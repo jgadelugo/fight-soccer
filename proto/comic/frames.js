@@ -20,11 +20,15 @@
   const PAD = 2; // clear pixels round a frame, so that its edge stays soft when it is scaled
   const LOOK = 1; // pixels a unit when the size of a drawing is measured
 
-  const phone = () => {
-    const n = typeof navigator === 'undefined' ? {} : navigator;
-    return (n.deviceMemory && n.deviceMemory <= 4) || (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
-  };
+  // One player's five actions are about 100 frames and 5 to 6 MB at the size of a phone or a full HD
+  // screen: eight different players fit, a very small phone gets half of them.
   const MB = 1048576;
+  function room0() {
+    const n = typeof navigator === 'undefined' ? {} : navigator;
+    if (n.deviceMemory && n.deviceMemory <= 2) return 24 * MB;
+    return (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 48 : 64) * MB;
+  }
+  const REST = 90; // drawn frames a picture has to go unused before another may take its place
 
   let frames = new Map(); // key -> frame. A Map keeps its order: the first is the one used longest ago
   let queue = new Map(); // key -> what to make. Wanted now goes before prepared
@@ -164,39 +168,50 @@
     bytes -= f.bytes;
     free(f.pic);
   }
-  // Room for more: what was used longest ago goes first, but never what is on the screen now.
-  // A frame that is only prepared pushes nothing out.
+  // Room for more: what was used longest ago goes first, but not what was on the screen a moment ago.
+  // Without that rest a full cache would throw out each step of a run just before it comes round
+  // again, and making pictures all the time costs more than drawing live. A frame that is only
+  // prepared pushes nothing out.
   function room(more, now) {
     if (!now) return bytes + more <= Frames.LIMIT;
     for (const [key, f] of frames) {
       if (bytes + more <= Frames.LIMIT) return true;
-      if (f.turn >= turn - 1) return false;
+      if (f.turn >= turn - Frames.REST) return false;
       drop(key, f);
       count.evictions++;
     }
     return bytes + more <= Frames.LIMIT;
   }
 
-  function make(q) {
-    const t0 = FS.now();
+  // Where the feet are in the picture, and how big it is. The pivot falls on a whole pixel, the same
+  // in every frame: a planted sole cannot shiver.
+  function plan(q) {
     const r = reach(q);
     const k = q.k;
-    // The pivot falls on a whole pixel, the same in every frame: a planted sole cannot shiver.
     const ox = Math.ceil(-r.x * k) + PAD;
     const oy = Math.ceil(-r.y * k) + PAD;
-    const w = Math.max(1, ox + Math.ceil((r.x + r.w) * k) + PAD);
-    const h = Math.max(1, oy + Math.ceil((r.y + r.h) * k) + PAD);
-    const size = w * h * 4;
-    if (!room(size, q.now)) {
+    return { k, ox, oy, w: Math.max(1, ox + Math.ceil((r.x + r.w) * k) + PAD), h: Math.max(1, oy + Math.ceil((r.y + r.h) * k) + PAD) };
+  }
+  function render(q, f) {
+    const s = sheet(f.w, f.h);
+    s.ctx.setTransform(f.k, 0, 0, f.k, f.ox, f.oy);
+    paint(s.ctx, q);
+    s.ctx.getImageData(0, 0, 1, 1); // browsers put the painting off until it is needed: that would be in the middle of play
+    return Object.assign(f, { pic: s.c, clip: q.clip, i: q.i, u: q.u, who: q.who.id });
+  }
+  function make(q) {
+    const t0 = FS.now();
+    const f = plan(q);
+    f.bytes = f.w * f.h * 4;
+    if (!room(f.bytes, q.now)) {
       count.refused++;
       return null;
     }
-    const s = sheet(w, h);
-    s.ctx.setTransform(k, 0, 0, k, ox, oy);
-    paint(s.ctx, q);
-    const f = { pic: s.c, w, h, ox, oy, k, bytes: size, team: q.pal.key, art: q.shape, turn: -9, clip: q.clip, i: q.i, u: q.u, who: q.who.id };
+    render(q, f);
+    f.team = q.pal.key;
+    f.turn = turn - Frames.REST - 1;
     frames.set(q.key, f);
-    bytes += size;
+    bytes += f.bytes;
     const ms = FS.now() - t0;
     count.made++;
     count.msMade += ms;
@@ -223,7 +238,8 @@
     REV: 1, // the art's edition: Frames.clear() raises it
     SAMPLES,
     STEPS,
-    LIMIT: (phone() ? 24 : 48) * MB,
+    LIMIT: room0(),
+    REST,
     on: true,
 
     // o: { face, gk, lod, live }. live: something about him changes all the time (a swelling mane),
@@ -345,6 +361,12 @@
       const q = ask(who, pal, clip, i, c.at[i], o, at);
       q.now = true;
       return frames.get(q.key) || make(q);
+    },
+    // The same at any size (o.k pixels a unit) and not kept: whoever asks has it, for a sheet.
+    loose(who, pal, clip, i, o) {
+      const q = ask(who, pal, clip, i, cut(clip).at[i], Object.assign({ lod: o.k < 2.2 ? 0 : 1 }, o), 0);
+      q.k = o.k;
+      return render(q, plan(q));
     },
     cuts: (clip) => cut(clip).at.slice(),
     nearest: (clip, u) => pick(cut(clip), u),
