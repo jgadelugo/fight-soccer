@@ -79,7 +79,7 @@ Then say when it is played, in `proto/comic/director.js`: it turns what the matc
 
 ## Sprites and sheets
 
-There is nothing to do. `Frames` draws each frame once into a small canvas the first time somebody needs it, keeps it, and gives back the memory of the ones not used for longest (64 MB on a computer, 48 on a touch device, 24 with little memory). The name of a frame holds the player, his colours, the clip, the frame, the size and the level of detail, so a new shirt makes new frames and can never show an old one. Before a match, `Frames.warm(list)` prepares what the players on the pitch will need. If a frame is missing, the figure is drawn live, so nobody is ever invisible.
+There is nothing to do. `Frames` draws each frame once, in a worker, keeps it packed, unpacks the ones on the screen, and gives back the memory of the ones not used for longest (64 MB on a computer, 40 on a touch device, 24 with little memory). The name of a frame holds the player, his colours, the clip, the frame, the size and the level of detail, so a new shirt makes new frames and can never show an old one. Before a match, `Frames.warm(list)` prepares what the players on the pitch will need. If a frame is missing, the figure is drawn live, so nobody is ever invisible.
 
 For an artist, another engine or a poster:
 

@@ -42,6 +42,8 @@ Jumps of a joint by more than 20 units from one screen frame to the next, two ma
 
 ## Performance
 
+*As it was at the end of Round 3. The store has been rebuilt since: see [Round 4](../round-4/README.md).*
+
 Eight comic figures, 240 frames, milliseconds a frame for the whole drawing, done by the processor (`node tools/comic/bench.js`). Measured on one desktop computer (i9-14900KF, RTX 5070, Chrome 159, headless). **No real phone was measured**; the phone rows are that computer at 844x390, 3 dots a pixel, slowed down four times.
 
 | | | first | median | p95 | worst | most memory |

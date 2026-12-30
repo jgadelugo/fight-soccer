@@ -44,10 +44,29 @@ None of the three has an approved drawing: they come from their roster entry and
 - **Migueldinho and Caroloca have no approved drawing.** Only their roster entry (hair, colours, position) and their lines in `js/persona.js` were there to go by, so face, build, boots and stance are proposals.
 - The bodies, shirts and every clip except the three new waiting ones are the shared ones from Round 3.
 
+## Phone memory
+
+Eight comic players did not fit in a phone's memory in Round 3. Pictures are now kept packed, only the ones on the screen are unpacked, and a worker draws them beside the match, so the picture never waits for one. Where there is no worker they are made on the page, as before.
+
+Phone setting: this computer slowed down four times, limit 48 MB, seed 21. "Before" is Round 3's store over 30 s, measured before batch two; "now" is with the nine stars over 15 s.
+
+| | before | now |
+| --- | --- | --- |
+| All eight comic: memory | 48 MB, 440 pictures thrown away | 22 MB, none thrown away |
+| All eight comic: no picture ready after 5 s | 13.2% | 1.0% |
+| All eight comic: median frame (the original art: 38 ms) | 59 ms | 44 ms |
+| Six stars: memory | 48 MB | 18 MB |
+| Six stars: median frame (the original art: 37 ms) | 49 ms | 42 ms |
+
+- These are whole screens drawn by a slowed processor, not frame rates of a phone. **No real phone and no Safari was measured.**
+- All pictures of a line-up are there after 8 to 11 s. Until then a neighbouring moment stands in, or the figure is drawn live.
+- What is left of the difference is mostly the gliding between actions, which is drawn live (6 to 10% of the figures). Gliding only the player on the ball would save it, and was not done: smoother movement was asked for.
+- With 24 MB, the limit for a device with little memory, eight players stay under it, but pictures are thrown away and made again.
+
 ## Tests
 
 - `posecheck` 363,083 passed. It now also fails when a star's own colours change the team's: Magic Juan's dark boot stripes had turned the white stripes of the Buenos Aires shirt dark, and that is fixed.
-- `framecheck` 72 fine, one page a player. `matchcheck` good on two seeds: the match is the same to the last number, old art or new.
+- `framecheck` 108 fine, one page a player. `matchcheck` good on two seeds: the match is the same to the last number, old art or new.
 - `shotcheck`, `passcheck`, `replaycheck`, `personacheck` and `cardcheck` pass. The other checks of the game were not run, as no shipped file differs.
 - The top hat clears the player tag and stays inside its frame in every clip.
 
@@ -56,4 +75,4 @@ None of the three has an approved drawing: they come from their roster entry and
 - The six new stars shoot, punch and celebrate with everybody's clips. Only standing still is their own.
 - Plain faces are more side on than the stars' and have smaller eyes. Two players with the same hair and beard have the same face.
 - Goalkeepers and other plain players keep the old drawing unless `EVERYBODY` is switched on (`?generic`).
-- No real phone has been measured. The owner has played it on an iPhone. Heads were missing there at first, because the preview had been started before their files existed; it now reads the list again for every page.
+- The owner has played it on an iPhone. Heads were missing there at first, because the preview had been started before their files existed; it now reads the list again for every page.

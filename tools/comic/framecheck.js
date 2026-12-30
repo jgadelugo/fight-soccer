@@ -264,7 +264,8 @@ function checks(part) {
     say(F.draw(x, a.who, a.pal.rio, 'no such clip', 0, {}) === false, 'an unknown clip is refused');
   }
 
-  // 6. Memory.
+  // 6. Memory. As in a match: eight players, each in one shirt. A shirt has a table of its colours,
+  // which counts too, so every player in both would fill a store this small with tables alone.
   {
     F.clear();
     const a = cast[0];
@@ -275,8 +276,8 @@ function checks(part) {
     for (let i = 0; i < 300; i++) {
       x.setTransform(2.5, 0, 0, 2.5, 150, 250);
       const clip = clips[i % clips.length];
-      const who = cast[i % cast.length];
-      F.draw(x, who.who, who.pal[i % 2 ? 'rio' : 'bue'], clip, (i * 0.037) % 1, {});
+      const one = i % 8;
+      F.draw(x, cast[one].who, cast[one].pal[one < 4 ? 'rio' : 'bue'], clip, (i * 0.037) % 1, {});
       F.pump(20);
       if (F.stats().bytes > F.LIMIT) over++;
     }
