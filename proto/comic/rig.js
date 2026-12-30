@@ -95,9 +95,9 @@
     return { p: [hip[0] + ux * along + uy * off, hip[1] + uy * along - ux * off], short: Math.max(0, d - (l1 + l2)) };
   }
 
-  // Joints of a pose on a build. Points are [x, y]; angles are radians, the same way round as canvas.
+  // Joints of a pose on a build (or its name in BUILDS). Points are [x, y]; angles are radians, the same way round as canvas.
   function solve(ps, build) {
-    const B = build || BUILDS.pipoca;
+    const B = (typeof build === 'string' ? BUILDS[build] : build) || BUILDS.pipoca;
     const S = (B.thigh + B.shin + B.ankle) / (REF.thigh + REF.shin + REF.ankle); // a longer leg takes a longer step
     const J = { pose: ps, build: B, scale: S };
     J.hip = [ps.hip[0] * S, ps.hip[1] * S];

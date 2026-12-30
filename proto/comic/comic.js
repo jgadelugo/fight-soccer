@@ -18,12 +18,12 @@
   });
 
   const pals = new Map();
-  function palette(look, kit, gk) {
-    const id = look.skin + look.hair + look.hc + (look.beard || '') + (look.stache || '') + (look.id || look.n || '') + kit.c1 + kit.c2 + kit.shorts + kit.socks + !!kit.stripes + !!gk;
+  function palette(who, look, kit, gk) {
+    const id = who.id + look.skin + look.hair + look.hc + (look.beard || '') + (look.stache || '') + (look.id || look.n || '') + kit.c1 + kit.c2 + kit.shorts + kit.socks + !!kit.stripes + !!gk;
     let p = pals.get(id);
     if (!p) {
       if (pals.size > 200) pals.clear(); // somebody is trying out colours
-      pals.set(id, (p = Comic.Kit.palette(look, kit, gk)));
+      pals.set(id, (p = Comic.Cast.palette(who, look, kit, gk)));
     }
     return p;
   }
@@ -49,7 +49,9 @@
   function impact(ctx, who, st) {
     const J = Comic.Rig.solve(Comic.Clips.pose(st.clip, st.u, who), who.build);
     const h = J.wristN;
+    const k = who.size || 1; // Body and Frames scale themselves
     ctx.save();
+    ctx.scale(k, k);
     ctx.translate(h[0] + 9, h[1]);
     for (const [w, c] of [[4.6, '#14100e'], [2, '#fff4c2']]) {
       ctx.strokeStyle = c;
@@ -79,10 +81,8 @@
       if (who) count.missing[f.pose] = (count.missing[f.pose] || 0) + 1;
       return false;
     }
-    const pal = palette(f.look, f.kit, f.gk);
-    const size = who.size || 1;
+    const pal = palette(who, f.look, f.kit, f.gk);
     ctx.save();
-    if (size !== 1) ctx.scale(size, size);
     const o = { lod: Comic.lod(Comic.px(ctx)), gk: !!f.gk, face: st.face, live: !!st.live, mane: f.mane || 0, big: !!f.big };
     if (!o.live && set.mode === 'cached' && !set.sticks && Comic.Frames && Comic.Frames.draw(ctx, who, pal, st.clip, st.u, o)) count.cached++;
     else {

@@ -64,7 +64,7 @@
     ctx.fillRect(0, 0, W, H);
     const who = Comic.Cast.of(look());
     const kit = kitOf();
-    const pal = Comic.paletteOf(look(), kit, false);
+    const pal = Comic.paletteOf(who, look(), kit, false);
     const stripH = Math.min(150, H * 0.27);
     const base = H - stripH - 26;
     const both = S.view === 'both';

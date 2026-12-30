@@ -62,7 +62,7 @@
       const who = Comic.Cast.of(p.look);
       if (!who || (who.generic && !Comic.set.generic)) continue;
       const gk = p.role === 'gk';
-      list.push({ who, pal: Comic.paletteOf(p.look, FS.Render.kitOf(p, m.teams[p.team].def), gk), gk });
+      list.push({ who, pal: Comic.paletteOf(who, p.look, FS.Render.kitOf(p, m.teams[p.team].def), gk), gk });
     }
     F.warm(list);
   }
