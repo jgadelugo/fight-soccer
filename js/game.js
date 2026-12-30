@@ -2513,7 +2513,7 @@
       const def = FS.ITEMS.chocochita;
       this.banner = { txt: def.icon + ' HAIRBALL! · ' + this.teams[them].def.name + ' GET THE BALL', color: def.color, t: 0, dur: 2.4, team: them };
       this.say('HACK! HACK!', it.x, it.y, 74, def.color, 34);
-      this.puff('dust', p.x, p.y, 30, 9, '#8a5a3c');
+      this.puff('dust', p.x, p.y, 30, 9, '#7d7a78');
       FS.Audio.sfx('hairball');
       return true;
     }

@@ -1227,9 +1227,10 @@
     ctx.fill();
   }
 
-  // Chocochita, a chocolate brown cat: curled up asleep, or sitting up with a hairball
+  // Chocochita, a grey tabby kitten with white paws, a pale chest, big ears and amber
+  // eyes, drawn from photos: curled up asleep, or sitting up with a hairball
   // on its way. FUR is the place to change her colours.
-  const FUR = { main: '#7a4a2e', dark: '#54301c', light: '#c99a72', ear: '#e9a5a0', eye: '#d8e26a', line: '#2a160c', ball: '#a5754e' };
+  const FUR = { main: '#8b8a8c', dark: '#56555a', light: '#f4f1ec', pale: '#bdbab8', ear: '#e3aea4', nose: '#6b4a4c', eye: '#d79a45', line: '#232226', ball: '#9a9794' };
   function drawCat(ctx, it, m) {
     const g = pr(it.x, it.y, 0);
     const s = g.s * 1.15;
@@ -1265,22 +1266,32 @@
       line(path, 9, FUR.line);
       line(path, 6, FUR.dark);
     };
+    // Her stripes: [from x, y, bend x, y, to x, y] each.
+    const stripes = (list, w) => line(() => {
+      for (const q of list) {
+        ctx.moveTo(q[0], q[1]);
+        ctx.quadraticCurveTo(q[2], q[3], q[4], q[5]);
+      }
+    }, w, FUR.dark);
+    const paw = (x, y, w, h) => shape(() => ctx.ellipse(x, y, w, h, 0, 0, TAU), FUR.light);
     // Her head around (0, 0), looking right.
     const head = () => {
       for (const e of [-1, 1]) {
         shape(() => {
-          ctx.moveTo(e * 11, -4);
-          ctx.lineTo(e * 10, -18);
-          ctx.lineTo(e * 2, -10);
-        }, FUR.dark);
+          ctx.moveTo(e * 12, -2);
+          ctx.lineTo(e * 15, -22);
+          ctx.lineTo(e * 2, -9);
+        }, FUR.main);
         ctx.fillStyle = FUR.ear;
         ctx.beginPath();
-        ctx.moveTo(e * 9, -8);
-        ctx.lineTo(e * 9, -14);
-        ctx.lineTo(e * 5, -10);
+        ctx.moveTo(e * 11, -7);
+        ctx.lineTo(e * 13.2, -18);
+        ctx.lineTo(e * 5.5, -10);
         ctx.fill();
       }
       shape(() => ctx.ellipse(0, 0, 13, 11, 0, 0, TAU), FUR.main);
+      // the tabby's M on her forehead, and a stripe on each cheek
+      stripes([[-3, -9.5, -3, -7, -2, -5.5], [2, -10, 2, -8, 2, -6], [7, -9, 6.5, -7, 5.5, -5.5], [-12, 0, -9, 1, -7, 3], [12, 0, 11.5, 1.5, 11, 3]], 1.7);
       ctx.fillStyle = FUR.light;
       ctx.beginPath();
       ctx.ellipse(3, 5, 6.5, 4.2, 0, 0, TAU);
@@ -1288,12 +1299,12 @@
       for (const y of [3, 6]) {
         line(() => {
           ctx.moveTo(9, y);
-          ctx.lineTo(19, y - 2 + (y - 3));
+          ctx.lineTo(23, y - 2 + (y - 3));
           ctx.moveTo(-4, y);
-          ctx.lineTo(-14, y - 2 + (y - 3));
-        }, 0.9, 'rgba(255,255,255,0.75)');
+          ctx.lineTo(-18, y - 2 + (y - 3));
+        }, 1, 'rgba(255,255,255,0.9)');
       }
-      ctx.fillStyle = FUR.ear;
+      ctx.fillStyle = FUR.nose;
       ctx.beginPath();
       ctx.ellipse(3.5, 2.2, 2, 1.4, 0, 0, TAU);
       ctx.fill();
@@ -1301,14 +1312,13 @@
     if (!awake) {
       const br = Math.sin(m.time * 2.4); // breathing
       shape(() => ctx.ellipse(-3, -11 - br * 0.6, 27, 13 + br * 0.8, 0, 0, TAU), FUR.main);
-      line(() => {
-        ctx.moveTo(-19, -15);
-        ctx.quadraticCurveTo(-15, -23, -6, -22);
-      }, 2, FUR.dark); // her haunch
+      stripes([[-26, -15, -21, -14, -19, -9], [-21, -19, -15, -17, -13, -10], [-14, -22, -8, -19, -7, -12], [-6, -23, -1, -20, 0, -14]], 2.4);
       tail(() => {
         ctx.moveTo(-27, -7);
-        ctx.quadraticCurveTo(-18, 4, 6, 0);
+        ctx.quadraticCurveTo(-18, 4, 2, 0);
       });
+      paw(9, -2, 6, 3.6);
+      paw(21, -1.5, 6.5, 3.8); // her chin rests on them
       ctx.translate(16, -10 - br * 0.3);
       ctx.rotate(0.16);
       head();
@@ -1317,7 +1327,7 @@
         ctx.quadraticCurveTo(-2.5, 1.5, 0, -1);
         ctx.moveTo(5, -1);
         ctx.quadraticCurveTo(7.5, 1.5, 10, -1);
-      }, 1.8, '#f6e6d2'); // eyes shut
+      }, 1.8, FUR.line); // eyes shut
     } else {
       const u = it.up;
       const heave = u < 0.55 ? Math.sin(u * 40) * 3 : 0;
@@ -1331,10 +1341,18 @@
         ctx.lineTo(-14, -1);
         ctx.bezierCurveTo(-24, -10, -18, -32 - heave, 0, -36 - heave);
       }, FUR.main);
+      stripes([[-17, -20, -11, -20, -8, -16], [-18, -13, -12, -13, -8, -9], [-13, -27, -8, -27, -5, -23]], 2.4);
+      ctx.fillStyle = FUR.pale; // her chest
+      ctx.beginPath();
+      ctx.ellipse(8, -21, 5, 10, -0.15, 0, TAU);
+      ctx.fill();
       line(() => {
-        ctx.moveTo(6, -14);
-        ctx.lineTo(6, -3);
-      }, 1.8, FUR.dark);
+        ctx.moveTo(5, -11);
+        ctx.lineTo(5, -4);
+      }, 1.6, FUR.dark);
+      paw(-9, -2, 6.5, 3.6);
+      paw(1, -2, 5, 3.6);
+      paw(12, -2, 5.5, 3.6);
       if (u > 0.4 && u < 1.3) {
         // out it comes, and lands in front of her
         const k = Math.min(1, (u - 0.4) / 0.4);

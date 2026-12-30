@@ -350,7 +350,7 @@ Seven of the twelve drop unless you choose: the first seven in the table. On the
 | 🧊 | Freeze | Off unless you turn it on. The other team is frozen for 3 seconds |
 | 🐔 | Chicken Ball | Off unless you turn it on. The ball turns into a chicken that will not sit still |
 | 🥊 | Iron Fist | Off unless you turn it on. A big head start in your next fight |
-| 🐈 | Chocochita | Off unless you turn it on. No crate: a chocolate brown cat asleep on the pitch. Step on her and she coughs up a hairball: you are dizzy for a moment and the ball goes to the other team, wherever it was. Go around her or jump over. Keepers never wake her, computer players mostly go around her (your team-mates always try to), and she sleeps through a shot on its way or a star's special |
+| 🐈 | Chocochita | Off unless you turn it on. No crate: a grey tabby kitten with white paws, asleep on the pitch. Step on her and she coughs up a hairball: you are dizzy for a moment and the ball goes to the other team, wherever it was. Go around her or jump over. Keepers never wake her, computer players mostly go around her (your team-mates always try to), and she sleeps through a shot on its way or a star's special |
 
 ## Project layout
 
