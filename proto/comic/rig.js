@@ -45,6 +45,12 @@
     dinho: { thigh: 17.8, shin: 18.2, torso: 23.2, shN: [-7.8, 2.4], shF: [6.2, 5], girth: 0.98, chest: 1 },
     pulga: { thigh: 16.2, shin: 16.6, torso: 22.8, shN: [-7.8, 2.4], shF: [6.2, 5], girth: 1.06, chest: 1.03, head: 1.05 },
   });
+  // O Rei has it all in balance; El Diez is short, broad and hard to push over; Zizou is long and upright.
+  Object.assign(BUILDS, {
+    rei: { thigh: 18, shin: 18, torso: 24, shN: [-9, 2.4], shF: [7.4, 4.8], girth: 1.07, chest: 1.08 },
+    diez: { thigh: 15.8, shin: 16, torso: 23.8, shN: [-9.8, 2.6], shF: [8.2, 5], girth: 1.2, chest: 1.2, head: 1.04 },
+    zizou: { thigh: 18.6, shin: 19, torso: 25, shN: [-8.8, 2.4], shF: [7.2, 4.8], girth: 1.04, chest: 1.07 },
+  });
   for (const k in BUILDS) BUILDS[k] = Object.freeze(Object.assign({}, REF, BUILDS[k], { id: k }));
 
   // ---- poses. Angles in degrees. A limb's angle is from straight down, + is forwards.

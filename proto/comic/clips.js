@@ -372,6 +372,21 @@
   const LOOK = like(SC, { hip: [0.4, -41.6], lean: 1, nod: -5, hair: -2, armN: [-24, 32, 1], armF: [18, 36, 1] });
   const scuffClip = keyed([[0, SC], [0.14, like(SC, { hip: [-1.4, -40.6], footF: [12, -2.8, -16, 0], armN: [-26, 28, 1] })], [0.26, like(SC, { hip: [-1, -41], hair: 2, footF: [4, -2.6, 16, 0], armN: [-14, 22, 1] })], [0.38, like(SC, { hip: [-0.4, -40.2] })], [0.56, LOOK], [0.76, like(LOOK, { hip: [0.6, -41.1], nod: -4 })], [0.9, like(SC, { hip: [0, -40.6], lean: 5, nod: 6 })]], true);
 
+  // COURT. O Rei stands tall, opens his arms to the whole stadium and thanks it with a small bow.
+  const KG = pose({ hip: [-0.6, -43.4], lean: -4, nod: -2, twist: 1, turn: 0.8, footN: [-10, 0, 0, 0], footF: [10, 0, 0, 0], armN: [-30, 34, 1], armF: [28, 34, 1], handN: 'open', handF: 'open' });
+  const WIDE = like(KG, { hip: [-0.8, -43.8], lean: -8, nod: -5, armN: [-84, 14, 1.02], armF: [88, 14, 1.02] });
+  const BOW = like(KG, { hip: [-2.6, -41], lean: 22, nod: 9, hair: 3, armN: [-64, 26, 1], armF: [24, 96, 1] });
+  const courtClip = keyed([[0, KG], [0.2, WIDE], [0.36, like(WIDE, { hip: [-0.4, -43.2], armN: [-90, 10, 1.02], armF: [95, 10, 1.02] })], [0.56, BOW], [0.68, like(BOW, { hip: [-2.8, -40.6], lean: 24 })], [0.86, like(KG, { hip: [-0.8, -42.8], lean: -2, nod: 0 })]], true);
+
+  // HEART. El Diez cannot stand still either: he beats his chest twice with his fist, and up goes the chin.
+  const HE = pose({ hip: [0.4, -36.6], lean: 3, nod: 0, twist: 1, turn: 0.85, footN: [-12, 0, 0, 0], footF: [12, 0, 0, 0], armN: [-34, 104, 1], armF: [40, 40, 1] });
+  const BEAT = like(HE, { hip: [1, -37.2], lean: -2, nod: -4, hair: 3, armN: [-16, 132, 1] });
+  const heartClip = keyed([[0, HE], [0.14, BEAT], [0.26, like(HE, { hip: [0.2, -36.2], lean: 4, hair: -3, armN: [-44, 96, 1] })], [0.38, BEAT], [0.6, like(HE, { hip: [1.2, -38], lean: -6, nod: -8, armN: [-42, 60, 1], armF: [58, 30, 1] })], [0.8, like(HE, { hip: [-0.8, -36.4], lean: 5, nod: 2, hair: -2, armN: [-46, 66, 1], armF: [30, 52, 1] })]], true);
+
+  // CALM. Zizou, both hands on his hips. He breathes. Once in a while he nods: he has seen the pass.
+  const CM = pose({ hip: [-0.8, -44.4], lean: -3, nod: 0, twist: 1, turn: 0.8, footN: [-9, 0, 0, 0], footF: [10, 0, 0, 0], armN: [-56, 100, 0.98], armF: [54, -96, 0.98] });
+  const calmClip = keyed([[0, CM], [0.3, like(CM, { hip: [-0.6, -45], lean: -5, nod: -2, armN: [-59, 102, 0.98], armF: [57, -98, 0.98] })], [0.52, like(CM, { hip: [-1, -44.2], lean: -2, nod: 1 })], [0.62, like(CM, { hip: [-0.8, -44], lean: 0, nod: 11 })], [0.74, like(CM, { hip: [-0.8, -44.4], nod: -2 })]], true);
+
   // ---- the shot. The far foot never moves from load to the end: everything turns over it.
   const FOOT = KEYS.plant.footF;
   // The rear heel is up: the shin stands, or he looks as if he knelt.
@@ -484,6 +499,9 @@
   add('flex', 'Flex', 'idle', true, 3.4, 16, { rest: 0, arm: 0.5 }, flexClip, { wide: true });
   add('groove', 'Groove', 'idle', true, 1.1, 14, { left: 0, right: 0.5 }, grooveClip);
   add('scuff', 'Scuff', 'idle', true, 3.4, 16, { rest: 0, look: 0.56 }, scuffClip);
+  add('court', 'Court', 'idle', true, 4, 18, { rest: 0, bow: 0.56 }, courtClip, { wide: true });
+  add('heart', 'Heart', 'idle', true, 2.2, 18, { rest: 0, beat: 0.14 }, heartClip);
+  add('calm', 'Calm', 'idle', true, 4, 12, { rest: 0, nod: 0.62 }, calmClip);
   add('sprint', 'Sprint', 'sprint', true, cycle / 282, 16, STEPS, sprint, { gait: true });
   add('dribble', 'Dribble', 'dribble', true, cycle / 190, 16, STEPS, dribble, { gait: true, spread: true });
   add('shoot', 'Shoot', 'shoot', false, 0.72, 24, { load: 0.1, plant: 0.35, strike: 0.5, follow: 0.73, reset: 1 }, shootClip, { lands: 0.84, spread: true });

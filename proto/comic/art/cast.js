@@ -76,7 +76,24 @@
       shape: { sock: 'rib', thigh: 1.1, calf: 1.06 },
     },
   });
-  const NAMES = { magic: 'magic juan', migue: 'migueldinho', caroloca: 'caroloca', rainha: 'a rainha', josedelu: 'josedelu', juancho: 'juancho', bicho: 'el bicho', dinho: 'dinho', pulga: 'la pulga' };
+  Object.assign(CAST, {
+    rei: {
+      id: 'rei', build: 'rei', head: 'rei', boot: 'oscar', size: 0.96, acts: { idle: 'court' }, style: { lean: -3 },
+      colours: { boot: '#e9ae24', bootShade: '#a87208', bootLight: '#ffe08a', sole: '#7a35c9', soleShade: '#4a1a85', lace: '#ffffff', bootStripe: '#7a35c9' },
+      shape: { sock: 'band', muscle: true, thigh: 1.12, calf: 1.08, neck: 1.1 },
+    },
+    diez: {
+      id: 'diez', build: 'diez', head: 'diez', boot: 'oscar', size: 0.98, acts: { idle: 'heart' }, style: { lean: 2 },
+      colours: { boot: '#ff8a1a', bootShade: '#c25400', bootLight: '#ffc488', sole: '#1d1a19', soleShade: '#0e0c0c', lace: '#ffffff', bootStripe: '#1d1a19' },
+      shape: { sock: 'rib', thigh: 1.2, calf: 1.14, neck: 1.3, traps: 1.08 },
+    },
+    zizou: {
+      id: 'zizou', build: 'zizou', head: 'zizou', boot: 'pipoca', size: 0.95, acts: { idle: 'calm' }, style: { lean: -3 },
+      colours: { boot: '#c9d6e2', bootShade: '#8093a6', bootLight: '#f4f9ff', sole: '#23406e', soleShade: '#122441', lace: '#23406e' },
+      shape: { sock: 'band', neck: 1.12, thigh: 1.06 },
+    },
+  });
+  const NAMES = { magic: 'magic juan', migue: 'migueldinho', caroloca: 'caroloca', rainha: 'a rainha', josedelu: 'josedelu', juancho: 'juancho', bicho: 'el bicho', dinho: 'dinho', pulga: 'la pulga', rei: 'o rei', diez: 'el diez', zizou: 'zizou' };
   // Whose hair alone would give a face that is not theirs (art/plain.js has the faces).
   const FACE = { nonna: 'veteran', titi: 'sunny' };
   const plain = {};
