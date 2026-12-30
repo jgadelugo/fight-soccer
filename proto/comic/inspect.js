@@ -15,9 +15,17 @@
     pipoca: { label: 'Pipoca', team: 0, look: { n: 'Pipoca', skin: 2, hair: 'mohawk', hc: '#f5e642' } },
     oscar: { label: 'Oscar Alba', team: 0, look: { n: 'Oscar Alba', skin: 2, hair: 'mane', hc: '#2a1a0e' } },
     chipi: { label: 'Chipi', team: 1, look: { n: 'Chipi', skin: 1, hair: 'buns', hc: '#2b1a0e' } },
+    magic: { label: 'Magic Juan', team: 2, look: { n: 'Magic Juan', skin: 2, hair: 'tophat', hc: '#17100a' } },
+    migue: { label: 'Migueldinho', team: 3, look: { n: 'Migueldinho', skin: 2, hair: 'band', hc: '#17100a' } },
+    caroloca: { label: 'Caroloca', team: 1, look: { n: 'Caroloca', skin: 1, hair: 'long', hc: '#7a3b1d' } },
     trovao: { label: 'Trovão', team: 0, look: FS.TEAMS[0].players[1] },
     zezinho: { label: 'Zezinho', team: 0, look: FS.TEAMS[0].players[3] },
     flaco: { label: 'Flaco', team: 1, look: FS.TEAMS[1].players[3] },
+    muralha: { label: 'Muralha', team: 0, look: FS.TEAMS[0].players[0] },
+    tanque: { label: 'Tanque', team: 1, look: FS.TEAMS[1].players[1] },
+    kiko: { label: 'Kiko', team: 4, look: FS.TEAMS[4].players[2] },
+    jet: { label: 'Jet', team: 4, look: FS.TEAMS[4].players[3] },
+    rainha: { label: 'A Rainha', team: 0, look: { n: 'A Rainha', skin: 3, hair: 'pony', hc: '#17100a' } },
     custom: { label: 'Custom', team: 2, look: { n: 'Custom', skin: 5, hair: 'mohawk', hc: '#19e6ff' } },
   };
   const S = { who: 'pipoca', kit: -1, clip: 'idle', u: 0, play: !ask.has('stop'), speed: 1, view: 'both', flip: false, joints: false, ground: 'paper', face: '', px: 0 };
