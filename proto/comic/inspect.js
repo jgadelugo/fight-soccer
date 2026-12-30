@@ -7,6 +7,7 @@
   const Comic = FS.Comic;
   const ask = new URLSearchParams(location.search);
   FS.App = FS.App || {}; // the picture tools wait for it
+  Comic.set.generic = true; // everybody can be looked at here, drawn for or not
   const cv = document.getElementById('c');
   const ctx = cv.getContext('2d');
   const side = document.getElementById('side');
