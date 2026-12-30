@@ -159,6 +159,7 @@
     live: () => (Comic.set.mode = 'live'),
     cached: () => ((Comic.set.mode = 'cached'), warm()),
     sticks: () => (Comic.set.sticks = !Comic.set.sticks),
+    blend: () => (Comic.set.blend = !Comic.set.blend),
     generic: () => ((Comic.set.generic = !Comic.set.generic), warm()),
     again: start,
     step: () => ((Clock.speed = 0), (Clock.step = 1000 / 60)),
@@ -183,7 +184,7 @@
     art.textContent = S.on ? 'NEW ART' : 'OLD ART';
     art.className = S.on ? 'on' : '';
     box.innerHTML =
-      '<div class="row"><b>GRAPHICS (1)</b>' + b('art', S.on ? 'New' : 'Original', S.on) + b('generic', 'Everybody', S.generic) + b('sticks', 'Joints', S.sticks) + '</div>' +
+      '<div class="row"><b>GRAPHICS (1)</b>' + b('art', S.on ? 'New' : 'Original', S.on) + b('generic', 'Everybody', S.generic) + b('sticks', 'Joints', S.sticks) + b('blend', 'Smooth changes', S.blend) + '</div>' +
       '<div class="row"><b>NEW ART IS DRAWN AS (2)</b>' + b('cached', 'Cached sprites', S.mode === 'cached') + b('live', 'Live skeleton', S.mode === 'live') + '</div>' +
       '<div class="row"><b>SPEED (4) · FREEZE (5) · STEP (6)</b>' + [[1, '1×'], [0.5, '½'], [0.25, '¼'], [0.1, '⅒'], [0, '❚❚']].map(([v, t]) => b('speed:' + v, t, Clock.speed === v)).join('') + b('step', '▶❘') + '</div>' +
       '<div class="row"><b>KITS (3)</b>' + KITS.map((k, i) => b('kit:' + i, k[2], kits === i)).join('') + '</div>' +
@@ -228,6 +229,7 @@
   if (ask.get('art') === 'old') Comic.set.on = false;
   if (ask.get('draw')) Comic.set.mode = ask.get('draw') === 'live' ? 'live' : 'cached';
   if (ask.has('generic')) Comic.set.generic = true;
+  if (ask.has('noblend')) Comic.set.blend = false;
   if (ask.get('kits') === 'swap') kits = 1;
   else if (KITS[ask.get('kits')]) kits = Number(ask.get('kits'));
   if (ask.has('speed')) speed(Number(ask.get('speed')) || 0);

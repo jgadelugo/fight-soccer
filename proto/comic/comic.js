@@ -6,13 +6,13 @@
   const Comic = (FS.Comic = FS.Comic || {});
 
   // on: the new drawings. mode: 'cached' sprites or the 'live' skeleton. generic: also whoever has no
-  // drawing of his own. sticks: show the joints on top.
-  const set = (Comic.set = Object.assign({ on: true, mode: 'cached', generic: false, sticks: false, fx: true }, Comic.set));
+  // drawing of his own. sticks: show the joints on top. blend: glide from one action into the next.
+  const set = (Comic.set = Object.assign({ on: true, mode: 'cached', generic: false, sticks: false, fx: true, blend: true }, Comic.set));
   // What was drawn how, since the last Comic.count.clear(): for the panel and the measurements.
   const count = (Comic.count = {
-    live: 0, cached: 0, old: 0, missing: {},
+    live: 0, cached: 0, blended: 0, old: 0, missing: {},
     clear() {
-      count.live = count.cached = count.old = 0;
+      count.live = count.cached = count.blended = count.old = 0;
       count.missing = {};
     },
   });
@@ -38,12 +38,58 @@
 
   // One figure at a moment of a clip, on the skeleton.
   Comic.live = function (ctx, who, pal, clip, u, o) {
-    const J = Comic.Rig.solve(Comic.Clips.pose(clip, u, who), who.build);
+    return drawn(ctx, who, pal, Comic.Clips.pose(clip, u, who), o);
+  };
+  function drawn(ctx, who, pal, pose, o) {
+    const J = Comic.Rig.solve(pose, who.build);
     if (o && o.face) J.pose = Object.assign({}, J.pose, { face: o.face });
     Comic.Body.draw(ctx, J, who, pal, o || {});
     if (set.sticks) Comic.Rig.sticks(ctx, J, { w: 1 });
     return J;
-  };
+  }
+
+  // ---- from one action into the next
+  // The director says where a player is now and remembers nothing. What was on the screen a moment ago
+  // is remembered here, for the drawing alone: the match never sees it. It goes by the match's own
+  // time, so a pause holds it, and after a jump (a replay, a new match) it starts afresh.
+  const last = new Map(); // by the player's place in the list
+  const GLIDE = 0.13; // seconds
+  const QUICK = { shoot: 0.045, pass: 0.045, throw: 0.045, punch: 0.05 }; // these have to land on time
+  const TURNED = { slide: 1, down: 1, dive: 1, tuck: 1, spin: 1 }; // the renderer lays the figure down by itself
+  const FLIP = 0.1;
+  const ease = (t) => t * t * (3 - 2 * t);
+  const near = (a, b) => a + 360 * Math.round((b - a) / 360); // an arm takes the short way
+  function between(a, b, t) {
+    const from = Object.assign({}, a, { armN: [near(a.armN[0], b.armN[0]), a.armN[1], a.armN[2]], armF: [near(a.armF[0], b.armF[0]), a.armF[1], a.armF[2]] });
+    const p = Object.assign({}, Comic.Rig.lerp(from, b, t));
+    for (const k of ['longN', 'longF']) if (a[k] || b[k]) p[k] = (a[k] || 1) + ((b[k] || 1) - (a[k] || 1)) * t;
+    return p;
+  }
+  // The pose to draw instead of the clip's own, or null; and how far he has turned round, 0 to 1.
+  function glide(f, who, st) {
+    const i = f.p && f.m && f.m.players ? f.m.players.indexOf(f.p) : -1;
+    if (i < 0 || !Number.isFinite(f.m.time)) return null;
+    const t = f.m.time;
+    let s = last.get(i);
+    if (!s || s.who !== who || t < s.t || t - s.t > 0.1) last.set(i, (s = { who, clip: st.clip, u: st.u, t, from: null, t0: 0, dur: 0, dir: f.p.dir, t1: -9 }));
+    if (s.dir !== f.p.dir) {
+      s.dir = f.p.dir;
+      s.t1 = s.t;
+    }
+    if (s.clip !== st.clip) {
+      s.from = TURNED[s.clip] || TURNED[st.clip] ? null : s.pose || Comic.Clips.pose(s.clip, s.u, who);
+      s.t0 = s.t;
+      s.dur = QUICK[st.clip] || GLIDE;
+    }
+    s.clip = st.clip;
+    s.u = st.u;
+    s.t = t;
+    const k = s.from ? (t - s.t0) / s.dur : 1;
+    if (k >= 1) s.from = null;
+    s.pose = s.from ? between(s.from, Comic.Clips.pose(st.clip, st.u, who), ease(k)) : null;
+    s.flip = Math.min(1, (t - s.t1) / FLIP);
+    return s;
+  }
 
   // A confirmed punch: short ink slashes off the fist, for as long as the fist is out. Never on a miss.
   function impact(ctx, who, st) {
@@ -84,7 +130,13 @@
     const pal = palette(who, f.look, f.kit, f.gk);
     ctx.save();
     const o = { lod: Comic.lod(Comic.px(ctx)), gk: !!f.gk, face: st.face, live: !!st.live, mane: f.mane || 0, big: !!f.big };
-    if (!o.live && set.mode === 'cached' && !set.sticks && Comic.Frames && Comic.Frames.draw(ctx, who, pal, st.clip, st.u, o)) count.cached++;
+    const g = set.blend ? glide(f, who, st) : null;
+    if (g && g.flip < 1 && !calm.matches && !TURNED[st.clip]) ctx.scale(0.5 + 0.5 * ease(g.flip), 1);
+    if (g && g.pose) {
+      drawn(ctx, who, pal, g.pose, o);
+      count.live++;
+      count.blended++;
+    } else if (!o.live && set.mode === 'cached' && !set.sticks && Comic.Frames && Comic.Frames.draw(ctx, who, pal, st.clip, st.u, o)) count.cached++;
     else {
       Comic.live(ctx, who, pal, st.clip, st.u, o);
       count.live++;
