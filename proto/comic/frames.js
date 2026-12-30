@@ -379,7 +379,7 @@
 
   // ---- the worker, seen from the page
   const inflight = new Map(); // key -> what it is drawing
-  const AHEAD = 3; // jobs it may have waiting: enough to stay busy, few enough that a miss is not last
+  const AHEAD = 6; // jobs it may have waiting: enough to stay busy, few enough that a miss is not last
   let helper = null; // the worker
   let theirs = new Map(); // pal.key -> { epoch, books }: the colours of the frames it has packed
   let epoch = 0; // a new one whenever books are thrown away, so that what was under way is ignored
