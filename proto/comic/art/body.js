@@ -750,7 +750,9 @@
     const arch = M.p1(hem - 0.13, 0);
     const pts = [[...wb, 1], ...back, [...hb, 1], arch, [...hf, 1], ...fore.reverse(), [...wf, 1]];
     // The inside of the far edge shows in the open hem.
-    const inside = shape([[...hb, 1], M.p1(hem - 0.2, 0), [...hf, 1], M.p1(hem + 0.07, w(1) * 0.55), M.p1(hem + 0.09, 0), M.p1(hem + 0.07, -w(1) * 0.55)]);
+    // Less of it at a folded knee, where the thigh leaves the cloth.
+    const deep = 1 - 0.75 * clamp((M.bend - 0.9) / 0.8, 0, 1);
+    const inside = shape([[...hb, 1], M.p1(hem - 0.2, 0), [...hf, 1], M.p1(hem + 0.07 * deep, w(1) * 0.55), M.p1(hem + 0.09 * deep, 0), M.p1(hem + 0.07 * deep, -w(1) * 0.55)]);
     return { waist: at(0.15, -2.8), path: shape(pts), inside, hb, hf, arch, back, fore, w, hem, C };
   }
   function paintShorts(ctx, T, M, pal, who, J, lod, n) {
@@ -822,7 +824,8 @@
     const C = ml > 0.3 ? add(J.hip, [(mean[0] / ml) * 6.6, (mean[1] / ml) * 6.6]) : add(J.hip, rot(0, 6.6, J.lean * 0.35));
     for (const [n, M, p] of [['F', LF, far], ['N', LN, pal]]) {
       const T = tube(J, n, M, at, who, C, n === 'F' ? LN : LF);
-      put(ctx, pal.ink, T.inside);
+      inked(ctx, pal, T.inside, W);
+      put(ctx, p.shortsShade, T.inside);
       leg(ctx, M, p, who, J, n, lod, W);
       bootAt(ctx, J, n, who, p, lod);
       inked(ctx, pal, T.path, W);
