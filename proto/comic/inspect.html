@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Comic players · inspector</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #15121f; color: #fff; font: 700 13px/1.25 Arial, sans-serif; }
+  body { display: flex; }
+  #view { flex: 1; min-width: 0; position: relative; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #side { width: 318px; box-sizing: border-box; padding: 10px; overflow: auto; border-left: 2px solid #ffe600; }
+  .row { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 9px; align-items: center; }
+  .row > b { width: 100%; font-size: 11px; color: #ffe600; letter-spacing: .04em; }
+  button { min-width: 40px; min-height: 36px; padding: 5px 9px; border: 2px solid rgba(255,255,255,.45); border-radius: 8px; background: #221d33; color: #fff; font: inherit; cursor: pointer; }
+  button.on { background: #ffe600; color: #111; border-color: #111; }
+  input[type=range] { width: 100%; height: 30px; margin: 0; accent-color: #ffe600; }
+  a { color: #7fe9ff; }
+  #note { font: 12px/1.4 Consolas, monospace; white-space: pre-wrap; color: #c9c9d6; }
+  @media (max-width: 900px) { #side { width: 252px; padding: 7px; } button { padding: 4px 7px; } }
+  @media (orientation: portrait) { body { flex-direction: column; } #side { width: 100%; height: 48%; border-left: 0; border-top: 2px solid #ffe600; } }
+</style></head><body>
+<div id="view"><canvas id="c"></canvas></div><div id="side"></div>
+<script src="js/core.js"></script><script src="js/data.js"></script><script src="js/render.js"></script><script src="js/personaart.js"></script>
+<!--COMIC-->
+<script src="proto/comic/inspect.js"></script>
+</body></html>

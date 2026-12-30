@@ -27,8 +27,7 @@ function page() {
   out = put(out, '<title>', tag('tools/venezuela-sandbox.js') + '\n<title>Comic players · ');
   out = put(out, tag('js/offline.js'), ''); // a kept copy would hide what was just edited
   const last = tag('js/main.js');
-  const host = fs.existsSync(path.join(root, 'proto/comic/host.js')) ? [tag('proto/comic/host.js')] : [];
-  return put(out, last, comic().map(tag).concat(last, host).join('\n'));
+  return put(out, last, comic().concat('proto/comic/clock.js').map(tag).concat(last, tag('proto/comic/host.js')).join('\n'));
 }
 
 // Every drawing of a player goes through figure(). One decision there covers the match, the fights,
