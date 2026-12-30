@@ -258,11 +258,11 @@
   const PN = (a) => toe(-13, a);
   const WIND = pose({ hip: [-5, -38], lean: -8, nod: 6, hair: -4, twist: 1.25, turn: 1.1, footN: PN(0), footF: PF, armN: [-106, 146, 1], armF: [52, 84, 0.95] });
   const DRIVE = like(WIND, { hip: [6, -37], lean: 8, hair: 7, twist: 0.85, turn: -0.5, footN: PN(14), armN: [-70, 122, 1], armF: [36, 96, 0.95] });
-  const PUSH = like(DRIVE, { hip: [9.6, -36.5], lean: 18, hair: 10, twist: 0, turn: -0.8, footN: PN(24), armN: [10, 78, 1.03], armF: [4, 106, 0.95] });
-  const HIT = like(WIND, { hip: [11.6, -35.2], lean: 28, nod: 5, hair: 13, twist: -0.95, turn: -1, footN: PN(34), armN: [85, 4, 1.12], armF: [-30, 112, 0.95] });
-  const HOLD = like(HIT, { hip: [12.6, -34.8], lean: 30, hair: -6, footN: PN(37), armN: [83, 6, 1.09], armF: [-34, 114, 0.95] });
+  const PUSH = like(DRIVE, { hip: [9.6, -36.5], lean: 16, nod: -2, hair: 10, twist: 0, turn: -0.8, footN: PN(24), armN: [10, 78, 1.03], armF: [4, 106, 0.95] });
+  const HIT = like(WIND, { hip: [11.6, -35.2], lean: 23, nod: -7, hair: 13, twist: -0.6, turn: -1, footN: PN(34), armN: [79, 5, 1.12], armF: [-30, 112, 0.95] });
+  const HOLD = like(HIT, { hip: [12.6, -34.8], lean: 25, nod: -8, hair: -6, footN: PN(37), armN: [77, 7, 1.1], armF: [-34, 114, 0.95] });
   const BACK = like(WIND, { hip: [4, -38.5], lean: 9, nod: 1, hair: 2, twist: 0.9, turn: 0.6, footN: PN(6), armN: [-44, 74, 1], armF: [20, 72, 0.9] });
-  const punchClip = keyed([[0, WIND], [0.05, like(WIND, { hip: [-4, -37.6], lean: -7 })], [0.115, DRIVE], [0.18, PUSH], [0.25, HIT], [0.4, HOLD], [0.67, like(HOLD, { hip: [12, -35], hair: 2, lean: 28 })], [0.82, like(BACK, { hip: [9, -37], lean: 19, twist: 0.2, turn: -0.2, footN: PN(20), armN: [30, 80, 1], armF: [-4, 92, 0.92] })], [1, BACK]]);
+  const punchClip = keyed([[0, WIND], [0.05, like(WIND, { hip: [-4, -37.6], lean: -7 })], [0.115, DRIVE], [0.18, PUSH], [0.25, HIT], [0.4, HOLD], [0.67, like(HOLD, { hip: [12, -35], hair: 2, lean: 23 })], [0.82, like(BACK, { hip: [9, -37], lean: 19, twist: 0.2, turn: -0.2, footN: PN(20), armN: [30, 80, 1], armF: [-4, 92, 0.92] })], [1, BACK]]);
 
   // ---- stand-ins, so that a player keeps his new drawing through ordinary play. One pose or two each.
   // The renderer turns slide, down, dive and tuck over by itself: here the figure is upright.

@@ -2,10 +2,37 @@
 // Checks how the comic players move: the skeleton, the clips and what is read from a match.
 // No browser. It says nothing about beauty: look at the frames for that (tools/comic/shot.js).
 //   node tools/comic/posecheck.js
+// Runs in four processes side by side: the poses, and one whole match each for three seeds.
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const game = require('../headless.js');
+
+const SEEDS = [11, 12, 13];
+const ONE = process.argv[2] === '--seed' ? +process.argv[3] : 0;
+if (!ONE && process.argv[2] !== '--poses') {
+  const { spawn } = require('child_process');
+  const go = (args) => new Promise((yes) => {
+    const c = spawn(process.execPath, [__filename, ...args]);
+    let text = '';
+    c.stdout.on('data', (d) => (text += d));
+    c.stderr.on('data', (d) => (text += d));
+    c.on('close', (code) => yes({ code, text }));
+  });
+  Promise.all([['--poses'], ...SEEDS.map((s) => ['--seed', s])].map(go)).then((all) => {
+    let sum = 0;
+    let wrong = 0;
+    for (const r of all) {
+      const m = /^RESULT (\d+) (\d+)$/m.exec(r.text);
+      console.log(r.text.replace(/^RESULT .*$/m, '').trimEnd());
+      if (m) { sum += +m[1]; wrong += +m[2]; }
+      if (!m || (r.code && !+m[2])) { wrong++; console.log('  FAIL a part of the check stopped early'); }
+    }
+    console.log('\n' + (wrong ? wrong + ' of ' + sum + ' FAILED' : 'All ' + sum + ' checks passed'));
+    process.exitCode = wrong ? 1 : 0;
+  });
+  return;
+}
 
 const root = path.join(__dirname, '..', '..');
 const FILES = ['rig', 'clips', 'director'].map((n) => 'proto/comic/' + n + '.js');
@@ -44,6 +71,24 @@ const PTS = ['hip', 'neck', 'head', 'hipN', 'hipF', 'kneeN', 'kneeF', 'ankleN', 
 const TURNED = ['slide', 'down', 'dive', 'tuck', 'jump']; // off the ground, or the renderer turns the whole figure
 const flat = (o) => JSON.stringify(o);
 
+// What js/render.js gives to figure(), for player p of match m.
+function asked(FS, m, p) {
+  const pose = p.scared > 0 ? 'down' : poseOf(p, m);
+  const el = FS.Match.PUNCH_TIME - p.st;
+  return { p, m, look: p.look, pose, a: p.anim, t: m.time, seed: p.seed, gk: p.role === 'gk', ext: el > 0.08 && el < 0.27, angry: pose === 'punch', big: false, mane: 0 };
+}
+// The same decision as poseOf in js/render.js.
+function poseOf(p, m) {
+  const s = { down: 'down', slide: 'slide', dive: 'dive', punch: 'punch', kick: 'kick', celebrate: 'cheer' }[p.state];
+  if (s) return s;
+  if (p.trick) return ['', 'flick', 'spin', 'feint', 'tuck', 'cheer'][p.trick];
+  if (p.z > 4) return 'jump';
+  if (p.charging) return 'charge';
+  if (m.ball.owner === p && p.role === 'gk') return 'hold';
+  return p.moving ? 'run' : 'idle';
+}
+
+if (!ONE) {
 part('Every clip on every build');
 {
   let worst = [0, ''];
@@ -162,22 +207,6 @@ part('No jerks: how far a joint goes in one frame at 60 a second');
   console.log('  ' + ['idle', 'brace', 'sprint', 'dribble', 'shoot', 'punch'].map((id) => id + ' ' + worst[id][0].toFixed(1) + ' (' + worst[id][1] + ')').join(', '));
 }
 
-// What js/render.js gives to figure(), for player p of match m.
-function asked(FS, m, p) {
-  const pose = p.scared > 0 ? 'down' : poseOf(p, m);
-  const el = FS.Match.PUNCH_TIME - p.st;
-  return { p, m, look: p.look, pose, a: p.anim, t: m.time, seed: p.seed, gk: p.role === 'gk', ext: el > 0.08 && el < 0.27, angry: pose === 'punch', big: false, mane: 0 };
-}
-// The same decision as poseOf in js/render.js.
-function poseOf(p, m) {
-  const s = { down: 'down', slide: 'slide', dive: 'dive', punch: 'punch', kick: 'kick', celebrate: 'cheer' }[p.state];
-  if (s) return s;
-  if (p.trick) return ['', 'flick', 'spin', 'feint', 'tuck', 'cheer'][p.trick];
-  if (p.z > 4) return 'jump';
-  if (p.charging) return 'charge';
-  if (m.ball.owner === p && p.role === 'gk') return 'hold';
-  return p.moving ? 'run' : 'idle';
-}
 {
   const src = fs.readFileSync(path.join(root, 'js/render.js'), 'utf8');
   ok(src.includes("if (p.trick) return ['', 'flick', 'spin', 'feint', 'tuck', 'cheer'][p.trick];") && src.includes("if (p.z > 4) return 'jump';\n    if (p.charging) return 'charge';".replace(/\n/g, src.includes('\r\n') ? '\r\n' : '\n')), 'js/render.js still chooses poses the way this check does');
@@ -307,6 +336,9 @@ part('Reading a match: tap, charge, pass, punch, recovery');
   ok(d.g.FS.Comic.Director.read({ look: d.me.look, pose: 'sit', t: 1 }) === null, 'an unknown pose goes to the old drawing');
 }
 
+}
+
+if (ONE) {
 part('A whole match of the computer, with and without somebody reading it');
 {
   const play = (seed, reads) => {
@@ -347,7 +379,7 @@ part('A whole match of the computer, with and without somebody reading it');
     const end = flat([m.score, m.stats, m.clock, m.time, m.players.map((p) => [p.x, p.y, p.z, p.state, p.st, p.anim]), m.ball.x, m.ball.y, vm.runInContext('Math.random()', g)]);
     return { end, count, wrong, shown, score: m.score.join('-') };
   };
-  for (const seed of [11, 12, 13]) {
+  for (const seed of [ONE]) {
     const a = play(seed, false);
     const b = play(seed, true);
     ok(a.end === b.end, 'seed ' + seed + ': the same match, to the last number');
@@ -357,5 +389,6 @@ part('A whole match of the computer, with and without somebody reading it');
   }
 }
 
-console.log('\n' + (bad ? bad + ' of ' + done + ' FAILED' : 'All ' + done + ' checks passed'));
+}
+console.log('RESULT ' + done + ' ' + bad);
 process.exitCode = bad ? 1 : 0;

@@ -69,8 +69,9 @@
     if (kept[key]) return kept[key];
     // Brown hair is drawn a step lighter than the roster has it, or its curls drown in the ink.
     const dark = hsv(hc)[2] < 0.35;
-    const hair = dark ? mix(hc, '#7a4a2e', 0.42) : hc;
-    const gold = hsv(hc)[0] > 42 && hsv(hc)[0] < 68 && hsv(hc)[1] > 0.4; // blond darkens to gold, not to olive
+    // Bright yellow hair is painted gold, as on the approved sheets; the roster's own yellow stays as it is.
+    const gold = hsv(hc)[0] > 42 && hsv(hc)[0] < 68 && hsv(hc)[1] > 0.4;
+    const hair = dark ? mix(hc, '#7a4a2e', 0.42) : gold ? mix(hc, '#ffc400', 0.72) : hc;
     const shirt = cloth(kit.c1);
     const shorts = cloth(kit.shorts);
     const socks = cloth(kit.socks);
