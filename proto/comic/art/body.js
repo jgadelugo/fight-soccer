@@ -401,6 +401,26 @@
     }
     ctx.restore();
   }
+  // Heavy shoulders stand in front of all the hair: the locks a head draws over the shirt go to the
+  // back with the rest of the mane, or they cut tabs out of the shoulder. Only the head stays on top.
+  function behind(ctx, id, own, J, pal, lod, layer) {
+    const H = Comic.Heads;
+    const face = H.DRAWN[id][J.pose.face] ? J.pose.face : 'set';
+    const locks = own.order.slice(0, -1);
+    if (layer === 'back') H.draw(ctx, id, pal, { layer, face: J.pose.face, hair: J.hair, lod });
+    for (const g of layer === 'back' ? locks : own.order.slice(-1)) {
+      const from = (own.share && own.share[g]) || face;
+      const s = own.sway[g];
+      ctx.save();
+      if (s && J.hair) {
+        ctx.translate(s[1], s[2]);
+        ctx.rotate(-J.hair * s[0]);
+        ctx.translate(-s[1], -s[2]);
+      }
+      if (H.DRAWN[id][from][g]) H.paint(ctx, H.DRAWN[id][from][g], pal, own.ink[from][lod ? 1 : 0]);
+      ctx.restore();
+    }
+  }
   function headAt(ctx, J, who, pal, lod, layer) {
     ctx.save();
     ctx.translate(J.head[0], J.head[1]);
@@ -409,7 +429,9 @@
     ctx.scale(k, k);
     // An id without a drawing gets the plain shape, never a player with no head.
     const H = Comic.Heads;
-    if (H && (!H.LIST || H.LIST[who.head])) H.draw(ctx, who.head, pal, { layer, face: J.pose.face, hair: J.hair, lod, look: who.look });
+    const own = H && H.HEADS && H.HEADS[who.head];
+    if (who.shape && who.shape.block && own && own.order.length > 1) behind(ctx, who.head, own, J, pal, lod, layer);
+    else if (H && (!H.LIST || H.LIST[who.head])) H.draw(ctx, who.head, pal, { layer, face: J.pose.face, hair: J.hair, lod, look: who.look });
     else if (layer === 'front') {
       const b = shape([[-5, -3], [-6, -10], [0, -14], [7, -11], [8, -4], [8.5, 0], [6, 4], [0, 1]]);
       inked(ctx, pal, b, 1.4);
@@ -488,8 +510,9 @@
     let cap = [p(-0.2, 1.4 * g), p(-0.2, -1.1 * g), p(-0.02, -w(0) * 0.92 * dl)];
     if (who.shape && who.shape.block) {
       // Heavy shoulders are a round dome, not a lid.
-      const r = w(0.12) * 1.04;
-      cap = [0.14, 0.32, 0.5, 0.68, 0.86].map((k) => p(-(Math.sin(k * Math.PI) * r) / M.l1, Math.cos(k * Math.PI) * r * (k > 0.5 ? dl : 1)));
+      // Low and flat: it slopes from the neck into the sleeve and stays under the chin.
+      const r = w(0.12) * 0.9;
+      cap = [0.14, 0.32, 0.5, 0.68, 0.86].map((k) => p(-(Math.sin(k * Math.PI) * r * 0.45) / M.l1, Math.cos(k * Math.PI) * r));
     }
     const pts = [...(cap.length > 3 ? [] : [p(-0.04, w(0))]), p(0.2, w(0.2)), [...p(c - 0.02, w(c) * 0.98), 1], p(c + 0.045, 0), [...p(c, -w(c) * 0.86), 1], p(0.28, -w(0.42) * 0.93 * dl), ...cap.slice().reverse()];
     const band = 0.17 / Math.max(0.7, g * 0.8);
@@ -572,10 +595,10 @@
   }
   const BACK = [[0.03, -11.1], [0.1, -10.8], [0.18, -10], [0.28, -8.5], [0.4, -7.7], [0.55, -7.8], [0.7, -8.4]];
   const FRONT = [[0.05, 5.8], [0.12, 5.2], [0.21, 4.1], [0.33, 4.6], [0.47, 6.3], [0.62, 7.6]];
-  // A heavy chest (shape.block) is one broad block: no nip at the waist, the sides run straight from
-  // under the arms to the hem. Same heights as above, but in units across.
-  const BIG_BACK = [[0.03, -11.2], [0.1, -10.8], [0.18, -10.7], [0.28, -11], [0.4, -11.9], [0.55, -13], [0.7, -13.6]];
-  const BIG_FRONT = [[0.05, 9.4], [0.12, 9.3], [0.21, 9.4], [0.33, 10.3], [0.47, 10.7], [0.62, 10.8]];
+  // A heavy chest (shape.block) is a broad V: very wide under the arms, running down to a waist that
+  // still fills the shorts, with no nip on the way. Same heights as above, but in units across.
+  const BIG_BACK = [[0.03, -10], [0.1, -9.4], [0.18, -9.5], [0.28, -10.4], [0.4, -12.6], [0.55, -14.8], [0.7, -15.4]];
+  const BIG_FRONT = [[0.05, 8.6], [0.12, 8.2], [0.21, 8.5], [0.33, 10], [0.47, 11.8], [0.62, 12]];
   const chest = (J, x, y) => add(J.neck, rot(x, y, J.lean)); // from the base of the neck, the chest upright
 
   function trunk(J, who, at, AN, AF, lift) {
@@ -595,7 +618,7 @@
     const M = back === near ? AN : AF;
     const up = Math.abs(M.n1[1]);
     const s = M.n1[1] > 0 ? -1 : 1;
-    const dome = rot(0.2, -3 * g * (S.traps || 1) * (block ? 0.7 : 1), J.lean);
+    const dome = rot(0.2, -3 * g * (S.traps || 1) * (block ? 0.55 : 1), J.lean);
     const cap = [lerp(dome[0], M.n1[0] * s * 3.6 * g, up), lerp(dome[1], M.n1[1] * s * 3.6 * g, up)];
     const top = [
       add(back, rot(-2.6 * g, -0.4, J.lean)),
@@ -605,7 +628,9 @@
       add(fore, rot(-0.6, -2 * g * (S.traps || 1), J.lean)),
       add(fore, rot(1.5 * g, 1.2, J.lean)),
     ];
-    const hem = [[...b[0], 1], at(-0.015 + 0.05 * lift, -5), at(-0.02 + 0.17 * lift, 1), [...f[0], 1]];
+    // A heavy player's hem hangs in a curve over the shorts.
+    const sag = 0.06 * block * (1 - lift);
+    const hem = [[...b[0], 1], at(-0.015 - sag + 0.05 * lift, -5), at(-0.02 - sag + 0.17 * lift, 1), [...f[0], 1]];
     return shape(hem.concat(f.slice(1), top.slice().reverse(), b.slice(1).reverse()));
   }
 
@@ -632,13 +657,15 @@
     fold([[0.95, -18, 1], [0.7, -8.4], [0.5, -0.6, 1], [0.47, -5.6], [0.28, -6.8], [0.1, -5.2], [-0.3, -7, 1], [-0.3, -18, 1]]);
     // Under the chest, up the front.
     fold([[0.62, 18, 1], [0.5, 6.6], [0.3, -1.4, 1], [0.32, 5], [0.2, 18, 1]]);
+    // A heavy chest throws a shadow under itself.
+    if (who.shape && who.shape.block) fold([[0.56, -8, 1], [0.53, 0], [0.57, 9, 1], [0.5, 6], [0.455, -0.5], [0.49, -5]]);
     // The waist lies on the hem.
     fold([[0.1, -18, 1], [0.035, -6], [0.04, 2], [0.1, 18, 1], [-0.3, 18, 1], [-0.3, -18, 1]]);
     cloth(ctx, pal, sh);
     if (again) return ctx.restore(); // only the cloth
     // Each fold hangs from where the cloth is held: the armpit, the chest, the hip.
     const k = new Path2D();
-    if (who.shape && who.shape.muscle) brush(k, at(0.57, -6.4), at(0.5, 4), 0.55, -2);
+    if (who.shape && who.shape.muscle) brush(k, at(0.55, -7), at(0.55, 5.5), 0.6, -2.4);
     else brush(k, at(0.6, -8.4), at(0.48, -1.6), 0.45, -1);
     if (lod) {
       brush(k, at(0.17, -9.4), at(0.2, 1.6), 0.36, -2);
@@ -732,6 +759,8 @@
     const high = (p) => (p[0] - J.hip[0]) * up[0] + (p[1] - J.hip[1]) * up[1];
     const w = (t) => lerp(6.6, 5.6, t) * g;
     const flare = S.flare || 0.6;
+    // Never narrower than the thigh inside, or the skin shows as specks beside the cloth.
+    const wide = (t, s, more) => Math.max(w(t), M.w1(t, s) + more);
     const back = [];
     const fore = [];
     // What would stand higher than the waist is left out, a raised thigh a little less strictly.
@@ -740,7 +769,7 @@
     const inn = M.n1[0] * other.d1[0] + M.n1[1] * other.d1[1] > 0 ? 1 : -1;
     const crotch = mid(C, J.hip, 0.38 * apart);
     const side = (t, s) => {
-      const p = M.p1(t, w(t) * s);
+      const p = M.p1(t, wide(t, s, 0.4) * s);
       if (s !== inn || !apart) return p;
       const e = M.p1(hem - 0.14, w(1) * s);
       return mid(p, mid(crotch, e, Math.min(1, t / (hem - 0.14))), apart);
@@ -757,16 +786,23 @@
     const seat = add(J.hip, rot(-7.3 * g * (S.seat || 1) * (1 + 0.1 * lift), 4.4 * g * (1 + 0.25 * lift), J.lean * 0.35));
     const kb = clamp((M.d1[0] + 0.25) / 0.55, 0, 1);
     if (back.length) back[0] = mid(back[0], seat, kb);
-    const hb = M.p1(hem, -(w(1) + flare));
-    const hf = M.p1(hem - 0.02 * (way || 1), w(1) + flare);
-    const wb = at(0.14, -9.4);
-    const wf = at(0.14 + 0.16 * lift, 5.4 + 3.6 * (S.block || 0));
+    const hb = M.p1(hem, -Math.max(w(1) + flare, M.w1(hem, -1) + 1.1));
+    const hf = M.p1(hem - 0.02 * (way || 1), Math.max(w(1) + flare, M.w1(hem, 1) + 1.1));
+    // In a heavy, wide stance each leg of the shorts stops at the middle of the waist, so that the
+    // edge of the near one is the centre seam and not a line across the lap.
+    const half = (S.block || 0) * apart;
+    const ahead = clamp((M.d1[0] - other.d1[0]) * 1.5, -1, 1);
+    const wb = at(0.14, lerp(-9.4, -0.6, half * Math.max(0, ahead)));
+    const wf = at(0.14 + 0.16 * lift, lerp(5.4 + 3.6 * (S.block || 0), 0.6, half * Math.max(0, -ahead)));
     const arch = M.p1(hem - 0.13, 0);
     const pts = [[...wb, 1], ...back, [...hb, 1], arch, [...hf, 1], ...fore.reverse(), [...wf, 1]];
     // The inside of the far edge shows in the open hem.
     // Less of it at a folded knee, where the thigh leaves the cloth.
     const deep = 1 - 0.75 * clamp((M.bend - 0.9) / 0.8, 0, 1);
-    const inside = shape([[...hb, 1], M.p1(hem - 0.2, 0), [...hf, 1], M.p1(hem + 0.07 * deep, w(1) * 0.55), M.p1(hem + 0.09 * deep, 0), M.p1(hem + 0.07 * deep, -w(1) * 0.55)]);
+    // Its corners stay a little inside the hem's, or they stick out as specks.
+    const ib = M.p1(hem - 0.09, -(w(1) + flare) * 0.55);
+    const inf = M.p1(hem - 0.09, (w(1) + flare) * 0.55);
+    const inside = shape([[...ib, 1], M.p1(hem - 0.2, 0), [...inf, 1], M.p1(hem + 0.07 * deep, w(1) * 0.5), M.p1(hem + 0.09 * deep, 0), M.p1(hem + 0.07 * deep, -w(1) * 0.5)]);
     return { waist: at(0.15, -2.8), path: shape(pts), inside, hb, hf, arch, back, fore, w, hem, C };
   }
   function paintShorts(ctx, T, M, pal, who, J, lod, n) {
@@ -794,9 +830,9 @@
     }
     const k = new Path2D();
     const c = T.C;
-    // Two folds out of the crotch: one short to the seat, one long across the thigh to the hem.
+    // Two short folds that fan out from the crotch.
     brush(k, c, M.p1(T.hem * 0.34, s * w * 0.1), 0.4, 0.5);
-    if (lod) brush(k, mid(c, M.p1(0.2, 0), 0.25), M.p1(T.hem * 0.86, -s * w * 0.62), 0.3, -1.3);
+    if (lod) brush(k, mid(c, M.p1(0.4, 0), 0.2), M.p1(T.hem * 0.6, -s * w * 0.3), 0.3, -0.7);
     put(ctx, pal.ink, k);
     ctx.restore();
   }
@@ -837,7 +873,20 @@
       const T = tube(J, n, M, at, who, C, n === 'F' ? LN : LF);
       inked(ctx, pal, T.inside, W);
       put(ctx, p.shortsShade, T.inside);
+      // Behind the hem, nothing of the leg may reach out past the corners of the shorts, or it shows
+      // as specks there. A leg folded tight brings the shin up beside them, so it is left whole.
+      ctx.save();
+      if (M.bend < 1.8) {
+        const out = new Path2D();
+        out.rect(-300, -300, 600, 600);
+        for (const side of [-1, 1]) {
+          const o = (M.w1(T.hem, side) + 0.5) * side;
+          poly(out, [M.p1(-0.5, o), M.p1(T.hem, o), M.p1(T.hem, 16 * side), M.p1(-0.5, 16 * side)]);
+        }
+        ctx.clip(out, 'evenodd');
+      }
       leg(ctx, M, p, who, J, n, lod, W);
+      ctx.restore();
       bootAt(ctx, J, n, who, p, lod);
       inked(ctx, pal, T.path, W);
       paintShorts(ctx, T, M, p, who, J, lod, n);
@@ -847,7 +896,7 @@
     // ink that fell inside the shoulder.
     const body = trunk(J, who, at, AN, AF, Math.max(liftOf(LN), liftOf(LF)));
     const sN = sleeve(AN, who, g * (S.arm || 1));
-    const r = 6.2 * g;
+    const r = (S.block ? 7 : 6.2) * g;
     inked(ctx, pal, body, W);
     paintTrunk(ctx, J, who, pal, at, body, lod);
     inked(ctx, pal, sN.path, W);
@@ -888,11 +937,25 @@
     ctx.restore();
     paintSleeve(ctx, AN, sN, pal, lod);
     if (lod) {
-      // The seam round the shoulder.
+      // The seam round the shoulder; a heavy one has only the crease of the armpit.
       const k = new Path2D();
       const s = J.pose.twist >= 0 ? 1 : -1;
-      brush(k, add(J.shN, rot(2.6 * g * s, -1.6 * g, J.lean)), add(J.shN, rot(2.2 * g * s, 5.4 * g, J.lean)), 0.24, -1.5 * s);
+      if (S.block) brush(k, add(J.shN, rot(2.4 * g * s, 2.4 * g, J.lean)), add(J.shN, rot(1.2 * g * s, 6 * g, J.lean)), 0.45, -0.8 * s);
+      else brush(k, add(J.shN, rot(2.6 * g * s, -1.6 * g, J.lean)), add(J.shN, rot(2.2 * g * s, 5.4 * g, J.lean)), 0.24, -1.5 * s);
       put(ctx, pal.ink, k);
+    }
+    if (S.block && lod && AN.d1[0] < -0.2) {
+      // The light along the top of the shoulder parts it from the mane, as on the sheets.
+      const rim = new Path2D();
+      const top = (t, o) => AN.p1(t, -AN.w1(0.34, -1) * o);
+      const end = add(J.shN, rot(5.6 * g, -2.3 * g, J.lean));
+      // Only with the arm out behind; it thins away as the arm comes forwards.
+      const lit = clamp(-AN.d1[0] * 2 - 0.4, 0, 1);
+      brush(rim, top(0.52, 0.86), end, 0.9 * lit, -2.8);
+      ctx.save();
+      ctx.clip(body);
+      put(ctx, Comic.Kit.light(pal.shirt, 0.72), rim);
+      ctx.restore();
     }
     ctx.restore();
   }
