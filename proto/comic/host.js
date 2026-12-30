@@ -68,6 +68,7 @@
       list.push({ who, pal: Comic.paletteOf(who, p.look, FS.Render.kitOf(p, m.teams[p.team].def), gk), gk, k });
     }
     F.keep(list.map((q) => q.pal.key)); // the shirts nobody wears any more
+    if (F.offThread && !ask.has('noworker')) F.offThread(); // frames are drawn beside the match
     F.warm(list);
   }
 
@@ -126,7 +127,8 @@
     const T = Host.times.draw;
     T.push(performance.now() - t);
     if (T.length > 240) T.shift();
-    // New frames are made after the picture, a little at a time, and not while a shot is on its way out.
+    // New frames are made by a worker. Without one, here after the picture, a little at a time, and
+    // not while a shot is on its way out.
     if (Comic.Frames && Comic.Frames.pump && Comic.set.on && Comic.set.mode === 'cached') Comic.Frames.pump(m.phase === 'kickoff' || !Clock.speed ? 8 : m.players.some((p) => p.charging || p.state === 'kick' || p.state === 'punch') ? 0 : 3);
   };
 

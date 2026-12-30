@@ -7,9 +7,16 @@
 // Eight players have some two thousand frames: as canvases over 100 MB, far more than a phone gives a
 // page. So every frame is kept packed (a seventh of the size) and only the ones on the
 // screen a moment ago are unpacked into canvases, which takes a fraction of a millisecond.
+// Drawing one takes 6 ms on a slow processor, too long to fit beside a match two thousand times. After
+// Frames.offThread() this same file runs a second time, in a worker, and draws and packs them there:
+// another processor does the work and the screen never waits. Without a worker it is done here.
 // Works with contract.md of docs/art/round-3. Owner: sprites.
 (function () {
+  const inWorker = typeof document === 'undefined' && typeof importScripts === 'function';
+  if (inWorker) self.window = self;
   const FS = (window.FS = window.FS || {});
+  if (inWorker) FS.now = () => performance.now();
+  const HERE = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : '';
   const Comic = (FS.Comic = FS.Comic || {});
 
   // How finely a clip is cut. Between two cuts the planted foot goes along with the body, so a run
@@ -46,7 +53,7 @@
   let turn = 0; // drawn frames so far, counted by pump
   let pad = null; // the canvas frames are drawn on
   let words = new Uint32Array(1 << 16); // one unpacked picture, on its way to a canvas
-  const zero = () => ({ hits: 0, near: 0, stands: 0, misses: 0, made: 0, unpacked: 0, evictions: 0, refused: 0, peak: packed + shown, msMade: 0, worstMake: 0, msUnpack: 0 });
+  const zero = () => ({ hits: 0, near: 0, stands: 0, misses: 0, made: 0, unpacked: 0, evictions: 0, refused: 0, peak: packed + shown, msMade: 0, worstMake: 0, msUnpack: 0, msThere: 0, worstThere: 0 });
   let count = zero();
   const total = () => packed + shown;
 
@@ -334,16 +341,23 @@
     const px = crop(r);
     let book = books.get(q.pal.key);
     if (!book) books.set(q.pal.key, (book = newBook()));
-    let was = weigh(book);
-    let data = encode(px, r.w, book);
-    if (!data) {
-      // Full: a new book, the old one stays with the frames written in it.
-      books.set(q.pal.key, (book = newBook()));
-      was = 0;
-      data = encode(px, r.w, book);
-    }
-    packed += weigh(book) - was;
-    const f = { data, book, w: r.w, h: r.h, ox: r.ox, oy: r.oy, k: q.k, clip: q.clip, i: q.i, u: q.u, who: q.who.id, team: q.pal.key, bytes: data.byteLength + 200, turn: turn - Frames.REST - 1 };
+    const was = weigh(book);
+    const got = write(px, r.w, book);
+    if (got.book !== book) books.set(q.pal.key, got.book);
+    packed += weigh(got.book) - (got.book === book ? was : 0);
+    return store(q, frame(q, got.data, got.book, r));
+  }
+  function make(q) {
+    const t0 = FS.now();
+    const f = pack(q, raster(q));
+    const ms = FS.now() - t0;
+    count.msMade += ms;
+    if (ms > count.worstMake) count.worstMake = ms;
+    return f;
+  }
+
+  // Puts a new packed frame into the store, unless there is no room for it.
+  function store(q, f) {
     if (!room(f.bytes, q.now)) {
       count.refused++;
       return null;
@@ -354,13 +368,100 @@
     if (total() > count.peak) count.peak = total();
     return f;
   }
-  function make(q) {
-    const t0 = FS.now();
-    const f = pack(q, raster(q));
-    const ms = FS.now() - t0;
-    count.msMade += ms;
-    if (ms > count.worstMake) count.worstMake = ms;
-    return f;
+  const frame = (q, data, book, r) => ({ data, book, w: r.w, h: r.h, ox: r.ox, oy: r.oy, k: q.k, clip: q.clip, i: q.i, u: q.u, who: q.who.id, team: q.pal.key, bytes: data.byteLength + 200, turn: turn - Frames.REST - 1 });
+  // Full: the old book stays with the frames written in it, a new one takes over.
+  function write(px, w, book) {
+    const data = encode(px, w, book);
+    if (data) return { data, book };
+    const next = newBook();
+    return { data: encode(px, w, next), book: next };
+  }
+
+  // ---- the worker, seen from the page
+  const inflight = new Map(); // key -> what it is drawing
+  const AHEAD = 3; // jobs it may have waiting: enough to stay busy, few enough that a miss is not last
+  let helper = null; // the worker
+  let theirs = new Map(); // pal.key -> { epoch, books }: the colours of the frames it has packed
+  let epoch = 0; // a new one whenever books are thrown away, so that what was under way is ignored
+  function dispatch() {
+    while (helper && inflight.size < AHEAD && queue.size) {
+      const q = next();
+      if (frames.has(q.key)) continue;
+      let t = theirs.get(q.pal.key);
+      if (!t) theirs.set(q.pal.key, (t = { epoch: ++epoch, books: [] }));
+      q.epoch = t.epoch;
+      inflight.set(q.key, q);
+      helper.postMessage({ job: { key: q.key, epoch: q.epoch, who: q.who, build: build(q.who), pal: q.pal, clip: q.clip, u: q.u, face: q.face, gk: q.gk, lod: q.lod, k: q.k, slow: Frames.SLOW } });
+    }
+  }
+  function hear(m) {
+    if (m.failed) return stop(m.failed);
+    const q = inflight.get(m.key);
+    if (!q || q.epoch !== m.epoch) return;
+    inflight.delete(m.key);
+    const t = theirs.get(q.pal.key);
+    const book = t.books[m.no] || (t.books[m.no] = { list: new Uint32Array(1024), used: 0, bytes: 0 });
+    const was = t.books[m.no].used ? weigh(book) : 0;
+    const used = book.used + m.fresh.length;
+    if (used > book.list.length) {
+      const more = new Uint32Array(Math.max(used, book.list.length * 2));
+      more.set(book.list);
+      book.list = more;
+    }
+    book.list.set(m.fresh, book.used);
+    book.used = used;
+    packed += weigh(book) - was;
+    if (!frames.has(q.key) && !store(q, frame(q, m.data, book, m)) && !q.now) queue.clear();
+    count.msThere += m.ms;
+    if (m.ms > count.worstThere) count.worstThere = m.ms;
+    dispatch();
+  }
+  // No worker after all: everything is made here, as before.
+  function stop(why) {
+    if (!helper) return;
+    helper.terminate();
+    helper = null;
+    console.warn('comic frames are made on the page: ' + why);
+    for (const [key, q] of inflight) queue.set(key, q);
+    inflight.clear();
+  }
+  function next() {
+    let q = null;
+    for (const [, w] of queue) {
+      if (w.now) {
+        q = w;
+        break;
+      }
+    }
+    if (!q) q = queue.values().next().value;
+    queue.delete(q.key);
+    return q;
+  }
+
+  // ---- the worker itself: the same drawing and packing, one job a message
+  function serve() {
+    const mine = new Map(); // epoch -> { book, no, sent }
+    self.onmessage = (e) => {
+      const m = e.data;
+      try {
+        if (m.load) return importScripts(...m.load);
+        if (m.forget) return m.forget.forEach((n) => mine.delete(n));
+        const q = m.job;
+        const t0 = FS.now();
+        if (typeof q.who.build === 'string' && !Comic.Rig.BUILDS[q.who.build]) Comic.Rig.BUILDS[q.who.build] = q.build;
+        const r = raster(q);
+        let t = mine.get(q.epoch);
+        if (!t) mine.set(q.epoch, (t = { book: newBook(), no: 0, sent: 0 }));
+        const got = write(crop(r), r.w, t.book);
+        if (got.book !== t.book) (t.book = got.book), t.no++, (t.sent = 0);
+        for (const end = t0 + (FS.now() - t0) * q.slow; FS.now() < end; ); // see SLOW
+        const fresh = t.book.list.slice(t.sent, t.book.used);
+        t.sent = t.book.used;
+        self.postMessage({ key: q.key, epoch: q.epoch, no: t.no, fresh, data: got.data, w: r.w, h: r.h, ox: r.ox, oy: r.oy, ms: FS.now() - t0 }, [fresh.buffer, got.data.buffer]);
+      } catch (err) {
+        self.postMessage({ failed: String((err && err.stack) || err) });
+      }
+    };
   }
 
   // A packed frame on a canvas: the one already there, or unpacked now.
@@ -444,7 +545,7 @@
   }
 
   // What a match shows most is prepared first.
-  const RANK = { idle: 1, sprint: 2, dribble: 3, jog: 4, shoot: 5, windup: 6, punch: 7, pass: 8, charged: 9, down: 10, slide: 11, jump: 12, cheer: 13, rest: 14 };
+  const RANK = { sprint: 1, idle: 2, down: 3, slide: 4, jog: 5, dribble: 6, shoot: 7, punch: 8, windup: 9, pass: 10, charged: 11, jump: 12, cheer: 13, rest: 14 };
   const KEEPERS = ['throw', 'dive', 'hold'];
 
   const Frames = (Comic.Frames = {
@@ -454,6 +555,7 @@
     LIMIT: room0(),
     REST,
     on: true,
+    SLOW: 1, // for measuring: the worker takes this many times as long, as on a slower processor
 
     // o: { face, gk, lod, live }. live: something about him changes all the time (a swelling mane),
     // so there is nothing to keep. The transform of ctx mirrors, scales and lifts; nothing here does.
@@ -476,10 +578,11 @@
         const up = warmed.get(pal.key);
         const want = up > at && up <= at + 2 && lodFor(o, up) === q.lod ? ask(who, pal, clip, i, c.at[i], o, up) : q;
         const had = queue.get(want.key);
-        if (!had || !had.now) {
+        if ((!had || !had.now) && !inflight.has(want.key)) {
           queue.delete(want.key);
           want.now = true;
           if (!drawn || drawn.q.key !== want.key) queue.set(want.key, want);
+          dispatch();
         }
         got = beside(q, c, o);
         if (!got) {
@@ -502,9 +605,13 @@
     // Makes waiting frames for about ms milliseconds, what was missed on the screen first. A frame
     // takes two turns, drawing it and packing it, so that no one call holds the screen for long. At
     // least one turn a call, so that a slow phone gets there too; 0 or less does nothing. Returns
-    // the turns taken.
+    // the turns taken. With a worker nothing is made here, whatever ms is.
     pump(ms) {
       turn++;
+      if (helper) {
+        dispatch();
+        return 0;
+      }
       if (!(ms > 0)) return 0;
       const end = FS.now() + ms;
       let n = 0;
@@ -517,15 +624,7 @@
           drawn = null;
           if (!frames.has(q.key) && !pack(q, r) && !q.now) queue.clear(); // full: preparing more would only push out what is in use
         } else {
-          let q = null;
-          for (const [, w] of queue) {
-            if (w.now) {
-              q = w;
-              break;
-            }
-          }
-          if (!q) q = queue.values().next().value;
-          queue.delete(q.key);
+          const q = next();
           if (frames.has(q.key)) continue;
           drawn = { q, r: raster(q) };
         }
@@ -562,10 +661,11 @@
       let n = 0;
       for (const t of todo) {
         const q = ask(t.w.who, t.w.pal, t.id, t.i, t.u, t.w, t.at);
-        if (frames.has(q.key) || queue.has(q.key)) continue;
+        if (frames.has(q.key) || queue.has(q.key) || inflight.has(q.key)) continue;
         queue.set(q.key, q);
         n++;
       }
+      dispatch();
       return n;
     },
     // Only these palettes play on (pal.key): the rest is let go.
@@ -579,10 +679,22 @@
         packed -= weigh(book);
         books.delete(key);
       }
+      for (const [key, q] of inflight) if (!on.has(q.pal.key)) inflight.delete(key);
+      const gone = [];
+      for (const [key, t] of theirs) {
+        if (on.has(key)) continue;
+        for (const book of t.books) packed -= weigh(book);
+        gone.push(t.epoch);
+        theirs.delete(key);
+      }
+      if (helper && gone.length) helper.postMessage({ forget: gone });
     },
     // Everything goes: the art has changed, or the match is over.
     clear() {
       for (const p of pics.values()) free(p.pic);
+      if (helper) helper.postMessage({ forget: [...theirs.values()].map((t) => t.epoch) });
+      theirs = new Map();
+      inflight.clear();
       frames = new Map();
       pics = new Map();
       books = new Map();
@@ -597,8 +709,26 @@
       Frames.REV++;
       count = zero();
     },
-    waiting: () => queue.size + (drawn ? 1 : 0),
-    stats: () => Object.assign({ frames: frames.size, canvases: pics.size, bytes: total(), packed, shown, waiting: Frames.waiting(), limit: Frames.LIMIT }, count, { msMade: +count.msMade.toFixed(2), worstMake: +count.worstMake.toFixed(2), msUnpack: +count.msUnpack.toFixed(2) }),
+    waiting: () => queue.size + (drawn ? 1 : 0) + inflight.size,
+
+    // From here on frames are made in a worker. false where that cannot be: then as before.
+    offThread() {
+      if (helper) return true;
+      if (!HERE || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return false;
+      // What the page has loaded to draw with. The order is the page's own.
+      const load = Array.from(document.scripts, (e) => e.src).filter((u) => /proto[/]comic[/](rig|art[/][a-z]+|clips)[.]js/.test(u));
+      try {
+        helper = new Worker(HERE);
+      } catch (e) {
+        return false;
+      }
+      helper.onmessage = (e) => hear(e.data);
+      helper.onerror = (e) => stop(e.message || 'the worker would not start');
+      helper.postMessage({ load });
+      dispatch();
+      return true;
+    },
+    stats: () => Object.assign({ worker: !!helper, frames: frames.size, canvases: pics.size, bytes: total(), packed, shown, waiting: Frames.waiting(), limit: Frames.LIMIT }, count, { msMade: +count.msMade.toFixed(2), worstMake: +count.worstMake.toFixed(2), msUnpack: +count.msUnpack.toFixed(2), msThere: +count.msThere.toFixed(2), worstThere: +count.worstThere.toFixed(2) }),
 
     // For the inspector, the sheets and the checks: one frame as it is kept, made now.
     // { pic, w, h, ox, oy, k, u, i }: ox, oy is where his feet are. The canvas is the caller's to look
@@ -624,4 +754,5 @@
     cuts: (clip) => cut(clip).at.slice(),
     nearest: (clip, u) => pick(cut(clip), u),
   });
+  if (inWorker) serve();
 })();

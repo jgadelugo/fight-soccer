@@ -357,6 +357,39 @@ function checks(part) {
   return out;
 }
 
+// Runs in the page. Frames made by the worker are the ones the page would have made.
+async function beside() {
+  const C = window.FS.Comic;
+  const F = C.Frames;
+  const out = [];
+  const say = (ok, what, more) => out.push([!!ok, what + (more ? ': ' + more : '')]);
+  const a = window.actors()[0];
+  const at = F.STEPS.indexOf(1.6);
+  const clips = ['sprint', 'shoot', C.Clips.of(a.who, 'idle')];
+  const read = () => clips.flatMap((id) => F.cuts(id).map((u, i) => {
+    const f = F.one(a.who, a.pal.rio, id, i, { at });
+    return { w: f.w, h: f.h, ox: f.ox, oy: f.oy, d: f.pic.getContext('2d').getImageData(0, 0, f.w, f.h).data.slice() };
+  }));
+  F.clear();
+  say(F.offThread() === true, 'a worker is started');
+  const asked = F.warm([{ who: a.who, pal: a.pal.rio, k: 1.6, clip: clips }]);
+  for (let i = 0; i < 400 && F.waiting(); i++) await new Promise((go) => setTimeout(go, 50));
+  const st = F.stats();
+  say(st.worker && !F.waiting() && st.frames === asked && st.msMade === 0, 'the worker makes what is asked for', st.frames + ' of ' + asked);
+  const there = read();
+  F.clear();
+  const here = read();
+  const same = (p, q) => p.w === q.w && p.h === q.h && p.ox === q.ox && p.oy === q.oy && p.d.every((v, i) => v === q.d[i]);
+  const off = there.filter((p, i) => !same(p, here[i])).length;
+  say(!off, 'its frames are the page\u2019s own, to the pixel', off + ' of ' + there.length + ' differ');
+  F.warm([{ who: a.who, pal: a.pal.bue, k: 1.6, clip: clips }]);
+  F.keep([a.pal.rio.key]);
+  await new Promise((go) => setTimeout(go, 500));
+  say(!F.waiting() && F.stats().frames === there.length, 'what it was drawing for a kit that left is thrown away');
+  F.clear();
+  return out;
+}
+
 function inNode() {
   const w = { console };
   w.window = w;
@@ -386,7 +419,7 @@ if (require.main === module) {
       }
     };
     const [rest] = await Promise.all([first.run('(' + checks + ')()'), some(), some(), some()]); // four at a time
-    list.push(...found.flat(), ...rest);
+    list.push(...found.flat(), ...rest, ...(await first.run('(' + beside + ')()')));
     errors.push(...first.errors);
     for (const [ok, what] of list) console.log((ok ? 'ok    ' : 'FAIL  ') + what);
     for (const e of errors) console.log('ERROR ' + e);
