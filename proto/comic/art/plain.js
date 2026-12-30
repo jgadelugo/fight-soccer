@@ -202,17 +202,17 @@
       over: [['hair', 'M-6.2 -6C-8 -12 -5 -15.6 -2 -16L-1 -18L1.8 -16.2L4 -18.6L6.2 -16.2L9.4 -17.6L10 -15C12.6 -13.6 13.4 -11 12.8 -8C10 -11 4 -11 -3 -8z', 0.85], gleam(1.6, -13.6, 2.2), ['trim', 'M-6.6 -8C-1 -12 7 -12.6 12.8 -10.6L13 -7.6C7 -9.6 -1 -8.8 -5.8 -5z', 0.7]],
     },
     long: {
-      sides: SIDE,
+      sides: SIDE, hangs: [-2, -11],
       under: [['hair', 'M-2 -15C-11 -15 -13.6 -6 -12 1C-11 6 -12.6 9 -15.4 10.4C-10.6 12.6 -7 11.2 -5.4 9C-5 11 -3.4 11.6 -2 11.4C-3.6 8 -1.6 4 -.6 0C0 -4 1 -8 0 -10z', 0.85], ['hairShade', 'M-6 -8C-8.6 -2 -7 5 -12 10.6C-8.4 11.4 -6 9.8 -5.4 9C-5 11 -3.4 11.6 -2 11.4C-3.6 8 -1.6 4 -.6 0C0 -4 1 -8 0 -10z'], gleam(-8, -6, 2.4)],
       over: [['hair', 'M-6.6 -3C-8.8 -10.6 -4.6 -15.8 2.4 -16C9 -16.6 13.8 -12.4 13.4 -6.4C11.4 -9.6 9.4 -10.6 7.4 -10.6C5.4 -8.4 3.6 -7.4 3 -4.6C2.6 -2.6 3.2 -.6 4.8 .8C1.8 1 .6 -1.6 1 -4C1 -6.6 -1.4 -7 -3 -5C-4 -3 -4.6 0 -6 2z', 0.85], ['hairShade', 'M-6.6 -3C-7.8 -7 -7 -10 -5 -12C-4.6 -9 -1 -9 1.6 -9C.4 -7.6 -1.6 -6.8 -3 -5C-4 -3 -4.6 0 -6 2z'], gleam(3, -12.6, 3)],
     },
     dreads: {
-      sides: SIDE,
-      under: [rope(-3.4, -12, -12.6, 2), rope(-2.6, -10, -9.4, 7), rope(-2, -8, -6, 9.6), rope(-1, -7, -2.8, 8)],
+      sides: SIDE, hangs: [-2, -11],
+      under: [rope(-3.4, -12, -15, 3), rope(-2.6, -10, -11.6, 8.4), rope(-2, -8, -7, 10.6), rope(-1, -7, -2.8, 8)],
       over: [['hair', 'M-6 -5C-8 -11.6 -3.4 -15.6 2.6 -15.6C8.8 -16 13 -12.6 12.8 -7.6C10.4 -10 7 -10.6 4.4 -9.6L3.4 -6.4C.4 -8 -2.6 -7 -3.4 -4z', 0.8], rope(2.4, -14.4, -7.4, -6), rope(6.4, -14.6, -2.6, -10), rope(9.6, -12.6, 2.6, -10.6), ['hairShade', 'M-6 -5C-7 -8.4 -6 -10.6 -4 -12C-2.6 -9.4 1 -9 3.4 -6.4C.4 -8 -2.6 -7 -3.4 -4z']],
     },
     tail: {
-      sides: SIDE, lock: true,
+      sides: SIDE, lock: true, hangs: [-5, -10],
       under: [['hair', 'M-4 -13.4C-12 -18 -18.6 -10.6 -16.2 -1C-15.4 3 -17.4 5.6 -19.4 6.6C-13 8.6 -9 3.4 -9.4 -2C-9.6 -6 -7 -7.4 -4 -7z', 0.85], ['hairShade', 'M-6 -9C-11 -10 -12.6 -5.6 -12.2 -1C-12 3 -15 6 -19.4 6.6C-13 8.6 -9 3.4 -9.4 -2C-9.6 -6 -7 -7.4 -4 -7z'], gleam(-10.6, -10, 2.6)],
       over: SLEEK_ON.concat([['trim', 'M-6.8 -12.8L-4.6 -12L-5.8 -9L-7.8 -9.8z', 0.55]]),
     },
@@ -305,7 +305,13 @@
       ctx.translate(F.back + 5.6 * sx, -4);
       ctx.scale(sx, sy);
       ctx.translate(0, 4);
-      if (sway && o.hair) ctx.rotate(-o.hair * 0.4);
+      // What stands up lags behind the run; what hangs swings out behind, about its root.
+      if (sway && o.hair && style.hangs) {
+        const [hx, hy] = style.hangs;
+        ctx.translate(hx, hy);
+        ctx.rotate(o.hair * 1.5);
+        ctx.translate(-hx, -hy);
+      } else if (sway && o.hair) ctx.rotate(-o.hair * 0.4);
       if (crest) paint(ctx, list, pal, ink);
       else outlined(ctx, list, pal, lod);
       ctx.restore();
@@ -361,6 +367,6 @@
     return true;
   }
 
-  Comic.Heads.LIST.generic = { faces: ['set', 'react'], top: 32, box: { x: -22, y: -33, w: 44, h: 48 }, hair: Object.keys(HAIR) };
+  Comic.Heads.LIST.generic = { faces: ['set', 'react'], top: 32, box: { x: -28, y: -33, w: 50, h: 48 }, hair: Object.keys(HAIR) };
   Comic.Plain = { HAIR, FACES, faceFor, draw: generic };
 })();
