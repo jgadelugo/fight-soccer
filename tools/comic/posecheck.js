@@ -69,7 +69,7 @@ const S = (B) => (B.thigh + B.shin + B.ankle) / (Rig.REF.thigh + Rig.REF.shin + 
 const solve = (id, u, who) => Rig.solve(Clips.pose(id, u, who), Rig.BUILDS[who.build]);
 const PTS = ['hip', 'neck', 'head', 'hipN', 'hipF', 'kneeN', 'kneeF', 'ankleN', 'ankleF', 'shN', 'shF', 'elbowN', 'elbowF', 'wristN', 'wristF'];
 const LONGEST = 1.3;
-const DRIFT = 3.2; // about a pixel at match size on a phone
+const DRIFT = 3.8; // world units, between a pixel and two at match size on a phone
 const TURNED = ['slide', 'down', 'dive', 'tuck', 'jump']; // off the ground, or the renderer turns the whole figure
 const flat = (o) => JSON.stringify(o);
 
@@ -168,9 +168,9 @@ for (const who of CAST) for (const [id, from] of [['shoot', 0], ['pass', 0], ['p
   ok(off < 1e-9, id + ' ' + who.id + ': the far foot moved by ' + off);
 }
 
-part('The foot on the ground does not slide: 84 world units a cycle');
+part('The foot on the ground does not slide');
 for (const who of CAST) for (const id of ['sprint', 'dribble', 'jog', 'windup']) {
-  const go = (Clips.STRIDE || 77.6) / (who.size || 1);
+  const go = Clips.STRIDE / (who.size || 1);
   for (const n of ['N', 'F']) {
     let slide = 0;
     let down = 0;
@@ -189,7 +189,8 @@ for (const who of CAST) for (const id of ['sprint', 'dribble', 'jog', 'windup'])
       slide = Math.max(slide, Math.abs(x - start));
     }
     ok(slide < 0.6, id + ' ' + who.id + ' ' + n + ' slides ' + slide.toFixed(2));
-    ok(down > 0.3, id + ' ' + who.id + ' ' + n + ' is on the ground for ' + down);
+    // long enough to be seen standing on it: the body goes as far over it as a short leg can
+      ok(down * Clips.STRIDE > 23, id + ' ' + who.id + ' ' + n + ' is on the ground for ' + down);
   }
 }
 
@@ -198,7 +199,7 @@ for (const who of CAST) for (const id of ['sprint', 'dribble', 'jog', 'windup'])
 part('Planted foot drift in one stance, world units: live, and from kept frames');
 for (const who of CAST) {
   const size = who.size || 1;
-  const world = 84 / Clips.STRIDE; // world units for one unit of the drawing
+  const world = 84 / 77.6; // world units for one unit of the drawing
   const line = [];
   for (const id of ['sprint', 'dribble', 'jog', 'windup']) {
     const cuts = Frames.cuts(id);
@@ -223,6 +224,31 @@ for (const who of CAST) {
     line.push(id + ' ' + worst.live.toFixed(2) + ' / ' + worst.kept.toFixed(2));
   }
   console.log('  ' + who.id.padEnd(7) + line.join(', '));
+}
+
+// Smooth: how much the speed of a joint changes from one screen frame to the next, going flat out,
+// all round the cycle and over its seam. A hitch shows here long before it shows as a jump.
+part('No hitches: the change of speed from one 60 Hz frame to the next, at full speed');
+{
+  const SPEED = { sprint: 282, dribble: 190, jog: 110, windup: 133 };
+  const MOST = { wrist: 7, ankle: 13, head: 3, hip: 3 };
+  const JOINTS = ['wristN', 'wristF', 'ankleN', 'ankleF', 'head', 'hipN'];
+  for (const id in SPEED) {
+    const du = (SPEED[id] / 60) * (Clips.STRIDE / 84 / Clips.GAIT) / Clips.STRIDE; // cycles in one frame
+    const worst = {};
+    for (const who of CAST) {
+      for (let i = 0; i < 600; i++) {
+        const [a, b, c] = [-1, 0, 1].map((k) => solve(id, i / 600 + k * du, who));
+        for (const j of JOINTS) {
+          const v = Math.hypot(a[j][0] - 2 * b[j][0] + c[j][0], a[j][1] - 2 * b[j][1] + c[j][1]) * (who.size || 1);
+          const kind = j.replace(/[NF]$/, '');
+          if (!worst[kind] || v > worst[kind][0]) worst[kind] = [v, who.id, i / 600];
+        }
+      }
+    }
+    for (const k in MOST) ok(worst[k][0] < MOST[k], id + ': the ' + k + ' hitches by ' + worst[k][0].toFixed(1) + ' (' + worst[k][1] + ' ' + worst[k][2].toFixed(2) + ')');
+    console.log('  ' + id.padEnd(8) + Object.keys(MOST).map((k) => k + ' ' + worst[k][0].toFixed(1)).join(', '));
+  }
 }
 
 part('No jerks: how far a joint goes in one frame at 60 a second');

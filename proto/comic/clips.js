@@ -12,7 +12,10 @@
   const Rig = Comic.Rig;
   const { pose, REF, BUILDS, KEYS } = Rig;
   const TAU = Math.PI * 2;
-  const STRIDE = 77.6; // figure units over the ground in one cycle of p.anim (js/game.js: 0.075 a unit, drawn at 1.08)
+  // A cycle of two steps takes GAIT turns of p.anim (js/game.js: 0.075 radians a world unit): long
+  // strides with a moment in the air between them. All the gaits share it, so they stay in step.
+  const GAIT = 1.35;
+  const STRIDE = 77.6 * GAIT; // figure units over the ground in one cycle (drawn at 1.08)
 
   // ---- curves
   // A value through its keys [[u, v], ...]; it rests at every turning point and never swings past one.
@@ -86,37 +89,44 @@
   // the boot turns over its tip. In the air the keys say where the ankle is (measured on the reference
   // build): that is where a stride opens up.
   //   on: how much of the cycle it is on the ground     from: where the ball of the foot lands
-  //   up: [[phase, pitch], ...] of the sole on the ground     air: [[phase, x, y, pitch], ...] of the ankle after that
+  //   off: the pitch of the sole as it leaves           land: and as it lands (flat, if not said)
+  //   air: [[phase, x, y, pitch], ...] of the ankle in between
   const HEEL = TIP * REF.ball; // the ankle to the tip, along the sole
   const ankleOf = (tip, y, a) => {
     const q = Rig.turn(-HEEL, -REF.ankle, a * Rig.RAD);
     return [tip + q[0], y + q[1], a];
   };
   function stepper(o) {
-    const pitch = track(o.up);
     const x0 = o.from + OVER;
-    const off = o.up[o.up.length - 1][1];
+    const pitch = (ph) => {
+      const s = ph / o.on;
+      const heel = Math.max(0, 1 - s / 0.3);
+      return (o.land || 0) * heel * heel + o.off * s * s * s;
+    };
     return (ph, travel) => {
       ph -= Math.floor(ph);
       const v = -travel;
       if (ph <= o.on) return [x0 + v * ph, 0, pitch(ph), TIP];
-      // Leaves and lands at about the speed of the ground, so the foot never jerks.
-      const ks = [[o.on, ...ankleOf(x0 + v * o.on, 0, off)], ...o.air, [1, ...ankleOf(x0, 0, o.up[0][1])]];
+      // The ankle goes on into the air at the speed it has as it leaves, and lands at the speed it
+      // will have, so the foot never jerks.
+      const ground = (t) => ankleOf(x0 + v * t, 0, pitch(t));
+      const speed = (t) => {
+        const [a, b] = [ground(t - 1e-4), ground(t)];
+        return [(b[0] - a[0]) / 1e-4, (b[1] - a[1]) / 1e-4, (b[2] - a[2]) / 1e-4];
+      };
+      const ks = [[o.on, ...ground(o.on)], ...o.air, [1, ...ground(0)]];
       let i = ks.length - 2;
       while (i > 0 && ks[i][0] > ph) i--;
       const w = ks[i + 1][0] - ks[i][0];
       const t = (ph - ks[i][0]) / w;
       const t2 = t * t;
       const t3 = t2 * t;
-      const at = [0, 0, 0];
-      for (let c = 1; c < 4; c++) {
-        const tan = (j) => {
-          if (j === 0) return c === 1 ? v * 0.8 : c === 2 ? -30 : 120;
-          if (j === ks.length - 1) return c === 1 ? v : 0;
-          return (ks[j + 1][c] - ks[j - 1][c]) / (ks[j + 1][0] - ks[j - 1][0]);
-        };
-        at[c - 1] = (2 * t3 - 3 * t2 + 1) * ks[i][c] + (t3 - 2 * t2 + t) * w * tan(i) + (3 * t2 - 2 * t3) * ks[i + 1][c] + (t3 - t2) * w * tan(i + 1);
-      }
+      const tan = (j, c) => {
+        if (j === 0) return speed(o.on)[c - 1];
+        if (j === ks.length - 1) return speed(1e-4)[c - 1];
+        return (ks[j + 1][c] - ks[j - 1][c]) / (ks[j + 1][0] - ks[j - 1][0]);
+      };
+      const at = [1, 2, 3].map((c) => (2 * t3 - 3 * t2 + 1) * ks[i][c] + (t3 - 2 * t2 + t) * w * tan(i, c) + (3 * t2 - 2 * t3) * ks[i + 1][c] + (t3 - t2) * w * tan(i + 1, c));
       const q = Rig.turn(HEEL, REF.ankle, at[2] * Rig.RAD);
       return [at[0] + q[0], at[1] + q[1], at[2], TIP];
     };
@@ -134,25 +144,33 @@
   const snap = (q) => q * (1.2 - 0.2 * q * q); // a little quicker through the middle
   const NEAR_MID = [-45, 67];
   const FAR_MID = [-12, 100];
-  function arms(q, near, far) {
+  // A broad trunk hides an arm that swings across it. By the id in art/cast.js: his near arm pumps
+  // behind the chest and his far one in front of it, still one against the other.
+  const BROAD = { oscar: { near: [[-100, 48], [-22, 62]], far: [[-30, 80], [56, 66]], mid: [[-58, 56], [16, 84]] } };
+  function arms(q, near, far, who) {
+    const own = who && BROAD[who.id];
+    if (own) [near, far] = [[own.near[0], own.near[1], near[2]], [own.far[0], own.far[1], far[2]]];
+    const [nm, fm] = own ? own.mid : [NEAR_MID, FAR_MID];
     const k = snap(q);
-    const mid = 1 - Math.abs(k);
+    const mid = 1 - k * k; // smooth through the middle: no hitch
     const one = (side, at, M) => {
       const a = saw(side, at[0], at[1], at[2]);
       return [mix(a[0], M[0], mid), mix(a[1], M[1], mid), a[2]];
     };
-    return { armN: one(k, near, NEAR_MID), armF: one(-k, far, FAR_MID) };
+    return { armN: one(k, near, nm), armF: one(-k, far, fm) };
   }
   // SPRINT. Contact, down, passing, up for each leg. The body falls forwards. As one leg pushes out
   // straight behind, the other thigh is high and the shin reaches: the long diagonal. The front fist
   // stays ahead of the chin, never over the face; the back elbow goes high.
   const runLeg = stepper({
-    on: 0.44,
+    on: 0.33,
     from: 12.5,
-    up: [[0, 0], [0.2, 3], [0.32, 15], [0.44, 40]],
-    air: [[0.5, -28, -20.5, 62], [0.6, -24, -26, 78], [0.71, -6, -26, 48], [0.81, 14, -26, 8], [0.9, 21.5, -19, -14]],
+    off: 40,
+    air: [[0.41, -29, -20.5, 62], [0.53, -26, -26, 76], [0.66, -8, -27, 48], [0.78, 13, -26, 10], [0.89, 23, -19, -14]],
   });
-  const HIP = track([[0, -40.8], [0.07, -39], [0.22, -41.2], [0.4, -43.8]].concat([[0.5, -40.8], [0.57, -39], [0.72, -41.2], [0.9, -43.8]]), true);
+  // Lowest just after a foot lands, highest in the air between the steps.
+  const bounce = (keys) => track(keys.concat(keys.map(([u, v]) => [u + 0.5, v])), true);
+  const HIP = bounce([[0, -40.8], [0.07, -39], [0.22, -42], [0.42, -44.2]]);
   function sprint(u, who, S) {
     const own = who && SPRINTS[who.id];
     if (own) return own(u, who, S);
@@ -168,7 +186,7 @@
       turn: 0.1 - s * 0.85,
       footN: runLeg(u, STRIDE / S),
       footF: runLeg(u + 0.5, STRIDE / S),
-    }, arms(q, [[-92, 58], [44, 60], 1], [[-88, 60], [50, 62], 0.97])));
+    }, arms(q, [[-92, 58], [44, 60], 1], [[-88, 60], [50, 62], 0.97], who)));
   }
 
   // CHIPI'S SPRINT, as the kit sheet draws it: a deep lunge just after each foot lands, the front
@@ -177,14 +195,15 @@
   // The bones are drawn longer at the two ends of the stride (long), as on the sheet; the hips lag
   // as she lands and drive on over the planted boot.
   const lungeLeg = stepper({
-    on: 0.34,
-    from: 36,
-    up: [[0, -4], [0.1, 0], [0.2, 3], [0.24, 16], [0.34, 46]],
-    air: [[0.6, -36, -17.5, 66], [0.71, -18, -18, 54], [0.85, 13, -19, 22], [0.92, 26, -19, -14]],
+    on: 0.27,
+    from: 37,
+    land: -4,
+    off: 32,
+    air: [[0.46, -33, -21, 80], [0.57, -45, -18, 62], [0.71, -21, -25, 30], [0.85, 17, -16, 11], [0.91, 28, -15, 13]],
   });
-  const LONG = track([[0, 1.2], [0.1, 1.28], [0.27, 1], [0.44, 1], [0.6, 1.02], [0.73, 1], [0.86, 1.02], [0.95, 1.12]], true);
-  const LUNGE_Y = track([[0, -36], [0.1, -33.5], [0.27, -37.5], [0.43, -40], [0.5, -36], [0.6, -33.5], [0.77, -37.5], [0.93, -40]], true);
-  const LUNGE_X = track([[0, -3], [0.1, -4], [0.29, 2], [0.45, 4], [0.5, -3], [0.6, -4], [0.79, 2], [0.95, 4]], true);
+  const LONG = track([[0, 1.2], [0.09, 1.28], [0.25, 1.02], [0.42, 1.18], [0.57, 1.22], [0.72, 1], [0.86, 1.02], [0.95, 1.12]], true);
+  const LUNGE_Y = (u) => -37.4 + 3.5 * Math.cos(TAU * 2 * (u - 0.1)); // lowest at the two lunges
+  const LUNGE_X = (u) => -4 * Math.cos(TAU * 2 * (u - 0.1));
   function lunge(u, who, S) {
     const s = lag(u, 0.1);
     const q = lag(u, 0.1);
@@ -208,12 +227,12 @@
   // DRIBBLE. Upright and quick: the foot dabs at the ball in front before it comes down, the arms
   // are out for balance, the near one behind him, and the eyes are on the ball.
   const dribLeg = stepper({
-    on: 0.45,
-    from: 11,
-    up: [[0, 0], [0.22, 2], [0.33, 14], [0.45, 36]],
-    air: [[0.52, -22, -17.5, 48], [0.64, -15, -22, 48], [0.75, 4, -20, 10], [0.86, 17.5, -15, -20], [0.93, 14, -12.6, -12]],
+    on: 0.33,
+    from: 12.5,
+    off: 34,
+    air: [[0.41, -23, -17.5, 48], [0.57, -17, -23, 48], [0.71, 4, -21, 10], [0.84, 19, -15, -20], [0.92, 15, -12.6, -12]],
   });
-  const BOB = track([[0, -41], [0.08, -39.6], [0.25, -42], [0.41, -43.6], [0.5, -41], [0.58, -39.6], [0.75, -42], [0.91, -43.6]], true);
+  const BOB = track([[0, -41], [0.07, -39.6], [0.22, -42.4], [0.42, -43.8], [0.5, -41], [0.57, -39.6], [0.72, -42.4], [0.92, -43.8]], true);
   function dribble(u, who, S) {
     const s = lag(u, 0.95);
     const q = lag(u, 0.02);
@@ -238,19 +257,26 @@
     const p = dribble(u, who, S);
     const q = lag(u, 0);
     // leans and swings like the sprint, only less, so that the two can change places unnoticed
-    return like(p, Object.assign({ lean: 16, nod: 4, twist: 0.8 + q * 0.2, handN: 'fist', handF: 'fist' }, arms(q, [[-76, 56], [38, 62], 1], [[-66, 56], [44, 62], 0.95])));
+    return like(p, Object.assign({ lean: 16, nod: 4, twist: 0.8 + q * 0.2, handN: 'fist', handF: 'fist' }, arms(q, [[-76, 56], [38, 62], 1], [[-66, 56], [44, 62], 0.95], who)));
   }
   // Winding up a shot on the move: the far leg drives, the near one is cocked behind at every step.
   const cockLeg = stepper({
-    on: 0.36,
-    from: 9,
-    up: [[0, 0], [0.18, 3], [0.36, 34]],
-    air: [[0.48, -25, -31, 88], [0.62, -26, -42, 122], [0.74, -21, -34, 84], [0.84, 0, -22, 26], [0.92, 7.5, -13.5, 0]],
+    on: 0.26,
+    from: 13,
+    off: 34,
+    air: [[0.35, -23, -27, 86], [0.55, -26, -40, 118], [0.7, -21, -34, 84], [0.82, -2, -22, 26], [0.91, 8, -13.5, 0]],
+  });
+  // The driving leg lands further ahead than a dribble's: the hips are turned here, the far one forward.
+  const driveLeg = stepper({
+    on: 0.3,
+    from: 15,
+    off: 32,
+    air: [[0.38, -19, -18, 48], [0.55, -15, -23, 48], [0.71, 6, -21, 10], [0.84, 21, -15, -20], [0.92, 18, -12.6, -12]],
   });
   function windup(u, who, S) {
     const p = dribble(u, who, S);
     const q = lag(u, 0.08);
-    return like(p, { lean: 17, nod: 8, twist: 0.9, turn: 0.35, footN: cockLeg(u, STRIDE / S), armN: [-100 + q * 8, 36, 0.95], armF: [60 - q * 8, 14, 0.8], handN: 'splay', handF: 'splay' });
+    return like(p, { lean: 17, nod: 8, twist: 0.9, turn: 0.35, footN: cockLeg(u, STRIDE / S), footF: driveLeg(u + 0.5, STRIDE / S), armN: [-100 + q * 8, 36, 0.95], armF: [60 - q * 8, 14, 0.8], handN: 'splay', handF: 'splay' });
   }
 
   // ---- standing
@@ -385,8 +411,8 @@
   // frames: how many cached samples do it justice. secs: what the preview plays it at (a run goes by the ground).
   const LIST = {};
   const add = (id, label, action, loop, secs, frames, marks, make, more) => (LIST[id] = Object.assign({ id, label, action, loop, secs, frames, marks, make }, more));
-  const STEPS = { contact: 0, down: 0.08, passing: 0.22, up: 0.4, 'contact far': 0.5, 'down far': 0.58, 'passing far': 0.72, 'up far': 0.9 };
-  const cycle = TAU / 0.075; // world units a cycle
+  const STEPS = { contact: 0, down: 0.07, passing: 0.17, up: 0.42, 'contact far': 0.5, 'down far': 0.57, 'passing far': 0.67, 'up far': 0.92 };
+  const cycle = (TAU / 0.075) * GAIT; // world units a cycle
   add('idle', 'Idle', 'idle', true, 2.1, 12, { rest: 0, breathe: 0.25, rise: 0.5, shift: 0.75 }, idleClip, { wide: true });
   add('brace', 'Brace', 'idle', true, 2.6, 12, { rest: 0, weight: 0.25, rise: 0.5, back: 0.75 }, braceClip);
   add('ready', 'Ready', 'idle', true, 1.5, 12, { rest: 0, low: 0.3, high: 0.55 }, readyClip, { wide: true });
@@ -404,6 +430,7 @@
 
   const Clips = (Comic.Clips = {
     STRIDE,
+    GAIT,
     LIST,
     // The pose of clip `id` at u, on this player. An unknown clip is an idle.
     pose(id, u, who) {

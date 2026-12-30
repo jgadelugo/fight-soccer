@@ -51,7 +51,7 @@ Shapes are lists `[{ slot, d }]` with `d` SVG path data in units, drawn in order
 | Action | Drives the phase |
 | --- | --- |
 | Idle | `t + seed` |
-| Sprint, dribble | `a` (`p.anim`): 2π is a full cycle of two steps and 84 world units, 77.6 figure units |
+| Sprint, dribble, jog, wind-up | `a` (`p.anim`), one shared phase: 2π × `Clips.GAIT` (1.35) is a full cycle of two steps, 113 world units, `Clips.STRIDE` (104.8) figure units, with both feet off the ground between the steps |
 | Shot | `p.charge / SHOT.time` for load to plant; strike the moment `state` is `kick`; `p.st` for the rest (0.22 s a shot, 0.16 a pass, 0.2 a throw) |
 | Punch | `0.36 − p.st`; it can land from 0.09 to 0.24. Impact only when `p.hit` |
 

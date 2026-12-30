@@ -76,6 +76,7 @@
       const time = num(f.t, 0) + num(f.seed, 0);
       const loop = (id) => (calm ? 0 : part(time / L[id].secs));
       if (p && p.scared > 0) return say('scared', 0);
+      const step = () => part(num(f.a, 0) / (TAU * Comic.Clips.GAIT)); // one phase for every gait
       let pose = f.pose;
       const told = p ? Math.hypot(num(p.ix, 0), num(p.iy, 0)) : 0;
       const speed = p ? Math.hypot(num(p.vx, 999), num(p.vy, 0)) : 999;
@@ -86,7 +87,7 @@
       }
       switch (pose) {
         case 'run': {
-          const u = part(num(f.a, 0) / TAU);
+          const u = step();
           if (p && !keeper && hasBall(m, p)) return say('dribble', u);
           const held = p && (p.slowT > 0 || p.dizzy > 0); // he cannot do better than a trot
           const sprint = !p || speed >= RUSH || (!keeper && !held && (speed >= COAST || told > PUSH));
@@ -97,7 +98,7 @@
           return say(id, loop(id));
         }
         case 'charge': {
-          if (p && p.moving) return say('windup', part(num(f.a, 0) / TAU));
+          if (p && p.moving) return say('windup', step());
           const c = p ? num(p.charge, 0) : HELD;
           if (c > HELD) return say('charged', calm ? 0 : part((c - HELD) * (3 + c - HELD))); // quicker as it builds
           return say('shoot', p ? winding(c) : U.plant);
