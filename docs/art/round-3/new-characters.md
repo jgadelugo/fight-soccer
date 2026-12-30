@@ -69,6 +69,8 @@ add('header', 'Header', 'header', false, 0.5, 12, { contact: 0.5 }, headerClip);
 
 A pose says where the hips and the soles are, how the chest leans, and the angles of the arms; the knees and elbows are worked out. The fields are listed in `rig.js`. The near leg kicks and the near arm punches. Never mirror anything: the renderer does.
 
+A run of his own goes in the `SPRINTS` table by the character's id, as Chipi's lunge does. Anything that goes by the ground takes `STRIDE` for its feet, or they slide.
+
 Then say when it is played, in `proto/comic/director.js`: it turns what the match says about a player into a clip and a place in it. It may only read. Use the match's own numbers (`p.st`, `p.anim`, `p.charge`), never a clock, so that pause, replay and slow motion stay right.
 
 `node tools/comic/posecheck.js` then tries it on every build: bones of the right length, no foot under the ground, no jump between frames, a loop that closes.

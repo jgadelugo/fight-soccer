@@ -44,7 +44,9 @@ Shapes are lists `[{ slot, d }]` with `d` SVG path data in units, drawn in order
 
 **Director** `Director.read(f) → { clip, u, face } | null` for what the renderer passes to `figure`: `{ look, kit, pose, a, t, seed, gk, ext, angry, big, mane, p?, m? }`. `p` and `m` only in a match (or a replay); without them it still answers from `pose, a, t`. No wall clock, no `Math.random`, reads only. `null`: use the old figure.
 
-**Frames** `Frames.draw(ctx, who, pal, clip, u, o) → boolean`. `false`: nothing drawn, the caller draws live. `Frames.stats()`, `Frames.clear()`, `Frames.LIMIT` bytes.
+**Frames** `Frames.draw(ctx, who, pal, clip, u, o) → boolean`. `false`: nothing drawn, the caller draws live. `Frames.stats()`, `Frames.clear()`, `Frames.LIMIT` bytes (64 MB, 48 on a touch screen). `Frames.warm(list)` prepares the five actions; side clips are made when they first come up. A face named in `o.face` that is the clip's own is the same picture.
+
+**Blending** lives in `comic.js` alone: it remembers what was on the screen a moment ago by the match's time and draws the pose in between live. The Director and the match know nothing of it. `Comic.set.blend` or `?noblend` switches it off.
 
 ## Match timing
 
