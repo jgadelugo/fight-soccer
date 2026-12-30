@@ -1,0 +1,346 @@
+'use strict';
+// Checks how the comic players move: the skeleton, the clips and what is read from a match.
+// No browser. It says nothing about beauty: look at the frames for that (tools/comic/shot.js).
+//   node tools/comic/posecheck.js
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const game = require('../headless.js');
+
+const root = path.join(__dirname, '..', '..');
+const FILES = ['rig', 'clips', 'director'].map((n) => 'proto/comic/' + n + '.js');
+let bad = 0;
+let done = 0;
+const ok = (is, what) => {
+  done++;
+  if (is) return;
+  bad++;
+  console.log('  FAIL ' + what);
+};
+const part = (s) => console.log('\n' + s);
+const hyp = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+// The whole game with no screen, chance under control, and the comic files after it.
+function load(seed) {
+  const w = game();
+  const run = (text) => vm.runInContext(text, w);
+  run('(() => { let a = ' + (seed || 1) + '; Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })()');
+  for (const f of FILES) run(fs.readFileSync(path.join(root, f), 'utf8'));
+  return w;
+}
+
+const w = load(1);
+const { Rig, Clips, Director } = w.FS.Comic;
+const L = Clips.LIST;
+const CAST = [
+  { id: 'pipoca', build: 'pipoca' },
+  { id: 'oscar', build: 'oscar', acts: { idle: 'brace' }, style: { lean: -4, crouch: 2, stance: 1.1, arms: 1.1 }, size: 1.05 },
+  { id: 'chipi', build: 'chipi', style: { lean: 5, arms: 1.05 } },
+];
+const S = (B) => (B.thigh + B.shin + B.ankle) / (Rig.REF.thigh + Rig.REF.shin + Rig.REF.ankle);
+const solve = (id, u, who) => Rig.solve(Clips.pose(id, u, who), Rig.BUILDS[who.build]);
+const PTS = ['hip', 'neck', 'head', 'hipN', 'hipF', 'kneeN', 'kneeF', 'ankleN', 'ankleF', 'shN', 'shF', 'elbowN', 'elbowF', 'wristN', 'wristF'];
+const TURNED = ['slide', 'down', 'dive', 'tuck', 'jump']; // off the ground, or the renderer turns the whole figure
+const flat = (o) => JSON.stringify(o);
+
+part('Every clip on every build');
+{
+  let worst = [0, ''];
+  let stretch = [1, ''];
+  let sunk = [0, ''];
+  for (const id in L) for (const who of CAST) {
+    const B = Rig.BUILDS[who.build];
+    for (let i = 0; i <= 200; i++) {
+      const u = i / 200;
+      const p = Clips.pose(id, u, who);
+      const J = Rig.solve(p, B);
+      if (PTS.some((k) => !J[k].every(Number.isFinite)) || /null|NaN/.test(flat(p))) {
+        ok(false, id + ' ' + who.id + ' has a number missing at ' + u);
+        break;
+      }
+      for (const n of ['N', 'F']) {
+        const s = J['short' + n];
+        if (s > worst[0]) worst = [s, id + ' ' + who.id + ' ' + u];
+        const t = hyp(J['hip' + n], J['knee' + n]) / B.thigh;
+        const h = hyp(J['knee' + n], J['ankle' + n]) / B.shin;
+        ok(s > 0 || Math.abs(t - h) < 0.01, 'thigh and shin keep their proportion: ' + id + ' ' + who.id + ' ' + u);
+        const a = (p['arm' + n][2] === undefined ? 1 : p['arm' + n][2]);
+        ok(Math.abs(hyp(J['sh' + n], J['elbow' + n]) - B.upper * a) < 1e-6 && a > 0.6 && a < 1.15, 'the arm keeps its length: ' + id + ' ' + u);
+        const st = Math.max(t, h);
+        if (st > stretch[0]) stretch = [st, id + ' ' + who.id + ' ' + u];
+        // How far under the ground the lowest corner of the boot goes.
+        if (!TURNED.includes(id)) for (const x of [B.heel, B.toe]) {
+          const y = J['ankle' + n][1] + Rig.turn(x * B.boot, B.ankle, J['foot' + n].a)[1];
+          if (y > sunk[0]) sunk = [y, id + ' ' + who.id + ' ' + u];
+        }
+      }
+    }
+    ok(flat(Clips.pose(id, 0.37, who)) === flat(Clips.pose(id, 0.37, who)), id + ' is the same twice');
+    ok(L[id].secs > 0 && L[id].frames >= 1 && typeof L[id].loop === 'boolean', id + ' says how long and how many');
+    if (L[id].loop) {
+      const a = solve(id, 0, who);
+      const b = solve(id, 0.9999, who);
+      ok(PTS.every((k) => hyp(a[k], b[k]) < 0.15), id + ' ' + who.id + ' ends where it starts');
+    }
+  }
+  ok(worst[0] < 1, 'no leg is asked to reach further than it can: ' + worst);
+  ok(stretch[0] <= Rig.STRETCH + 1e-6, 'no leg stretches past ' + Rig.STRETCH + ': ' + stretch);
+  ok(sunk[0] < 2.6, 'no boot digs into the ground: ' + sunk);
+  console.log('  ' + Object.keys(L).length + ' clips, 3 builds. Furthest reach short by ' + worst[0].toFixed(2) + ' (' + worst[1] + '), longest leg x' + stretch[0].toFixed(3) + ' (' + stretch[1] + '), lowest sole ' + sunk[0].toFixed(2) + ' under (' + sunk[1] + ')');
+}
+
+part('The standing foot of a shot, a pass and a punch');
+for (const who of CAST) for (const [id, from] of [['shoot', 0], ['pass', 0], ['punch', 0]]) {
+  const first = solve(id, from, who);
+  let off = 0;
+  for (let i = 0; i <= 200; i++) {
+    const J = solve(id, i / 200, who);
+    off = Math.max(off, hyp(J.ankleF, first.ankleF), Math.abs(J.footF.sole[1]), Math.abs(J.footF.a));
+  }
+  ok(off < 1e-9, id + ' ' + who.id + ': the far foot moved by ' + off);
+}
+
+part('The foot on the ground does not slide: 84 world units a cycle');
+for (const who of CAST) for (const id of ['sprint', 'dribble', 'jog', 'windup']) {
+  const go = (Clips.STRIDE || 77.6) / (who.size || 1);
+  for (const n of ['N', 'F']) {
+    let slide = 0;
+    let down = 0;
+    let start = null;
+    for (let i = 0; i <= 400; i++) {
+      const u = i / 400;
+      const J = solve(id, n === 'N' ? u : u + 0.5, who);
+      const q = J['foot' + n].sole;
+      if (q[1] < -0.02 || u > 0.45) {
+        if (u > 0.1) break;
+        continue;
+      }
+      down = u;
+      const x = q[0] + go * u;
+      if (start === null) start = x;
+      slide = Math.max(slide, Math.abs(x - start));
+    }
+    ok(slide < 0.6, id + ' ' + who.id + ' ' + n + ' slides ' + slide.toFixed(2));
+    ok(down > 0.3, id + ' ' + who.id + ' ' + n + ' is on the ground for ' + down);
+  }
+}
+
+part('No jerks: how far a joint goes in one frame at 60 a second');
+{
+  const worst = {};
+  for (const id in L) for (const who of CAST) {
+    // A real shot jumps from the wind-up to the strike: that is the button, not the clip.
+    const from = id === 'shoot' ? 0.5 : 0;
+    const secs = id === 'shoot' ? 0.22 / 0.5 : L[id].secs;
+    const step = 1 / 60 / secs;
+    for (let u = from; u + step <= 1 + (L[id].loop ? 1 : 0); u += step / 3) {
+      const a = solve(id, u, who);
+      const b = solve(id, u + step, who);
+      for (const k of PTS) {
+        const d = hyp(a[k], b[k]);
+        if (!worst[id] || d > worst[id][0]) worst[id] = [d, k, u];
+      }
+    }
+  }
+  const limit = (id) => ({ sprint: 14, dribble: 11, shoot: 22, pass: 16, punch: 27, throw: 27, flick: 14, windup: 13 })[id] || 11;
+  for (const id in worst) ok(worst[id][0] < limit(id), id + ': ' + worst[id][1] + ' jumps ' + worst[id][0].toFixed(1) + ' at ' + worst[id][2].toFixed(2));
+  console.log('  ' + ['idle', 'brace', 'sprint', 'dribble', 'shoot', 'punch'].map((id) => id + ' ' + worst[id][0].toFixed(1) + ' (' + worst[id][1] + ')').join(', '));
+}
+
+// What js/render.js gives to figure(), for player p of match m.
+function asked(FS, m, p) {
+  const pose = p.scared > 0 ? 'down' : poseOf(p, m);
+  const el = FS.Match.PUNCH_TIME - p.st;
+  return { p, m, look: p.look, pose, a: p.anim, t: m.time, seed: p.seed, gk: p.role === 'gk', ext: el > 0.08 && el < 0.27, angry: pose === 'punch', big: false, mane: 0 };
+}
+// The same decision as poseOf in js/render.js.
+function poseOf(p, m) {
+  const s = { down: 'down', slide: 'slide', dive: 'dive', punch: 'punch', kick: 'kick', celebrate: 'cheer' }[p.state];
+  if (s) return s;
+  if (p.trick) return ['', 'flick', 'spin', 'feint', 'tuck', 'cheer'][p.trick];
+  if (p.z > 4) return 'jump';
+  if (p.charging) return 'charge';
+  if (m.ball.owner === p && p.role === 'gk') return 'hold';
+  return p.moving ? 'run' : 'idle';
+}
+{
+  const src = fs.readFileSync(path.join(root, 'js/render.js'), 'utf8');
+  ok(src.includes("if (p.trick) return ['', 'flick', 'spin', 'feint', 'tuck', 'cheer'][p.trick];") && src.includes("if (p.z > 4) return 'jump';\n    if (p.charging) return 'charge';".replace(/\n/g, src.includes('\r\n') ? '\r\n' : '\n')), 'js/render.js still chooses poses the way this check does');
+}
+
+// One player on an empty pitch, with a person's controls.
+function drill(seed, set) {
+  const g = load(seed || 5);
+  const FS = g.FS;
+  const m = new FS.Match({ venue: 'rio', teams: [0, 1], humans: [0, null], replay: true });
+  m.phase = 'play';
+  m.itemT = 1e9;
+  const me = m.players[2];
+  for (const p of m.players) if (p !== me) {
+    p.state = 'bin';
+    p.binT = 1e9;
+  }
+  me.x = 700;
+  me.y = 284;
+  m.teams[0].ctrl = me;
+  m.give(me);
+  if (set) set(m, me, FS);
+  const inp = m.seats[0].inp;
+  const log = [];
+  const go = (sec, keys) => {
+    Object.assign(inp, { mx: 0, my: 0, shoot: false, pass: false, punch: false, jump: false, sprint: false, aim: null }, keys);
+    for (let i = 0; i < Math.round(sec * 120); i++) {
+      m.update(1 / 120);
+      for (const k of ['shootP', 'passP', 'punchP', 'jumpP']) inp[k] = false;
+      const r = g.FS.Comic.Director.read(asked(FS, m, me));
+      log.push(Object.assign({ state: me.state, st: me.st, charge: me.charge }, r));
+    }
+  };
+  return { g, FS, m, me, go, log, read: (p) => g.FS.Comic.Director.read(asked(FS, m, p || me)) };
+}
+const seen = (log) => log.map((r) => r.clip).filter((c, i, a) => c !== a[i - 1]);
+
+part('Reading a match: tap, charge, pass, punch, recovery');
+{
+  let d = drill();
+  d.go(0.1, {});
+  d.go(0.05, { shoot: true, shootP: true });
+  ok(d.log[d.log.length - 1].clip === 'shoot' && d.log[d.log.length - 1].u > 0.05, 'a tap already goes into the load');
+  d.go(0.4, {});
+  let first = d.log.findIndex((r) => r.state === 'kick');
+  ok(first > 0 && Math.abs(d.log[first].u - 0.5) < 0.03, 'a tap strikes the moment the ball leaves: ' + d.log[first].u);
+  ok(d.log.slice(first).filter((r) => r.state === 'kick').every((r, i, a) => r.clip === 'shoot' && (!i || r.u > a[i - 1].u)), 'then follows through without going back');
+  ok(!d.log.some((r) => r.clip === 'shoot' && r.u > 0.351 && r.u < 0.499), 'never between plant and strike in play');
+
+  d = drill();
+  d.go(0.1, {});
+  d.go(0.8, { shoot: true, shootP: true });
+  const c = d.log.filter((r) => r.clip === 'shoot');
+  ok(c.every((r, i) => !i || r.u >= c[i - 1].u) && c[c.length - 1].u > 0.34 && c[c.length - 1].u <= 0.35, 'a charge goes down, up on the standing foot, and waits there');
+  d.go(0.4, {});
+  first = d.log.findIndex((r) => r.state === 'kick');
+  ok(d.log[first].u >= 0.5 && d.log[first].u < 0.53 && d.log[first].clip === 'shoot', 'let go: strike');
+
+  d = drill();
+  d.go(0.3, { mx: 1 });
+  ok(d.log[d.log.length - 1].clip === 'dribble', 'running with the ball is a dribble');
+  d.go(0.4, { mx: 1, shoot: true, shootP: true });
+  ok(d.log[d.log.length - 1].clip === 'windup', 'charging on the run keeps the feet going');
+  d.go(0.08, { mx: 1 });
+  ok(d.log[d.log.length - 1].clip === 'shoot' && d.log[d.log.length - 1].u >= 0.5, 'and strikes at once');
+  // Cut the recovery short with whatever the match does next.
+  d.me.state = 'down';
+  ok(d.read().clip === 'down', 'a knock cuts the recovery short');
+  d.me.state = 'free';
+  d.me.z = 30;
+  ok(d.read().clip === 'jump', 'so does a jump');
+
+  d = drill(5, (m) => {
+    const q = m.players[3];
+    q.state = 'free';
+    q.x = 900;
+    q.y = 200;
+  });
+  d.go(0.1, {});
+  d.go(0.3, { pass: true, passP: true });
+  const k = d.log.filter((r) => r.state === 'kick');
+  ok(k.length > 10 && k.every((r) => r.clip === 'pass'), 'a pass has its own shorter follow-through: ' + seen(k));
+  ok(k[0].u < 0.1 && k[k.length - 1].u > 0.9, 'over the whole 0.16 s');
+
+  for (const near of [false, true]) {
+    d = drill(9, (m, me) => {
+      const o = m.players[6];
+      m.ball.owner = null;
+      m.ball.x = 100;
+      if (near) {
+        o.state = 'free';
+        o.x = me.x + 34;
+        o.y = me.y;
+        o.eff.shield = 10; // the bubble pops; without it the fight takes over the screen at once
+      }
+      m.players[5].state = 'bin';
+      d = null;
+    });
+    d.me.dir = 1;
+    if (near) d.m.players[6].dummy = true;
+    d.go(0.34, { punch: true, punchP: true });
+    const q = d.log.filter((r) => r.clip === 'punch');
+    ok(q.length > 5 && q[0].u < 0.05, 'a punch starts at the start');
+    ok(q.some((r) => r.hit) === near, near ? 'it says so when it lands' : 'a whiff never says it hit');
+    if (!near) ok(q[q.length - 1].u > 0.9 && q.every((r, i) => !i || r.u > q[i - 1].u), 'a whiff plays to the end');
+    const J = Rig.solve(Clips.pose('punch', 0.09 / 0.36, CAST[0]), Rig.BUILDS.pipoca);
+    const E = Rig.solve(Clips.pose('punch', 0.24 / 0.36, CAST[0]), Rig.BUILDS.pipoca);
+    ok(J.wristN[0] > 30 && E.wristN[0] > 30, 'the arm is out for as long as it can land');
+  }
+
+  d = drill();
+  d.go(0.3, { mx: 1, sprint: true });
+  d.m.ball.owner = null;
+  ok(d.read().clip === 'sprint', 'running without the ball is a sprint');
+  const frozen = flat(d.read());
+  ok(flat(d.read()) === frozen, 'pause: the same moment is the same pose');
+  d.me.vx = d.me.vy = 0;
+  d.me.moving = false;
+  ok(d.read().clip === 'idle', 'standing is an idle');
+  d.g.FS.Comic.set = { calm: true };
+  ok(d.read().u === 0, 'less movement: he stands still');
+  ok(d.g.FS.Comic.Director.read(Object.assign(asked(d.FS, d.m, d.me), { mane: 0.5 })).live === true, 'a swelling mane is never a kept frame');
+  for (const pose of ['idle', 'run', 'kick', 'charge', 'punch', 'cheer', 'guard', 'down', 'slide', 'jump', 'dive', 'hold', 'flick', 'spin', 'feint', 'tuck']) {
+    const r = d.g.FS.Comic.Director.read({ look: d.me.look, pose, t: 3, seed: 2 });
+    ok(r && L[r.clip] && Number.isFinite(r.u), 'a card can ask for ' + pose);
+  }
+  ok(d.g.FS.Comic.Director.read({ look: d.me.look, pose: 'sit', t: 1 }) === null, 'an unknown pose goes to the old drawing');
+}
+
+part('A whole match of the computer, with and without somebody reading it');
+{
+  const play = (seed, reads) => {
+    const g = load(seed);
+    const FS = g.FS;
+    const m = new FS.Match({ venue: 'rio', teams: [0, 1], humans: [null, null], duration: 60, replay: true });
+    const D = g.FS.Comic.Director;
+    const count = {};
+    let wrong = '';
+    let shown = 0;
+    for (let i = 0; i < 120 * 130 && !m.done; i++) {
+      m.update(1 / 120);
+      if (i % 2 === 0) FS.Replay.tick(m, 1 / 60);
+      if (!reads || i % 2) continue;
+      for (const p of m.players) {
+        if (p.state === 'bin') continue;
+        const f = asked(FS, m, p);
+        const r = D.read(f);
+        if (!r || !g.FS.Comic.Clips.LIST[r.clip] || !(r.u >= 0 && r.u <= 1)) wrong = wrong || f.pose + ' ' + flat(r);
+        else count[r.clip] = (count[r.clip] || 0) + 1;
+        if (p.state === 'kick' && p.role !== 'gk' && m.ball.lastKicker === p && m.ball.shot && r.clip !== 'shoot') wrong = wrong || 'a shot read as ' + r.clip;
+        if (p.state === 'kick' && p.role !== 'gk' && m.ball.lastKicker === p && m.ball.passTo && r.clip !== 'pass') wrong = wrong || 'a pass read as ' + r.clip + ' ' + (p.noBallT - p.st);
+      }
+      // The tape: a snapshot between two frames, as the replay shows it.
+      const T = FS.Replay.frames;
+      if (T.length > 400 && i % 240 === 0) {
+        const v = FS.Replay.view(m, T[T.length - 20].tape + 0.004);
+        for (const p of v.players) {
+          if (p.state === 'bin') continue;
+          const f = asked(FS, v, p);
+          const r = D.read(f);
+          if (!r) wrong = wrong || 'replay ' + f.pose;
+          else if (f.pose === 'run' && p.role !== 'gk' && (v.ball.owner === p) !== (r.clip === 'dribble')) wrong = wrong || 'the replay loses who has the ball';
+          shown++;
+        }
+      }
+    }
+    const end = flat([m.score, m.stats, m.clock, m.time, m.players.map((p) => [p.x, p.y, p.z, p.state, p.st, p.anim]), m.ball.x, m.ball.y, vm.runInContext('Math.random()', g)]);
+    return { end, count, wrong, shown, score: m.score.join('-') };
+  };
+  for (const seed of [11, 12, 13]) {
+    const a = play(seed, false);
+    const b = play(seed, true);
+    ok(a.end === b.end, 'seed ' + seed + ': the same match, to the last number');
+    ok(!b.wrong, 'seed ' + seed + ': ' + b.wrong);
+    ok(b.shown > 20, 'seed ' + seed + ': the replay was read');
+    console.log('  seed ' + seed + ' ' + b.score + '  ' + Object.keys(b.count).map((k) => k + ' ' + b.count[k]).join(', '));
+  }
+}
+
+console.log('\n' + (bad ? bad + ' of ' + done + ' FAILED' : 'All ' + done + ' checks passed'));
+process.exitCode = bad ? 1 : 0;
