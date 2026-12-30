@@ -3,8 +3,9 @@
 // the same seeds, drawn the old way, with the live skeleton and with sprites. Every step has to come out
 // the same: positions, ball, states, score, clock. Also: the drawing writes nothing into the match, asks
 // for no luck of its own, and the shipped files are the ones on main.
-//   node tools/comic/matchcheck.js [matches]
-const { execFileSync } = require('child_process');
+//   node tools/comic/matchcheck.js [matches]     every seed and way of drawing in a process of its own,
+//   at most six at once, so it takes as long as a few of them.
+const { execFile, execFileSync } = require('child_process');
 const crypto = require('crypto');
 const headless = require('../headless.js');
 const { root, COMIC, render } = require('./preview.js');
@@ -68,18 +69,34 @@ function run(seed, how) {
   return Object.assign(seen, { sum: sum.digest('hex'), steps, score: m.score.join('-'), fights: m.fightCount });
 }
 
-console.log('Matches between the computer and itself, 40 s each');
-for (let s = 1; s <= MATCHES; s++) {
-  const old = run(s * 101, 'old');
-  for (const how of ['live', 'cached']) {
-    const now = run(s * 101, how);
-    ok(now.sum === old.sum && now.steps === old.steps, 'seed ' + s + ' ' + how + ': the same match, ' + now.steps + ' steps, ' + now.score + ', ' + now.fights + ' fights, ' + now.replay + ' pictures of replays');
-    ok(now.asked === old.asked, '  asks for no luck of its own');
-    ok(now.wrote === 0, '  writes nothing into the match');
-    ok(now.comic > 0, '  and it was drawn the new way: ' + now.comic + ' figures');
+// One match, told to the process that asked: node matchcheck.js --one seed how
+if (process.argv[2] === '--one') {
+  console.log(JSON.stringify(run(Number(process.argv[3]), process.argv[4])));
+} else main();
+
+async function main() {
+  const jobs = [];
+  for (let s = 1; s <= MATCHES; s++) for (const how of ['old', 'live', 'cached']) jobs.push({ s, how });
+  const got = {};
+  const next = async () => {
+    for (let j = jobs.shift(); j; j = jobs.shift()) {
+      got[j.s + j.how] = await new Promise((go, no) => execFile(process.execPath, [__filename, '--one', j.s * 101, j.how], { maxBuffer: 1e7 }, (e, out) => (e ? no(e) : go(JSON.parse(out.trim().split('\n').pop())))));
+    }
+  };
+  await Promise.all([1, 2, 3, 4, 5, 6].map(next));
+  console.log('Matches between the computer and itself, 40 s each');
+  for (let s = 1; s <= MATCHES; s++) {
+    const old = got[s + 'old'];
+    for (const how of ['live', 'cached']) {
+      const now = got[s + how];
+      ok(now.sum === old.sum && now.steps === old.steps, 'seed ' + s + ' ' + how + ': the same match, ' + now.steps + ' steps, ' + now.score + ', ' + now.fights + ' fights, ' + now.replay + ' pictures of replays');
+      ok(now.asked === old.asked, '  asks for no luck of its own');
+      ok(now.wrote === 0, '  writes nothing into the match');
+      ok(now.comic > 0, '  and it was drawn the new way: ' + now.comic + ' figures');
+    }
   }
+  const diff = execFileSync('git', ['diff', '--name-only', 'main', '--', 'js', 'index.html', 'sw.js', 'manifest.webmanifest', 'server', 'icons'], { cwd: root, encoding: 'utf8' }).trim();
+  ok(!diff, 'no shipped file differs from main' + (diff ? ': ' + diff : ''));
+  console.log(bad ? bad + ' FAILED' : 'All good.');
+  process.exitCode = bad ? 1 : 0;
 }
-const diff = execFileSync('git', ['diff', '--name-only', 'main', '--', 'js', 'index.html', 'sw.js', 'manifest.webmanifest', 'server', 'icons'], { cwd: root, encoding: 'utf8' }).trim();
-ok(!diff, 'no shipped file differs from main' + (diff ? ': ' + diff : ''));
-console.log(bad ? bad + ' FAILED' : 'All good.');
-process.exitCode = bad ? 1 : 0;
