@@ -244,10 +244,12 @@
     bun: 'fierce', buns: 'fierce', pony: 'sunny', tail: 'sunny',
   };
   const BEARDED = { short: 'boxer', long: 'veteran', curls: 'veteran', bald: 'veteran' };
+  // Hair and faces are asked for by words out of a design: only what a table has itself counts.
+  const own = (o, k) => (typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
   function faceFor(look) {
     const l = look || {};
-    if (FACES[l.face]) return l.face; // somebody who says which face is theirs
-    return ((l.beard || l.stache) && BEARDED[l.hair]) || BY_HAIR[l.hair] || 'lanky';
+    if (own(FACES, l.face)) return l.face; // somebody who says which face is theirs
+    return ((l.beard || l.stache) && own(BEARDED, l.hair)) || own(BY_HAIR, l.hair) || 'lanky';
   }
 
   // ------------------------------------------------------------ one head
@@ -292,7 +294,7 @@
     const look = o.look || {};
     const face = o.face === 'react' ? 'react' : 'set';
     const lod = o.lod ? 1 : 0;
-    const hairName = HAIR[look.hair] ? look.hair : SAME[look.hair] || 'short';
+    const hairName = own(HAIR, look.hair) ? look.hair : own(SAME, look.hair) || 'short';
     const style = HAIR[hairName];
     const P = parts(faceFor(look), face, lod);
     const F = P.F;
@@ -333,7 +335,7 @@
     ctx.save();
     ctx.clip(shape(P.skull));
     paint(ctx, P.shade, pal, 0);
-    if (look.beard) {
+    if (/^#[0-9a-f]{6}$/i.test(look.beard || '')) {
       ctx.fillStyle = look.beard;
       ctx.fill(shape(P.beard));
       ctx.save();

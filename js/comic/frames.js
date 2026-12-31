@@ -4,6 +4,7 @@
 //   Frames.draw(ctx, who, pal, clip, u, o)  true when a frame was drawn. false: nothing was drawn, draw it live.
 //   Frames.pump(ms)    once a drawn frame, after the picture: makes frames that are waiting
 //   Frames.warm(list)  [{ who, pal, clip?, face?, gk?, k }] before play: puts likely frames in the queue
+//   Frames.quit()      the graphics are turned off: nothing is kept, and the worker ends
 // Eight players have some two thousand frames: as canvases over 100 MB, far more than a phone gives a
 // page. So every frame is kept packed (a seventh of the size) and only the ones on the
 // screen a moment ago are unpacked into canvases, which takes a fraction of a millisecond.
@@ -44,6 +45,7 @@
   let pics = new Map(); // key -> unpacked frame on a canvas, the same order
   let books = new Map(); // pal.key -> the colours his packed frames are written in
   let queue = new Map(); // key -> what to make. Wanted now goes before prepared
+  let local = new Map(); // the same, for what could not be sent to the worker: made here
   let drawn = null; // drawn and not packed yet: a frame is made in two turns
   let warmed = new Map(); // pal.key -> the size he was prepared at
   let cuts = {}; // clip -> the moments it is cut at
@@ -149,8 +151,10 @@
   const COPY = 0x8000;
   const LONG = 0x1fff;
   let out = new Uint16Array(1 << 16);
+  // A book belongs to the frames written in it (refs: how many) and is paid for while there are any.
+  // paid: what of it is in the sum. t: whose it is, when the worker writes it.
   function newBook() {
-    return { colors: [], list: new Uint32Array(1024), index: new Map(), bytes: 0, used: 0 };
+    return { list: new Uint32Array(1024), index: new Map(), used: 0, refs: 0, paid: 0, key: '', t: null };
   }
   function ink(book, v) {
     let n = book.index.get(v);
@@ -169,6 +173,19 @@
     return n;
   }
   const weigh = (book) => book.list.byteLength + book.used * ENTRY;
+  // The sum follows the book: call it whenever one has grown, or is let go.
+  function pay(book, gone) {
+    const now = gone ? 0 : weigh(book);
+    packed += now - book.paid;
+    book.paid = now;
+  }
+  function letGo(book) {
+    book.refs--;
+    if (book.t) return tidy(book.t);
+    if (book.refs > 0) return;
+    pay(book, true);
+    if (books.get(book.key) === book) books.delete(book.key);
+  }
   // null when the book has no room for his colours.
   function encode(px, w, book) {
     const n = px.length;
@@ -239,6 +256,7 @@
     frames.delete(key);
     packed -= f.bytes;
     hide(key);
+    letGo(f.book);
   }
   function hide(key) {
     const p = pics.get(key);
@@ -263,6 +281,16 @@
       count.evictions++;
     }
     return fits();
+  }
+
+  // The colours of a frame that found no room stay in the worker's book, so the book may have grown past
+  // the limit without it. Then the oldest frames go, whoever they are: the limit is the limit.
+  function trim() {
+    for (const [key, f] of frames) {
+      if (packed <= Frames.LIMIT - most()) return;
+      drop(key, f);
+      count.evictions++;
+    }
   }
 
   // Draws one frame where there is room for far more than it needs and cuts it down to what is on
@@ -338,14 +366,15 @@
 
   // Second half of making one: cut out, packed and put away.
   function pack(q, r) {
-    const px = crop(r);
-    let book = books.get(q.pal.key);
-    if (!book) books.set(q.pal.key, (book = newBook()));
-    const was = weigh(book);
-    const got = write(px, r.w, book);
-    if (got.book !== book) books.set(q.pal.key, got.book);
-    packed += weigh(got.book) - (got.book === book ? was : 0);
-    return store(q, frame(q, got.data, got.book, r));
+    const { data, book, back } = write(crop(r), r.w, books.get(q.pal.key) || newBook());
+    book.key = q.pal.key;
+    const f = store(q, frame(q, data, book, r));
+    if (f) books.set(q.pal.key, book);
+    else {
+      back(); // without the frame nobody needs its colours
+      if (book.refs) pay(book);
+    }
+    return f;
   }
   function make(q) {
     const t0 = FS.now();
@@ -356,10 +385,13 @@
     return f;
   }
 
-  // Puts a new packed frame into the store, unless there is no room for it.
+  // Puts a new packed frame into the store, unless there is no room for it and its colours.
   function store(q, f) {
+    f.book.refs++; // first: making room must not take the very book it is written in
+    pay(f.book);
     if (!room(f.bytes, q.now)) {
       count.refused++;
+      letGo(f.book);
       return null;
     }
     frames.set(q.key, f);
@@ -369,72 +401,145 @@
     return f;
   }
   const frame = (q, data, book, r) => ({ data, book, w: r.w, h: r.h, ox: r.ox, oy: r.oy, k: q.k, clip: q.clip, i: q.i, u: q.u, who: q.who.id, team: q.pal.key, bytes: data.byteLength + 200, turn: turn - Frames.REST - 1 });
-  // Full: the old book stays with the frames written in it, a new one takes over.
+  // Full: the old book stays with the frames written in it, a new one takes over. back() takes out of the
+  // book what this picture has put in.
   function write(px, w, book) {
+    const { list, used } = book;
+    const back = () => {
+      for (let n = used; n < book.used; n++) book.index.delete(book.list[n]);
+      book.list = list;
+      book.used = used;
+    };
     const data = encode(px, w, book);
-    if (data) return { data, book };
-    const next = newBook();
-    return { data: encode(px, w, next), book: next };
+    if (data) return { data, book, back };
+    back();
+    if (!used) throw new Error('more colours than a book holds');
+    return write(px, w, newBook());
   }
 
   // ---- the worker, seen from the page
   const inflight = new Map(); // key -> what it is drawing
   const AHEAD = 6; // jobs it may have waiting: enough to stay busy, few enough that a miss is not last
   let helper = null; // the worker
-  let theirs = new Map(); // pal.key -> { epoch, books }: the colours of the frames it has packed
+  // pal.key -> { key, epoch, books, open, gone }: the colours of the frames it has packed, and how many
+  // jobs with them are under way. The worker sends only colours it has not sent before, so a book here
+  // lives as long as the worker may still write in it.
+  let theirs = new Map();
   let epoch = 0; // a new one whenever books are thrown away, so that what was under way is ignored
+  let strikes = 0; // jobs in a row that could not be sent
+  // Lets go of the books nobody needs: the full ones without frames, and all when no job is open either.
+  function tidy(t) {
+    const end = t.books.length - 1;
+    if (!t.gone && !t.open && !(t.books[end] && t.books[end].refs)) {
+      t.gone = true;
+      if (theirs.get(t.key) === t) theirs.delete(t.key);
+      send({ forget: [t.epoch] });
+    }
+    t.books.forEach((book, i) => {
+      if (!book || book.refs || !(t.gone || i < end)) return;
+      pay(book, true);
+      t.books[i] = null;
+    });
+  }
+  // A job that is under way no more, whatever came of it.
+  function closed(q) {
+    if (inflight.get(q.key) !== q) return; // the worker has just been dismissed: done already
+    inflight.delete(q.key);
+    q.t.open--;
+    tidy(q.t);
+  }
+  // false when the worker did not get it. The page never hears of it: this also runs inside its
+  // messages, where nobody would catch it but the game's own guard.
+  function send(m) {
+    if (!helper) return false;
+    try {
+      helper.postMessage(m);
+      return true;
+    } catch (e) {
+      if (!m.job) stop((e && e.message) || 'it takes no messages');
+      return false;
+    }
+  }
   function dispatch() {
     while (helper && inflight.size < AHEAD && queue.size) {
-      const q = next();
+      const q = next(queue);
       if (frames.has(q.key)) continue;
       let t = theirs.get(q.pal.key);
-      if (!t) theirs.set(q.pal.key, (t = { epoch: ++epoch, books: [] }));
-      q.epoch = t.epoch;
+      if (!t) theirs.set(q.pal.key, (t = { key: q.pal.key, epoch: ++epoch, books: [], open: 0, gone: false }));
+      q.t = t;
+      t.open++;
       inflight.set(q.key, q);
-      helper.postMessage({ job: { key: q.key, epoch: q.epoch, who: q.who, build: build(q.who), pal: q.pal, clip: q.clip, u: q.u, face: q.face, gk: q.gk, lod: q.lod, k: q.k, slow: Frames.SLOW } });
+      if (send({ job: { key: q.key, epoch: t.epoch, who: q.who, build: build(q.who), pal: q.pal, clip: q.clip, u: q.u, face: q.face, gk: q.gk, lod: q.lod, k: q.k, slow: Frames.SLOW } })) {
+        strikes = 0;
+        continue;
+      }
+      // Something in it cannot travel: the page makes this one. If none can, the worker is no use.
+      closed(q);
+      local.set(q.key, q);
+      if (++strikes >= 3) stop('it takes no jobs');
     }
   }
   function hear(m) {
     if (m.failed) return stop(m.failed);
     const q = inflight.get(m.key);
-    if (!q || q.epoch !== m.epoch) return;
-    inflight.delete(m.key);
-    const t = theirs.get(q.pal.key);
-    const book = t.books[m.no] || (t.books[m.no] = { list: new Uint32Array(1024), used: 0, bytes: 0 });
-    const was = t.books[m.no].used ? weigh(book) : 0;
+    if (!q || q.t.epoch !== m.epoch) return;
+    const t = q.t;
+    const book = t.books[m.no] || Object.assign(newBook(), { index: null, t });
     const used = book.used + m.fresh.length;
     if (used > book.list.length) {
       const more = new Uint32Array(Math.max(used, book.list.length * 2));
       more.set(book.list);
       book.list = more;
     }
+    const f = frame(q, m.data, book, m);
+    // From here on nothing can go wrong halfway.
     book.list.set(m.fresh, book.used);
     book.used = used;
-    packed += weigh(book) - was;
-    if (!frames.has(q.key) && !store(q, frame(q, m.data, book, m)) && !q.now) queue.clear();
+    t.books[m.no] = book;
+    pay(book);
+    if (!frames.has(q.key) && !store(q, f) && !q.now) queue.clear();
+    closed(q);
+    trim();
     count.msThere += m.ms;
     if (m.ms > count.worstThere) count.worstThere = m.ms;
     dispatch();
   }
+  // Ends the worker. What it was drawing waits again; the frames it has made stay.
+  function dismiss() {
+    if (!helper) return;
+    const w = helper;
+    helper = null;
+    w.onmessage = w.onerror = w.onmessageerror = null;
+    w.terminate();
+    for (const q of [...inflight.values()]) {
+      queue.set(q.key, q);
+      closed(q);
+    }
+    for (const t of [...theirs.values()]) {
+      t.gone = true; // nobody writes in them any more
+      theirs.delete(t.key);
+      tidy(t);
+    }
+    for (const [key, q] of local) queue.set(key, q);
+    local.clear();
+    strikes = 0;
+  }
   // No worker after all: everything is made here, as before.
   function stop(why) {
     if (!helper) return;
-    helper.terminate();
-    helper = null;
+    dismiss();
     console.warn('comic frames are made on the page: ' + why);
-    for (const [key, q] of inflight) queue.set(key, q);
-    inflight.clear();
   }
-  function next() {
+  function next(from) {
     let q = null;
-    for (const [, w] of queue) {
+    for (const [, w] of from) {
       if (w.now) {
         q = w;
         break;
       }
     }
-    if (!q) q = queue.values().next().value;
-    queue.delete(q.key);
+    if (!q) q = from.values().next().value;
+    from.delete(q.key);
     return q;
   }
 
@@ -565,7 +670,7 @@
       const c = cut(clip);
       if (!c || !Number.isFinite(u)) return false;
       const t = ctx.getTransform();
-      const at = step(Math.hypot(t.a, t.b));
+      const at = step(o.px || Math.hypot(t.a, t.b)); // px: whoever has to look like somebody else, at his size
       if (at < 0) return false;
       const i = pick(c, u);
       const q = ask(who, pal, clip, i, c.at[i], o, at);
@@ -578,7 +683,7 @@
         const up = warmed.get(pal.key);
         const want = up > at && up <= at + 2 && lodFor(o, up) === q.lod ? ask(who, pal, clip, i, c.at[i], o, up) : q;
         const had = queue.get(want.key);
-        if ((!had || !had.now) && !inflight.has(want.key)) {
+        if ((!had || !had.now) && !inflight.has(want.key) && !local.has(want.key)) {
           queue.delete(want.key);
           want.now = true;
           if (!drawn || drawn.q.key !== want.key) queue.set(want.key, want);
@@ -605,18 +710,17 @@
     // Makes waiting frames for about ms milliseconds, what was missed on the screen first. A frame
     // takes two turns, drawing it and packing it, so that no one call holds the screen for long. At
     // least one turn a call, so that a slow phone gets there too; 0 or less does nothing. Returns
-    // the turns taken. With a worker nothing is made here, whatever ms is.
+    // the turns taken. With a worker only what could not be sent to it is made here.
     pump(ms) {
       turn++;
-      if (helper) {
-        dispatch();
-        return 0;
-      }
+      if (helper) dispatch();
       if (!(ms > 0)) return 0;
       const end = FS.now() + ms;
       let n = 0;
       let last = 0;
-      while (drawn || queue.size) {
+      // With a worker only what it could not be given, and what was begun before it came.
+      const mine = () => (helper ? local : queue);
+      while (drawn || mine().size) {
         const t0 = FS.now();
         if (n && t0 + last > end) break; // the next turn would run over
         if (drawn) {
@@ -624,7 +728,7 @@
           drawn = null;
           if (!frames.has(q.key) && !pack(q, r) && !q.now) queue.clear(); // full: preparing more would only push out what is in use
         } else {
-          const q = next();
+          const q = next(mine());
           if (frames.has(q.key)) continue;
           drawn = { q, r: raster(q) };
         }
@@ -661,7 +765,7 @@
       let n = 0;
       for (const t of todo) {
         const q = ask(t.w.who, t.w.pal, t.id, t.i, t.u, t.w, t.at);
-        if (frames.has(q.key) || queue.has(q.key) || inflight.has(q.key)) continue;
+        if (frames.has(q.key) || queue.has(q.key) || inflight.has(q.key) || local.has(q.key)) continue;
         queue.set(q.key, q);
         n++;
       }
@@ -672,29 +776,19 @@
     keep(keys) {
       const on = new Set(keys);
       for (const [key, f] of frames) if (!on.has(f.team)) drop(key, f);
-      for (const [key, q] of queue) if (!on.has(q.pal.key)) queue.delete(key);
+      for (const list of [queue, local]) for (const [key, q] of list) if (!on.has(q.pal.key)) list.delete(key);
       if (drawn && !on.has(drawn.q.pal.key)) drawn = null;
-      for (const [key, book] of books) {
-        if (on.has(key)) continue;
-        packed -= weigh(book);
-        books.delete(key);
-      }
-      for (const [key, q] of inflight) if (!on.has(q.pal.key)) inflight.delete(key);
-      const gone = [];
-      for (const [key, t] of theirs) {
-        if (on.has(key)) continue;
-        for (const book of t.books) packed -= weigh(book);
-        gone.push(t.epoch);
-        theirs.delete(key);
-      }
-      if (helper && gone.length) helper.postMessage({ forget: gone });
+      for (const q of [...inflight.values()]) if (!on.has(q.pal.key)) closed(q); // with the last frame and the last job their books go too
+      for (const key of [...warmed.keys()]) if (!on.has(key)) warmed.delete(key);
+      if (faces.size > 5000) faces.clear();
     },
     // Everything goes: the art has changed, or the match is over.
     clear() {
       for (const p of pics.values()) free(p.pic);
-      if (helper) helper.postMessage({ forget: [...theirs.values()].map((t) => t.epoch) });
+      const gone = [...theirs.values()].map((t) => t.epoch);
       theirs = new Map();
       inflight.clear();
+      local = new Map();
       frames = new Map();
       pics = new Map();
       books = new Map();
@@ -708,8 +802,14 @@
       pad = null;
       Frames.REV++;
       count = zero();
+      if (gone.length) send({ forget: gone });
     },
-    waiting: () => queue.size + (drawn ? 1 : 0) + inflight.size,
+    // The graphics are turned off: nothing is kept, and no worker waits for anything.
+    quit() {
+      dismiss();
+      Frames.clear();
+    },
+    waiting: () => queue.size + local.size + (drawn ? 1 : 0) + inflight.size,
 
     // From here on frames are made in a worker. false where that cannot be: then as before.
     offThread() {
@@ -717,16 +817,42 @@
       if (!HERE || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return false;
       // What the page has loaded to draw with. The order is the page's own.
       const load = Array.from(document.scripts, (e) => e.src).filter((u) => /js[/](personaart|comic[/](rig|art[/][a-z]+|clips|gestures))[.]js([?]|$)/.test(u));
+      let w;
       try {
-        helper = new Worker(HERE);
+        w = new Worker(HERE);
       } catch (e) {
         return false;
       }
-      helper.onmessage = (e) => hear(e.data);
-      helper.onerror = (e) => stop(e.message || 'the worker would not start');
-      helper.postMessage({ load });
+      helper = w;
+      // An old worker's last words, or a mistake in here, must not reach the page.
+      w.onmessage = (e) => {
+        if (helper !== w) return;
+        try {
+          hear(e.data);
+        } catch (err) {
+          stop((err && err.message) || 'its answer made no sense');
+        }
+      };
+      w.onmessageerror = () => helper === w && stop('its answer could not be read');
+      w.onerror = (e) => {
+        e.preventDefault(); // or the browser hands it on to the page as an error of the page's own
+        if (helper === w) stop(e.message || 'the worker would not start');
+      };
+      send({ load });
       dispatch();
-      return true;
+      return !!helper;
+    },
+    // The sums, and the same counted again from what there is: for the checks.
+    audit() {
+      const list = new Set();
+      let p = 0;
+      let s = 0;
+      for (const f of frames.values()) (p += f.bytes), list.add(f.book);
+      for (const t of theirs.values()) for (const book of t.books) if (book) list.add(book);
+      for (const book of books.values()) list.add(book);
+      for (const book of list) p += weigh(book);
+      for (const q of pics.values()) s += q.pic.width * q.pic.height * 4;
+      return { packed, packedNow: p, shown, shownNow: s, books: list.size };
     },
     stats: () => Object.assign({ worker: !!helper, frames: frames.size, canvases: pics.size, bytes: total(), packed, shown, waiting: Frames.waiting(), limit: Frames.LIMIT }, count, { msMade: +count.msMade.toFixed(2), worstMake: +count.worstMake.toFixed(2), msUnpack: +count.msUnpack.toFixed(2), msThere: +count.msThere.toFixed(2), worstThere: +count.worstThere.toFixed(2) }),
 

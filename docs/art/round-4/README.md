@@ -17,6 +17,21 @@ To try it: `node tools/comic/preview.js`, then http://localhost:8951/game/ (the 
 - Small round portraits ask for `portrait: true`, because the new players lean forward and their heads are further to the front.
 - The copy for playing offline holds the comic files too, so it grows by about 400 KB for everybody, setting or not.
 
+## Faults found by an independent review, and fixed
+
+Every check had passed, and still these were there. `node tools/graphicsfaultcheck.js` now fails for each of them on the version before (`FS_ROOT=folder` tries another checkout).
+
+| What went wrong | What it does now |
+| --- | --- |
+| An imported Legend called "constructor" stopped the game: a table of faces found JavaScript's own word, and that cannot be sent to the worker. The same for hair and faces out of a design. | The tables know their own words only. The name stays allowed. What cannot be sent to the worker is made on the page; after three in a row, or an error in the worker, the page makes everything. |
+| One comic file missing or broken stopped the game. | The files come one after the other, and none runs after one that did not come. The original stays, and the next press goes on where it stopped. The game's own guard against errors is as it was. |
+| Of TRIPLE CHIPI's three only the real one turned smoothly, so she could be told from her copies. | All three get the same pose, turn, face and size of picture. The paler copies on her own side stay. |
+| A drawing that broke off on an older Safari (no `ctx.reset()`) left its clip and scaling behind. | The canvas goes back to exactly where the figure began, and the original figure is drawn in its place. |
+| Turning the setting off and on quickly left several loops running, and the worker stayed after off. | One loop and one worker while it is on, none when it is off or has failed. |
+| The memory count went below zero without a worker, and far past its limit with one (85.7 MB of 40) when many hair colours were tried. | Colours are paid for while a picture uses them, and count towards the limit: 34.0 MB at most in the same test. |
+
+The drawing did not change: 781 figures and 220 pictures of matches are the same to the last pixel as before, and with the setting off as before the new graphics came.
+
 ## Batch five, the last eight
 
 | | |
@@ -123,6 +138,7 @@ Phone setting: this computer slowed down four times, limit 48 MB, seed 21. "Befo
 - `posecheck` 1,277,493 passed. It now also fails when a star's own colours change the team's: Magic Juan's dark boot stripes had turned the white stripes of the Buenos Aires shirt dark, and that is fixed.
 - `framecheck` 234 fine, one page a player. `matchcheck` good on two seeds: the match is the same to the last number, old art or new.
 - `graphicscheck` (new) tries the setting in real Chrome: off and on, during a match, remembered, a failed download, no storage, no internet, the family server, a phone's size and memory, and 242 looks in every pose.
+- `graphicsfaultcheck` (new) tries what can go wrong: names, files, the worker, Chipi's copies, an older Safari, a hundred quick presses, memory. Two browsers at a time, about a minute and a half.
 - With the setting off, 874 drawings (every star and crew, 19 poses) come out pixel for pixel as on `main`.
 - All 105 other checks of the game pass. Two had to learn that the page now names files it does not run at once: `savecheck` and `w4d-upgradecheck`.
 - The top hat clears the player tag and stays inside its frame in every clip.

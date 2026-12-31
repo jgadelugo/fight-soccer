@@ -19,7 +19,7 @@
 
   const pals = new Map();
   function palette(who, look, kit, gk, big) {
-    const id = who.id + look.skin + look.hair + look.hc + (look.beard || '') + (look.stache || '') + (look.id || look.n || '') + kit.c1 + kit.c2 + kit.shorts + kit.socks + !!kit.stripes + !!gk + (look.acc ? look.acc + look.ac : '') + (look.emblem || '') + !!big;
+    const id = who.id + look.skin + look.hair + look.hc + (look.beard || '') + (look.stache || '') + (look.id || look.n || '') + (look.bootc || '') + kit.c1 + kit.c2 + kit.shorts + kit.socks + !!kit.stripes + !!gk + (look.acc ? look.acc + look.ac : '') + (look.emblem || '') + !!big;
     let p = pals.get(id);
     if (!p) {
       if (pals.size > 200) pals.clear(); // somebody is trying out colours
@@ -66,12 +66,17 @@
     return p;
   }
   // The pose to draw instead of the clip's own, or null; and how far he has turned round, 0 to 1.
+  // f.src: whom f.p is a copy of (TRIPLE CHIPI). All three are one player here, or the one who turns
+  // and glides would be the real one. Whoever is drawn first moves on; the others, at the same moment of
+  // the match, get the very same.
   function glide(f, who, st) {
-    const i = f.p && f.m && f.m.players ? f.m.players.indexOf(f.p) : -1;
+    const i = f.p && f.m && f.m.players ? f.m.players.indexOf(f.src || f.p) : -1;
     if (i < 0 || !Number.isFinite(f.m.time)) return null;
     const t = f.m.time;
     let s = last.get(i);
+    if (s && s.t === t && s.m === f.m.players && s.who === who && s.clip === st.clip && s.u === st.u && s.dir === f.p.dir) return s;
     if (!s || s.who !== who || t < s.t || t - s.t > 0.1) last.set(i, (s = { who, clip: st.clip, u: st.u, t, from: null, t0: 0, dur: 0, dir: f.p.dir, t1: -9 }));
+    s.m = f.m.players;
     if (s.dir !== f.p.dir) {
       s.dir = f.p.dir;
       s.t1 = s.t;
@@ -90,6 +95,12 @@
     s.flip = Math.min(1, (t - s.t1) / FLIP);
     return s;
   }
+
+  // Nothing is remembered: the graphics are turned off.
+  Comic.forget = function () {
+    last.clear();
+    pals.clear();
+  };
 
   // A confirmed punch: short ink slashes off the fist, for as long as the fist is out. Never on a miss.
   function impact(ctx, who, st) {
@@ -145,6 +156,19 @@
     if (f.portrait) ctx.translate(-shift(who)[0], -shift(who)[1]);
     const o = { lod: Comic.lod(Comic.px(ctx)), gk: !!f.gk, face: st.face === 'set' && who.mood === st.clip ? undefined : st.face, live: !!st.live, mane: f.mane || 0 };
     const g = set.blend ? glide(f, who, st) : null;
+    // The three stand at three depths. One size of kept picture and one weight of line for them all:
+    // that of the biggest, as it was a picture ago.
+    if (g && f.m.trip && f.m.trip.p === (f.src || f.p)) {
+      const px = Comic.px(ctx);
+      if (g.at !== g.t) {
+        g.px = Math.max(px, g.most || 0);
+        g.most = 0;
+        g.at = g.t;
+      }
+      g.most = Math.max(g.most, px);
+      o.px = g.px;
+      o.lod = Comic.lod(g.px);
+    }
     if (g && g.flip < 1 && !calm.matches && !TURNED[st.clip]) ctx.scale(0.5 + 0.5 * ease(g.flip), 1);
     if (g && g.pose) {
       drawn(ctx, who, pal, g.pose, o);

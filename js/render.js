@@ -686,7 +686,7 @@
     }
     if (p.mvPose) FS.Moves.FX.pose(ctx, p, m.time);
     const el = FS.Match.PUNCH_TIME - p.st;
-    figure(ctx, { p, m, look: p.look, kit: kitOf(p, def), pose, a: p.anim, t: m.time, seed: p.seed, gk: p.role === 'gk', ext: el > 0.08 && el < 0.27, angry: pose === 'punch' || zillaOf(p) > 0, big: !!(m.prac && m.prac.heads), mane: zillaOf(p) });
+    figure(ctx, { p, m, src, look: p.look, kit: kitOf(p, def), pose, a: p.anim, t: m.time, seed: p.seed, gk: p.role === 'gk', ext: el > 0.08 && el < 0.27, angry: pose === 'punch' || zillaOf(p) > 0, big: !!(m.prac && m.prac.heads), mane: zillaOf(p) });
     ctx.restore();
 
     if (p.frozen > 0) {

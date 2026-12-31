@@ -149,6 +149,7 @@
       const n = parseInt(hex.slice(1), 16);
       const f = (v) => Math.max(0, Math.min(255, Math.round(k > 1 ? v + (255 - v) * (k - 1) : v * k)));
       c = '#' + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => f(v).toString(16).padStart(2, '0')).join('');
+      if (mixed.size > 2000) mixed.clear(); // somebody is trying out colours
       mixed.set(id, c);
     }
     return c;

@@ -16,7 +16,7 @@
     const o = {};
     if (look.acc && look.acc !== 'none') {
       const c = /^#[0-9a-f]{6}$/i.test(look.ac || '') ? look.ac : '#ffd60a';
-      Object.assign(o, { acc: look.acc, wear: c, wearShade: Comic.Kit.shade(c), wearLight: Comic.Kit.light(c, 0.55) });
+      Object.assign(o, { acc: String(look.acc), wear: c, wearShade: Comic.Kit.shade(c), wearLight: Comic.Kit.light(c, 0.55) });
     }
     if (look.emblem) o.emblem = 'on';
     return o.acc || o.emblem ? o : null;
@@ -152,7 +152,7 @@
     const react = face === 'react';
     const [ex, ey] = F.eye;
     const [mx, my, mw] = F.mouth;
-    const top = F.top - (HIGH[look.hair] || 0);
+    const top = F.top - (Object.prototype.hasOwnProperty.call(HIGH, look.hair) ? HIGH[look.hair] : 0);
     const cx = (F.front + F.back) / 2;
     const w = (F.front - F.back) / 17.6;
     ctx.save();

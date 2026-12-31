@@ -19,55 +19,118 @@
   }
 
   // ---------------------------------------------------------------- fetching them, once
+  // One after the other: each needs what the ones before it have made, so none runs after one that
+  // did not come. What is there stays; trying again goes on from the first that is missing.
+  const there = new Set();
   let loading = null;
-  function load() {
-    if (loading) return loading;
-    const files = [...document.querySelectorAll('link[rel="later"]')].map((l) => l.getAttribute('href'));
-    const one = (src) =>
-      new Promise((go, no) => {
-        const s = document.createElement('script');
-        s.async = false; // in the order of the page
-        s.onload = go;
-        s.onerror = () => no(new Error(src));
-        s.src = src;
-        document.body.appendChild(s);
-      });
-    loading = Promise.all(files.map(one)).then(() => {
-      if (!FS.Comic || !FS.Comic.figure) throw new Error('js/comic is not there');
-      FS.Comic.set.generic = true; // everybody, not only the stars
+  let running = null; // our script element of this moment
+  let broke = ''; // what it threw as it ran
+  // A file of ours that breaks as it starts must not reach the game's own guard (js/main.js), which
+  // rightly stops the game for any mistake of its own. Only for the very script that is running, and
+  // only for ours: everything else goes there as ever.
+  window.addEventListener(
+    'error',
+    (e) => {
+      if (!running || document.currentScript !== running) return;
+      broke = e.message || 'it broke';
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    },
+    true
+  );
+  // js/comic/art/heads.js makes FS.Comic.Heads, and so on; the last one makes the figure itself.
+  function made(src) {
+    const n = /([a-z]+)[.]js/.exec(src)[1];
+    return !!FS.Comic && !!FS.Comic[n === 'comic' ? 'figure' : n[0].toUpperCase() + n.slice(1)];
+  }
+  const one = (src) =>
+    new Promise((go, no) => {
+      const s = document.createElement('script');
+      const over = (why) => {
+        running = null;
+        if (!why) return go();
+        s.remove(); // the worker is given what is on the page: only what works
+        no(new Error(src + ': ' + why));
+      };
+      s.onload = () => over(broke || (made(src) ? '' : 'nothing in it'));
+      s.onerror = () => over('it did not come');
+      broke = '';
+      running = s;
+      s.src = src;
+      document.body.appendChild(s);
     });
-    loading.catch(() => (loading = null)); // the next press tries again
+  // true when everything is there, false when nobody wants it any more.
+  async function fetchAll() {
+    for (const l of document.querySelectorAll('link[rel="later"]')) {
+      const src = l.getAttribute('href');
+      if (there.has(src)) continue;
+      if (!G.on) return false;
+      await one(src);
+      there.add(src);
+    }
+    if (!FS.Comic || !FS.Comic.figure) throw new Error('js/comic is not there');
+    FS.Comic.set.generic = true; // everybody, not only the stars
+    return true;
+  }
+  function load() {
+    if (!loading) {
+      const over = () => (loading = null); // the next press tries again, or finds everything there
+      loading = fetchAll();
+      loading.then(over, over);
+    }
     return loading;
   }
 
   // ---------------------------------------------------------------- drawing
+  // A drawing that breaks off leaves its saves behind, clips and all, and a canvas does not say how
+  // many (ctx.reset() is not in every Safari, and would take the game's own saves too). So each figure
+  // is drawn with a mark that every save inside it copies: the offset of dashes, which none of them
+  // uses. Going back until the mark is gone ends exactly where the figure began.
+  const MARK = 90210.5;
   function artist(ctx, f) {
+    ctx.save();
+    ctx.lineDashOffset = MARK;
     try {
-      return FS.Comic.figure(ctx, f);
+      const yes = FS.Comic.figure(ctx, f);
+      ctx.restore();
+      return yes;
     } catch (e) {
-      stop('failed');
-      console.warn('The new player graphics stopped: ' + (e && e.message));
-      // It broke off in the middle: this picture is spoilt, the next one starts clean.
-      if (ctx.reset) ctx.reset();
-      return true;
+      for (let i = 0; i < 999 && ctx.lineDashOffset === MARK; i++) ctx.restore();
+      ctx.beginPath();
+      failed(e);
+      return false; // the original figure instead, now, and the rest of the picture as always
     }
+  }
+  function failed(e) {
+    stop('failed');
+    console.warn('The new player graphics stopped: ' + (e && e.message));
   }
   function stop(state) {
     FS.Render.artist = null;
     warmed = null;
-    if (FS.Comic && FS.Comic.Frames) FS.Comic.Frames.clear();
+    cancelAnimationFrame(loop);
+    loop = 0;
+    try {
+      if (FS.Comic && FS.Comic.Frames) FS.Comic.Frames.quit();
+      if (FS.Comic && FS.Comic.forget) FS.Comic.forget();
+    } catch (e) {
+      console.warn('The new player graphics did not let go: ' + (e && e.message));
+    }
     tell(state);
   }
   function start() {
     FS.Render.artist = artist;
-    FS.Comic.Frames.offThread(); // where there is a worker, frames are made beside the game
+    fresh = true;
+    cancelAnimationFrame(loop); // never two
+    loop = requestAnimationFrame(tick);
     tell('on');
-    requestAnimationFrame(tick);
   }
 
   // The frames a match will want are made as it begins, at the size it is drawn in.
   let warmed = null;
   let size = 0;
+  let loop = 0; // the one call that is waiting for the next picture, or 0
+  let fresh = false; // just turned on
   function warm(m) {
     const C = FS.Comic;
     const list = [];
@@ -81,9 +144,14 @@
     C.Frames.warm(list);
   }
   function tick() {
+    loop = 0;
     if (G.state !== 'on') return;
-    requestAnimationFrame(tick);
+    loop = requestAnimationFrame(tick);
     try {
+      // Where there is a worker, frames are made beside the game. Started here and not with the
+      // switch, so that a nervous finger does not start and stop a hundred.
+      if (fresh) FS.Comic.Frames.offThread();
+      fresh = false;
       const App = FS.App;
       const m = App && App.match;
       const plays = !!m && App.state === 'match';
@@ -99,27 +167,34 @@
       const busy = plays && m.phase === 'play' && m.players.some((p) => p.charging || p.state === 'kick' || p.state === 'punch');
       FS.Comic.Frames.pump(busy ? 0 : plays && m.phase === 'kickoff' ? 8 : 3);
     } catch (e) {
-      stop('failed');
-      console.warn('The new player graphics stopped: ' + (e && e.message));
+      failed(e);
     }
   }
 
   // ---------------------------------------------------------------- the switch
+  let wait = 0; // the newest wait is the one that counts
   function apply() {
     if (!G.on) {
       if (G.state !== 'off') stop('off');
       return Promise.resolve();
     }
-    if (G.state === 'on' || G.state === 'loading') return loading || Promise.resolve();
+    if (G.state === 'on') return Promise.resolve();
+    if (G.state === 'loading') return waiting;
     tell('loading');
-    return load().then(
-      () => {
-        if (G.on && G.state === 'loading') start();
-      },
-      () => {
-        if (G.on) tell('failed');
-      }
-    );
+    return (waiting = come());
+  }
+  // Waits for the files, for as long as somebody wants them. Off and on again on the way is the same wait.
+  let waiting = Promise.resolve();
+  async function come() {
+    const mine = ++wait;
+    try {
+      while (!(await load())) if (!G.on || mine !== wait) return;
+      if (G.on && G.state === 'loading' && mine === wait) start();
+    } catch (e) {
+      if (!G.on || G.state !== 'loading' || mine !== wait) return;
+      tell('failed');
+      console.warn('The new player graphics did not come: ' + (e && e.message));
+    }
   }
   G.turn = function (yes) {
     G.on = !!yes;

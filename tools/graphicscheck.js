@@ -4,7 +4,7 @@
 // middle of a match, a download that fails, no storage, no internet, a phone, a family server with
 // its strict rules, and every figure of the game drawn without an error.
 //   node tools/graphicscheck.js [folder for pictures]
-// Five parts at the same time, each with a browser of its own.
+// Five parts, two at the same time, each with a browser of its own.
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
@@ -237,8 +237,10 @@ const parts = {
 };
 
 (async () => {
-  await Promise.all(
-    Object.entries(parts).map(async ([name, fn]) => {
+  const left = Object.entries(parts);
+  const lane = async () => {
+    for (let next = left.shift(); next; next = left.shift()) {
+      const [name, fn] = next;
       const lines = [];
       const say = (yes, what, more) => lines.push([yes, what, more]);
       try {
@@ -248,8 +250,9 @@ const parts = {
       }
       console.log(name);
       for (const l of lines) ok(...l);
-    })
-  );
+    }
+  };
+  await Promise.all([lane(), lane()]);
   console.log(bad ? bad + ' FAILED' : 'All good.');
   process.exit(bad ? 1 : 0);
 })();

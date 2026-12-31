@@ -138,8 +138,11 @@
   });
   const NAMES = { magic: 'magic juan', migue: 'migueldinho', caroloca: 'caroloca', rainha: 'a rainha', josedelu: 'josedelu', juancho: 'juancho', bicho: 'el bicho', dinho: 'dinho', pulga: 'la pulga', rei: 'o rei', diez: 'el diez', zizou: 'zizou', kyky: 'kyky', becks: 'becks', capitano: 'il capitano', bala: 'hombre bala', tarzan: 'tarzán', arana: 'black spider', loco: 'el loco', dibu: 'dibu' };
   // Whose hair alone would give a face that is not theirs (art/plain.js has the faces).
-  const FACE = { nonna: 'veteran', titi: 'sunny' };
-  const plain = {};
+  // By a name somebody typed: the table knows its own words only, not "constructor".
+  const FACE = Object.assign(Object.create(null), { nonna: 'veteran', titi: 'sunny' });
+  const own = (o, k) => (typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
+  const text = (v) => (typeof v === 'string' ? v : '');
+  const plain = new Map();
   // Anybody else: broad or wiry by what he is good at, with the generic head and boots.
   function generic(look) {
     const st = look.stats || {};
@@ -147,19 +150,23 @@
     const big = pos === 'def' || pos === 'gk' || (st.str || 0) >= 92 ? 1 : (st.spd || 0) >= 93 || (st.str || 100) < 70 ? -1 : 0;
     const build = 'generic' + (big > 0 ? '-broad' : big < 0 ? '-light' : '');
     // Hair and beard are part of who he is: the kept sprites go by the id.
-    const face = look.face || FACE[(look.n || '').trim().toLowerCase()];
-    const hair = { hair: look.hair, beard: look.beard, stache: look.stache, face };
-    const id = [build, look.hair || '', look.beard || '', look.stache ? 's' : '', face || ''].join('/');
-    if (!plain[id]) {
+    // Words only: whatever is in here goes to the worker with every job.
+    const face = text(look.face) || own(FACE, text(look.n).trim().toLowerCase());
+    const hair = { hair: text(look.hair), beard: text(look.beard), stache: !!look.stache, face };
+    const id = [build, hair.hair, hair.beard, hair.stache ? 's' : '', face || ''].join('/');
+    let who = plain.get(id);
+    if (!who) {
       const B = Comic.Rig.BUILDS;
       const base = Comic.Rig.REF;
       if (!B[build]) {
         const k = big > 0 ? { girth: 1.18, chest: 1.16, shN: [-9, 2.6], shF: [7.6, 5.1] } : big < 0 ? { girth: 0.93, chest: 0.94, thigh: 17.6, shin: 18 } : { girth: 1.05, chest: 1.03 };
         B[build] = Object.freeze(Object.assign({}, base, k, { id: build }));
       }
-      plain[id] = { id, build, generic: true, look: hair, head: 'generic', boot: 'generic', size: 1, acts: {}, colours: null, shape: { sock: 'rib', hand: big > 0 ? 1.12 : 1, neck: big > 0 ? 1.15 : 1 } };
+      if (plain.size > 400) plain.clear(); // somebody is trying out colours
+      who = { id, build, generic: true, look: hair, head: 'generic', boot: 'generic', size: 1, acts: {}, colours: null, shape: { sock: 'rib', hand: big > 0 ? 1.12 : 1, neck: big > 0 ? 1.15 : 1 } };
+      plain.set(id, who);
     }
-    return plain[id];
+    return who;
   }
 
   function of(look) {

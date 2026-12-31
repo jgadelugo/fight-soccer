@@ -60,13 +60,19 @@
     return fromHsv(h - 1, Math.min(1, s + 0.21 * (1.3 - s) * Math.min(1, v / 0.8)), Math.min(1, v * 1.13));
   }
 
-  const kept = {};
+  // Whoever tries out colours in the workshop makes a palette of each: not for ever.
+  const kept = new Map();
+  function keep(key, p) {
+    if (kept.size > 600) kept.clear();
+    kept.set(key, p);
+    return p;
+  }
   function palette(look, kit, gk) {
     look = look || {};
-    const skin = warm((FS.SKIN || ['#f7d7b5', '#eabf94', '#cf9762', '#a9713f', '#7d4e2c', '#5c3620'])[look.skin === undefined ? 2 : look.skin] || '#cf9762');
+    const skin = warm((FS.SKIN || ['#f7d7b5', '#eabf94', '#cf9762', '#a9713f', '#7d4e2c', '#5c3620'])[Number.isInteger(look.skin) ? look.skin : 2] || '#cf9762');
     const hc = /^#[0-9a-f]{6}$/i.test(look.hc || '') ? look.hc : '#1a1208';
     const key = [skin, hc, look.beard || '', kit.c1, kit.c2, kit.shorts, kit.socks, kit.stripes ? 's' : '', gk ? 'g' : '', look.bootc || ''].join('');
-    if (kept[key]) return kept[key];
+    if (kept.has(key)) return kept.get(key);
     // Brown hair is drawn a step lighter than the roster has it, or its curls drown in the ink.
     const dark = hsv(hc)[2] < 0.35;
     // Bright yellow hair is painted gold, as on the approved sheets; the roster's own yellow stays as it is.
@@ -92,7 +98,7 @@
       gk: !!gk,
     };
     p.key = key;
-    return (kept[key] = p);
+    return keep(key, p);
   }
 
   // The same clothes and skin one value darker, for the limbs on the far side. by: how much; at match
@@ -111,8 +117,7 @@
     if (!colours) return pal;
     const tag = Object.keys(colours).map((k) => k + colours[k]).join('');
     const key = pal.key + '|' + tag;
-    if (!kept[key]) kept[key] = Object.assign({}, pal, colours, { key });
-    return kept[key];
+    return kept.get(key) || keep(key, Object.assign({}, pal, colours, { key }));
   }
 
   Comic.Kit = { INK, palette, far, dress, shade, light, mix };
