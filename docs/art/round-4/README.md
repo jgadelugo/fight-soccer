@@ -152,7 +152,7 @@ Phone setting: this computer slowed down four times, limit 48 MB, seed 21. "Befo
 
 ## Hair for everybody without a drawing of his own
 
-The owner asked for better hair, after real players and other games. All of it but the bald head is new or finer: [custom-hair.jpg](custom-hair.jpg), before and after. **Not approved yet.** No star has changed.
+The owner asked for better hair, after real players and other games. All of it but the bald head is new or finer: [custom-hair.jpg](custom-hair.jpg), before and after. **Approved on 2026-12-31.** Merging it needs a separate yes. No star has changed.
 
 - **What the look at players and games taught.** One big shape that can be told as a shadow; a few pointed locks of different size, never a row of equal bumps; ink only where two locks part; one light; and more of everything than in life.
 - **Short, curls, quiff, mohawk** have clipped sides, with the skin showing through his own colour of hair.
