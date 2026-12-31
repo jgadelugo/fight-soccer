@@ -142,6 +142,9 @@
   const FACE = Object.assign(Object.create(null), { nonna: 'veteran', titi: 'sunny' });
   const own = (o, k) => (typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
   const text = (v) => (typeof v === 'string' ? v : '');
+  // Who somebody is comes from the id. A name says it only for the players of a crew, who have no id:
+  // a Legend (js/legends.js) can be called Chipi, and still looks the way he was designed.
+  const themselves = (look) => !!(look.legend || look.id);
   const plain = new Map();
   // Anybody else: broad or wiry by what he is good at, with the generic head and boots.
   function generic(look) {
@@ -151,7 +154,7 @@
     const build = 'generic' + (big > 0 ? '-broad' : big < 0 ? '-light' : '');
     // Hair and beard are part of who he is: the kept sprites go by the id.
     // Words only: whatever is in here goes to the worker with every job.
-    const face = text(look.face) || own(FACE, text(look.n).trim().toLowerCase());
+    const face = text(look.face) || (themselves(look) ? '' : own(FACE, text(look.n).trim().toLowerCase()));
     const hair = { hair: text(look.hair), beard: text(look.beard), stache: !!look.stache, face };
     const id = [build, hair.hair, hair.beard, hair.stache ? 's' : '', face || ''].join('/');
     let who = plain.get(id);
@@ -171,11 +174,13 @@
 
   function of(look) {
     if (!look) return null;
+    if (!look.legend && own(CAST, look.id)) return CAST[look.id];
     const n = String(look.n || look.name || '').toLowerCase();
-    if (look.id === 'oscar' || n === 'oscar alba') return CAST.oscar;
-    if (look.id === 'chipi' || n === 'chipi') return CAST.chipi;
+    if (themselves(look)) return Comic.set && Comic.set.generic ? generic(look) : null;
+    if (n === 'oscar alba') return CAST.oscar;
+    if (n === 'chipi') return CAST.chipi;
     if (n === 'pipoca') return CAST.pipoca;
-    for (const id in NAMES) if (look.id === id || n === NAMES[id]) return CAST[id];
+    for (const id in NAMES) if (n === NAMES[id]) return CAST[id];
     // Somebody's own Legend may have no name yet: with everybody drawn he has a face of his own.
     if (!n && Comic.set && Comic.set.generic) return generic(look);
     // Drawn from the same parts wherever somebody has the very same hair.

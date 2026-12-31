@@ -2,12 +2,13 @@
 // Checks the ready-made frames (js/comic/frames.js) in a real browser: a frame is the live
 // drawing, pixel for pixel; it never clips; its feet stay put; kits do not mix; memory is given back.
 //   node tools/comic/framecheck.js [--stand-in]
-// --stand-in: a plain figure in place of the art and the clips. Used by itself while they are missing.
+// --stand-in: a plain figure in place of the art and the clips, to try the frames alone. Only when it is
+// asked for: art that is missing or broken is a failure, not a reason to check something else.
 // Also what bench.js and sheet.js use to find the players: actors(). Development only.
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const { root } = require('./preview.js');
+const { root, COMIC } = require('./preview.js');
 const { stage } = require('./shot.js');
 
 // Runs in the page. The smallest thing that keeps to the contract.
@@ -53,7 +54,7 @@ function standIn() {
   const P = { idle: two(K.idle, R.pose({ hip: [2, -39] })), brace: two(K.idle, R.pose({ hip: [2, -36] })), sprint: run, dribble: run, shoot: (u) => (u < 0.4 ? R.lerp(K.idle, K.plant, u / 0.4) : u < 0.6 ? R.lerp(K.plant, K.strike, (u - 0.4) / 0.2) : R.lerp(K.strike, K.idle, (u - 0.6) / 0.4)), punch: two(K.idle, K.strike) };
   const L = {};
   for (const id in P) L[id] = { id, label: id, action: id === 'brace' ? 'idle' : id, loop: id !== 'shoot' && id !== 'punch', secs: 0.5, frames: 8, marks: id === 'shoot' ? { load: 0.1, plant: 0.4, strike: 0.6, follow: 0.8, reset: 1 } : {} };
-  C.Clips = { LIST: L, pose: (id, u) => P[id](u) };
+  C.Clips = { LIST: L, pose: (id, u) => P[id](u), of: (who, id) => id };
 }
 
 // Runs in the page. Everybody who has been drawn, in both teams' colours.
@@ -94,13 +95,18 @@ function actors() {
   }).filter(Boolean);
 }
 
-// Every page of these tools starts with this: the real drawings when they are there.
+// Every page of these tools starts with this: the real drawings, all of them, or force: the stand-in.
+// The files are the ones index.html names; each makes the part of FS.Comic it is called after.
 async function ready(p, force) {
-  const real = await p.run('!!(FS.Comic.Body && FS.Comic.Clips && FS.Comic.Cast && FS.Comic.Kit)');
-  const plain = force || !real;
-  if (plain) await p.run('(' + standIn + ')()');
+  if (force) await p.run('(' + standIn + ')()');
+  else {
+    const gone = COMIC.filter((f) => !fs.existsSync(path.join(root, f)));
+    const empty = await p.run('(' + JSON.stringify(COMIC) + ").filter((f) => { const n = /([a-z]+)[.]js$/.exec(f)[1]; return !(window.FS && FS.Comic && FS.Comic[n === 'comic' ? 'figure' : n[0].toUpperCase() + n.slice(1)]); })");
+    const bad = [...new Set(gone.concat(empty))];
+    if (!COMIC.length || bad.length) throw new Error('the drawings are not all there: ' + (bad.join(', ') || 'index.html names none') + (p.errors.length ? '\n' + p.errors.join('\n') : ''));
+  }
   await p.run('window.actors = ' + actors);
-  return !plain;
+  return !force;
 }
 
 // Runs in the page. part: the number of a player for all his pictures against the live drawing, or
@@ -422,7 +428,7 @@ if (require.main === module) {
     const force = process.argv.includes('--stand-in');
     const first = await b.page('stage', { w: 800, h: 600 });
     const real = await ready(first, force);
-    console.log(real ? 'With the real drawings.' : 'With a stand-in figure: the drawings are not here yet.');
+    console.log(real ? 'With the real drawings.' : 'With a stand-in figure, as asked: this says nothing about the drawings.');
     const list = [[inNode(), 'loads without a browser']];
     const errors = [];
     const parts = [...Array(await first.run('window.actors().length')).keys()]; // a page a player
@@ -439,7 +445,8 @@ if (require.main === module) {
     // Four at a time, more on a computer with processors to spare.
     const lanes = Math.max(3, Math.min(9, Math.floor(require('os').cpus().length / 3)));
     const [rest] = await Promise.all([first.run('(' + checks + ')()'), ...Array.from({ length: lanes }, some)]);
-    list.push(...found.flat(), ...rest, ...(await first.run('(' + beside + ')()')));
+    // The worker loads the files of the page, so it knows nothing of a stand-in.
+    list.push(...found.flat(), ...rest, ...(force ? [] : await first.run('(' + beside + ')()')));
     errors.push(...first.errors);
     for (const [ok, what] of list) console.log((ok ? 'ok    ' : 'FAIL  ') + what);
     for (const e of errors) console.log('ERROR ' + e);

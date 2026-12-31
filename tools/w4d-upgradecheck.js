@@ -2,11 +2,13 @@
 // The installed game being updated: an older published version with its offline copy and
 // a career, then this build at the same address, in headless Chrome with an empty profile.
 //   node tools/w4d-upgradecheck.js                 v37 (live), v36, an early one and the first
-//   node tools/w4d-upgradecheck.js 7da63a3         only those commits
+//   node tools/w4d-upgradecheck.js 7da63a3         only those commits; next: only this version to a later one
 // For each: the update cut half way leaves the old version working with no internet; a
 // server that fails or is slow gives the old copy; the whole update brings one version,
 // never a mixture, the old copy goes, the career is untouched, and with no internet the
-// new version opens. Needs the repository's history, git, tar and Chrome or Edge.
+// new version opens. The files the page only names, for whoever turns the new player graphics on, are
+// in the copy too and do not run by themselves; turned on with no internet, every one of them comes from
+// the new version. Needs the repository's history, git, tar and Chrome or Edge.
 // Not a phone and not GitHub Pages: a small server that answers the way Pages does.
 const { execFileSync } = require('child_process');
 const crypto = require('crypto');
@@ -43,6 +45,11 @@ function manifest(dir) {
   for (const p of paths) q[p] = hash(fs.readFileSync(path.join(dir, p.split('?')[0])));
   return q;
 }
+// Of those: the scripts that run when the page opens, and the ones it only names for later.
+const tags = (dir, re) => [...fs.readFileSync(path.join(dir, 'index.html'), 'utf8').matchAll(re)].map((m) => '/' + m[1]);
+const atOnce = (dir) => tags(dir, /<script\b[^>]*?\bsrc="([^":]+)"/g);
+const forLater = (dir) => tags(dir, /<link rel="later" href="([^":]+)"/g);
+const alike = (a, b) => a.length === b.length && a.every((k) => b.includes(k));
 function checkout(commit) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-upg-'));
   execFileSync('git', ['archive', '-o', path.join(dir, 'game.tar'), commit, 'index.html', 'js', 'sw.js', 'icons', 'manifest.webmanifest'], { cwd: root });
@@ -104,6 +111,15 @@ const RUNNING = `(async () => {
   }
   return out;
 })()`;
+// Every script the page has fetched, run or not.
+const ASKED = "performance.getEntriesByType('resource').map((q) => new URL(q.name)).map((u) => u.pathname + u.search).filter((n) => n.startsWith('/js/'))";
+// A match between the computer and itself: its clock runs, and all eight players are new ones.
+async function drawsNew(p) {
+  if (!(await p.run("FS.Graphics.state === 'on'"))) return false;
+  await p.run("(() => { FS.App.enter(new FS.Match({ venue: 'rio', teams: [0, 1], humans: [null, null], duration: 90, replay: true })); FS.Comic.count.clear(); return 1; })()");
+  const went = await p.until('FS.App.match.time > 1.5 && FS.Comic.count.cached > 200', 30);
+  return went && (await p.run("FS.Comic.count.old === 0 && FS.Graphics.state === 'on'"));
+}
 // What an open page was made of, for when it does not work.
 const MADE = `(() => {
   const own = performance.getEntriesByType('resource').filter((q) => q.name.includes('/js/'));
@@ -136,6 +152,7 @@ async function upgrade(q, newDir, NEW) {
   const t = q.commit + ' (' + q.about + '): ';
   const oldDir = checkout(q.commit);
   const OLDF = manifest(oldDir);
+  const LATER = forLater(newDir);
   const state = { dir: oldDir };
   const b = await browser(host(state));
   try {
@@ -165,7 +182,7 @@ async function upgrade(q, newDir, NEW) {
     state.down = true;
     ok(await open(p, b), t + 'cut half way: with no internet the game opens', await p.run(MADE).catch(String));
     let got = await p.run(RUNNING);
-    ok(!wrong(got, OLDF).length && !missing(got, Object.fromEntries(Object.entries(OLDF).filter(([k]) => k.startsWith('/js/')))).length, t + 'cut half way: and it is the old version, every script', wrong(got, OLDF).slice(0, 4));
+    ok(!wrong(got, OLDF).length && alike(Object.keys(got), atOnce(oldDir)), t + 'cut half way: and it is the old version, every script', wrong(got, OLDF).slice(0, 4));
 
     // ---- a server that answers with errors, and one that is too slow
     state.down = false;
@@ -194,8 +211,10 @@ async function upgrade(q, newDir, NEW) {
     state.down = true;
     ok(await open(p, b), t + 'offline after the update: it opens');
     got = await p.run(RUNNING);
-    // js/comic/ is in the copy, but only runs for whoever turns the new graphics on.
-    ok(!wrong(got, NEW).length && Object.keys(got).length === Object.keys(NEW).filter((k) => k.startsWith('/js/') && !k.startsWith('/js/comic/')).length, t + 'offline after the update: ' + Object.keys(got).length + ' scripts, all new', wrong(got, NEW).slice(0, 4));
+    ok(!wrong(got, NEW).length && alike(Object.keys(got), atOnce(newDir)), t + 'offline after the update: ' + Object.keys(got).length + ' scripts, all new', wrong(got, NEW).slice(0, 4));
+    // The new graphics are in the copy, and only run for whoever turns them on.
+    const early = await p.run(ASKED);
+    ok(LATER.length > 10 && LATER.every((k) => k in NEW) && !LATER.some((k) => k in got || early.includes(k)) && (await p.run("!FS.Comic && FS.Graphics.state === 'off'")), t + 'the ' + LATER.length + ' files for later have not run', early.filter((k) => LATER.includes(k)));
     let lost = K.lost(K.ledger(before), K.ledger(await storage(p)));
     ok(!lost.length, t + 'the save lost nothing by opening', lost.slice(0, 4));
 
@@ -219,6 +238,21 @@ async function upgrade(q, newDir, NEW) {
     ok(typeof went === 'object' && went.road === 'career' && went.ven && went.crew !== 'undefined', t + 'offline: careers, Venezuela, Legends and CHALLENGE A FRIEND are there', went);
     lost = K.lost(K.ledger(before), K.ledger(await storage(p)));
     ok(!lost.length, t + 'the save still has all it had', lost.slice(0, 4));
+
+    // Still no internet: the new player graphics, for the first time on this device, then a match.
+    await p.run('FS.Graphics.turn(true); 1');
+    ok(await p.until("FS.Graphics.state === 'on'", 30), t + 'offline: the new player graphics turn on', await p.run('FS.Graphics.state'));
+    got = await p.run(RUNNING);
+    const extra = Object.keys(got).filter((k) => !atOnce(newDir).includes(k));
+    ok(alike(extra, LATER) && !wrong(got, NEW).length, t + 'offline: all ' + LATER.length + ' of their files run, every one of the new version', [missing(got, NEW).filter((k) => LATER.includes(k)), wrong(got, NEW)]);
+    ok(await drawsNew(p), t + 'offline: and a match is drawn with them, nobody the old way', await p.run('FS.Comic && FS.Comic.count'));
+    ok(await open(p, b) && (await p.until("FS.Graphics.state === 'on'", 30)), t + 'offline: opened again, they are on by themselves');
+    got = await p.run(RUNNING);
+    ok(alike(Object.keys(got), atOnce(newDir).concat(LATER)) && !wrong(got, NEW).length && (await drawsNew(p)), t + 'offline: from the same files, and drawn', wrong(got, NEW));
+    await p.run('FS.Graphics.turn(false); 1');
+    ok(await p.run("FS.Graphics.state === 'off' && FS.Render.artist === null"), t + 'offline: and off again');
+    lost = K.lost(K.ledger(before), K.ledger(await storage(p)));
+    ok(!lost.length, t + 'and the save has lost nothing by it', lost.slice(0, 4));
     ok(!p.errors.filter((e) => !/Failed to load resource|ERR_|asked the network/.test(e)).length, t + 'no errors in the page', p.errors.slice(0, 3));
     await p.close();
   } finally {
@@ -282,9 +316,15 @@ async function next(NEW) {
 
 (async () => {
   const only = process.argv.slice(2);
-  const list = only.length ? only.map((c) => OLD.find((q) => q.commit === c) || { commit: c, save: 'ven/veteran', about: 'asked for' }) : OLD;
+  const list = only.length ? only.filter((c) => c !== 'next').map((c) => OLD.find((q) => q.commit === c) || { commit: c, save: 'ven/veteran', about: 'asked for' }) : OLD;
   const NEW = manifest(root);
-  await Promise.all(list.map((q) => upgrade(q, root, NEW).catch((e) => ok(false, q.commit + ' stopped', String(e.stack || e)))).concat(only.length ? [] : [next(NEW).catch((e) => ok(false, 'the next version stopped', String(e.stack || e)))]));
-  console.log(bad ? bad + ' FAILED' : 'The update goes through from ' + list.map((q) => q.commit).join(', '));
+  const jobs = list.map((q) => () => upgrade(q, root, NEW).catch((e) => ok(false, q.commit + ' stopped', String(e.stack || e))));
+  if (!only.length || only.includes('next')) jobs.push(() => next(NEW).catch((e) => ok(false, 'the next version stopped', String(e.stack || e))));
+  // Each has a browser of its own: two at a time.
+  const lane = async () => {
+    for (let job = jobs.shift(); job; job = jobs.shift()) await job();
+  };
+  await Promise.all([lane(), lane()]);
+  console.log(bad ? bad + ' FAILED' : 'The update goes through from ' + (list.map((q) => q.commit).join(', ') || 'this version to the next'));
   process.exitCode = bad ? 1 : 0;
 })();

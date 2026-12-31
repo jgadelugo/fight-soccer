@@ -138,10 +138,17 @@ Phone setting: this computer slowed down four times, limit 48 MB, seed 21. "Befo
 - `posecheck` 1,277,493 passed. It now also fails when a star's own colours change the team's: Magic Juan's dark boot stripes had turned the white stripes of the Buenos Aires shirt dark, and that is fixed.
 - `framecheck` 234 fine, one page a player. `matchcheck` good on two seeds: the match is the same to the last number, old art or new.
 - `graphicscheck` (new) tries the setting in real Chrome: off and on, during a match, remembered, a failed download, no storage, no internet, the family server, a phone's size and memory, and 242 looks in every pose.
-- `graphicsfaultcheck` (new) tries what can go wrong: names, files, the worker, Chipi's copies, an older Safari, a hundred quick presses, memory. Two browsers at a time, about a minute and a half.
+- `graphicsfaultcheck` (new) tries what can go wrong: names, files, the worker, Chipi's copies, an older Safari, a hundred quick presses, memory, every special shot, and a design of your own, compared as pictures. Two browsers at a time, about two minutes.
 - With the setting off, 874 drawings (every star and crew, 19 poses) come out pixel for pixel as on `main`.
 - All 105 other checks of the game pass. Two had to learn that the page now names files it does not run at once: `savecheck` and `w4d-upgradecheck`.
 - The top hat clears the player tag and stays inside its frame in every clip.
+
+## After the second look of the review
+
+- **Special shots.** The wind-up of a special shot was the one moment that still showed the original figure: seven stars, a Legend with a shot, and all 27 switched moves that are wound up. They now lift both arms in the new drawing, as the original does.
+- **Your own Legend.** A Legend named after a star, or after Pipoca, Nonna or Titi, was drawn as that player. Now only the id says who somebody is; a name counts only for the players of a crew, who have no id.
+- **Hair.** A cap was drawn as short hair, and a ponytail as a tail. A big mane had the hair of an afro, on another face. Each has a drawing of its own now: [custom-hair.jpg](custom-hair.jpg), the original above the new. A cap goes on over a mask, and a crown or a halo sits on top of it. **These three have not been approved yet.** Nobody else has changed: of 386 looks only those with one of the three, and no star.
+- **The checks.** `matchcheck` now really plays out of kept frames, with all eight players new, and fails when it does not. `savecheck` also reads the version of the files that are loaded later. `w4d-upgradecheck` takes those files from `index.html` and turns the graphics on with no internet after an update; it opens two browsers at a time, no longer five. `framecheck` fails when a drawing is missing, and uses the stand-in figure only when it is asked to. `graphicscheck` draws and counts every pose, and looks for a second of match time and players who move.
 
 ## Known weaknesses
 

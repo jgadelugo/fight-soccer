@@ -2,7 +2,8 @@
 // Is a match the same match with the new drawings? The computer plays whole matches on both sides, from
 // the same seeds, drawn the old way, with the live skeleton and with sprites. Every step has to come out
 // the same: positions, ball, states, score, clock. Also: the drawing writes nothing into the match and asks
-// for no luck of its own.
+// for no luck of its own. With sprites, most figures really have to come out of kept frames: they are made
+// between two pictures, as js/graphics.js does it, and stamped on the pitch.
 //   node tools/comic/matchcheck.js [matches]     every seed and way of drawing in a process of its own,
 //   at most six at once, so it takes as long as a few of them.
 const { execFile } = require('child_process');
@@ -17,12 +18,36 @@ const ok = (yes, what) => {
   console.log((yes ? '  ok   ' : '  FAIL ') + what);
 };
 
+// A canvas for the frames: it keeps no drawing, but something is on it, so that a frame is cut out, packed,
+// unpacked and drawn like a real one. What a frame looks like is for framecheck.js, in a real browser.
+class Sheet {
+  constructor(w, h) {
+    this.width = w;
+    this.height = h;
+    this.filled = false; // somebody has put an unpacked frame on it
+  }
+  getContext() {
+    const rest = headless.blank();
+    rest.getImageData = (x, y, w, h) => {
+      const data = new Uint8ClampedArray(w * h * 4);
+      for (let j = h >> 2; j < h - (h >> 2); j++) data.fill(200, (j * w + (w >> 2)) * 4, (j * w + w - (w >> 2)) * 4);
+      return { data };
+    };
+    rest.putImageData = (d) => {
+      if (d.data.some((v) => v)) this.filled = true;
+    };
+    return rest;
+  }
+}
+
 function game() {
   return headless({
     scripts: headless.listed().concat(COMIC),
     source: (f, text) => (f === 'js/render.js' ? render() : text),
     browser: (w) => {
       w.Path2D = class { addPath() {} moveTo() {} lineTo() {} bezierCurveTo() {} quadraticCurveTo() {} closePath() {} arc() {} ellipse() {} rect() {} };
+      w.OffscreenCanvas = Sheet;
+      w.ImageData = class { constructor(data, wide, high) { Object.assign(this, { data, width: wide, height: high }); } };
       w.DOMMatrix = class { translate() { return this; } scale() { return this; } rotate() { return this; } };
     },
   });
@@ -43,12 +68,16 @@ function run(seed, how) {
   vmMath.random = luck;
   const C = FS.Comic;
   if (how === 'old') C.set.on = false;
-  else C.set.mode = how;
+  else Object.assign(C.set, { mode: how, generic: true }); // everybody, as the game has it (js/graphics.js)
   const m = new FS.Match({ venue: 'rio', teams: [0, 1], humans: [null, null], duration: 40, replay: true });
   for (const i in LOOKS) m.players[i].look = LOOKS[i];
   const ctx = w.document.createElement('canvas').getContext('2d');
   const sum = crypto.createHash('sha1');
-  const seen = { asked: 0, wrote: 0, comic: 0, replay: 0 };
+  const seen = { asked: 0, wrote: 0, live: 0, cached: 0, blended: 0, old: 0, stamped: 0, replay: 0 };
+  ctx.getTransform = () => ({ a: 1.6, b: 0, c: 0, d: 1.6, e: 0, f: 0 }); // the size of a player on a computer
+  ctx.drawImage = (pic) => {
+    if (pic instanceof Sheet && pic.filled) seen.stamped++;
+  };
   const clips = {}; // who was drawn in what
   const live = C.live;
   C.live = (c, who, pal, clip, u, o) => {
@@ -66,13 +95,14 @@ function run(seed, how) {
       C.count.clear();
       if (FS.Replay.draw(ctx, m)) seen.replay++;
       else FS.Render.match(ctx, m, {});
-      seen.comic += C.count.live + C.count.cached;
+      for (const k of ['live', 'cached', 'blended', 'old']) seen[k] += C.count[k];
+      if (how === 'cached') C.Frames.pump(3); // what was missed is made before the next picture
       vmMath.random = luck;
       if (state(m) !== before) seen.wrote++;
       sum.update(before);
     }
   }
-  return Object.assign(seen, { sum: sum.digest('hex'), steps, score: m.score.join('-'), fights: m.fightCount, clips });
+  return Object.assign(seen, { made: C.Frames.stats().made, sum: sum.digest('hex'), steps, score: m.score.join('-'), fights: m.fightCount, clips });
 }
 
 // One match, told to the process that asked: node matchcheck.js --one seed how
@@ -99,7 +129,9 @@ async function main() {
       ok(now.asked === old.asked, '  asks for no luck of its own');
       ok(now.wrote === 0, '  writes nothing into the match');
       if (how === 'live') ok(now.clips['pipoca idle'] && now.clips['oscar brace'] && now.clips['chipi ready'] && !now.clips['oscar idle'] && !now.clips['chipi idle'], '  and everybody waits in a way of his own');
-      ok(now.comic > 0, '  and it was drawn the new way: ' + now.comic + ' figures');
+      const told = now.live + ' on the skeleton, ' + now.cached + ' out of ' + now.made + ' kept frames, ' + now.old + ' the old way';
+      if (how === 'live') ok(now.live > 0 && !now.old && !now.cached && !now.stamped, '  and it was drawn on the skeleton: ' + told);
+      else ok(!now.old && now.cached > now.live && now.made > 100 && now.stamped === now.cached, '  and most of it out of kept frames: ' + told + ', ' + now.stamped + ' stamped');
     }
   }
   console.log(bad ? bad + ' FAILED' : 'All good.');

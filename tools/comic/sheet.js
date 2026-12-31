@@ -85,7 +85,7 @@ if (require.main === module) {
   if (!(px > 0 && px <= 24)) throw new Error('--px is a number up to 24');
   stage(async (b) => {
     const p = await b.page('stage', { w: 400, h: 300 });
-    if (!(await ready(p, args.includes('--stand-in')))) console.log('A stand-in figure: the drawings are not here yet.');
+    if (!(await ready(p, args.includes('--stand-in')))) console.log('A stand-in figure, as asked.');
     fs.mkdirSync(dir, { recursive: true });
     for (const id of who === 'all' ? await p.run('window.actors().map((a) => a.who.id)') : [who]) {
       const r = await p.run('(' + draw + ')(' + [id, clip, kit, px, args.includes('--gk')].map((v) => JSON.stringify(v)).join() + ')');

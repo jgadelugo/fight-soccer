@@ -2,7 +2,8 @@
 // What can go wrong with the new player graphics (js/graphics.js, js/comic/), in a real browser on the
 // real page: names out of imported designs, files that do not come or are broken, a worker that takes
 // nothing, a drawing that breaks off in the middle on an old Safari, a nervous finger on the switch,
-// memory that has to add up, and Chipi's copies, which must not give her away.
+// memory that has to add up, Chipi's copies, which must not give her away, the wind-up of every special
+// shot, and somebody's own design, which has to look as it was made whatever its name is.
 //   node tools/graphicsfaultcheck.js [part ...]     part: a word of its name, for only that one
 //   FS_ROOT=folder: another checkout of the game, to see what it does there
 // Two browsers at a time, each with one page after the other. Development only.
@@ -523,6 +524,241 @@ const parts = {
     await p.close();
   },
 
+  async 'special shots are wound up in the new drawings'() {
+    // The real thing: a match in play, the meter full, the ball at his feet, and his signature move.
+    // Everything the wind-up draws has to be a new figure, up to the shot itself.
+    const p = await fresh({ w: 1280, h: 720 });
+    await on(p);
+    const r = await p.run(`(async () => {
+      window.requestAnimationFrame = () => 0;
+      await T.wait(50);
+      const { SPECIAL } = FS.Match.TRICK;
+      const C = FS.Comic;
+      const cv = document.createElement('canvas');
+      cv.width = 1280;
+      cv.height = 720;
+      const g = cv.getContext('2d');
+      const old = [];
+      const asked = { n: 0, him: 0 };
+      let now = null;
+      const artist = FS.Render.artist;
+      FS.Render.artist = (ctx, f) => {
+        const yes = artist(ctx, f);
+        asked.n++;
+        if (f.p && f.p === now.p) asked.him++;
+        if (!yes) old.push(now.id + ': ' + f.pose);
+        return yes;
+      };
+      const quiet = (m) => {
+        for (let i = 0; m.phase !== 'play' && i < 3000; i++) m.update(1 / 120);
+        m.aiOutfield = () => {};
+        m.itemT = 1e9;
+        m.items.length = 0;
+      };
+      const out = [];
+      // One wind-up, drawn at every step of it.
+      const go = (id, m, p) => {
+        now = { id, p };
+        const line = { id, k: p.sig.mv || p.sig.k, wound: 0, drawn: 0, shot: false, moves: 0 };
+        out.push(line);
+        quiet(m);
+        m.players.filter((o) => o !== p && o.role !== 'gk').forEach((o, i) => Object.assign(o, { x: o.team ? 1150 - i * 45 : 100 + i * 45, y: 560, vx: 0, vy: 0, state: 'free' }));
+        Object.assign(p, { x: 760, y: 300, z: 0, vx: 0, vy: 0, state: 'free', trick: 0, noBallT: 0, dizzy: 0, frozen: 0, charging: false });
+        m.ball.owner = p;
+        Object.assign(m.ball, { x: p.x + 16, y: p.y, z: 0, vx: 0, vy: 0, vz: 0 });
+        m.meter = [1, 1];
+        line.yes = m.signature(p, 1, 0) !== false;
+        if (!line.yes) {
+          // Some need a team-mate behind him, or somebody of theirs in front of his feet.
+          Object.assign(m.players.find((o) => o.team === 0 && o !== p && o.role !== 'gk'), { x: p.x - 90, y: p.y });
+          Object.assign(m.players.find((o) => o.team === 1 && o.role !== 'gk'), { x: p.x + 75, y: p.y });
+          line.yes = m.signature(p, 1, 0) !== false;
+        }
+        const seen = new Set();
+        const kick = m.ball.kickId;
+        for (let i = 0; i < 240 && p.trick === SPECIAL; i++) {
+          line.wound++;
+          const him = asked.him;
+          FS.Render.match(g, m, {});
+          line.drawn += asked.him - him;
+          const d = C.Director.read({ p, m, pose: 'cheer', look: p.look, t: m.time, a: p.anim, seed: p.seed });
+          if (d) seen.add(d.clip + d.u.toFixed(2));
+          m.update(1 / 60);
+        }
+        line.moves = seen.size;
+        line.shot = m.ball.kickId > kick || m.ball.owner !== p || p.state === 'kick';
+      };
+      // Every star whose own move is a shot, or may be one.
+      for (const s of FS.STARS) {
+        if (s.pos === 'gk' || !(s.sig.shot || s.sig.k === 'onetime')) continue;
+        const rest = ['capitano', 'kyky', 'dinho', 'tarzan'].filter((id) => id !== s.id);
+        const m = T.match({ squads: [T.ids('dibu', s.id, rest[0], rest[1]), T.ids('arana', 'juancho', 'chipi', 'oscar')] });
+        go(s.id, m, m.players.find((q) => q.team === 0 && q.look.id === s.id));
+      }
+      const own = out.length;
+      // Somebody's own Legend with every size of shot, and one named as Migueldinho is.
+      for (const [n, size] of [['Rayo', 1], ['Migueldinho', 2], ['', 3]]) {
+        const l = FS.Legends.clean({ n, look: { skin: 2, hair: 'cap', hc: '#d43b2a' }, power: { act: 'shot', fx: 'knock', size, cost: 'none', name: 'BOOT', shout: 'BOOM!', color: '#ffe94a', icon: '\u26a1' } });
+        FS.Legends.enter(l, null);
+        const m = T.match({ squads: [T.ids('dibu', 'capitano', 'kyky').concat(FS.LEGEND), T.ids('arana', 'juancho', 'chipi', 'oscar')] });
+        go('Legend ' + size, m, m.players.find((q) => q.team === 0 && q.look.legend));
+      }
+      const custom = out.length - own;
+      // Every switched move that is wound up (js/moves/): the stars' and a captain's.
+      const ids = Object.keys(FS.Moves.DEFS).filter((id) => FS.Moves.DEFS[id].wind);
+      for (const id of ids) {
+        const star = FS.MoveList.get(id).star;
+        const base = star === 'captain' ? FS.Legends.star(FS.Legends.fresh()) : FS.STARS.find((s) => s.id === star);
+        const m = T.match({ squads: [T.ids('dibu', 'capitano', 'kyky', 'dinho'), T.ids('arana', 'juancho', 'chipi', 'oscar')] });
+        const p = m.players.find((q) => q.team === 0 && q.look.id === 'dinho');
+        const armed = FS.Moves.arm(base, id);
+        Object.assign(p, { look: armed, sig: armed.sig, perk: armed.perk, name: armed.n });
+        go(id, m, p);
+      }
+      FS.Render.artist = artist;
+      return { own, custom, moves: ids.length, out, old: old.length, some: [...new Set(old)], asked, fallen: C.count.missing };
+    })()`);
+    const flat = r.out.filter((q) => !q.yes || q.wound < 10);
+    say(r.own >= 6 && r.custom === 3 && r.moves > 20 && !flat.length, r.own + ' stars, ' + r.custom + ' Legends and ' + r.moves + ' switched moves wind up a real special', flat);
+    say(!r.old, 'nobody is drawn the old way in any of it (' + r.asked.n + ' figures, ' + r.asked.him + ' of whoever winds up)', [r.old, r.some.slice(0, 60)]);
+    const gone = r.out.filter((q) => q.drawn < q.wound);
+    say(!gone.length, 'whoever winds up is drawn at every step', gone);
+    const stiff = r.out.filter((q) => q.moves < 5);
+    say(!stiff.length, 'and moves while he does', stiff.map((q) => q.id));
+    say(r.out.some((q) => q.id === 'migue' && q.k === 'trueno' && q.shot), 'Migueldinho’s own thunder is one of them, and is shot', r.out.find((q) => q.id === 'migue'));
+    say(!p.errors.length, 'no error', p.errors);
+    await p.close();
+  },
+
+  async 'a design of your own keeps its look'() {
+    // Pictures, not names: painted by the processor, so that the same is the same to the last value.
+    state.cpu = true;
+    const p = await fresh();
+    await on(p);
+    const r = await p.run(`(async () => {
+      window.requestAnimationFrame = () => 0;
+      await T.wait(50);
+      const C = FS.Comic;
+      const L = FS.Legends;
+      const W = 330;
+      const H = 380;
+      const cv = document.createElement('canvas');
+      cv.width = W;
+      cv.height = H;
+      const g = cv.getContext('2d', { willReadFrequently: true });
+      const kit = FS.TEAMS[1];
+      const wrong = { live: [], kept: [], old: 0 };
+      const SHOWN = [['idle', 0], ['run', 1.1], ['cheer', 0.3]];
+      // One picture of him in every pose, drawn as he moves or out of a kept frame.
+      const pic = async (look, kept) => {
+        C.Frames.on = kept;
+        const all = [];
+        for (const [pose, a] of SHOWN) {
+          const f = { look, kit, pose, t: a, a, seed: 0 };
+          for (let i = 0; i < 400; i++) {
+            g.setTransform(1, 0, 0, 1, 0, 0);
+            g.clearRect(0, 0, W, H);
+            g.setTransform(3, 0, 0, 3, 150, 350);
+            const was = C.count.cached;
+            if (!C.figure(g, f)) wrong.old++;
+            if (!kept || C.count.cached > was) break;
+            C.Frames.pump(20);
+            await T.wait(2);
+          }
+          all.push(g.getImageData(0, 0, W, H).data);
+        }
+        return all;
+      };
+      const differ = (a, b) => a.reduce((n, d, i) => { const e = b[i]; for (let j = 0; j < d.length; j += 4) if (d[j] !== e[j] || d[j + 1] !== e[j + 1] || d[j + 2] !== e[j + 2] || d[j + 3] !== e[j + 3]) n++; return n; }, 0);
+      const legend = (n, look, more) => L.star(L.clean(Object.assign({ n, look }, more)));
+
+      // A. Named after every star, and after the crew players who have a drawing or a face by name.
+      const DESIGN = { skin: 4, hair: 'cap', hc: '#19e6ff', beard: '#d43b2a', acc: 'chain', ac: '#ff2bd6' };
+      const plain = await pic(legend('Nobody', DESIGN), false);
+      const packed = await pic(legend('Nobody', DESIGN), true);
+      const named = [];
+      for (const s of FS.STARS.map((q) => q.n).concat('Pipoca', 'Nonna', 'Titi', 'magic juan', 'CHIPI')) {
+        const his = legend(s, DESIGN);
+        const line = { n: s, kept: his.n, off: differ(await pic(his, false), plain), offKept: differ(await pic(his, true), packed) };
+        named.push(line);
+      }
+      // The same through a match, as the game makes him, and through the code friends send each other.
+      L.enter(L.fromCode(L.toCode(L.clean({ n: 'Chipi', look: DESIGN }))), null);
+      const m = T.match({ squads: [T.ids('dibu', 'capitano', 'kyky').concat(FS.LEGEND), T.ids('arana', 'juancho', 'chipi', 'oscar')] });
+      const mine = m.players.find((q) => q.look.legend);
+      const hers = m.players.find((q) => q.look.id === 'chipi');
+      const inMatch = { mine: C.Cast.of(mine.look).id, hers: C.Cast.of(hers.look).id, off: differ(await pic(mine.look, false), plain), apart: differ(await pic(mine.look, false), await pic(hers.look, false)) };
+      // And with the very design of a star, he is still himself; the stars and Pipoca are still theirs.
+      const stars = FS.STARS.filter((s) => C.Cast.of(s) !== C.Cast.LIST[s.id]).map((s) => s.id);
+      const crew = FS.TEAMS.map((t) => t.players).flat().filter((q) => q.n === 'Pipoca');
+      const theirs = crew.length && crew.every((q) => C.Cast.of(q) === C.Cast.LIST.pipoca);
+
+      // B. Everything the workshop offers can be told from everything else. On the same face too: the
+      // hair decides the face, and two hairs that differ only by it would be one hair.
+      const look = (o) => Object.assign({ skin: 1, hair: 'short', hc: '#6b3f1d', beard: '', acc: 'none', ac: '#19e6ff' }, o);
+      const twins = async (list, make) => {
+        const pics = [];
+        for (const q of list) pics.push(await pic(make(q), false));
+        const same = [];
+        let least = [1e9, ''];
+        for (let i = 0; i < list.length; i++) for (let j = 0; j < i; j++) {
+          const d = differ(pics[i], pics[j]);
+          if (d < least[0]) least = [d, list[j] + ' and ' + list[i]];
+          if (d < 400) same.push(list[j] + ' = ' + list[i] + ' (' + d + ')');
+        }
+        return { same, least, n: list.length };
+      };
+      const ACCS = Object.keys(L.ACCS);
+      const hairs = await twins(L.HAIRS, (hair) => legend('Nobody', look({ hair })));
+      const faces = [];
+      for (const face of Object.keys(C.Plain.FACES)) faces.push(...(await twins(L.HAIRS, (hair) => look({ hair, face }))).same.map((s) => face + ': ' + s));
+      const bearded = await twins(L.HAIRS, (hair) => legend('Nobody', look({ hair, beard: '#2b1a0e' })));
+      const accs = [];
+      let least = [1e9, ''];
+      const across = (name, q) => {
+        accs.push(...q.same.map((s) => name + ': ' + s));
+        if (q.least[0] < least[0]) least = [q.least[0], name + ': ' + q.least[1]];
+      };
+      for (const hair of L.HAIRS) across(hair, await twins(ACCS, (acc) => legend('Nobody', look({ hair, acc }))));
+      for (const acc of ACCS) across(acc, await twins(L.HAIRS, (hair) => legend('Nobody', look({ hair, acc }))));
+      // Skin, colour of the hair, beard and moustache count as well.
+      const base = await pic(legend('Nobody', look({})), false);
+      const rest = {};
+      for (const [k, v] of Object.entries({ skin: 5, hc: '#ff2bd6', beard: '#2b1a0e', stache: true })) rest[k] = differ(await pic(legend('Nobody', look({ [k]: v })), false), base);
+
+      // C. A cap is a cap: a peak in front of the forehead, in the colour he chose, where nobody
+      // else with short hair has anything.
+      const peak = {};
+      for (const [name, hair, acc] of [['short', 'short', 'none'], ['cap', 'cap', 'none'], ['masked', 'cap', 'mask']]) {
+        const [d] = await pic(legend('Nobody', look({ hair, acc, hc: '#ff2bd6' })), false);
+        let most = -1;
+        let n = 0;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const i = (y * W + x) * 4;
+          if (d[i] === 0xff && d[i + 1] === 0x2b && d[i + 2] === 0xd6 && d[i + 3] === 255) { n++; most = Math.max(most, x); }
+        }
+        peak[name] = { front: most, n };
+      }
+      C.Frames.on = true;
+      return { named, inMatch, stars, theirs, hairs, faces, bearded, accs, least, rest, peak, old: wrong.old, accN: ACCS.length };
+    })()`);
+    state.cpu = false;
+    const lost = r.named.filter((q) => q.off || q.offKept);
+    say(!lost.length, r.named.length + ' Legends with the name of a star or of a crew player look as they were designed, to the pixel', lost.map((q) => [q.n, q.off, q.offKept]));
+    say(/^generic/.test(r.inMatch.mine) && !r.inMatch.off && r.inMatch.hers === 'chipi' && r.inMatch.apart > 2000, 'a Legend called Chipi, out of a code and in a match with the real one', r.inMatch);
+    say(!r.stars.length && r.theirs, 'the stars and Pipoca have their own drawings', [r.stars, r.theirs]);
+    say(r.hairs.n === 15 && !r.hairs.same.length, r.hairs.n + ' hairs, no two the same (closest: ' + r.hairs.least.reverse().join(', ') + ' pixels)', r.hairs.same);
+    say(!r.bearded.same.length, 'nor with a beard', r.bearded.same);
+    say(!r.faces.length, 'nor on one and the same face', r.faces);
+    say(r.accN === 10 && !r.accs.length, 'ten things to wear with fifteen hairs: no two of one kind the same (closest: ' + r.least.reverse().join(', ') + ' pixels)', r.accs);
+    say(Object.values(r.rest).every((n) => n > 100), 'skin, colour, beard and moustache show', r.rest);
+    say(r.peak.cap.front > r.peak.short.front + 12, 'the cap has a peak in front, in the colour he chose', r.peak);
+    say(r.peak.masked.front === r.peak.cap.front && r.peak.masked.n > r.peak.cap.n * 0.7, 'and goes on over a mask', r.peak);
+    say(!r.old, 'nobody of them is drawn the old way', r.old);
+    say(!p.errors.length, 'no error', p.errors);
+    await p.close();
+  },
+
   async 'memory that adds up'() {
     // A. No worker: fifty palettes, let go one after the other.
     let p = await fresh();
@@ -651,7 +887,7 @@ const parts = {
 };
 
 // All of it: two at a time, the longest with the short ones, each a process with one browser.
-const LANES = [['files that', 'takes nothing', 'nervous'], ['Legend', 'remembered', 'Chipis', 'Safari', 'memory']];
+const LANES = [['files that', 'takes nothing', 'nervous', 'special shots'], ['a Legend', 'remembered', 'Chipis', 'Safari', 'memory', 'design of your own']];
 if (process.argv.length < 3) {
   const { execFile } = require('child_process');
   Promise.all(LANES.map((l) => new Promise((go) => execFile(process.execPath, [__filename, ...l], { maxBuffer: 1e8 }, (e, out) => (console.log(out.replace(/^(All good[.]|\d+ FAILED)\n?$/gm, '').trimEnd()), go(e ? 1 : 0)))))).then((l) => {

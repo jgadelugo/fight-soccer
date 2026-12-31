@@ -231,9 +231,31 @@
       over: [['hair', 'M-6 -5C-8 -11.6 -4 -15.4 1.6 -15.4C2.6 -21.6 11 -22.6 18 -18.4C15.4 -18 14.6 -16.6 15.4 -15C15.6 -11.6 14 -8.8 11.6 -7.6C11.4 -10 9 -10.6 4.4 -9L3.4 -6L2 -7.4C0 -8 -2.4 -7.4 -3.4 -4.4z', 0.85], ['hairShade', 'M2.6 -13C7 -12.6 12 -13.4 15.4 -15C15.6 -11.6 14 -8.8 11.6 -7.6C11.4 -10 9 -10.6 4.4 -9z'], gleam(7.6, -18, 3.6), ['hairShade', 'M-6 -5C-7 -8.6 -5.6 -11.4 -3.4 -12.6C-2 -10.4 2 -10.8 4.4 -9L3.4 -6L2 -7.4C0 -8 -2.4 -7.4 -3.4 -4.4z']],
     },
     mohawk: { crest: true, sides: SIDE, shaved: true, over: [] },
+    // The afro's ball of hair, and ringlets all the way down his neck.
+    mane: { sides: SIDE },
+    // Tied higher than the tail, half as long, and with no ribbon in the colours of the team.
+    pony: {
+      sides: SIDE, lock: true, hangs: [-4, -12],
+      under: [['hair', 'M-2.4 -14.8C-7 -21 -15.8 -18.6 -16.2 -11.4C-16.4 -7.8 -17.6 -6 -19.6 -5.2C-14.8 -2.8 -10.8 -5.8 -10.2 -9.6C-9.8 -12 -7.4 -12.2 -4 -9.8z', 0.85], ['hairShade', 'M-5 -13.6C-10 -15 -12.8 -12.4 -13 -9C-13.2 -6.6 -15.6 -5.2 -19.6 -5.2C-14.8 -2.8 -10.8 -5.8 -10.2 -9.6C-9.8 -12 -7.4 -12.2 -4 -9.8z'], gleam(-9, -16.4, 2.4)],
+      over: SLEEK_ON,
+    },
+    // In the colour he chose for his hair, as in the old figure: a dome, its band, and the peak in front.
+    cap: {
+      sides: SIDE,
+      over: [
+        ['hair', 'M-6.6 -5.8C-8.6 -12.4 -4.4 -17.2 3 -17.2C9.6 -17.2 13.8 -13.8 13.6 -8.6C7.6 -10.8 .6 -10 -6.6 -5.8z', 0.85],
+        ['hairShade', 'M-6.6 -5.8C-7.2 -7.4 -7.2 -8.8 -7 -10C.4 -13.4 8 -13.6 13.4 -11.4C13.6 -10.4 13.6 -9.4 13.6 -8.6C7.6 -10.8 .6 -10 -6.6 -5.8z'],
+        ['ink', 'M2.2 -17.2C4.6 -15.8 6.2 -14.2 7 -12.6L6.2 -12.6C5.4 -14 3.8 -15.6 1.6 -16.8z'],
+        gleam(-1, -14.8, 2.6),
+        ['hair', 'M8 -11.2C13.6 -12.4 19 -11.4 22.6 -8.6C23.4 -7.6 22.6 -6.6 21.4 -6.8C17 -7.8 12.6 -8 8.2 -7.6z', 0.85],
+        ['hairShade', 'M8.2 -7.6L8.2 -8.8C13 -9.4 18 -9 22.8 -7.6C22.6 -6.8 22 -6.7 21.4 -6.8C17 -7.8 12.6 -8 8.2 -7.6z'],
+      ],
+    },
   };
-  // A keeper's cap and a magician's hat are the renderer's in the old figure: here they are short hair.
-  const SAME = { mane: 'afro', pony: 'tail', cap: 'short', tophat: 'short' };
+  HAIR.mane.under = [curl(-13.4, -4, 4.4), curl(-12, 2.2, 4.2), curl(-8.6, 6.6, 3.8), curl(-4.4, 5.2, 3.2)].concat(HAIR.afro.under, [gleam(-12.4, 1, 2.2), gleam(-9, 5.6, 2)]);
+  HAIR.mane.over = HAIR.afro.over.concat([curl(12.6, -12.2, 2.6), gleam(12.4, -13.4, 1.4)]);
+  // The magician's hat is the renderer's in the old figure: on anybody else it is short hair.
+  const SAME = { tophat: 'short' };
 
   // ------------------------------------------------------------ who gets which face
   // From the look alone, so a player is the same face everywhere. A beard or a moustache picks a
@@ -324,6 +346,11 @@
       ctx.translate(1, 3);
       ctx.rotate(-0.09);
       ctx.translate(-1, -3);
+    }
+    if (o.layer === 'over') { // only what is on the head: a cap goes over a mask (art/wear.js)
+      place(style.over);
+      ctx.restore();
+      return true;
     }
     if (o.layer !== 'front') place(style.under, true); // behind the trunk, as Oscar's mane
     if (o.layer === 'back') {

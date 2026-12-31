@@ -95,9 +95,19 @@ const found = [...html.matchAll(new RegExp(pattern.slice(1, -2), 'g'))].map((m) 
 // Also the ones js/graphics.js loads later, for whoever wants them.
 const scripts = html.split('<script src=').length - 1 + html.split('<link rel="later" href=').length - 1;
 ok('the offline copy has every script, and they exist', found.filter((f) => /\.js(\?|$)/.test(f)).length === scripts && scripts > 20 && found.every((f) => fs.existsSync(path.join(root, f.split('?')[0]))), found);
-// One version on every script, or a browser can mix the new page with files it kept from the old one.
-const versions = new Set([...html.matchAll(/<script src="[^"?]+([^"]*)"/g)].map((m) => m[1]));
-ok('every script has the same ?v= number', versions.size === 1 && /^\?v=\d+$/.test([...versions][0]), [...versions]);
+// One version on every script, or a browser can mix the new page with files it kept from the old one. The
+// ones that are loaded later too: those would be old for whoever has the new graphics on.
+const versions = (page) => [...page.matchAll(/<(?:script src|link rel="later" href)="([^"?]+)([^"]*)"/g)];
+const oneVersion = (page) => {
+  const l = versions(page);
+  return l.length === scripts && /^\?v=\d+$/.test(l[0][2]) && l.every((m) => m[2] === l[0][2]);
+};
+ok('every script has the same ?v= number, now or later', oneVersion(html), [...new Set(versions(html).map((m) => m[2]))]);
+for (const [what, tag] of [['of the page', '<script src="'], ['loaded later', '<link rel="later" href="']]) {
+  const at = html.lastIndexOf(tag);
+  const odd = (v) => html.slice(0, at) + html.slice(at).replace(/\?v=\d+/, v);
+  ok('and one script ' + what + ' with another number, or none, is noticed', at > 0 && !oneVersion(odd('?v=999')) && !oneVersion(odd('')));
+}
 
 console.log(bad ? 'FAILED' : 'OK');
 process.exit(bad ? 1 : 0);

@@ -43,6 +43,13 @@ const press = (k) => `(() => { const b = document.querySelector('#settings [data
 const words = "[...document.querySelectorAll('#settings h3, #settings p, #settings button')].map((e) => e.textContent).join(' | ')";
 const start = (o) => `(() => { const m = new FS.Match(Object.assign({ venue: 'rio', teams: [0, 1], humans: [null, null], duration: 90, replay: true }, ${o || '{}'})); FS.App.enter(m); return m.players.length; })()`;
 const drawn = '(FS.Comic.count.clear(), new Promise((go) => setTimeout(() => go(Object.assign({}, FS.Comic.count)), 500)))';
+// Does the match go on? Its own clock has to run for a whole second and its players have to get somewhere,
+// in the very same match, with no word from the game's guard. A goal is shown again with the clock standing
+// still, so it has some time for it.
+async function goesOn(p, secs) {
+  const was = await p.run('(() => { const m = (window.sameMatch = FS.App.match); window.wasAt = m.players.map((q) => [q.x, q.y]); return m.time; })()');
+  return p.until("(() => { const m = FS.App.match; const far = m.players.reduce((s, q, i) => s + Math.hypot(q.x - wasAt[i][0], q.y - wasAt[i][1]), 0); return m === sameMatch && m.time >= " + was + " + 1 && far > 40 && getComputedStyle(document.getElementById('err')).display === 'none'; })()", secs || 15);
+}
 
 const parts = {
   async 'the switch'(say) {
@@ -78,11 +85,11 @@ const parts = {
       await wait(0.3);
       say(await p.run("FS.Render.artist === null && FS.Graphics.state === 'off' && FS.Comic.Frames.stats().frames === 0 && localStorage.getItem('fightsoccer.graphics') === null"), 'off again in the middle of it: the memory is free');
       c = await p.run(drawn);
-      say(c.live + c.cached === 0, 'and the original is back', c);
+      say(c.live + c.cached === 0 && (await goesOn(p)), 'and the original is back, in a match that goes on', c);
       await p.run('FS.Graphics.turn(true)');
       say(await p.until("FS.Graphics.state === 'on'", 5), 'and on again');
       await wait(1);
-      say((await p.run(drawn)).cached > 0, 'with frames');
+      say((await p.run(drawn)).cached > 0 && (await goesOn(p)), 'with frames, and it goes on');
       await p.run('FS.Graphics.turn(true); FS.Graphics.turn(false); FS.Graphics.turn(true); FS.Graphics.turn(false)');
       await wait(0.5);
       say(await p.run("FS.Graphics.state === 'off' && FS.Render.artist === null"), 'a nervous finger ends where it stopped');
@@ -96,10 +103,14 @@ const parts = {
       await wait(0.5);
       await p.run("FS.Comic.Body.draw = () => { throw new Error('on purpose'); }; FS.Comic.Frames.draw = () => false; 1");
       await wait(0.6);
-      const t = await p.run('FS.App.match.time + FS.App.match.clock');
-      await wait(0.6);
       say(await p.run("FS.Graphics.state === 'failed' && FS.Render.artist === null"), 'a fault in them brings the original back');
-      say(await p.run('FS.App.match.time + FS.App.match.clock') !== t || (await p.run('FS.App.match.phase')) !== '', 'and the game plays on');
+      const at = await p.run('FS.App.match.time');
+      say(await goesOn(p), 'and the game plays on: the clock, and the players', [at, await p.run('[FS.App.match.time, FS.App.match.phase]')]);
+      // Would a match that stands still be noticed?
+      await p.run('FS.App.match.update = () => {}; 1');
+      say(!(await goesOn(p, 2)), '(one that stands still is noticed)');
+      await p.run('delete FS.App.match.update');
+      say(await goesOn(p), '(and that it goes on again)');
       say(!p.errors.length, 'no error reaches the game', p.errors);
     } finally {
       await b.close();
@@ -132,7 +143,7 @@ const parts = {
       await q.run(start());
       await wait(3);
       const d = await q.run(drawn);
-      say(d.live + d.cached > 0 && d.old === 0, 'in a match too', d);
+      say(d.live + d.cached > 0 && d.old === 0 && (await goesOn(q)), 'in a match too, and it goes on', d);
       await q.run("Storage.prototype.setItem = Storage.prototype.removeItem = () => { throw new Error('full'); }; FS.Graphics.turn(false); 1");
       say(await q.run('!FS.Graphics.kept && FS.Render.artist === null'), 'a browser that keeps nothing still switches, for now');
       say(!q.errors.filter((e) => !/Failed to load|network/i.test(e)).length, 'no error', q.errors);
@@ -212,18 +223,22 @@ const parts = {
         const g = document.createElement('canvas').getContext('2d');
         const wrong = [];
         let n = 0;
-        for (const look of looks.values()) for (const [i, pose] of poses.entries()) {
-          if (n % 3 && i > 15) { n++; continue; } // gestures: every third
-          n++;
+        let drew = 0; // and how many were really drawn, which the drawing counts itself
+        const count = FS.Comic.count;
+        for (const look of looks.values()) for (const pose of poses) {
+          n++; // how many were tried
           g.setTransform(1.2, 0, 0, 1.2, 100, 140);
           const f = { look, kit: FS.TEAMS[n % FS.TEAMS.length], pose, t: n * 0.37, a: n * 0.7, seed: 1, gk: n % 7 === 0, ext: true, mane: n % 11 ? 0 : 0.6, big: n % 13 === 0 };
           let yes = false;
+          const before = count.live + count.cached;
           try { yes = FS.Comic.figure(g, f); } catch (e) { wrong.push(pose + ': ' + e.message); }
+          if (count.live + count.cached > before) drew++;
+          else yes = false;
           if (!yes) wrong.push((look.n || look.hair) + ' ' + pose);
         }
-        return { looks: looks.size, n, wrong: wrong.length, some: [...new Set(wrong)].slice(0, 8) };
+        return { looks: looks.size, poses: poses.length, n, drew, wrong: wrong.length, some: [...new Set(wrong)].slice(0, 8) };
       })()`);
-      say(r.wrong === 0 && r.looks > 200, r.looks + ' looks, ' + r.n + ' figures: all drawn', r);
+      say(r.wrong === 0 && r.looks > 200 && r.poses > 50 && r.drew === r.looks * r.poses && r.n === r.drew, r.looks + ' looks in ' + r.poses + ' poses: ' + r.drew + ' figures, every one drawn', r);
       // Practice with big heads, and a match with the whole team celebrating.
       await p.run(start("{ practice: { heads: true } }"));
       await wait(1.5);

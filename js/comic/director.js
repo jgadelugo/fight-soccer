@@ -121,8 +121,8 @@
         }
         case 'jump':
           return say('jump', p && Number.isFinite(p.vz) ? clamp(0.5 - p.vz / 1080, 0, 1) : 0.5);
-        case 'cheer':
-          return p && p.trick ? null : say('cheer', loop('cheer'), 'react');
+        case 'cheer': // also the wind-up of a special shot: both arms up, as poseOf (js/render.js) has it
+          return say('cheer', loop('cheer'), 'react');
         case 'guard':
           return say('guard', loop('guard'));
         case 'flick':

@@ -78,3 +78,4 @@ module.exports = function (o) {
   return w;
 };
 module.exports.listed = listed;
+module.exports.blank = blank;
