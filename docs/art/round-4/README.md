@@ -147,8 +147,19 @@ Phone setting: this computer slowed down four times, limit 48 MB, seed 21. "Befo
 
 - **Special shots.** The wind-up of a special shot was the one moment that still showed the original figure: seven stars, a Legend with a shot, and all 27 switched moves that are wound up. They now lift both arms in the new drawing, as the original does.
 - **Your own Legend.** A Legend named after a star, or after Pipoca, Nonna or Titi, was drawn as that player. Now only the id says who somebody is; a name counts only for the players of a crew, who have no id.
-- **Hair.** A cap was drawn as short hair, and a ponytail as a tail. A big mane had the hair of an afro, on another face. Each has a drawing of its own now: [custom-hair.jpg](custom-hair.jpg), the original above the new. A cap goes on over a mask, and a crown or a halo sits on top of it. **These three have not been approved yet.** Nobody else has changed: of 386 looks only those with one of the three, and no star.
+- **Hair.** A cap was drawn as short hair, and a ponytail as a tail. A big mane had the hair of an afro, on another face. Each has a drawing of its own now: a dome with a peak, a short high tail, and ringlets down the neck. A cap goes on over a mask, and a crown or a halo sits on top of it. Nobody else had changed: of 386 looks only those with one of the three, and no star. The owner did not like the hair, so all of it was drawn again: see the next part.
 - **The checks.** `matchcheck` now really plays out of kept frames, with all eight players new, and fails when it does not. `savecheck` also reads the version of the files that are loaded later. `w4d-upgradecheck` takes those files from `index.html` and turns the graphics on with no internet after an update; it opens two browsers at a time, no longer five. `framecheck` fails when a drawing is missing, and uses the stand-in figure only when it is asked to. `graphicscheck` draws and counts every pose, and looks for a second of match time and players who move.
+
+## Hair for everybody without a drawing of his own
+
+The owner asked for better hair, after real players and other games. All of it but the bald head is new or finer: [custom-hair.jpg](custom-hair.jpg), before and after. **Not approved yet.** No star has changed.
+
+- **What the look at players and games taught.** One big shape that can be told as a shadow; a few pointed locks of different size, never a row of equal bumps; ink only where two locks part; one light; and more of everything than in life.
+- **Short, curls, quiff, mohawk** have clipped sides, with the skin showing through his own colour of hair.
+- **Afro** is one round ball with a fine edge. **Mane** is a bell of long curls down to the shoulder (Valderrama, David Luiz).
+- **Long ponytail** is tied low, hangs far down and has its white headband back, as in the original figure. **High ponytail** stands up off the crown and falls open, with a fringe.
+- **Long hair, dreads and the mane** fall over the shirt (`fall` in `art/plain.js`); they used to vanish behind it.
+- A crown and a halo sit on the new height of each hair (`HIGH` in `art/wear.js`).
 
 ## Known weaknesses
 

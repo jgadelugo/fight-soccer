@@ -142,7 +142,7 @@
 
   // ---- on the head, in the head's own units
   // How far the hair stands above the skull, so that a hat sits on it.
-  const HIGH = { afro: 1.4, mane: 1.4, curls: 2.6, quiff: 3.4, band: 2.4, dreads: 1, long: 1, tail: 0.6, pony: 0.6, bun: 0.6, buns: 0.6, short: 0.8, cap: 3.4, tophat: 0.8 };
+  const HIGH = { afro: 8.4, mane: 6.4, curls: 5.4, quiff: 5, band: 4.6, dreads: 2.6, long: 3.2, tail: 1.6, pony: 1.6, bun: 1.6, buns: 1.6, short: 3.2, cap: 3.4, tophat: 3.2 };
   function head(ctx, who, pal, face, lod) {
     const acc = pal.acc;
     if (!acc || acc === 'cape' || acc === 'wings' || acc === 'chain') return;

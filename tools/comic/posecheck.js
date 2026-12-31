@@ -460,7 +460,7 @@ part('Plain heads: every hair on every face, both expressions, no colour missing
 {
   const g = load(1);
   g.Path2D = class {};
-  for (const f of ['kit', 'heads', 'plain']) vm.runInContext(fs.readFileSync(path.join(root, 'js/comic/art/' + f + '.js'), 'utf8'), g);
+  for (const f of ['kit', 'heads', 'curls', 'plain']) vm.runInContext(fs.readFileSync(path.join(root, 'js/comic/art/' + f + '.js'), 'utf8'), g);
   const { Kit, Heads, Plain } = g.FS.Comic;
   // A context that only notes which colours it was handed.
   const used = new Set();
