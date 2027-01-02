@@ -212,24 +212,17 @@
   }
   // The new drawings (js/graphics.js) are not the shape of the original figure: where a head is to be
   // seen, it is framed by the room it takes with its hair and what it wears, over the whole of the pose
-  // (FS.Comic.room). The room of all these looks together, or null: the original figures.
-  function room(looks) {
+  // (FS.Comic.room). wears: one room for it with any of these on. null: the original figures.
+  function room(look, wears) {
     if (!R().artist) return null;
     try {
-      let all = null;
-      for (const look of looks) {
-        const r = FS.Comic.room(look, FS.TEAMS[App.cfg.t1]);
-        if (!r) return null;
-        all = all ? { x0: Math.min(all.x0, r.x0), y0: Math.min(all.y0, r.y0), x1: Math.max(all.x1, r.x1), y1: Math.max(all.y1, r.y1) } : r;
-      }
-      return all;
+      return FS.Comic.room(look, FS.TEAMS[App.cfg.t1], wears);
     } catch (e) {
       return null; // the button is never worth the game
     }
   }
   const within = (v, low, high) => Math.max(low, Math.min(high, v));
   const EDGE = 3; // inside a button's border
-
   function person(ctx, l, x, y, sc, pose, t) {
     ctx.save();
     ctx.translate(x, y);
@@ -888,11 +881,15 @@
         draw: (ctx, b) => {
           box(ctx, b.x, b.y, b.w, b.h, k.hair === h ? '#ffe600' : '#8a8fae', k.hair === h ? '#ffffff' : '#111111', k.hair === h ? 5 : 2);
           const look = Object.assign({}, k, { hair: h, acc: 'none' });
-          head(ctx, look, b.x, b.y, b.w, b.h, 1.3, room([look]));
+          head(ctx, look, b.x, b.y, b.w, b.h, 1.3, room(look));
         },
       }));
     });
     L.HAIR_COLORS.forEach((c, i) => out.push(swatch('hc' + i, 512 + i * 62, 362, 54, 52, c, k.hc === c, () => set({ hc: c, beard: k.beard === k.hc ? c : k.beard }))));
+    // One frame for the whole WEAR row, whatever is chosen in it: the room of the head with anything on
+    // it. Worked out once a picture, by the first button that asks.
+    let worn;
+    const wearRoom = () => (worn === undefined ? (worn = room(k, Object.keys(L.ACCS))) : worn);
     Object.keys(L.ACCS).forEach((a, i) => {
       const open = L.hasAcc(a);
       out.push(item('acc' + i, 512 + i * 74.5, 428, 70, 74, '', () => {
@@ -903,8 +900,7 @@
           const on = k.acc === a;
           box(ctx, b.x, b.y, b.w, b.h, on ? '#ffe600' : open ? '#8a8fae' : '#34344a', on ? '#ffffff' : '#111111', on ? 5 : 2);
           ctx.globalAlpha = open ? 1 : 0.35;
-          // One frame for the whole row, whatever is chosen in it: the room of the head with anything on it.
-          const r = room(Object.keys(L.ACCS).map((acc) => Object.assign({}, k, { acc })));
+          const r = wearRoom();
           if (a === 'cape' || a === 'wings' || a === 'chain') {
             let sc = 0.86;
             let fx = b.x + b.w / 2 + 6;

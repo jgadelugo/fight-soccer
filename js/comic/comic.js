@@ -113,51 +113,80 @@
   // Bytes of the canvas somebody seen through is painted on, for whoever counts the memory.
   Comic.spareBytes = () => (spare ? spare.width * spare.height * 4 : 0);
 
-
   // ---- the room a head takes
   // His head with its hair and what it wears, over the whole of the pose he waits in: left, top, right
   // and bottom in figure units, feet at 0 and facing +x. The maker frames its small buttons by it
-  // (js/workshop.js). Measured off the drawing itself, once for each head: colours do not change it.
+  // (js/workshop.js). Measured off the drawing itself, once: colours and a beard do not change it.
+  // wears: measured with each of these on in turn (js/legends.js ACCS), all in one room.
   // null: this is not somebody drawn here.
   const rooms = new Map();
   let ruler = null;
-  const RULER = { w: 260, h: 260, k: 2, x: 130, y: 270, times: 16 }; // device pixels; x, y: where the feet are
-  Comic.room = function (look, kit) {
+  // The ruler: one pixel a figure unit, feet at (x, y). Four moments of the wait, a unit to spare all
+  // round and two more below, where a beard may hang.
+  const RULER = { w: 130, h: 160, x: 65, y: 165, times: 4, spare: 1, beard: 2 };
+  function drawnHere(look) {
     if (!set.on || !Comic.Cast || !Comic.Body) return null;
-    let who = Comic.Cast.of(look);
-    if (who && who.generic && !set.generic) who = null;
+    const who = Comic.Cast.of(look);
+    return who && (set.generic || !who.generic) ? who : null;
+  }
+  // The ruler with something on it, handed to read() as pixels. It holds no memory between two of these.
+  function measure(w, h, paint, read) {
+    if (!ruler) ruler = document.createElement('canvas');
+    try {
+      ruler.width = w; // also takes back whatever a broken drawing left
+      ruler.height = h;
+      const g = ruler.getContext('2d', { willReadFrequently: true });
+      paint(g);
+      return read(g.getImageData(0, 0, w, h).data);
+    } finally {
+      drop(ruler);
+    }
+  }
+  Comic.room = function (look, kit, wears) {
+    wears = wears || [look.acc || ''];
+    const bare = Object.assign({}, look, { beard: '', stache: false, acc: '' });
+    const who = drawnHere(bare);
     if (!who) return null;
-    const id = who.id + '/' + (look.acc || '');
+    const id = who.id + '/' + wears.join();
     let room = rooms.get(id);
     if (room) return room;
-    const { w, h, k, x, y, times } = RULER;
-    if (!ruler) ruler = document.createElement('canvas');
-    ruler.width = w; // also takes back whatever a broken drawing left
-    ruler.height = h;
-    const g = ruler.getContext('2d', { willReadFrequently: true });
-    const pal = palette(who, look, kit, false, false);
+    const { w, h, x, y, times, spare, beard } = RULER;
+    const head = palette(who, bare, kit, false, false);
+    const worn = wears.filter((acc) => acc && acc !== 'none').map((acc) => palette(who, Object.assign({}, bare, { acc }), kit, false, false));
     const clip = Comic.Clips.of(who, 'idle');
     const size = who.size || 1;
-    for (let i = 0; i < times; i++) {
-      const J = Comic.Rig.solve(Comic.Clips.pose(clip, i / times, who), who.build);
-      g.setTransform(k * size, 0, 0, k * size, x, y);
-      Comic.Body.head(g, J, who, pal, 0, 'back');
-      Comic.Body.head(g, J, who, pal, 0, 'front');
-    }
-    const a = g.getImageData(0, 0, w, h).data;
-    drop(ruler); // it holds no memory between two of these
     let [x0, y0, x1, y1] = [w, h, 0, 0];
-    for (let j = 0, i = 3; j < h; j++) {
-      for (let c = 0; c < w; c++, i += 4) {
-        if (a[i] < 96) continue;
-        if (c < x0) x0 = c;
-        if (c >= x1) x1 = c + 1;
-        if (j < y0) y0 = j;
-        y1 = j + 1;
+    measure(
+      w,
+      h,
+      (g) => {
+        for (let i = 0; i < times; i++) {
+          const J = Comic.Rig.solve(Comic.Clips.pose(clip, i / times, who), who.build);
+          g.setTransform(size, 0, 0, size, x, y);
+          Comic.Body.head(g, J, who, head, 0, 'back');
+          Comic.Body.head(g, J, who, head, 0, 'front');
+          if (!Comic.Wear) continue;
+          // What he wears, alone, where his head has it (js/comic/art/body.js).
+          g.translate(J.head[0], J.head[1]);
+          g.rotate(J.nod);
+          g.scale(J.build.head || 1, J.build.head || 1);
+          for (const pal of worn) Comic.Wear.head(g, who, pal, J.pose.face, 0);
+        }
+      },
+      (a) => {
+        for (let j = 0, i = 3; j < h; j++) {
+          for (let c = 0; c < w; c++, i += 4) {
+            if (a[i] < 96) continue;
+            if (c < x0) x0 = c;
+            if (c >= x1) x1 = c + 1;
+            if (j < y0) y0 = j;
+            y1 = j + 1;
+          }
+        }
       }
-    }
+    );
     if (x1 <= x0) return null;
-    room = { x0: (x0 - x) / k, y0: (y0 - y) / k, x1: (x1 - x) / k, y1: (y1 - y) / k };
+    room = { x0: x0 - x - spare, y0: y0 - y - spare, x1: x1 - x + spare, y1: y1 - y + spare + beard };
     if (rooms.size > 300) rooms.clear();
     rooms.set(id, room);
     return room;
