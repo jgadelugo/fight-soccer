@@ -223,6 +223,18 @@
   }
   const within = (v, low, high) => Math.max(low, Math.min(high, v));
   const EDGE = 3; // inside a button's border
+  // The size to draw him whole at: sc, or less where the new drawings would take him, hair and hat and
+  // all, above the line `under` in one of these poses. His feet stay where they are.
+  function clear(look, feet, sc, poses, under) {
+    if (!R().artist) return sc;
+    try {
+      const top = FS.Comic.top(look, FS.TEAMS[App.cfg.t1], poses);
+      return top < 0 ? Math.min(sc, (feet - under) / -top) : sc;
+    } catch (e) {
+      return sc;
+    }
+  }
+
   function person(ctx, l, x, y, sc, pose, t) {
     ctx.save();
     ctx.translate(x, y);
@@ -1169,7 +1181,8 @@
     const his = (S.step === STYLE || S.step === DONE) && (d.voice || d.cel) ? FS.Persona.of({ legend: true, show: d }) : null;
     const poses = his ? ['idle', his.sign, 'run', his.cel] : ['idle', 'run', 'idle', 'cheer', 'kick'];
     const pose = poses[Math.floor(S.t / 1.8) % poses.length];
-    person(ctx, d, 204, small ? 370 : 520, small ? 2.1 : 3.3, pose, S.t);
+    const feet = small ? 370 : 520;
+    person(ctx, d, 204, feet, clear(d.look, feet, small ? 2.1 : 3.3, poses, 172), pose, S.t);
     const n = left(d);
     const pts = n + (n === 1 ? ' POINT LEFT' : ' POINTS LEFT');
     if (rookie && S.step === 1) return ahead(ctx, d);
@@ -1291,7 +1304,7 @@
     [[l, 'NOW', 280, 540], [r, 'AS A ROOKIE', 1000, 740]].forEach(([q, title, x, num]) => {
       line(ctx, title, x, 132, 32, '#ffffff', 260, { italic: true });
       line(ctx, 'OVERALL ' + L.star(q).ovr, x, 174, 26, '#ffb703', 260);
-      person(ctx, q, x, 400, 2.5, 'idle', S.t);
+      person(ctx, q, x, 400, clear(q.look, 400, 2.5, ['idle'], 190), 'idle', S.t);
       L.STATS.forEach((s, i) => line(ctx, String(q.stats[s]), num, 140 + i * 46, 36, '#ffffff', 60));
     });
     L.STATS.forEach((s, i) => line(ctx, STAT[s], 640, 140 + i * 46, 22, 'rgba(255,255,255,0.75)', 140));
@@ -1325,7 +1338,7 @@
     panel(ctx, 190, 90, 900, 520);
     line(ctx, l.n.toUpperCase(), 420, 134, 44, '#ffffff', 400, { italic: true });
     line(ctx, POS[l.pos][0] + '  ·  No. ' + l.num + '  ·  OVERALL ' + L.star(l).ovr + (L.isRookie(l) ? '  ·  ROOKIE' : ''), 420, 172, L.isRookie(l) ? 22 : 19, POS[l.pos][1], 440);
-    person(ctx, l, 420, 570, 3.8, Math.floor(S.t / 1.5) % 2 ? 'cheer' : 'idle', S.t);
+    person(ctx, l, 420, 570, clear(l.look, 570, 3.8, ['idle', 'cheer'], 188), Math.floor(S.t / 1.5) % 2 ? 'cheer' : 'idle', S.t);
     R().emoji(ctx, w.icon, 840, 170, 80);
     line(ctx, w.name, 840, 250, 36, w.color, 440, { italic: true });
     para(ctx, L.describe(w), 840, 296, 21, '#ffffff', 420);

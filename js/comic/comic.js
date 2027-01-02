@@ -101,6 +101,8 @@
     last.clear();
     pals.clear();
     rooms.clear();
+    crowns.clear();
+    tops.clear();
     drop(ruler);
     drop(spare);
     ruler = null;
@@ -191,6 +193,77 @@
     rooms.set(id, room);
     return room;
   };
+
+  // ---- how high somebody reaches
+  // The top edge of a head with its hair and wear, from the point it turns about, not nodding: column
+  // by column, as [x, y] in figure units before his size. Measured once for each head.
+  const crowns = new Map();
+  function crown(who, look, kit) {
+    const id = who.id + '/' + (look.acc || '');
+    let edge = crowns.get(id);
+    if (edge) return edge;
+    const { w, x } = RULER;
+    const y = 100; // the turning point: that many units clear above it
+    const pal = palette(who, look, kit, false, false);
+    edge = [];
+    measure(
+      w,
+      y,
+      (g) => {
+        // Hair swings: two moments of his waiting and two of his run.
+        for (let i = 0; i < 4; i++) {
+          const clip = i < 2 ? Comic.Clips.of(who, 'idle') : 'sprint';
+          const J = Comic.Rig.solve(Comic.Clips.pose(clip, (i % 2) / 2, who), who.build);
+          const still = Object.assign({}, J, { head: [0, 0], nod: 0 });
+          g.setTransform(1, 0, 0, 1, x, y);
+          Comic.Body.head(g, still, who, pal, 0, 'back');
+          Comic.Body.head(g, still, who, pal, 0, 'front');
+        }
+      },
+      (a) => {
+        for (let c = 0; c < w; c++) {
+          for (let j = 0; j < y; j++) {
+            if (a[(j * w + c) * 4 + 3] < 96) continue;
+            edge.push([c - x, j - y - RULER.spare]);
+            break;
+          }
+        }
+      }
+    );
+    if (crowns.size > 300) crowns.clear();
+    crowns.set(id, edge);
+    return edge;
+  }
+  // The highest anything of him gets in any of these poses (js/render.js names them), in figure units
+  // from the feet, so below zero. The head as drawn above, set on the skeleton; hands, feet and wings
+  // from the joints. The maker keeps him clear of its words by it. null: not somebody drawn here.
+  const tops = new Map();
+  Comic.top = function (look, kit, poses) {
+    const who = drawnHere(look);
+    if (!who) return null;
+    const id = who.id + '/' + (look.acc || '') + '/' + poses.join();
+    let top = tops.get(id);
+    if (top !== undefined) return top;
+    const edge = crown(who, look, kit);
+    top = 0;
+    for (const pose of poses) {
+      for (let i = 0; i < 12; i++) {
+        const st = Comic.Director.pick({ look, pose, t: 0, a: 0 });
+        if (!st) break;
+        const J = Comic.Rig.solve(Comic.Clips.pose(st.clip, pose === 'kick' ? st.u : i / 12, who), who.build);
+        const sin = Math.sin(J.nod);
+        const cos = Math.cos(J.nod);
+        for (const [x, y] of edge) top = Math.min(top, J.head[1] + x * sin + y * cos);
+        for (const n of ['N', 'F']) top = Math.min(top, J['wrist' + n][1] - 9, J['toe' + n][1] - 6, J['ankle' + n][1] - 6);
+        if (look.acc === 'wings') top = Math.min(top, J.neck[1] - WINGS);
+      }
+    }
+    top *= who.size || 1;
+    if (tops.size > 300) tops.clear();
+    tops.set(id, top);
+    return top;
+  };
+  const WINGS = 38; // how far wings stand above the neck
 
   // A confirmed punch: short ink slashes off the fist, for as long as the fist is out. Never on a miss.
   function impact(ctx, who, st) {
