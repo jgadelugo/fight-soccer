@@ -11,6 +11,8 @@
 // in the copy too and do not run by themselves; turned on with no internet, every one of them comes from
 // the new version. A copy of the saves made in the old version is put back in the new one, undone and
 // redone. Needs the repository's history, git, tar and Chrome or Edge.
+// And a page that is still open when the next version comes out gets the graphics of its own version,
+// for itself and for the worker that draws them.
 // Not a phone and not GitHub Pages: a small server that answers the way Pages does.
 const { execFileSync } = require('child_process');
 const crypto = require('crypto');
@@ -71,6 +73,8 @@ function host(state) {
       if (state.status) return res.writeHead(state.status).end('no');
       // The worker asks for its copy with no-cache (sw.js, get), and the browser says so.
       if (state.cut && state.cut.test(url) && req.headers['cache-control']) return (state.lost = (state.lost || 0) + 1), req.socket.destroy();
+      // What the page itself is given from here, and not for the copy.
+      if (state.given && !req.headers['cache-control']) state.given.push(url);
       const send = () => {
         const file = path.join(state.dir, url === '/' ? 'index.html' : url);
         if (!file.startsWith(state.dir + path.sep) || !TYPE[path.extname(file)] || !fs.existsSync(file)) return res.writeHead(404).end();
@@ -305,6 +309,9 @@ async function next(NEW) {
   for (const f of ['js', 'icons', 'index.html', 'sw.js', 'manifest.webmanifest']) fs.cpSync(path.join(root, f), path.join(dir, f), { recursive: true });
   const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
   fs.writeFileSync(path.join(dir, 'index.html'), html.replace(/[?]v=(\d+)"/g, (all, n) => '?v=' + (Number(n) + 1) + '"'));
+  // Its graphics are others: a mixture would show in what the server was asked for.
+  const GRAPHICS = forLater(root).map((k) => k.split('?')[0]).concat('/js/personaart.js');
+  for (const f of GRAPHICS) fs.appendFileSync(path.join(dir, f), '\n// the next version\n');
   const state = { dir: root };
   const b = await browser(host(state));
   try {
@@ -312,6 +319,31 @@ async function next(NEW) {
     await p.until('navigator.serviceWorker.controller', 30);
     const all = await copied(p, NEW);
     ok(all.length === 1 && !missing(all[0].files, NEW).length, t + 'this version has its whole copy');
+    // It comes out while a page of this version is open, and only then somebody turns the graphics on.
+    // The worker of the copy has been stopped by then, as browsers do after half a minute.
+    for (const how of ['from the web', 'from the copy']) {
+      const c = t + 'graphics turned on late, on a page ' + how + ': ';
+      state.dir = dir;
+      state.cut = /\/js\/stars\.js$/; // the copy stays this version's
+      if (how === 'from the copy') {
+        state.slow = 6000;
+        ok(await open(p, b), c + 'it opens');
+        state.slow = 0;
+        await wait(8); // what the slow server still owes
+        ok(!wrong(await p.run(RUNNING), NEW).length, c + 'and is this version');
+      }
+      await p.say('Network.clearBrowserCache');
+      await p.say('ServiceWorker.enable');
+      await p.say('ServiceWorker.stopAllWorkers');
+      state.given = [];
+      await p.run('FS.Graphics.turn(true); 1');
+      ok((await p.until("FS.Graphics.state === 'on'", 30)) && (await drawsNew(p)) && (await p.run('FS.Comic.Frames.stats().worker')), c + 'they draw a match, with their worker', await p.run('[FS.Graphics.state, FS.Comic && FS.Comic.count]'));
+      const theirs = state.given.filter((u) => GRAPHICS.includes(u));
+      ok(!theirs.length, c + 'and none of them is the next version', theirs);
+      state.given = null;
+      await p.run('FS.Graphics.turn(false); 1');
+    }
+    state.cut = null;
     // It is published while the game is open, and the internet goes while it is being copied.
     // The browser then holds the new page and most of its scripts for some minutes.
     state.dir = dir;

@@ -8,6 +8,7 @@ const NAME = 'fightsoccer-game-'; // other games share this address and its stor
 const HOME = new URL('./', self.registration.scope).href;
 const PATIENCE = 4000; // ms to wait for the web before using the copy
 const fromCopy = new Set(); // pages that were served from the copy, by client id
+const GRAPHICS = /^js\/(comic\/.*|personaart)\.js([?]|$)/;
 
 // The newest whole copy, or null. HOME goes in last, so a copy without it is not whole.
 async function copy() {
@@ -94,7 +95,10 @@ async function file(e) {
     const c = await copy();
     return c && c.cache.match(e.request);
   };
-  if (fromCopy.has(e.clientId)) return (await kept()) || fetch(e.request);
+  // The player graphics, and what their worker draws with, are asked for when somebody turns them on:
+  // perhaps long after the page, with an update on the web by then, and this worker stopped in between
+  // and no longer knowing who came from the copy. So the copy goes first, if it has this very address.
+  if (GRAPHICS.test(e.request.url.slice(HOME.length)) || fromCopy.has(e.clientId)) return (await kept()) || fetch(e.request);
   try {
     return await fetch(e.request);
   } catch (err) {
@@ -111,5 +115,7 @@ self.addEventListener('fetch', (e) => {
     if (path === HOME || path === HOME + 'index.html') e.respondWith(page(e));
     return;
   }
+  // A worker that a page from the copy starts is part of that page: its files come from there too.
+  if (e.request.destination === 'worker' && fromCopy.has(e.clientId) && e.resultingClientId) fromCopy.add(e.resultingClientId);
   e.respondWith(file(e));
 });
