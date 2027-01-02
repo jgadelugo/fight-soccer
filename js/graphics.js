@@ -107,7 +107,8 @@
   }
   function stop(state) {
     FS.Render.artist = null;
-    warmed = null;
+    warmed = held = null;
+    seen = '';
     cancelAnimationFrame(loop);
     loop = 0;
     try {
@@ -131,17 +132,40 @@
   let size = 0;
   let loop = 0; // the one call that is waiting for the next picture, or 0
   let fresh = false; // just turned on
-  function warm(m) {
+  // The screens that show App.match: the one being played, just played, or going on behind the title.
+  // Every other screen shows no match, whatever App.match still holds.
+  const SHOWS = { match: true, result: true, title: true };
+  let held = null; // the match on the screen a picture ago
+  let seen = ''; // and the screen then, when it showed none
+  // Everybody of a match as he is drawn, and in what.
+  function cast(m) {
     const C = FS.Comic;
     const list = [];
     for (const p of m.players) {
       const who = C.Cast.of(p.look);
       if (!who) continue;
       const gk = p.role === 'gk';
-      list.push({ who, pal: C.paletteOf(who, p.look, FS.Render.kitOf(p, m.teams[p.team].def), gk, !!(m.prac && m.prac.heads)), gk, k: size * 1.08 });
+      list.push({ who, pal: C.paletteOf(who, p.look, FS.Render.kitOf(p, m.teams[p.team].def), gk, !!(m.prac && m.prac.heads)), gk });
     }
-    C.Frames.keep(list.map((q) => q.pal.key)); // the shirts nobody wears any more
-    C.Frames.warm(list);
+    return list;
+  }
+  // Only these play on: what was kept for anybody else is let go.
+  function keep(list) {
+    FS.Comic.Frames.keep(list.map((q) => q.pal.key));
+  }
+  // The screen has changed: whoever is no longer on it is let go, and with him the match he was in.
+  // A rematch keeps whoever plays on, as warm() does not let him go.
+  function moved(m, plays) {
+    if (held) FS.Comic.forget(); // where everybody was a picture ago
+    if (plays) return;
+    warmed = null;
+    keep(m ? cast(m) : []);
+  }
+  function warm(m) {
+    const list = cast(m);
+    for (const q of list) q.k = size * 1.08;
+    keep(list); // the shirts nobody wears any more
+    FS.Comic.Frames.warm(list);
   }
   function tick() {
     loop = 0;
@@ -155,6 +179,13 @@
       const App = FS.App;
       const m = App && App.match;
       const plays = !!m && App.state === 'match';
+      const shown = m && SHOWS[App.state] ? m : null;
+      const screen = shown || !App ? '' : App.state;
+      if (shown !== held || screen !== seen) {
+        moved(shown, plays);
+        held = shown;
+        seen = screen;
+      }
       if (plays) {
         const k = App.k * FS.VIEW.zoom;
         if (m !== warmed || Math.abs(k / size - 1) > 0.15) {

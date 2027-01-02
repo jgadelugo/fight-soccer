@@ -1,14 +1,18 @@
 'use strict';
 // The installed game being updated: an older published version with its offline copy and
 // a career, then this build at the same address, in headless Chrome with an empty profile.
-//   node tools/w4d-upgradecheck.js                 v37 (live), v36, an early one and the first
-//   node tools/w4d-upgradecheck.js 7da63a3         only those commits; next: only this version to a later one
-// For each: the update cut half way leaves the old version working with no internet; a
+//   node tools/w4d-upgradecheck.js                 v44 (live), v37, v36, an early one and the first
+//   node tools/w4d-upgradecheck.js 5b3987a         only those commits; next: only this version to a later one
+// For each: the update cut half way, at a script of the page or at one it only names for later, leaves
+// the old version working with no internet; a
 // server that fails or is slow gives the old copy; the whole update brings one version,
 // never a mixture, the old copy goes, the career is untouched, and with no internet the
 // new version opens. The files the page only names, for whoever turns the new player graphics on, are
 // in the copy too and do not run by themselves; turned on with no internet, every one of them comes from
-// the new version. Needs the repository's history, git, tar and Chrome or Edge.
+// the new version. A copy of the saves made in the old version is put back in the new one, undone and
+// redone. Needs the repository's history, git, tar and Chrome or Edge.
+// And a page that is still open when the next version comes out gets the graphics of its own version,
+// for itself and for the worker that draws them.
 // Not a phone and not GitHub Pages: a small server that answers the way Pages does.
 const { execFileSync } = require('child_process');
 const crypto = require('crypto');
@@ -21,7 +25,8 @@ const K = require('./compatkit.js');
 
 const root = path.join(__dirname, '..');
 const OLD = [
-  { commit: '7da63a3', save: 'ven/veteran', about: 'v37, what is live' },
+  { commit: '5b3987a', save: 'ven/veteran', about: 'v44, what is live' },
+  { commit: '7da63a3', save: 'ven/veteran', about: 'v37' },
   { commit: '9a3afaa', save: 'ven/veteran', about: 'v36, Venezuela' },
   { commit: '851a279', save: 'v14/veteran', about: 'v14, Buenos Aires' },
   { commit: '7344f17', save: 'legends/veteran', about: 'the first with an offline copy' },
@@ -67,7 +72,9 @@ function host(state) {
       if (state.down || (state.break && state.break.test(url))) return req.socket.destroy();
       if (state.status) return res.writeHead(state.status).end('no');
       // The worker asks for its copy with no-cache (sw.js, get), and the browser says so.
-      if (state.cut && state.cut.test(url) && req.headers['cache-control']) return req.socket.destroy();
+      if (state.cut && state.cut.test(url) && req.headers['cache-control']) return (state.lost = (state.lost || 0) + 1), req.socket.destroy();
+      // What the page itself is given from here, and not for the copy.
+      if (state.given && !req.headers['cache-control']) state.given.push(url);
       const send = () => {
         const file = path.join(state.dir, url === '/' ? 'index.html' : url);
         if (!file.startsWith(state.dir + path.sep) || !TYPE[path.extname(file)] || !fs.existsSync(file)) return res.writeHead(404).end();
@@ -165,27 +172,40 @@ async function upgrade(q, newDir, NEW) {
     await p.run(Object.keys(store).map((k) => 'localStorage.setItem(' + JSON.stringify(k) + ',' + JSON.stringify(store[k]) + ')').join(';'));
     ok(await open(p, b), t + 'the old version opens its save');
     const before = await storage(p);
+    // A copy of it, as somebody keeps one before an update: a file, or the code alone before there were files.
+    const kept = await p.run('(() => { const all = FS.Save.collect(localStorage); return FS.Save.fileOf ? FS.Save.fileOf(all) : FS.Save.toCode(all); })()');
+    ok(!!kept && kept.length > 500, t + 'a copy of the saves is made in the old version');
 
     // ---- the update is cut half way: one script of the new version never arrives
     // Cut before the new version is there: on a slow computer the copy may begin before the
-    // page is seen to be open, and would be whole.
-    state.cut = /\/js\/stars\.js$/;
-    state.dir = newDir;
-    ok(await open(p, b), t + 'the new page opens with internet');
-    await p.run("navigator.serviceWorker.ready.then((r) => r.active.postMessage('keep'))");
-    await wait(7);
-    all = await p.run(CACHES);
-    ok(all.length === 1 && all[0].name === first && !wrong(all[0].files, OLDF).length && !missing(all[0].files, OLDF).length, t + 'cut half way: the old copy is as it was, and alone', all.map((c) => [c.name, c.whole, wrong(c.files, OLDF).slice(0, 3)]));
-    // a copy left without its page, as a browser closed while writing would leave it
-    await p.run("caches.open('fightsoccer-game-999999999999999').then((c) => c.put('js/core.js?v=99', new Response('broken')))");
-    state.cut = null;
-    state.down = true;
-    ok(await open(p, b), t + 'cut half way: with no internet the game opens', await p.run(MADE).catch(String));
-    let got = await p.run(RUNNING);
-    ok(!wrong(got, OLDF).length && alike(Object.keys(got), atOnce(oldDir)), t + 'cut half way: and it is the old version, every script', wrong(got, OLDF).slice(0, 4));
+    // page is seen to be open, and would be whole. Then the same with a file that is only named for
+    // later: the page opens without it, so nobody would notice until the day he wants it.
+    for (const [cut, name] of [[/\/js\/stars\.js$/, 'a script of the page'], [/\/js\/comic\/art\/plain\.js$/, 'a script for later']]) {
+      const c = t + 'cut half way at ' + name + ': ';
+      state.cut = cut;
+      state.lost = 0;
+      state.dir = newDir;
+      ok(await open(p, b), c + 'the new page opens with internet');
+      await p.run("navigator.serviceWorker.ready.then((r) => r.active.postMessage('keep'))");
+      await wait(7);
+      ok(state.lost > 0, c + 'it was asked for, and lost');
+      all = await p.run(CACHES);
+      const whole = all.filter((q) => q.whole);
+      ok(whole.length === 1 && whole[0].name === first && !wrong(whole[0].files, OLDF).length && !missing(whole[0].files, OLDF).length, c + 'the old copy is as it was, and alone', all.map((q) => [q.name, q.whole, wrong(q.files, OLDF).slice(0, 3)]));
+      // a copy left without its page, as a browser closed while writing would leave it
+      await p.run("caches.open('fightsoccer-game-999999999999999').then((c) => c.put('js/core.js?v=99', new Response('broken')))");
+      state.cut = null;
+      state.down = true;
+      ok(await open(p, b), c + 'with no internet the game opens', await p.run(MADE).catch(String));
+      const ran = await p.run(RUNNING);
+      ok(!wrong(ran, OLDF).length && alike(Object.keys(ran), atOnce(oldDir)), c + 'and it is the old version, every script', wrong(ran, OLDF).slice(0, 4));
+      const held = K.lost(K.ledger(before), K.ledger(await storage(p)));
+      ok(!held.length, c + 'the save is as it was', held.slice(0, 4));
+      state.down = false;
+    }
+    let got;
 
     // ---- a server that answers with errors, and one that is too slow
-    state.down = false;
     state.status = 503;
     ok(await open(p, b), t + 'the server fails: the game opens');
     got = await p.run(RUNNING);
@@ -253,6 +273,26 @@ async function upgrade(q, newDir, NEW) {
     ok(await p.run("FS.Graphics.state === 'off' && FS.Render.artist === null"), t + 'offline: and off again');
     lost = K.lost(K.ledger(before), K.ledger(await storage(p)));
     ok(!lost.length, t + 'and the save has lost nothing by it', lost.slice(0, 4));
+
+    // ---- the copy from the old version, on a device that has lost everything, still with no internet
+    {
+      const back = async (js) => {
+        const done = await p.run(js);
+        return [done, K.lost(own, K.ledger(await storage(p))).filter((w) => !/^aside/.test(w))]; // a copy has no career that was put aside
+      };
+      const own = K.ledger(before);
+      await p.run('localStorage.clear()');
+      ok((await open(p, b)) && (await p.run('FS.Graphics.state')) === 'off', t + 'the copy: an empty device opens, with the original graphics');
+      let [done, gone] = await back('(() => { window.theCopy = FS.Save.fromText(' + JSON.stringify(kept) + ').data; return !!theCopy && FS.Save.restore(localStorage, theCopy); })()');
+      ok(done === true && !gone.length, t + 'the copy: put back, nothing missing', [done, gone.slice(0, 4)]);
+      [done, gone] = await back('FS.Save.undo(localStorage)');
+      ok(done === true && gone.length > 0, t + 'the copy: undone, it is gone again', [done, gone.length]);
+      [done, gone] = await back('FS.Save.undo(localStorage)');
+      ok(done === true && !gone.length, t + 'the copy: and redone, all there', [done, gone.slice(0, 4)]);
+      ok(await open(p, b), t + 'the copy: the game opens with it');
+      gone = K.lost(own, K.ledger(await storage(p))).filter((w) => !/^aside/.test(w));
+      ok(!gone.length, t + 'the copy: and has lost nothing by opening', gone.slice(0, 4));
+    }
     ok(!p.errors.filter((e) => !/Failed to load resource|ERR_|asked the network/.test(e)).length, t + 'no errors in the page', p.errors.slice(0, 3));
     await p.close();
   } finally {
@@ -269,6 +309,9 @@ async function next(NEW) {
   for (const f of ['js', 'icons', 'index.html', 'sw.js', 'manifest.webmanifest']) fs.cpSync(path.join(root, f), path.join(dir, f), { recursive: true });
   const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
   fs.writeFileSync(path.join(dir, 'index.html'), html.replace(/[?]v=(\d+)"/g, (all, n) => '?v=' + (Number(n) + 1) + '"'));
+  // Its graphics are others: a mixture would show in what the server was asked for.
+  const GRAPHICS = forLater(root).map((k) => k.split('?')[0]).concat('/js/personaart.js');
+  for (const f of GRAPHICS) fs.appendFileSync(path.join(dir, f), '\n// the next version\n');
   const state = { dir: root };
   const b = await browser(host(state));
   try {
@@ -276,6 +319,31 @@ async function next(NEW) {
     await p.until('navigator.serviceWorker.controller', 30);
     const all = await copied(p, NEW);
     ok(all.length === 1 && !missing(all[0].files, NEW).length, t + 'this version has its whole copy');
+    // It comes out while a page of this version is open, and only then somebody turns the graphics on.
+    // The worker of the copy has been stopped by then, as browsers do after half a minute.
+    for (const how of ['from the web', 'from the copy']) {
+      const c = t + 'graphics turned on late, on a page ' + how + ': ';
+      state.dir = dir;
+      state.cut = /\/js\/stars\.js$/; // the copy stays this version's
+      if (how === 'from the copy') {
+        state.slow = 6000;
+        ok(await open(p, b), c + 'it opens');
+        state.slow = 0;
+        await wait(8); // what the slow server still owes
+        ok(!wrong(await p.run(RUNNING), NEW).length, c + 'and is this version');
+      }
+      await p.say('Network.clearBrowserCache');
+      await p.say('ServiceWorker.enable');
+      await p.say('ServiceWorker.stopAllWorkers');
+      state.given = [];
+      await p.run('FS.Graphics.turn(true); 1');
+      ok((await p.until("FS.Graphics.state === 'on'", 30)) && (await drawsNew(p)) && (await p.run('FS.Comic.Frames.stats().worker')), c + 'they draw a match, with their worker', await p.run('[FS.Graphics.state, FS.Comic && FS.Comic.count]'));
+      const theirs = state.given.filter((u) => GRAPHICS.includes(u));
+      ok(!theirs.length, c + 'and none of them is the next version', theirs);
+      state.given = null;
+      await p.run('FS.Graphics.turn(false); 1');
+    }
+    state.cut = null;
     // It is published while the game is open, and the internet goes while it is being copied.
     // The browser then holds the new page and most of its scripts for some minutes.
     state.dir = dir;
