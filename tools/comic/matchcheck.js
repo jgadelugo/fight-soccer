@@ -11,7 +11,7 @@ const crypto = require('crypto');
 const headless = require('../headless.js');
 const { root, COMIC, render } = require('./preview.js');
 
-const MATCHES = Number(process.argv[2]) || 4;
+const MATCHES = process.argv[2] === '--one' ? 0 : Math.max(1, Math.floor(Number(process.argv[2]) || 4)); // one at least, or nothing is compared
 let bad = 0;
 const ok = (yes, what) => {
   if (!yes) bad++;
@@ -121,8 +121,12 @@ async function main() {
   };
   await Promise.all([1, 2, 3, 4, 5, 6].map(next));
   console.log('Matches between the computer and itself, 40 s each');
+  let replays = 0;
   for (let s = 1; s <= MATCHES; s++) {
     const old = got[s + 'old'];
+    // What the others are measured against has to be a whole match drawn the old way, or nothing is shown.
+    ok(old.steps > 120 * 40 && old.old > 1000 && !old.live && !old.cached && !old.stamped, 'seed ' + s + ' drawn the old way: ' + old.steps + ' steps, ' + old.old + ' figures');
+    replays += old.replay;
     for (const how of ['live', 'cached']) {
       const now = got[s + how];
       ok(now.sum === old.sum && now.steps === old.steps, 'seed ' + s + ' ' + how + ': the same match, ' + now.steps + ' steps, ' + now.score + ', ' + now.fights + ' fights, ' + now.replay + ' pictures of replays');
@@ -134,6 +138,7 @@ async function main() {
       else ok(!now.old && now.cached > now.live && now.made > 100 && now.stamped === now.cached, '  and most of it out of kept frames: ' + told + ', ' + now.stamped + ' stamped');
     }
   }
+  ok(replays > 0, 'a replay was among what was drawn: ' + replays + ' pictures');
   console.log(bad ? bad + ' FAILED' : 'All good.');
   process.exitCode = bad ? 1 : 0;
 }

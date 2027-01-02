@@ -2,6 +2,8 @@
 // Checks the ready-made frames (js/comic/frames.js) in a real browser: a frame is the live
 // drawing, pixel for pixel; it never clips; its feet stay put; kits do not mix; memory is given back.
 //   node tools/comic/framecheck.js [--stand-in]
+// Somebody's own design is drawn from parts: every hair of the workshop with everything there is to
+// wear, out of the lists of js/legends.js, against the live drawing like everybody with a drawing.
 // --stand-in: a plain figure in place of the art and the clips, to try the frames alone. Only when it is
 // asked for: art that is missing or broken is a failure, not a reason to check something else.
 // Also what bench.js and sheet.js use to find the players: actors(). Development only.
@@ -10,6 +12,11 @@ const path = require('path');
 const vm = require('vm');
 const { root, COMIC } = require('./preview.js');
 const { stage } = require('./shot.js');
+const headless = require('../headless.js');
+
+// Everybody with a drawing of his own, by name: none may be missing, or drawn from parts instead.
+const NAMED = ['pipoca', 'oscar', 'chipi', 'magic', 'migue', 'caroloca', 'rainha', 'josedelu', 'juancho', 'bicho', 'dinho', 'pulga', 'rei', 'diez', 'zizou', 'kyky', 'becks', 'capitano', 'bala', 'tarzan', 'arana', 'loco', 'dibu'];
+const GROUPS = 3; // the designs are looked at in so many pages
 
 // Runs in the page. The smallest thing that keeps to the contract.
 function standIn() {
@@ -111,7 +118,7 @@ async function ready(p, force) {
 
 // Runs in the page. part: the number of a player for all his pictures against the live drawing, or
 // nothing for the rest. One page a player: all of them together do not fit in the memory of one.
-function checks(part) {
+function checks(part, names) {
   const C = window.FS.Comic;
   const F = C.Frames;
   const out = [];
@@ -165,6 +172,7 @@ function checks(part) {
     let n = 0;
     let edge = [];
     let lost = [];
+    const blank = [];
     let feet = {};
     // Packed and unpacked again against the drawing it was made from. A canvas keeps colours
     // multiplied by how solid they are, so a half clear pixel may come back one step off.
@@ -191,6 +199,9 @@ function checks(part) {
         raw += f.w * f.h * 4;
         z.pic.width = z.pic.height = 0;
         if (!drawn) lost.push('not drawn ' + a.who.id + ' ' + clip + ' ' + i);
+        let ink = 0;
+        for (let q = 3; q < dx.length; q += 4) if (dx[q] > 127) ink++;
+        if (ink < 500) blank.push(a.who.id + ' ' + clip + ' ' + i + ' ' + ink + ' px');
         shares += d.share;
         if (d.share >= same.share) (same = d), (where = a.who.id + ' ' + clip + ' ' + i);
         // Nothing outside the frame, nothing on its border.
@@ -209,6 +220,7 @@ function checks(part) {
         if (kit === 'rio') ((feet[a.who.id] = feet[a.who.id] || {})[clip] = feet[a.who.id][clip] || []).push(low - f.oy);
       });
     }
+    say(!blank.length && n > 300, cast[0].who.id + ': the live drawing of every one of ' + n + ' frames is there', blank.slice(0, 4).join(', '));
     say(same.share < 0.003 && shares / n < 0.001, cast[0].who.id + ': ' + n + ' frames equal the live drawing', 'pixels that differ: ' + ((shares / n) * 100).toFixed(3) + '% on average, ' + (same.share * 100).toFixed(3) + '% at worst (' + where + ')');
     say(!moved && off <= 1, 'a packed frame comes back as it was drawn', 'most a colour is off: ' + off.toFixed(2) + ' of 255');
     const st = F.stats();
@@ -218,13 +230,15 @@ function checks(part) {
     say(!lost.length, 'nothing is cut off', lost.length + ' ' + lost.slice(0, 6).join(', '));
 
     // 2. Feet. Standing clips keep the sole on one row; the shot's standing boot stays on its place.
+    for (const a of cast) say(['idle', 'brace', 'flourish'].some((id) => feet[a.who.id] && feet[a.who.id][id]), 'a standing clip was looked at', a.who.id);
     for (const a of cast) for (const id of ['idle', 'brace', 'flourish']) {
       const row = feet[a.who.id][id];
       if (!row) continue;
       say(Math.max(...row) - Math.min(...row) <= 1, 'the sole stays on its row', a.who.id + ' ' + id + ' ' + Math.min(...row) + ' to ' + Math.max(...row));
     }
   }
-  say(cast.length === 23, 'everybody is there', cast.map((a) => a.who.id).join(' '));
+  const found = cast.filter((a) => !a.who.generic).map((a) => a.who.id);
+  say(cast.length === 23 && new Set(found).size === 23 && names.every((id) => found.includes(id)), 'everybody is there, each with his own drawing', found.join(' '));
 
   const S = C.Clips.LIST.shoot;
   if (S) {
@@ -381,6 +395,77 @@ function checks(part) {
   return out;
 }
 
+// Runs in the page. Designs of one's own: each of these looks, kept against live, in the moments that
+// show most of a head. Nothing of the live drawing may fall outside the frame either.
+function designs(looks, want) {
+  const C = window.FS.Comic;
+  const F = C.Frames;
+  C.set.generic = true;
+  F.LIMIT = 400 * 1048576;
+  const k = 2.5;
+  const at = F.STEPS.indexOf(k);
+  const kit = window.FS.TEAMS[1];
+  const R = { w: 260 * k, h: 220 * k, x: 130 * k, y: 170 * k };
+  const page = () => new OffscreenCanvas(R.w, R.h).getContext('2d', { willReadFrequently: true });
+  const x = page();
+  const y = page();
+  const shoot = C.Clips.LIST.shoot;
+  const strike = shoot && (typeof shoot.marks.strike === 'object' ? shoot.marks.strike.u : shoot.marks.strike);
+  const moments = [['idle', 0], ['sprint', 0.25], ['sprint', 0.7], ['shoot', strike], ['cheer', 0.3], ['down', 0.9], ['dive', 0.6], ['slide', 0.5]];
+  const wrong = [];
+  let n = 0;
+  let worst = [0, ''];
+  for (const look of looks) {
+    F.clear();
+    const who = C.Cast.of(look);
+    if (!who || !who.generic) {
+      wrong.push(look.hair + ' ' + look.acc + ': not drawn from parts');
+      continue;
+    }
+    const pal = C.Cast.palette(who, look, kit, false, false);
+    for (const [clip, u] of moments) {
+      const name = look.hair + ' ' + look.acc + ' ' + clip + ' ' + u;
+      const i = F.nearest(clip, u);
+      const f = F.one(who, pal, clip, i, { at });
+      for (const c of [x, y]) {
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.clearRect(0, 0, R.w, R.h);
+        c.setTransform(k, 0, 0, k, R.x, R.y);
+      }
+      const build = typeof who.build === 'string' ? C.Rig.BUILDS[who.build] : who.build;
+      C.Body.draw(x, C.Rig.solve(C.Clips.pose(clip, F.cuts(clip)[i], who), build), who, pal, { lod: 1, gk: false });
+      const before = F.stats().hits;
+      if (!F.draw(y, who, pal, clip, F.cuts(clip)[i], {}) || F.stats().hits !== before + 1) {
+        wrong.push(name + ': not out of the store');
+        continue;
+      }
+      const a = x.getImageData(0, 0, R.w, R.h).data;
+      const b = y.getImageData(0, 0, R.w, R.h).data;
+      let ink = 0;
+      let off = 0;
+      let out = 0;
+      for (let q = 0; q < a.length; q += 4) {
+        if (!a[q + 3] && !b[q + 3]) continue;
+        if (a[q + 3]) ink++;
+        let most = Math.abs(a[q + 3] - b[q + 3]);
+        for (let j = 0; j < 3; j++) most = Math.max(most, Math.abs(a[q + j] * a[q + 3] - b[q + j] * b[q + 3]) / 255);
+        if (most > 16) off++;
+        const px = (q / 4) % R.w;
+        const py = Math.floor(q / 4 / R.w);
+        if (a[q + 3] && (px < R.x - f.ox || px >= R.x - f.ox + f.w || py < R.y - f.oy || py >= R.y - f.oy + f.h)) out++;
+      }
+      n++;
+      const share = off / Math.max(1, ink);
+      if (share > worst[0]) worst = [share, name];
+      if (ink < 2000) wrong.push(name + ': blank, ' + ink + ' px');
+      if (share >= 0.003) wrong.push(name + ': ' + (share * 100).toFixed(2) + '% of the pixels differ');
+      if (out) wrong.push(name + ': ' + out + ' px outside the frame');
+    }
+  }
+  F.clear();
+  return [[!wrong.length && n === want * moments.length, 'designs: ' + looks[0].hair + ' to ' + looks[looks.length - 1].hair + ', ' + n + ' kept frames are the live drawing' + (wrong.length ? ': ' + wrong.length + ' wrong, ' + wrong.slice(0, 5).join('; ') : ' (' + (worst[0] * 100).toFixed(3) + '% at worst, ' + worst[1] + ')')]];
+}
+
 // Runs in the page. Frames made by the worker are the ones the page would have made.
 async function beside() {
   const C = window.FS.Comic;
@@ -399,7 +484,7 @@ async function beside() {
   const asked = F.warm([{ who: a.who, pal: a.pal.rio, k: 1.6, clip: clips }]);
   for (let i = 0; i < 400 && F.waiting(); i++) await new Promise((go) => setTimeout(go, 50));
   const st = F.stats();
-  say(st.worker && !F.waiting() && st.frames === asked && st.msMade === 0, 'the worker makes what is asked for', st.frames + ' of ' + asked);
+  say(st.worker && asked > 20 && !F.waiting() && st.frames === asked && st.msMade === 0, 'the worker makes what is asked for', st.frames + ' of ' + asked);
   const there = read();
   F.clear();
   const here = read();
@@ -433,6 +518,16 @@ if (require.main === module) {
     const errors = [];
     const parts = [...Array(await first.run('window.actors().length')).keys()]; // a page a player
     const found = parts.map(() => []);
+    // Every hair with everything to wear, from the lists the workshop offers.
+    const L = headless().FS.Legends;
+    const HAIRS = [...L.HAIRS];
+    const ACCS = Object.keys(L.ACCS);
+    const looks = [];
+    for (const hair of HAIRS) for (const acc of ACCS) looks.push({ n: 'Nobody', skin: 3, hair, hc: '#19e6ff', beard: acc === 'none' ? '' : '#d43b2a', acc, ac: '#ff2bd6' });
+    list.push([HAIRS.length >= 15 && ACCS.length >= 10, 'the workshop offers ' + HAIRS.length + ' hairs and ' + ACCS.length + ' things to wear']);
+    // The stand-in knows nothing of designs.
+    const groups = force ? [] : [...Array(GROUPS).keys()].map((i) => looks.slice(Math.round((i * looks.length) / GROUPS), Math.round(((i + 1) * looks.length) / GROUPS)));
+    const drawn = groups.map(() => null);
     const some = async () => {
       while (parts.length) {
         const i = parts.shift();
@@ -440,13 +535,23 @@ if (require.main === module) {
         await ready(p, force);
         found[i] = await p.run('(' + checks + ')(' + i + ')');
         errors.push(...p.errors);
+        await p.close();
+      }
+      for (let i = groups.findIndex((g, j) => drawn[j] === null); i >= 0; i = groups.findIndex((g, j) => drawn[j] === null)) {
+        drawn[i] = []; // taken
+        const p = await b.page('stage', { w: 800, h: 600 });
+        await ready(p, force);
+        drawn[i] = await p.run('(' + designs + ')(' + JSON.stringify(groups[i]) + ', ' + groups[i].length + ')');
+        errors.push(...p.errors);
+        await p.close();
       }
     };
     // Four at a time, more on a computer with processors to spare.
     const lanes = Math.max(3, Math.min(9, Math.floor(require('os').cpus().length / 3)));
-    const [rest] = await Promise.all([first.run('(' + checks + ')()'), ...Array.from({ length: lanes }, some)]);
+    const [rest] = await Promise.all([first.run('(' + checks + ')(undefined, ' + JSON.stringify(NAMED) + ')'), ...Array.from({ length: lanes }, some)]);
     // The worker loads the files of the page, so it knows nothing of a stand-in.
-    list.push(...found.flat(), ...rest, ...(force ? [] : await first.run('(' + beside + ')()')));
+    if (found.some((f) => !f.length) || drawn.some((d) => !d || !d.length)) errors.push('a part of the check said nothing');
+    list.push(...found.flat(), ...drawn.flat(), ...rest, ...(force ? [] : await first.run('(' + beside + ')()')));
     errors.push(...first.errors);
     for (const [ok, what] of list) console.log((ok ? 'ok    ' : 'FAIL  ') + what);
     for (const e of errors) console.log('ERROR ' + e);

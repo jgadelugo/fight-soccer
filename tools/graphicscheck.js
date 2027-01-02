@@ -156,7 +156,12 @@ const parts = {
     const { handler } = require('../server/http.js');
     const s = fresh();
     const b = await browser((port) => {
-      const server = http.createServer(handler(root));
+      // A family server sends what is played to the statistics server: from here nothing leaves.
+      const serve = handler(root);
+      const server = http.createServer((req, res) => {
+        if (!req.url.startsWith('/js/shareconfig.js')) return serve(req, res);
+        res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }).end("(window.FS = window.FS || {}).ShareConfig = { url: '', family: false, public: false };");
+      });
       s.server = server;
       return new Promise((go) => server.listen(port, '127.0.0.1', () => go(server)));
     });
@@ -189,7 +194,7 @@ const parts = {
       await p.run(start());
       await wait(8);
       const st = await p.run('FS.Comic.Frames.stats()');
-      say(st.bytes < 40 * 1048576 && st.evictions === 0, 'eight players fit into a phone: ' + (st.bytes / 1048576).toFixed(1) + ' MB', st);
+      say(st.worker && st.frames > 100 && st.bytes > 1048576 && st.bytes < 40 * 1048576 && st.evictions === 0, 'eight players fit into a phone: ' + (st.bytes / 1048576).toFixed(1) + ' MB', st);
       if (PICS) await p.shot(path.join(PICS, 'match-phone.png'));
       const q = await b.page('', { w: 844, h: 390, scale: 3, phone: true, reduce: true });
       say(await q.until("FS.Graphics.state === 'on'", 20), 'also for whoever asks for less movement');
@@ -220,7 +225,8 @@ const parts = {
         go(FS, 0);
         for (const hair of FS.Legends.HAIRS) for (const acc of Object.keys(FS.Legends.ACCS)) looks.set(hair + acc, { skin: 2, hair, hc: '#2b1a0e', beard: '', acc, ac: '#ff4b4b', emblem: 'tour' });
         const poses = ['run', 'idle', 'kick', 'charge', 'punch', 'guard', 'slide', 'down', 'dive', 'cheer', 'jump', 'tuck', 'flick', 'spin', 'feint', 'hold', ...Object.keys(FS.PersonaArt.POSES)];
-        const g = document.createElement('canvas').getContext('2d');
+        // Small, and read back after every figure: what is counted as drawn has to be on it.
+        const g = Object.assign(document.createElement('canvas'), { width: 200, height: 200 }).getContext('2d', { willReadFrequently: true });
         const wrong = [];
         let n = 0;
         let drew = 0; // and how many were really drawn, which the drawing counts itself
@@ -230,15 +236,22 @@ const parts = {
           g.setTransform(1.2, 0, 0, 1.2, 100, 140);
           const f = { look, kit: FS.TEAMS[n % FS.TEAMS.length], pose, t: n * 0.37, a: n * 0.7, seed: 1, gk: n % 7 === 0, ext: true, mane: n % 11 ? 0 : 0.6, big: n % 13 === 0 };
           let yes = false;
+          g.setTransform(1, 0, 0, 1, 0, 0);
+          g.clearRect(0, 0, 200, 200);
+          g.setTransform(1.2, 0, 0, 1.2, 100, 140);
           const before = count.live + count.cached;
           try { yes = FS.Comic.figure(g, f); } catch (e) { wrong.push(pose + ': ' + e.message); }
           if (count.live + count.cached > before) drew++;
           else yes = false;
+          const d = g.getImageData(0, 0, 200, 200).data;
+          let ink = 0;
+          for (let i = 3; i < d.length && ink < 200; i += 4) if (d[i] > 127) ink++;
+          if (yes && ink < 200) (yes = false), drew--;
           if (!yes) wrong.push((look.n || look.hair) + ' ' + pose);
         }
         return { looks: looks.size, poses: poses.length, n, drew, wrong: wrong.length, some: [...new Set(wrong)].slice(0, 8) };
       })()`);
-      say(r.wrong === 0 && r.looks > 200 && r.poses > 50 && r.drew === r.looks * r.poses && r.n === r.drew, r.looks + ' looks in ' + r.poses + ' poses: ' + r.drew + ' figures, every one drawn', r);
+      say(r.wrong === 0 && r.looks > 200 && r.poses > 50 && r.drew === r.looks * r.poses && r.n === r.drew, r.looks + ' looks in ' + r.poses + ' poses: ' + r.drew + ' figures, every one drawn and to be seen', r);
       // Practice with big heads, and a match with the whole team celebrating.
       await p.run(start("{ practice: { heads: true } }"));
       await wait(1.5);
@@ -264,6 +277,7 @@ const parts = {
         lines.push([false, 'it broke off: ' + ((e && e.stack) || e)]);
       }
       console.log(name);
+      if (!lines.length) lines.push([false, 'this part said nothing']);
       for (const l of lines) ok(...l);
     }
   };
