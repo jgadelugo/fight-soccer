@@ -36,10 +36,13 @@ const LIVEWEB = [
   ...LIVEPAIRS.map((n) => ['pairs', n]),
   ['whole'], ['changes'], ['refused'], ['lines'],
 ].map((q) => ['live-browsercheck'].concat(q));
+// The new player graphics (js/graphics.js). In a browser: alone.
+const GRAPHICS = [['graphicscheck'], ['graphicsfaultcheck'], ['comic/framecheck']];
+const COMIC = [['comic/posecheck'], ['comic/matchcheck']];
 const all = VEN.concat(GAME, WAVE4, LIVE);
-const ALONE = all.filter(([f]) => TIMED.includes(f)).concat(BROWSER, [['wave5/verify']]); // analytics: three browsers at a time
+const ALONE = all.filter(([f]) => TIMED.includes(f)).concat(BROWSER, GRAPHICS, [['wave5/verify']]); // analytics: three browsers at a time
 const TRIPS = all.filter(([f]) => SLOW.includes(f)).concat(LIVEWEB);
-const TOGETHER = all.filter(([f]) => !TIMED.includes(f) && !SLOW.includes(f)).concat([['wave4-playtest', 'check']]);
+const TOGETHER = all.filter(([f]) => !TIMED.includes(f) && !SLOW.includes(f)).concat([['wave4-playtest', 'check']], COMIC);
 
 const words = process.argv.slice(2);
 const pick = (list, name) => (!words.length || words[0] === name ? list : ['alone', 'together'].includes(words[0]) ? [] : list.filter((j) => words.some((w) => j.join(' ').includes(w))));
