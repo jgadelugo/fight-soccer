@@ -1,7 +1,7 @@
 'use strict';
 // The installed game being updated: an older published version with its offline copy and
 // a career, then this build at the same address, in headless Chrome with an empty profile.
-//   node tools/w4d-upgradecheck.js                 v44 (live), v37, v36, an early one and the first
+//   node tools/w4d-upgradecheck.js                 v45 (live), v44, v37, v36, an early one and the first
 //   node tools/w4d-upgradecheck.js 5b3987a         only those commits; next: only this version to a later one
 // For each: the update cut half way, at a script of the page or at one it only names for later, leaves
 // the old version working with no internet; a
@@ -25,7 +25,8 @@ const K = require('./compatkit.js');
 
 const root = path.join(__dirname, '..');
 const OLD = [
-  { commit: '5b3987a', save: 'ven/veteran', about: 'v44, what is live' },
+  { commit: '8573090', save: 'ven/veteran', about: 'v45, what is live' },
+  { commit: '5b3987a', save: 'ven/veteran', about: 'v44' },
   { commit: '7da63a3', save: 'ven/veteran', about: 'v37' },
   { commit: '9a3afaa', save: 'ven/veteran', about: 'v36, Venezuela' },
   { commit: '851a279', save: 'v14/veteran', about: 'v14, Buenos Aires' },
