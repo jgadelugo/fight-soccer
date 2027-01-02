@@ -1599,7 +1599,7 @@ const parts = {
 };
 
 // All of it: two at a time, the longest with the short ones, each a process with one browser.
-const LANES = [['files that', 'takes nothing', 'nervous', 'special shots', 'a match that', 'seen through', 'clears every hair'], ['a Legend', 'remembered', 'Chipis', 'Safari', 'memory', 'design of your own', 'small pictures']];
+const LANES = [['files that', 'takes nothing', 'nervous', 'special shots', 'seen through', 'clears every hair'], ['a Legend', 'remembered', 'Chipis', 'Safari', 'memory', 'design of your own', 'small pictures', 'a match that']];
 // No part may be left out of both lanes, and no word may pick nothing: either would pass in silence.
 for (const name of Object.keys(parts)) if (LANES.flat().filter((w) => name.includes(w)).length !== 1) say(false, 'the part "' + name + '" is not in one lane exactly once');
 for (const w of LANES.flat().concat(process.argv.slice(2))) if (!Object.keys(parts).some((name) => name.includes(w))) say(false, 'there is no part with "' + w + '" in its name');
