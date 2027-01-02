@@ -142,7 +142,11 @@
 
   // ---- on the head, in the head's own units
   // How far the hair stands above the skull, so that a hat sits on it.
-  const HIGH = { afro: 8.4, mane: 6.4, curls: 5.4, quiff: 5, band: 4.6, dreads: 2.6, long: 3.2, tail: 1.6, pony: 1.6, bun: 1.6, buns: 1.6, short: 3.2, cap: 3.4, tophat: 3.2 };
+  const HIGH = { afro: 8.4, mane: 6.4, curls: 5.4, quiff: 5, band: 4.6, dreads: 2.6, long: 3.2, tail: 1.6, pony: 1.6, bun: 1.6, buns: 1.6, short: 3.2, cap: 3.4, tophat: 3.2, mohawk: 4 };
+  // A halo hangs clear of the hair. Where the hair under it stands higher than a hat sits: how high it
+  // stands, in the units plain.js cuts hair in (they stretch with the skull), and how far forward the
+  // halo goes to miss what stands up behind.
+  const UNDER = { afro: [12], mohawk: [12], band: [6], long: [4.4], curls: [7.2], bun: [4, 2], pony: [6.4, 4], mane: [9.6], quiff: [8.4], cap: [4.4] };
   function head(ctx, who, pal, face, lod) {
     const acc = pal.acc;
     if (!acc || acc === 'cape' || acc === 'wings' || acc === 'chain') return;
@@ -231,11 +235,14 @@
         ctx.restore();
       }
     } else if (acc === 'halo') {
+      const u = Object.prototype.hasOwnProperty.call(UNDER, look.hair) ? UNDER[look.hair] : null;
+      const x = cx - 0.6 + ((u && u[1]) || 0);
+      const y = (u ? -4 + ((F.top + 4) / -9.6) * (-9.6 - u[0]) : top) - 6;
       for (const [lw, c] of [[3 + inkOf(lod) * 2, pal.ink], [3, pal.wear], [0.9, pal.wearLight]]) {
         ctx.strokeStyle = c;
         ctx.lineWidth = lw;
         ctx.beginPath();
-        ctx.ellipse(cx - 0.6, top - 6, 10, 3, -0.08, 0, TAU);
+        ctx.ellipse(x, y, 10, 3, -0.08, 0, TAU);
         ctx.stroke();
       }
     }
