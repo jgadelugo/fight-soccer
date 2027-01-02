@@ -509,7 +509,8 @@
     if (!helper) return;
     const w = helper;
     helper = null;
-    w.onmessage = w.onerror = w.onmessageerror = null;
+    w.onmessage = w.onmessageerror = null;
+    w.onerror = (e) => e.preventDefault(); // errors already on their way are still its own
     w.terminate();
     for (const q of [...inflight.values()]) {
       queue.set(q.key, q);
