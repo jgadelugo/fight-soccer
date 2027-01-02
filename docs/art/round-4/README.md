@@ -161,6 +161,20 @@ The owner asked for better hair, after real players and other games. All of it b
 - **Long hair, dreads and the mane** fall over the shirt (`fall` in `art/plain.js`); they used to vanish behind it.
 - A crown and a halo sit on the new height of each hair (`HIGH` in `art/wear.js`).
 
+## After the third look of the review
+
+It is being prepared as [v45](../../legends/release-v45.md). No star has changed, and of the other players only where a halo or a mohawk's crown sits.
+
+| What went wrong | What it does now |
+| --- | --- |
+| In the Legend maker tall hair and halos were cut off in the small pictures, and a halo covered the line over the big one. | The maker measures the head with its hair and hat and frames it whole (`Comic.room`), and keeps him under the words (`Comic.top`). The padlock of what is not won yet is in a corner. Only with the setting on. |
+| A match that was over kept its pictures, beside those of the match behind the title. | They go as soon as no screen shows that match: pictures, queue, jobs of the worker and its colours. A rematch keeps its players'. |
+| Somebody seen through showed the layers under one another, and his clipped sides came out solid. | He is painted whole, then put down once at his opacity. |
+| A mohawk went through its halo and crown. | They sit higher on it. |
+| `graphicsfaultcheck` compared a live drawing with itself when no kept one came. `posecheck` took its list of hairs from the drawings, so one that was missing was not missed. | A kept picture counts only when the store says it is that one. The hairs come from the maker's own list. |
+| A worker that fell over at several jobs at once stopped the match. | Its last errors stay its own. |
+| Graphics turned on long after the page was opened could be those of a newer version. | The offline copy goes first for these files, if it has the very version (`sw.js`). |
+
 ## Known weaknesses
 
 - The twenty new stars shoot, punch and celebrate with everybody's clips, and the three keepers dive alike. Only standing still is their own.

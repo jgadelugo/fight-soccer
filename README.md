@@ -55,7 +55,9 @@ The online copy is this repository's `main` branch served by GitHub Pages, so pu
 
 ## Settings
 
-**SETTINGS** on the title screen (or `S`) turns match recording off and on. It is on at first: matches against the computer, in a career or with two on one device leave goals, shots, fights and cards on this device, the last 100 of them, to help balance the game. There are no names in it. Matches between devices (online, Play Live, the family room) are recorded only when everybody who plays has sharing on.
+**SETTINGS** on the title screen (or `S`) has **Use the new graphics**, which draws everybody like a comic. It is off until you turn it on, works also during a match, changes nothing but the looks, and stays on this device.
+
+It also turns match recording off and on. It is on at first: matches against the computer, in a career or with two on one device leave goals, shots, fights and cards on this device, the last 100 of them, to help balance the game. There are no names in it. Matches between devices (online, Play Live, the family room) are recorded only when everybody who plays has sharing on.
 
 **Sharing** sends those statistics to the game's maker after each match, so that nobody has to export anything. It is switched on since v40; the address is in `js/shareconfig.js`, and without one nothing is sent and SETTINGS does not mention it.
 
@@ -531,7 +533,7 @@ tools/peerkit.js, tools/fairfixture.js  two devices in one program, and made-up 
 tools/peer-preview.js  two friends online on one computer, away from your own saves and the internet
 tools/lagcheck.js  the family room on a slow line: your own player answers at once and ends up where the server has him
 tools/graphicscheck.js  the new player graphics in a real browser: on, off, during a match, no internet, a phone's size and memory
-tools/graphicsfaultcheck.js  what can go wrong with them: names, missing files, the worker, an older Safari, quick presses, memory, special shots, your own Legend's looks
+tools/graphicsfaultcheck.js  what can go wrong with them: names, missing files, the worker, an older Safari, quick presses, memory, special shots, your own Legend's looks, the maker's small pictures, a match that is left
 tools/comic/      the new player graphics: preview.js to try them, posecheck.js, framecheck.js and matchcheck.js to check them
 DESIGN.md         the brainstorm: ideas, what is in, what could come next
 ```
