@@ -26,7 +26,7 @@ if (!ONE && process.argv[2] !== '--poses') {
       const m = /^RESULT (\d+) (\d+)$/m.exec(r.text);
       console.log(r.text.replace(/^RESULT .*$/m, '').trimEnd());
       if (m) { sum += +m[1]; wrong += +m[2]; }
-      if (!m || (r.code && !+m[2])) { wrong++; console.log('  FAIL a part of the check stopped early'); }
+      if (!m || !+m[1] || (r.code && !+m[2])) { wrong++; console.log('  FAIL a part of the check stopped early'); }
     }
     console.log('\n' + (wrong ? wrong + ' of ' + sum + ' FAILED' : 'All ' + sum + ' checks passed'));
     process.exitCode = wrong ? 1 : 0;
@@ -35,6 +35,7 @@ if (!ONE && process.argv[2] !== '--poses') {
 }
 
 const root = path.join(__dirname, '..', '..');
+const { COMIC } = require('./preview.js');
 const FILES = ['rig', 'clips', 'director', 'frames'].map((n) => 'js/comic/' + n + '.js');
 let bad = 0;
 let done = 0;
@@ -113,6 +114,10 @@ function poseOf(p, m) {
 if (!ONE) {
 part('Every clip on every build');
 {
+  // By name: a clip that goes away is not one clip less to check.
+  const CLIPS = ['idle', 'brace', 'ready', 'flourish', 'storm', 'hop', 'samba', 'call', 'loom', 'flex', 'groove', 'scuff', 'court', 'heart', 'calm', 'wait', 'point', 'line', 'fuse', 'roar', 'web', 'heel', 'tease', 'sprint', 'dribble', 'shoot', 'punch', 'jog', 'windup', 'charged', 'pass', 'throw', 'jump', 'slide', 'down', 'dive', 'cheer', 'guard', 'feint', 'flick', 'spin', 'tuck', 'hold', 'scared'];
+  const gone = CLIPS.filter((id) => !L[id]);
+  ok(!gone.length, 'a clip is gone: ' + gone);
   let worst = [0, ''];
   let stretch = [1, ''];
   let sunk = [0, ''];
@@ -224,8 +229,10 @@ for (const who of CAST) {
   for (const id of ['sprint', 'dribble', 'jog', 'windup']) {
     const cuts = Frames.cuts(id);
     const worst = { live: 0, kept: 0 };
+    const few = { live: 1e9, kept: 1e9 };
     for (const [foot, from] of [['footN', 0], ['footF', 0.5]]) {
       const range = { live: [1e9, -1e9], kept: [1e9, -1e9] };
+      const seen = { live: 0, kept: 0 };
       for (let i = 0; i <= 1000; i++) {
         const gone = i / 2000; // half a cycle from the moment this foot lands
         const u = (from + gone) % 1;
@@ -233,12 +240,14 @@ for (const who of CAST) {
         for (const [how, at] of [['live', u], ['kept', cuts[Frames.nearest(id, u)]]]) {
           const q = solve(id, at, who)[foot].sole;
           if (q[1] < -0.02) continue; // that frame shows the foot in the air
+          seen[how]++;
           const x = (Clips.STRIDE * gone + size * q[0]) * world;
           range[how] = [Math.min(range[how][0], x), Math.max(range[how][1], x)];
         }
       }
-      for (const how in worst) worst[how] = Math.max(worst[how], range[how][1] - range[how][0]);
+      for (const how in worst) (worst[how] = Math.max(worst[how], range[how][1] - range[how][0])), (few[how] = Math.min(few[how], seen[how]));
     }
+    ok(few.live > 100 && few.kept > 100, id + ' ' + who.id + ': the foot was on the ground to be measured: ' + few.live + ' and ' + few.kept + ' moments');
     ok(worst.live < 0.7, id + ' ' + who.id + ': the live foot drifts ' + worst.live.toFixed(2));
     ok(worst.kept < DRIFT, id + ' ' + who.id + ': in ' + cuts.length + ' kept frames the foot drifts ' + worst.kept.toFixed(2));
     line.push(id + ' ' + worst.live.toFixed(2) + ' / ' + worst.kept.toFixed(2));
@@ -447,43 +456,110 @@ part('A star brings his own colours, never the team\'s');
     const look = { n, skin: 2, hair: 'short', hc: '#2a1a0e' };
     const who = Cast.of(look);
     ok(who && !who.generic, n + ' is found by name');
+    ok(g.FS.TEAMS.length >= 2, 'there are teams to wear');
     for (const t of g.FS.TEAMS) {
       const plain = Kit.palette(look, t, false);
       const own = Cast.palette(who, look, t, false);
+      ok(TEAM.filter((s) => s in plain).length >= 8, 'the colours of a shirt are there to be compared');
       const lost = TEAM.filter((s) => s in plain && plain[s] !== own[s]);
       ok(!lost.length, n + ' changes ' + lost.join(' ') + ' of the shirt');
     }
   }
 }
 
-part('Plain heads: every hair on every face, both expressions, no colour missing');
+// What the workshop offers, drawn: its own lists (js/legends.js) against what the drawings can do.
+// The faces by name: nothing is tried only because it happens to be there.
+const FACES = ['lanky', 'boxer', 'sharp', 'kid', 'veteran', 'fierce', 'sunny'];
+part('Plain heads: every hair of the workshop and everything to wear, on every face');
 {
   const g = load(1);
-  g.Path2D = class {};
-  for (const f of ['kit', 'heads', 'curls', 'plain']) vm.runInContext(fs.readFileSync(path.join(root, 'js/comic/art/' + f + '.js'), 'utf8'), g);
-  const { Kit, Heads, Plain } = g.FS.Comic;
-  // A context that only notes which colours it was handed.
-  const used = new Set();
+  // A path that remembers its own outline, so that two drawings can be told apart.
+  g.Path2D = class {
+    constructor(d) { this.ops = d === undefined ? [] : [String(d && d.ops ? d.ops.join(';') : d)]; }
+  };
+  for (const m of ['moveTo', 'lineTo', 'bezierCurveTo', 'quadraticCurveTo', 'closePath', 'arc', 'arcTo', 'ellipse', 'rect', 'roundRect']) g.Path2D.prototype[m] = function (...a) { this.ops.push(m + ' ' + a.map((v) => (typeof v === 'number' ? v.toFixed(3) : v)).join(',')); };
+  g.Path2D.prototype.addPath = function (q) { this.ops.push(...q.ops); };
+  for (const f of COMIC) if (!FILES.includes(f)) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), g, { filename: f });
+  const { Kit, Heads, Plain, Cast, Body, Rig: R, Clips: K } = g.FS.Comic;
+  const L = g.FS.Legends;
+  g.FS.Comic.set.generic = true; // as the game has it: everybody
+  // A context that writes down what it is asked to draw.
+  const log = [];
+  const colours = new Set();
+  const say = (v) => (v && v.ops ? '[' + v.ops.join(';') + ']' : typeof v === 'number' ? v.toFixed(3) : String(v));
   const ctx = new Proxy({}, {
-    get: (o, k) => (k in o ? o[k] : () => {}),
-    set: (o, k, v) => { if (k === 'fillStyle' || k === 'strokeStyle') used.add(v); o[k] = v; return true; },
+    get: (o, k) => (k in o ? o[k] : (o[k] = (...a) => { log.push(k + '(' + a.map(say).join(' ') + ')'); return { addColorStop() {} }; })),
+    set: (o, k, v) => { if (k === 'fillStyle' || k === 'strokeStyle') colours.add(v); log.push(k + '=' + say(v)); o[k] = v; return true; },
   });
-  let wrong = '';
-  for (const face in Plain.FACES) {
-    for (const hair in Plain.HAIR) {
-      const look = { face, hair, hc: '#2a1a0e', skin: 3, beard: '#3a2414', stache: true };
-      const pal = Kit.palette(look, g.FS.TEAMS[0]);
-      for (const expression of ['set', 'react']) {
-        for (const lod of [0, 1]) {
-          used.clear();
-          for (const layer of ['back', 'front']) Heads.draw(ctx, 'generic', pal, { layer, face: expression, lod, look });
-          if (!used.size || [...used].some((c) => c === '#ff00ff' || !/^#[0-9a-f]{6}$/i.test(c))) wrong = wrong || [face, hair, expression, lod, ...used].join(' ');
-        }
-      }
+  const drawing = (fn) => {
+    log.length = 0;
+    colours.clear();
+    fn();
+    return log.join('\n');
+  };
+
+  const HAIRS = L.HAIRS;
+  const ACCS = Object.keys(L.ACCS);
+  ok(HAIRS.length >= 15 && new Set(HAIRS).size === HAIRS.length, 'the workshop offers ' + HAIRS.length + ' hairs, each once: 15 at least');
+  ok(ACCS.length >= 10 && ACCS.includes('none'), 'and ' + ACCS.length + ' things to wear, nothing among them: 10 at least');
+  ok(flat(Object.keys(Plain.FACES).sort()) === flat(FACES.slice().sort()), 'the faces are the seven by name: ' + Object.keys(Plain.FACES));
+  const missing = HAIRS.filter((h) => !Object.prototype.hasOwnProperty.call(Plain.HAIR, h));
+  ok(!missing.length, 'a hair of the workshop has no drawing of its own (it would be drawn as short): ' + missing);
+
+  const lookOf = (face, hair, acc) => ({ n: 'Nobody', face, hair, hc: '#2a1a0e', skin: 3, beard: '#3a2414', stache: true, acc: acc || 'none', ac: '#19e6ff' });
+  const head = (look, expression, lod) => {
+    const pal = Kit.palette(look, g.FS.TEAMS[0]);
+    return drawing(() => { for (const layer of ['back', 'front']) Heads.draw(ctx, 'generic', pal, { layer, face: expression, lod, look }); });
+  };
+  const figure = (look, expression, lod) => {
+    const who = Cast.of(look);
+    const pal = Cast.palette(who, look, g.FS.TEAMS[0], false, false);
+    const J = R.solve(K.pose(K.of(who, 'idle'), 0, who), R.BUILDS[who.build] || who.build);
+    J.pose = Object.assign({}, J.pose, { face: expression });
+    return drawing(() => Body.draw(ctx, J, who, pal, { lod }));
+  };
+  const twice = (list) => list.filter(([, d], i) => list.findIndex((q) => q[1] === d) !== i).map(([n, d]) => n + ' = ' + list.find((q) => q[1] === d)[0]);
+  const wrong = { colour: '', numbers: '', same: '', words: '', wear: '', alike: '' };
+  let heads = 0;
+  let figures = 0;
+  for (const face of FACES) for (const expression of ['set', 'react']) for (const lod of [0, 1]) {
+    const at = [face, expression, lod].join(' ');
+    const drawn = HAIRS.map((hair) => {
+      const d = head(lookOf(face, hair), expression, lod);
+      heads++;
+      if (!colours.size || [...colours].some((c) => c === '#ff00ff' || !/^#[0-9a-f]{6}$/i.test(c))) wrong.colour = wrong.colour || at + ' ' + hair + ' ' + [...colours].join(' ');
+      if (/NaN|undefined|Infinity/.test(d)) wrong.numbers = wrong.numbers || at + ' ' + hair;
+      return [hair, d];
+    });
+    const same = twice(drawn);
+    if (same.length) wrong.same = wrong.same || at + ': ' + same.join(', ');
+    // A word the game does not know is short hair, and only such a word.
+    const short = drawn.find((q) => q[0] === 'short');
+    for (const word of ['tophat', 'rubbish', 'constructor', '', undefined]) {
+      if (!short || head(lookOf(face, word), expression, lod) !== short[1]) wrong.words = wrong.words || at + ' ' + word;
+    }
+    for (const hair of HAIRS) {
+      const worn = ACCS.map((acc) => {
+        const d = figure(lookOf(face, hair, acc), expression, lod);
+        figures++;
+        if (/NaN|undefined|Infinity/.test(d)) wrong.numbers = wrong.numbers || at + ' ' + hair + ' ' + acc;
+        return [acc, d];
+      });
+      const bare = worn.find((q) => q[0] === 'none');
+      const alike = twice(worn);
+      if (alike.length) wrong.alike = wrong.alike || at + ' ' + hair + ': ' + alike.join(', ');
+      if (!bare || figure(lookOf(face, hair, 'rubbish'), expression, lod) === '') wrong.wear = wrong.wear || at + ' ' + hair;
     }
   }
-  ok(!wrong, 'a slot with no colour: ' + wrong);
-  ok(g.FS.TEAMS.every((t) => new Set(t.players.map((p) => Plain.faceFor(p))).size > 2), 'the four of a team have at least three faces');
+  ok(heads === 7 * 2 * 2 * HAIRS.length && figures === 7 * 2 * 2 * HAIRS.length * ACCS.length, 'all of them were drawn: ' + heads + ' heads, ' + figures + ' figures');
+  ok(!wrong.colour, 'a slot with no colour: ' + wrong.colour);
+  ok(!wrong.numbers, 'a number missing in a drawing: ' + wrong.numbers);
+  ok(!wrong.same, 'two hairs are one drawing: ' + wrong.same);
+  ok(!wrong.words, 'an unknown word for the hair is not short hair: ' + wrong.words);
+  ok(!wrong.alike, 'a thing to wear is not drawn, or is drawn as another is: ' + wrong.alike);
+  ok(!wrong.wear, 'no drawing without anything worn: ' + wrong.wear);
+  ok(g.FS.TEAMS.length >= 2 && g.FS.TEAMS.every((t) => new Set(t.players.map((p) => Plain.faceFor(p))).size > 2), 'the four of a team have at least three faces');
+  console.log('  ' + heads + ' heads and ' + figures + ' figures: ' + HAIRS.join(' ') + ' | ' + ACCS.join(' '));
 }
 
 }
@@ -532,6 +608,8 @@ part('A whole match of the computer, with and without somebody reading it');
   for (const seed of [ONE]) {
     const a = play(seed, false);
     const b = play(seed, true);
+    const all = Object.values(b.count).reduce((n, v) => n + v, 0);
+    ok(all > 5000 && Object.keys(b.count).length > 10, 'seed ' + seed + ': enough was read: ' + all + ' figures in ' + Object.keys(b.count).length + ' clips');
     ok(a.end === b.end, 'seed ' + seed + ': the same match, to the last number');
     ok(!b.wrong, 'seed ' + seed + ': ' + b.wrong);
     ok(b.shown > 20, 'seed ' + seed + ': the replay was read');
