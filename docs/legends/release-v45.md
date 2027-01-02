@@ -35,16 +35,18 @@ The match statistics server is as it was: nothing to deploy there.
 
 ## Evidence
 
+The checks are in `tools/`, and every one of them passes. The counts of pictures, screens and memory below come from probes written for this release and not kept here: what they guard is also in `graphicscheck`, `graphicsfaultcheck`, `framecheck`, `matchcheck` and `posecheck`.
+
 What was fixed after the last review, and how each is checked, is in [the notes of round 4](../art/round-4/README.md#after-the-third-look-of-the-review).
 
 - **The same players as approved:** the 23 stars in 55 poses, both directions and several sizes, 20,240 comparisons, not a pixel apart. 15 hairs with 10 things to wear, 3,000 pictures: none blank or cut off.
 - **Off is off:** 47 screens are to the pixel what they were before the graphics came, and none of the new files is asked for.
 - **The same match:** with the setting off, on, and on with kept pictures, to the last number.
-- **Memory**, eight players on a phone-sized page for a 300 second match: 33 MB at most of the 40 allowed, 10 to 12 MB on the title screen afterwards (35 to 38 before the fix), none when switched off. This counts the kept pictures; the worker and the page need up to 6 MB more to make them.
+- **Memory**, eight players on a phone-sized page for a 300 second match: 33 MB at most of the 40 allowed, 10 to 12 MB on the title screen afterwards (35 to 38 before the fix; more when the match behind the title has the same players, whose pictures are kept), none when switched off. This counts the kept pictures; the worker and the page need up to 6 MB more to make them.
 - **The update itself**, in Chrome, from v44, v37, v36, v14 and the first version with an offline copy: cut off half way, with no internet, and the graphics turned on for the first time with no internet.
 - **Not tried:** a real phone with this version, Safari, and GitHub Pages itself.
 
-Known and left: a page that stays open while another tab brings the next version, and where the graphics are turned on for the first time only then, gets the drawings of the next version until it is loaded again.
+Known and left: when the offline copy moves on to the next version behind an open page, and the graphics are turned on for the first time only then, that page gets the drawings of the next version until it is loaded again. That takes another tab, or a slow line just after a release. It cannot happen from v44 to v45, as v44 has no such setting.
 
 ## Going back
 
