@@ -487,13 +487,20 @@ part('Plain heads: every hair of the workshop and everything to wear, on every f
   const log = [];
   const colours = new Set();
   const say = (v) => (v && v.ops ? '[' + v.ops.join(';') + ']' : typeof v === 'number' ? v.toFixed(3) : String(v));
-  const ctx = new Proxy({}, {
+  // The opacity is kept as a real canvas keeps it: a drawing may take a part of what it is given.
+  const saved = [];
+  const pen = { globalAlpha: 1 };
+  pen.save = () => (saved.push(pen.globalAlpha), log.push('save()'));
+  pen.restore = () => ((pen.globalAlpha = saved.pop()), log.push('restore()'));
+  const ctx = new Proxy(pen, {
     get: (o, k) => (k in o ? o[k] : (o[k] = (...a) => { log.push(k + '(' + a.map(say).join(' ') + ')'); return { addColorStop() {} }; })),
     set: (o, k, v) => { if (k === 'fillStyle' || k === 'strokeStyle') colours.add(v); log.push(k + '=' + say(v)); o[k] = v; return true; },
   });
   const drawing = (fn) => {
     log.length = 0;
     colours.clear();
+    saved.length = 0;
+    pen.globalAlpha = 1;
     fn();
     return log.join('\n');
   };
