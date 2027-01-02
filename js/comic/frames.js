@@ -544,7 +544,7 @@
   }
 
   // The canvas drawn on has grown to the biggest drawing there was; the next one makes its own.
-  function trim() {
+  function unpad() {
     if (pad) free(pad.c);
     pad = null;
   }
@@ -557,7 +557,7 @@
       try {
         if (m.load) return importScripts(...m.load);
         if (m.forget) return m.forget.forEach((n) => mine.delete(n));
-        if (m.trim) return trim();
+        if (m.unpad) return unpad();
         const q = m.job;
         const t0 = FS.now();
         if (typeof q.who.build === 'string' && !Comic.Rig.BUILDS[q.who.build]) Comic.Rig.BUILDS[q.who.build] = q.build;
@@ -787,8 +787,8 @@
       if (drawn && !on.has(drawn.q.pal.key)) drawn = null;
       for (const q of [...inflight.values()]) if (!on.has(q.pal.key)) closed(q); // with the last frame and the last job their books go too
       for (const key of [...warmed.keys()]) if (!on.has(key)) warmed.delete(key);
-      trim(); // and on the worker's side
-      send({ trim: true });
+      unpad(); // and on the worker's side
+      send({ unpad: true });
       if (faces.size > 5000) faces.clear();
     },
     // Everything goes: the art has changed, or the match is over.
