@@ -1027,7 +1027,7 @@ const parts = {
         const figure = FS.Render.figure;
         FS.Render.figure = function (ctx, f) {
           const t = ctx.getTransform();
-          figures.push([t.a, t.e, t.f + (ctx === g && !whole ? 0 : 0)]);
+          figures.push([t.a, t.e, t.f]);
           return figure.apply(this, arguments);
         };
         g.rect = function (x, y, w, h) {
