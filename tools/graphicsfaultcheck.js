@@ -34,6 +34,8 @@ const state = { wrong: {}, slow: {}, cpu: false, asked: [] };
 function site(port) {
   const server = http.createServer(async (req, res) => {
     const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    // A worker that takes its scripts and then throws at every job, where nothing of its own catches it.
+    if (url === '/js/throws.js') return res.writeHead(200, { 'content-type': TYPE['.js'] }).end("self.onmessage = (e) => { if (e.data.job) throw new Error('a job too many'); };");
     if (url === '/js/boom.js') return res.writeHead(200, { 'content-type': TYPE['.js'] }).end("throw new Error('a real one');");
     const f = path.join(root, url === '/' ? 'index.html' : url);
     state.asked.push(url);
@@ -275,6 +277,45 @@ const parts = {
         say(w.waiting === 0 && w.worker, '  and no picture is lost', w);
       }
       say(!p.errors.filter((e) => !/a real one/.test(e)).length, '  no error', p.errors);
+      await p.close();
+    }
+    // Several jobs under way, and the page busy while each of them throws: their errors are all on the
+    // way when the first one ends the worker, or when the setting is turned off.
+    for (const off of [false, true]) {
+      const name = 'a worker that throws at every job' + (off ? ', and the setting turned off just then' : '');
+      const p = await fresh();
+      await p.run(`(() => {
+        const W = Worker;
+        const send = W.prototype.postMessage;
+        window.jobs = 0;
+        window.Worker = function () {
+          const w = new W('js/throws.js');
+          // Off at the very moment: as the first error arrives, before the game's own handler has it.
+          let n = 0;
+          if (${off}) w.addEventListener('error', () => ++n === 1 && FS.Graphics.turn(false));
+          return w;
+        };
+        W.prototype.postMessage = function (m, t) {
+          if (m.job && ++window.jobs === 1) queueMicrotask(() => {
+            for (const end = performance.now() + 400; performance.now() < end; );
+          });
+          return send.call(this, m, t);
+        };
+      })()`);
+      // Turned off under it, the graphics are never seen to be on from here.
+      const yes = off ? (await p.run('FS.Graphics.turn(true); 1'), await p.until("window.jobs > 1 && FS.Graphics.state === 'off'", 20)) : await on(p);
+      await p.run('T.match(); 1');
+      await wait(3);
+      const jobs = await p.run('window.jobs');
+      say(yes && jobs > 1, name + ': ' + jobs + ' jobs were under way', jobs);
+      say(await alive(p), '  the clock of the match goes on, and no banner', await p.run("document.getElementById('err').textContent"));
+      const c = await p.run('(FS.Comic.count.clear(), T.wait(400).then(() => ({ old: FS.Comic.count.old, page: FS.Comic.count.live + FS.Comic.count.cached, worker: FS.Comic.Frames.stats().worker, frames: FS.Comic.Frames.stats().frames, artist: FS.Render.artist === null, state: FS.Graphics.state })))');
+      if (off) say(c.state === 'off' && c.artist && !c.page && !c.worker && !c.frames, '  the original figures are back, and nothing is kept', c);
+      else say(c.state === 'on' && !c.old && c.page > 0 && !c.worker && c.frames > 0, '  the drawing goes on on the page', c);
+      say(!p.errors.length, '  no error', p.errors.slice(0, 3));
+      // The guard is still there for everything else.
+      await p.run("(() => { const s = document.createElement('script'); s.src = 'js/boom.js'; document.body.appendChild(s); })()");
+      say(await p.until(FROZEN, 3), '  and a mistake of the game itself is still caught and shown');
       await p.close();
     }
   },
