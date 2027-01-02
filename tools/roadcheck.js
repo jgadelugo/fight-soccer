@@ -584,7 +584,11 @@ for (const key of [KEY, OLD]) {
   act(w, { a: 'next' });
   for (let i = 0; i < 20 && where(w) === 'career/train'; i++) act(w, { a: 'later' });
   same(ui.screen, 'offer', 'where the chapter wanted to go');
-  const free = w.FS.STARS.find((s) => s.pos !== 'gk' && !JSON.stringify(w.mem[KEY]).includes('\\"' + s.id + '\\"')).id;
+  // Somebody in neither crew, as the game has it. The save names stars for many reasons (packs,
+  // the album, who was passed over), and now and then it has named every one of them.
+  const held = JSON.parse(w.mem[KEY]);
+  const crews = [held.team.gk, held.rival.gk].concat(held.team.out, held.team.bench, held.rival.out, held.rival.bench);
+  const free = w.FS.STARS.find((s) => s.pos !== 'gk' && !crews.includes(s.id)).id;
   own({ a: 'sign', id: free });
   own({ a: 'sign', id: free });
   const v = w.FS.Career.live.view();
