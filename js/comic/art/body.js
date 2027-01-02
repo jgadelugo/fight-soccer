@@ -989,5 +989,5 @@
     return { x: -76 * k, y: -118 * k, w: 156 * k, h: 144 * k };
   }
 
-  Comic.Body = { draw, box, limb, trace, brush, spike, LEG, ARM };
+  Comic.Body = { draw, head: headAt, box, limb, trace, brush, spike, LEG, ARM };
 })();

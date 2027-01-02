@@ -100,6 +100,56 @@
   Comic.forget = function () {
     last.clear();
     pals.clear();
+    rooms.clear();
+    ruler = null;
+  };
+
+  // ---- the room a head takes
+  // His head with its hair and what it wears, over the whole of the pose he waits in: left, top, right
+  // and bottom in figure units, feet at 0 and facing +x. The maker frames its small buttons by it
+  // (js/workshop.js). Measured off the drawing itself, once for each head: colours do not change it.
+  // null: this is not somebody drawn here.
+  const rooms = new Map();
+  let ruler = null;
+  const RULER = { w: 260, h: 260, k: 2, x: 130, y: 270, times: 16 }; // device pixels; x, y: where the feet are
+  Comic.room = function (look, kit) {
+    if (!set.on || !Comic.Cast || !Comic.Body) return null;
+    let who = Comic.Cast.of(look);
+    if (who && who.generic && !set.generic) who = null;
+    if (!who) return null;
+    const id = who.id + '/' + (look.acc || '');
+    let room = rooms.get(id);
+    if (room) return room;
+    const { w, h, k, x, y, times } = RULER;
+    if (!ruler) ruler = document.createElement('canvas');
+    ruler.width = w; // also takes back whatever a broken drawing left
+    ruler.height = h;
+    const g = ruler.getContext('2d', { willReadFrequently: true });
+    const pal = palette(who, look, kit, false, false);
+    const clip = Comic.Clips.of(who, 'idle');
+    const size = who.size || 1;
+    for (let i = 0; i < times; i++) {
+      const J = Comic.Rig.solve(Comic.Clips.pose(clip, i / times, who), who.build);
+      g.setTransform(k * size, 0, 0, k * size, x, y);
+      Comic.Body.head(g, J, who, pal, 0, 'back');
+      Comic.Body.head(g, J, who, pal, 0, 'front');
+    }
+    const a = g.getImageData(0, 0, w, h).data;
+    let [x0, y0, x1, y1] = [w, h, 0, 0];
+    for (let j = 0, i = 3; j < h; j++) {
+      for (let c = 0; c < w; c++, i += 4) {
+        if (a[i] < 96) continue;
+        if (c < x0) x0 = c;
+        if (c >= x1) x1 = c + 1;
+        if (j < y0) y0 = j;
+        y1 = j + 1;
+      }
+    }
+    if (x1 <= x0) return null;
+    room = { x0: (x0 - x) / k, y0: (y0 - y) / k, x1: (x1 - x) / k, y1: (y1 - y) / k };
+    if (rooms.size > 300) rooms.clear();
+    rooms.set(id, room);
+    return room;
   };
 
   // A confirmed punch: short ink slashes off the fist, for as long as the fist is out. Never on a miss.

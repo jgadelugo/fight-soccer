@@ -210,6 +210,26 @@
     }
     return y;
   }
+  // The new drawings (js/graphics.js) are not the shape of the original figure: where a head is to be
+  // seen, it is framed by the room it takes with its hair and what it wears, over the whole of the pose
+  // (FS.Comic.room). The room of all these looks together, or null: the original figures.
+  function room(looks) {
+    if (!R().artist) return null;
+    try {
+      let all = null;
+      for (const look of looks) {
+        const r = FS.Comic.room(look, FS.TEAMS[App.cfg.t1]);
+        if (!r) return null;
+        all = all ? { x0: Math.min(all.x0, r.x0), y0: Math.min(all.y0, r.y0), x1: Math.max(all.x1, r.x1), y1: Math.max(all.y1, r.y1) } : r;
+      }
+      return all;
+    } catch (e) {
+      return null; // the button is never worth the game
+    }
+  }
+  const within = (v, low, high) => Math.max(low, Math.min(high, v));
+  const EDGE = 3; // inside a button's border
+
   function person(ctx, l, x, y, sc, pose, t) {
     ctx.save();
     ctx.translate(x, y);
@@ -221,13 +241,25 @@
     R().figure(ctx, { look: l.look, kit: FS.TEAMS[App.cfg.t1], pose, t, a: t * 8, seed: 1, gk: false });
     ctx.restore();
   }
-  // Just the head, for the hair and wear buttons.
-  function head(ctx, look, x, y, w, h, sc) {
+  // Just the head, for the hair and wear buttons. r: its room, with the new drawings. It then stands
+  // in the middle with its chin near the foot of the button, and moves, or is drawn smaller, only as far
+  // as it takes to have all of it inside.
+  function head(ctx, look, x, y, w, h, sc, r) {
+    let fx;
+    let fy;
+    if (r) {
+      sc = Math.min(sc, (w - 2 * EDGE) / (r.x1 - r.x0), (h - 2 * EDGE) / (r.y1 - r.y0));
+      fx = within(x + w / 2 - 12 * sc, x + EDGE - r.x0 * sc, x + w - EDGE - r.x1 * sc); // 12: the middle of a head
+      fy = within(y + h - 8 + 54 * sc, y + EDGE - r.y0 * sc, y + h - EDGE - r.y1 * sc); // -54: the chin
+    } else {
+      fx = x + w / 2 - 1.5 * sc;
+      fy = y + h / 2 + 68 * sc;
+    }
     ctx.save();
     ctx.beginPath();
     ctx.rect(x + 2, y + 2, w - 4, h - 4);
     ctx.clip();
-    ctx.translate(x + w / 2 - 1.5 * sc, y + h / 2 + 68 * sc);
+    ctx.translate(fx, fy);
     ctx.scale(sc, sc);
     R().figure(ctx, { look, kit: FS.TEAMS[App.cfg.t1], pose: 'idle', t: S.t, seed: 0, gk: false });
     ctx.restore();
@@ -855,7 +887,8 @@
       out.push(item('hair' + i, 512 + (i % 8) * 93, 230 + Math.floor(i / 8) * 64, 86, 58, '', () => set({ hair: h }), {
         draw: (ctx, b) => {
           box(ctx, b.x, b.y, b.w, b.h, k.hair === h ? '#ffe600' : '#8a8fae', k.hair === h ? '#ffffff' : '#111111', k.hair === h ? 5 : 2);
-          head(ctx, Object.assign({}, k, { hair: h, acc: 'none' }), b.x, b.y, b.w, b.h, 1.3);
+          const look = Object.assign({}, k, { hair: h, acc: 'none' });
+          head(ctx, look, b.x, b.y, b.w, b.h, 1.3, room([look]));
         },
       }));
     });
@@ -870,16 +903,30 @@
           const on = k.acc === a;
           box(ctx, b.x, b.y, b.w, b.h, on ? '#ffe600' : open ? '#8a8fae' : '#34344a', on ? '#ffffff' : '#111111', on ? 5 : 2);
           ctx.globalAlpha = open ? 1 : 0.35;
+          // One frame for the whole row, whatever is chosen in it: the room of the head with anything on it.
+          const r = room(Object.keys(L.ACCS).map((acc) => Object.assign({}, k, { acc })));
           if (a === 'cape' || a === 'wings' || a === 'chain') {
+            let sc = 0.86;
+            let fx = b.x + b.w / 2 + 6;
+            let fy = b.y + b.h + 4;
+            if (r) {
+              // The head stays whole, and him down to the knees at least.
+              sc = Math.min(sc, (b.h - 2 * EDGE) / (-24 - r.y0));
+              fx = Math.min(fx, b.x + b.w - EDGE - r.x1 * sc);
+              fy = Math.max(fy, b.y + EDGE - r.y0 * sc);
+            }
             ctx.save();
             ctx.beginPath();
             ctx.rect(b.x + 2, b.y + 2, b.w - 4, b.h - 4);
             ctx.clip();
-            person(ctx, { look: Object.assign({}, k, { acc: a }) }, b.x + b.w / 2 + 6, b.y + b.h + 4, 0.86, 'idle', S.t);
+            person(ctx, { look: Object.assign({}, k, { acc: a }) }, fx, fy, sc, 'idle', S.t);
             ctx.restore();
-          } else head(ctx, Object.assign({}, k, { acc: a }), b.x, b.y + 4, b.w, b.h, 1.45);
+          } else head(ctx, Object.assign({}, k, { acc: a }), b.x, r ? b.y : b.y + 4, b.w, b.h, 1.45, r);
           ctx.globalAlpha = 1;
-          if (!open) R().emoji(ctx, '🔒', b.x + b.w / 2, b.y + b.h / 2, 30);
+          // Framed by its room, what he would wear is all over the button: the lock goes in the corner
+          // behind him, where it hides none of it.
+          if (!open && r) R().emoji(ctx, '🔒', b.x + 15, b.y + b.h - 16, 22);
+          else if (!open) R().emoji(ctx, '🔒', b.x + b.w / 2, b.y + b.h / 2, 30);
         },
       }));
     });
