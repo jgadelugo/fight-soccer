@@ -596,7 +596,7 @@
     }
     s = s || sheet(f.w, f.h);
     s.ctx.putImageData(new ImageData(bytesOf(words).subarray(0, n * 4), f.w, f.h), 0, 0);
-    p = { pic: s.c, sheet: s, w: f.w, h: f.h, ox: f.ox, oy: f.oy, k: f.k, clip: f.clip, i: f.i, u: f.u, who: f.who, bytes: n * 4, turn };
+    p = { pic: s.c, sheet: s, w: f.w, h: f.h, ox: f.ox, oy: f.oy, k: f.k, clip: f.clip, i: f.i, u: f.u, who: f.who, team: f.team, bytes: n * 4, turn };
     pics.set(key, p);
     shown += p.bytes;
     if (total() > count.peak) count.peak = total();
@@ -780,6 +780,8 @@
       if (drawn && !on.has(drawn.q.pal.key)) drawn = null;
       for (const q of [...inflight.values()]) if (!on.has(q.pal.key)) closed(q); // with the last frame and the last job their books go too
       for (const key of [...warmed.keys()]) if (!on.has(key)) warmed.delete(key);
+      if (pad) free(pad.c); // grown to the biggest drawing of those before; the next one makes its own
+      pad = null;
       if (faces.size > 5000) faces.clear();
     },
     // Everything goes: the art has changed, or the match is over.
@@ -842,7 +844,8 @@
       dispatch();
       return !!helper;
     },
-    // The sums, and the same counted again from what there is: for the checks.
+    // The sums, and the same counted again from what there is: for the checks. people: the palettes
+    // something is still kept or under way for. pad: bytes of the canvas frames are drawn on.
     audit() {
       const list = new Set();
       let p = 0;
@@ -852,7 +855,12 @@
       for (const book of books.values()) list.add(book);
       for (const book of list) p += weigh(book);
       for (const q of pics.values()) s += q.pic.width * q.pic.height * 4;
-      return { packed, packedNow: p, shown, shownNow: s, books: list.size };
+      const people = new Set();
+      for (const f of frames.values()) people.add(f.team);
+      for (const q of pics.values()) people.add(q.team);
+      for (const from of [queue, local, inflight]) for (const q of from.values()) people.add(q.pal.key);
+      if (drawn) people.add(drawn.q.pal.key);
+      return { packed, packedNow: p, shown, shownNow: s, books: list.size, people: [...people], pad: pad ? pad.c.width * pad.c.height * 4 : 0 };
     },
     stats: () => Object.assign({ worker: !!helper, frames: frames.size, canvases: pics.size, bytes: total(), packed, shown, waiting: Frames.waiting(), limit: Frames.LIMIT }, count, { msMade: +count.msMade.toFixed(2), worstMake: +count.worstMake.toFixed(2), msUnpack: +count.msUnpack.toFixed(2), msThere: +count.msThere.toFixed(2), worstThere: +count.worstThere.toFixed(2) }),
 
