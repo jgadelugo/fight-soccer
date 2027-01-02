@@ -101,9 +101,18 @@
     last.clear();
     pals.clear();
     rooms.clear();
+    drop(ruler);
+    drop(spare);
     ruler = null;
     spare = null;
   };
+  // Safari keeps the memory of a canvas until it is this small, dropped or not.
+  const drop = (c) => {
+    if (c) c.width = c.height = 0;
+  };
+  // Bytes of the canvas somebody seen through is painted on, for whoever counts the memory.
+  Comic.spareBytes = () => (spare ? spare.width * spare.height * 4 : 0);
+
 
   // ---- the room a head takes
   // His head with its hair and what it wears, over the whole of the pose he waits in: left, top, right
@@ -136,6 +145,7 @@
       Comic.Body.head(g, J, who, pal, 0, 'front');
     }
     const a = g.getImageData(0, 0, w, h).data;
+    drop(ruler); // it holds no memory between two of these
     let [x0, y0, x1, y1] = [w, h, 0, 0];
     for (let j = 0, i = 3; j < h; j++) {
       for (let c = 0; c < w; c++, i += 4) {
@@ -182,6 +192,7 @@
   // one such canvas for everybody: it grows to the biggest that was wanted, never past the picture he
   // is drawn into, and goes with the graphics.
   let spare = null;
+  let painting = false; // the spare canvas is in use
   function together(ctx, who, pal, paint) {
     if (!ctx.globalAlpha) return;
     const t = ctx.getTransform();
@@ -204,23 +215,31 @@
     const w = Math.min(ctx.canvas.width, Math.ceil(x1)) - x0;
     const h = Math.min(ctx.canvas.height, Math.ceil(y1)) - y0;
     if (!(w > 0 && h > 0)) return; // all of him is off the picture
-    if (!spare) spare = document.createElement('canvas');
-    if (spare.width < w) spare.width = w;
-    if (spare.height < h) spare.height = h;
-    const g = spare.getContext('2d');
+    // Somebody seen through who is drawn while another is being painted gets a canvas of his own.
+    const own = painting;
+    const c = (!own && spare) || document.createElement('canvas');
+    if (!own) spare = c;
+    if (c.width < w) c.width = w;
+    if (c.height < h) c.height = h;
+    const g = c.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, w, h);
     g.setTransform(t.a, t.b, t.c, t.d, t.e - x0, t.f - y0);
+    painting = true;
     try {
       paint(g);
     } catch (e) {
-      spare = null; // it is full of saves and clips that were never taken back
+      drop(c); // it is full of saves and clips that were never taken back
+      if (!own) spare = null;
       throw e;
+    } finally {
+      painting = own;
     }
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(spare, 0, 0, w, h, x0, y0, w, h);
+    if (c.width) ctx.drawImage(c, 0, 0, w, h, x0, y0, w, h); // 0: everything was let go meanwhile
     ctx.restore();
+    if (own) drop(c);
   }
 
   // How far his head is from where the round figure has it, in the pose he waits in.
