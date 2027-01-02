@@ -3,7 +3,9 @@
 // real page: names out of imported designs, files that do not come or are broken, a worker that takes
 // nothing, a drawing that breaks off in the middle on an old Safari, a nervous finger on the switch,
 // memory that has to add up, Chipi's copies, which must not give her away, the wind-up of every special
-// shot, and somebody's own design, which has to look as it was made whatever its name is.
+// shot, somebody's own design, which has to look as it was made whatever its name is, the small pictures
+// of the maker, figures that are seen through, hats on every hair, and what is left of a match.
+// A kept picture is only looked at once the store itself says it is the one it drew.
 //   node tools/graphicsfaultcheck.js [part ...]     part: a word of its name, for only that one
 //   FS_ROOT=folder: another checkout of the game, to see what it does there
 // Two browsers at a time, each with one page after the other. Development only.
@@ -16,7 +18,9 @@ const root = process.env.FS_ROOT ? path.resolve(process.env.FS_ROOT) : path.join
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const FILES = (fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/<link rel="later" href="[^"?]+/g) || []).map((s) => '/' + s.slice(24));
 let bad = 0;
+let said = 0;
 const say = (yes, what, more) => {
+  said++;
   if (!yes) bad++;
   console.log((yes ? '  ok   ' : '  FAIL ') + what + (yes || more === undefined ? '' : '   ' + JSON.stringify(more)));
 };
@@ -67,9 +71,112 @@ const KIT = `(() => {
     match(o) { const m = new FS.Match(Object.assign({ venue: 'rio', teams: [0, 1], humans: [null, null], duration: 90, replay: true }, o)); FS.App.enter(m); return m; },
     ids: (...l) => l.map((id) => FS.STARS.findIndex((s) => s.id === id)),
     kit: (i) => Object.assign({}, FS.TEAMS[0], { c1: '#' + (0x102030 + i * 977).toString(16).padStart(6, '0').slice(-6) }),
+    // Live and kept show the very same moment: the one the store would keep.
+    atCuts() {
+      const D = FS.Comic.Director;
+      if (D.asRead) return;
+      const read = (D.asRead = D.read);
+      D.read = (f) => {
+        const s = read(f);
+        if (s) {
+          const F = FS.Comic.Frames;
+          s.u = F.cuts(s.clip)[F.nearest(s.clip, s.u)];
+        }
+        return s;
+      };
+    },
+    // One figure on a clean canvas, its feet at (o.x, o.y), o.k device pixels a unit, which has to be
+    // one of the sizes that are kept. kept: wait until it comes out of the store, and make sure of it:
+    // a hit counted for this very draw, no other moment standing in, and the canvas that was stamped is
+    // the one the store holds for him, in this pose, at this size. Else: a word about what went wrong.
+    async figure(g, f, kept, o) {
+      const C = FS.Comic;
+      const F = C.Frames;
+      T.atCuts();
+      const who = C.Cast.of(f.look);
+      const st = who && C.Director.read(f);
+      if (!st) return { wrong: 'there is no drawing for him' };
+      const name = (f.look.n || f.look.id || f.look.hair) + ' ' + f.pose + ' (' + st.clip + ' ' + st.u.toFixed(2) + ')';
+      const start = performance.now();
+      F.on = kept;
+      try {
+        for (;;) {
+          g.setTransform(1, 0, 0, 1, 0, 0);
+          g.globalAlpha = 1;
+          g.clearRect(0, 0, g.canvas.width, g.canvas.height);
+          g.setTransform(o.k, 0, 0, o.k, o.x, o.y);
+          g.globalAlpha = o.alpha === undefined ? 1 : o.alpha;
+          const s0 = F.stats();
+          const was = [C.count.live, C.count.cached, C.count.old];
+          const stamped = [];
+          const image = g.drawImage;
+          g.drawImage = function (img) {
+            stamped.push(img);
+            return image.apply(this, arguments);
+          };
+          let yes;
+          try {
+            yes = C.figure(g, f);
+          } finally {
+            delete g.drawImage;
+          }
+          g.globalAlpha = 1;
+          const [live, cached, old] = [C.count.live - was[0], C.count.cached - was[1], C.count.old - was[2]];
+          if (!yes || old) return { wrong: name + ': drawn the old way' };
+          const s1 = F.stats();
+          if (!kept) {
+            if (live !== 1 || cached) return { wrong: name + ': not drawn live' };
+            break;
+          }
+          if (cached === 1 && s1.hits > s0.hits && s1.stands === s0.stands && s1.near === s0.near) {
+            const pal = C.paletteOf(who, f.look, f.kit, f.gk, f.big);
+            const held = F.one(who, pal, st.clip, F.nearest(st.clip, st.u), { at: F.STEPS.indexOf(o.k), lod: C.lod(o.k), gk: !!f.gk, face: st.face === 'set' && who.mood === st.clip ? undefined : st.face });
+            if (!held || F.stats().made !== s1.made) return { wrong: name + ': the store has no picture of his own in this pose' };
+            if (!stamped.includes(held.pic)) return { wrong: name + ': the picture drawn is not the one the store holds for him' };
+            break;
+          }
+          const ms = Math.round(performance.now() - start);
+          if (ms > 6000) return { wrong: name + ': never came out of the store, after ' + ms + ' ms (hits ' + (s1.hits - s0.hits) + ', stand-ins ' + (s1.stands - s0.stands) + ', live ' + live + ')' };
+          F.pump(20);
+          await T.wait(2);
+        }
+      } finally {
+        F.on = true;
+      }
+      return { d: g.getImageData(0, 0, g.canvas.width, g.canvas.height).data };
+    },
+    // Pixels of two pictures that are not the same, as they show (colours by their own solidness).
+    // by: how far apart, of 255, before it counts.
+    apart(a, b, by) {
+      let n = 0;
+      for (let i = 0; i < a.length; i += 4) {
+        if (a[i] === b[i] && a[i + 1] === b[i + 1] && a[i + 2] === b[i + 2] && a[i + 3] === b[i + 3]) continue;
+        const p = a[i + 3] / 255;
+        const q = b[i + 3] / 255;
+        if (Math.abs(a[i + 3] - b[i + 3]) > by || Math.abs(a[i] * p - b[i] * q) > by || Math.abs(a[i + 1] * p - b[i + 1] * q) > by || Math.abs(a[i + 2] * p - b[i + 2] * q) > by) n++;
+      }
+      return n;
+    },
+    painted(d) {
+      let n = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+      return n;
+    },
+    canvas(w, h) {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      return c.getContext('2d', { willReadFrequently: true });
+    },
   };
   return true;
 })()`;
+// A kept picture against the live one of the same moment. A kept one has every colour rounded to every
+// fourth step, so BY is far above that. What is left are the slanted edges a browser shades another way
+// on another canvas: never more than EDGE pixels of one figure as measured. A missing beard, patch,
+// hat or a wrong layer is several hundred.
+const BY = 48;
+const EDGE = 400;
 let b = null;
 async function page(o) {
   const p = await b.page('', o || {});
@@ -95,6 +202,7 @@ async function on(p) {
   await p.run('FS.Graphics.turn(true); 1');
   return p.until(ON, 20);
 }
+const must = async (p) => say(await on(p), 'the new graphics are on');
 
 const parts = {
   async 'a Legend with a name out of the language'() {
@@ -171,6 +279,7 @@ const parts = {
   },
 
   async 'files that do not come'() {
+    say(FILES.length >= 13, 'index.html names ' + FILES.length + ' files for later: 13 at least', FILES);
     for (const f of FILES) {
       const p = await fresh();
       const out = [];
@@ -245,7 +354,7 @@ const parts = {
 
   async 'three Chipis'() {
     const p = await fresh();
-    await on(p);
+    await must(p);
     const r = await p.run(`(async () => {
       const C = FS.Comic;
       const m = T.match({ squads: [T.ids('arana', 'oscar', 'chipi', 'kyky'), T.ids('loco', 'bala', 'rei', 'zizou')], humans: [null, 0] });
@@ -397,7 +506,7 @@ const parts = {
     state.cpu = true;
     for (const [where, how] of [['the portrait of the sin bin', 'portrait'], ['a player on the pitch', 'pitch'], ['a kept picture', 'kept'], ['the big figures of a fight', 'fight']]) {
       const p = await fresh({ w: 1000, h: 600, scale: 1.5 });
-      await on(p);
+      await must(p);
       const r = await p.run(`(async () => {
         const how = ${JSON.stringify(how)};
         delete CanvasRenderingContext2D.prototype.reset;
@@ -480,7 +589,7 @@ const parts = {
       window.made = [];
       window.Worker = function (u) { const w = new W(u); const end = w.terminate.bind(w); w.terminate = () => { w.gone = true; end(); }; made.push(w); return w; };
     })()`);
-    await on(p);
+    await must(p);
     const rate = `(async () => {
       const F = FS.Comic.Frames;
       if (!F.was) { F.was = F.pump; F.n = 0; F.pump = (ms) => { F.n++; return F.was(ms); }; }
@@ -619,7 +728,7 @@ const parts = {
       return { own, custom, moves: ids.length, out, old: old.length, some: [...new Set(old)], asked, fallen: C.count.missing };
     })()`);
     const flat = r.out.filter((q) => !q.yes || q.wound < 10);
-    say(r.own >= 6 && r.custom === 3 && r.moves > 20 && !flat.length, r.own + ' stars, ' + r.custom + ' Legends and ' + r.moves + ' switched moves wind up a real special', flat);
+    say(r.own >= 7 && r.custom === 3 && r.moves >= 27 && r.asked.him > 1000 && !flat.length, r.own + ' stars, ' + r.custom + ' Legends and ' + r.moves + ' switched moves wind up a real special', flat);
     say(!r.old, 'nobody is drawn the old way in any of it (' + r.asked.n + ' figures, ' + r.asked.him + ' of whoever winds up)', [r.old, r.some.slice(0, 60)]);
     const gone = r.out.filter((q) => q.drawn < q.wound);
     say(!gone.length, 'whoever winds up is drawn at every step', gone);
@@ -634,7 +743,7 @@ const parts = {
     // Pictures, not names: painted by the processor, so that the same is the same to the last value.
     state.cpu = true;
     const p = await fresh();
-    await on(p);
+    await must(p);
     const r = await p.run(`(async () => {
       window.requestAnimationFrame = () => 0;
       await T.wait(50);
@@ -642,45 +751,49 @@ const parts = {
       const L = FS.Legends;
       const W = 330;
       const H = 380;
-      const cv = document.createElement('canvas');
-      cv.width = W;
-      cv.height = H;
-      const g = cv.getContext('2d', { willReadFrequently: true });
+      const g = T.canvas(W, H);
+      const AT = { k: 3.2, x: 150, y: 350 };
       const kit = FS.TEAMS[1];
-      const wrong = { live: [], kept: [], old: 0 };
+      const wrong = { live: [], kept: [], differ: [] };
+      let most = [0, ''];
+      let pairs = 0;
       const SHOWN = [['idle', 0], ['run', 1.1], ['cheer', 0.3]];
-      // One picture of him in every pose, drawn as he moves or out of a kept frame.
+      // One picture of him in every pose, drawn as he moves or out of a kept frame. null: it failed.
       const pic = async (look, kept) => {
-        C.Frames.on = kept;
         const all = [];
         for (const [pose, a] of SHOWN) {
-          const f = { look, kit, pose, t: a, a, seed: 0 };
-          for (let i = 0; i < 400; i++) {
-            g.setTransform(1, 0, 0, 1, 0, 0);
-            g.clearRect(0, 0, W, H);
-            g.setTransform(3, 0, 0, 3, 150, 350);
-            const was = C.count.cached;
-            if (!C.figure(g, f)) wrong.old++;
-            if (!kept || C.count.cached > was) break;
-            C.Frames.pump(20);
-            await T.wait(2);
-          }
-          all.push(g.getImageData(0, 0, W, H).data);
+          const r = await T.figure(g, { look, kit, pose, t: a, a, seed: 0 }, kept, AT);
+          if (r.d && T.painted(r.d) < 1500) r.wrong = (look.n || look.hair) + ' ' + pose + ': blank, ' + T.painted(r.d) + ' pixels';
+          if (r.wrong) wrong[kept ? 'kept' : 'live'].push(r.wrong);
+          all.push(r.wrong ? null : r.d);
         }
         return all;
       };
-      const differ = (a, b) => a.reduce((n, d, i) => { const e = b[i]; for (let j = 0; j < d.length; j += 4) if (d[j] !== e[j] || d[j + 1] !== e[j + 1] || d[j + 2] !== e[j + 2] || d[j + 3] !== e[j + 3]) n++; return n; }, 0);
+      const differ = (a, b) => a.reduce((n, d, i) => n + (d && b[i] ? T.apart(d, b[i], 0) : 1e9), 0);
+      // Both, each looked at on its own, and then the one against the other.
+      const both = async (look) => {
+        const live = await pic(look, false);
+        const kept = await pic(look, true);
+        live.forEach((d, i) => {
+          if (!d || !kept[i]) return;
+          const n = T.apart(d, kept[i], ${BY});
+          pairs++;
+          const name = (look.n || look.hair) + ' ' + look.hair + ' ' + look.acc + ' ' + SHOWN[i][0];
+          if (n > most[0]) most = [n, name];
+          if (n > ${EDGE}) wrong.differ.push(name + ' (' + n + ')');
+        });
+        return { live, kept };
+      };
       const legend = (n, look, more) => L.star(L.clean(Object.assign({ n, look }, more)));
 
       // A. Named after every star, and after the crew players who have a drawing or a face by name.
       const DESIGN = { skin: 4, hair: 'cap', hc: '#19e6ff', beard: '#d43b2a', acc: 'chain', ac: '#ff2bd6' };
-      const plain = await pic(legend('Nobody', DESIGN), false);
-      const packed = await pic(legend('Nobody', DESIGN), true);
+      const { live: plain, kept: packed } = await both(legend('Nobody', DESIGN));
       const named = [];
       for (const s of FS.STARS.map((q) => q.n).concat('Pipoca', 'Nonna', 'Titi', 'magic juan', 'CHIPI')) {
         const his = legend(s, DESIGN);
-        const line = { n: s, kept: his.n, off: differ(await pic(his, false), plain), offKept: differ(await pic(his, true), packed) };
-        named.push(line);
+        const got = await both(his);
+        named.push({ n: s, off: differ(got.live, plain), offKept: differ(got.kept, packed) });
       }
       // The same through a match, as the game makes him, and through the code friends send each other.
       L.enter(L.fromCode(L.toCode(L.clean({ n: 'Chipi', look: DESIGN }))), null);
@@ -709,6 +822,8 @@ const parts = {
         return { same, least, n: list.length };
       };
       const ACCS = Object.keys(L.ACCS);
+      for (const hair of L.HAIRS) for (const acc of ACCS) await both(legend('Nobody', look({ hair, acc, beard: '#d43b2a' })));
+      // A person is told from a person: another shirt, another picture out of the store.
       const hairs = await twins(L.HAIRS, (hair) => legend('Nobody', look({ hair })));
       const faces = [];
       for (const face of Object.keys(C.Plain.FACES)) faces.push(...(await twins(L.HAIRS, (hair) => look({ hair, face }))).same.map((s) => face + ': ' + s));
@@ -739,12 +854,14 @@ const parts = {
         }
         peak[name] = { front: most, n };
       }
-      C.Frames.on = true;
-      return { named, inMatch, stars, theirs, hairs, faces, bearded, accs, least, rest, peak, old: wrong.old, accN: ACCS.length };
+      return { named, inMatch, stars, theirs, hairs, faces, bearded, accs, least, rest, peak, wrong, most, pairs, shown: SHOWN.length, accN: ACCS.length, starN: FS.STARS.length };
     })()`);
     state.cpu = false;
+    say(!r.wrong.live.length, 'every live picture is drawn', [r.wrong.live.length, r.wrong.live.slice(0, 4)]);
+    say(!r.wrong.kept.length, 'every kept picture comes out of the store, and is his own', [r.wrong.kept.length, r.wrong.kept.slice(0, 4)]);
+    say(!r.wrong.differ.length && r.pairs >= (r.named.length + 1 + 15 * 10) * r.shown, r.pairs + ' kept pictures are the live ones (' + r.most[0] + ' pixels apart at most: ' + r.most[1] + ')', [r.pairs, r.wrong.differ.length, r.wrong.differ.slice(0, 4)]);
     const lost = r.named.filter((q) => q.off || q.offKept);
-    say(!lost.length, r.named.length + ' Legends with the name of a star or of a crew player look as they were designed, to the pixel', lost.map((q) => [q.n, q.off, q.offKept]));
+    say(!lost.length && r.named.length >= r.starN + 5 && r.starN >= 22, r.named.length + ' Legends with the name of a star or of a crew player look as they were designed, to the pixel', lost.map((q) => [q.n, q.off, q.offKept]));
     say(/^generic/.test(r.inMatch.mine) && !r.inMatch.off && r.inMatch.hers === 'chipi' && r.inMatch.apart > 2000, 'a Legend called Chipi, out of a code and in a match with the real one', r.inMatch);
     say(!r.stars.length && r.theirs, 'the stars and Pipoca have their own drawings', [r.stars, r.theirs]);
     say(r.hairs.n === 15 && !r.hairs.same.length, r.hairs.n + ' hairs, no two the same (closest: ' + r.hairs.least.reverse().join(', ') + ' pixels)', r.hairs.same);
@@ -754,7 +871,542 @@ const parts = {
     say(Object.values(r.rest).every((n) => n > 100), 'skin, colour, beard and moustache show', r.rest);
     say(r.peak.cap.front > r.peak.short.front + 12, 'the cap has a peak in front, in the colour he chose', r.peak);
     say(r.peak.masked.front === r.peak.cap.front && r.peak.masked.n > r.peak.cap.n * 0.7, 'and goes on over a mask', r.peak);
-    say(!r.old, 'nobody of them is drawn the old way', r.old);
+    say(!p.errors.length, 'no error', p.errors);
+    await p.close();
+  },
+
+  async 'a figure seen through is one figure'() {
+    // The parent's opacity counts for the whole of a figure, live or out of a kept frame.
+    state.cpu = true;
+    const p = await fresh();
+    await must(p);
+    const r = await p.run(`(async () => {
+      window.requestAnimationFrame = () => 0;
+      await T.wait(50);
+      const C = FS.Comic;
+      const L = FS.Legends;
+      const g = T.canvas(330, 380);
+      const AT = { k: 3.2, x: 150, y: 350 };
+      const kit = FS.TEAMS[1];
+      const out = { at0: [], differ: [], wrong: [], sides: [], most: {}, n: 0 };
+      const look = (hair, more) => Object.assign({ n: 'Nobody', skin: 4, hair, hc: '#19e6ff', beard: '', acc: 'none', ac: '#ff2bd6' }, more);
+      for (const hair of L.HAIRS) {
+        for (const more of [{}, { beard: '#d43b2a', acc: 'halo' }]) {
+          const f = { look: look(hair, more), kit, pose: 'idle', t: 0, a: 0, seed: 0 };
+          for (const alpha of [0, 0.35, 0.5, 1]) {
+            const o = Object.assign({ alpha }, AT);
+            const live = await T.figure(g, f, false, o);
+            const kept = await T.figure(g, f, true, o);
+            const name = hair + ' ' + f.look.acc + ' at ' + alpha;
+            if (live.wrong || kept.wrong) {
+              out.wrong.push(live.wrong || kept.wrong);
+              continue;
+            }
+            out.n++;
+            if (!alpha) {
+              const n = [T.painted(live.d), T.painted(kept.d)];
+              if (n[0] || n[1]) out.at0.push(name + ': ' + n[0] + ' pixels live, ' + n[1] + ' kept');
+              continue;
+            }
+            if (T.painted(live.d) < 1500 || T.painted(kept.d) < 1500) out.wrong.push(name + ': blank');
+            const d = T.apart(live.d, kept.d, ${BY} * alpha);
+            if (!(d <= (out.most[alpha] || [-1])[0])) out.most[alpha] = [d, name];
+            if (d > ${EDGE}) out.differ.push(name + ' (' + d + ')');
+          }
+        }
+      }
+      // Clipped sides: his skin still shows through them, as much as ever.
+      for (const hair of ['short', 'curls', 'quiff', 'mohawk', 'ring']) {
+        const f = { look: look(hair), kit, pose: 'idle', t: 0, a: 0, seed: 0 };
+        const pal = C.paletteOf(C.Cast.of(f.look), f.look, kit, false, false);
+        const rgb = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
+        const mixed = [pal.skin, pal.skinShade].map((skin) => rgb(skin).map((v, i) => 0.62 * rgb(pal.hairShade)[i] + 0.38 * v));
+        for (const kept of [false, true]) {
+          const got = await T.figure(g, f, kept, AT);
+          if (got.wrong) {
+            out.wrong.push(got.wrong);
+            continue;
+          }
+          let n = 0;
+          for (let i = 0; i < got.d.length; i += 4) if (got.d[i + 3] === 255 && mixed.some((c) => c.every((v, j) => Math.abs(got.d[i + j] - v) <= 5))) n++;
+          out.sides.push([hair, kept ? 'kept' : 'live', n]);
+        }
+      }
+      return out;
+    })()`);
+    state.cpu = false;
+    say(!r.wrong.length && r.n === 15 * 2 * 4, r.n + ' figures drawn live and out of the store', [r.n, r.wrong.length, r.wrong.slice(0, 4)]);
+    say(!r.at0.length, 'with an opacity of 0 nothing is painted, live or kept, whatever the hair', [r.at0.length, r.at0.slice(0, 6)]);
+    say(!r.differ.length, 'seen through, the live and the kept picture are the same', [r.differ.length, r.differ.slice(0, 6), r.most]);
+    // 'ring' has no sides of this kind: it shows that the count is of them and nothing else.
+    const thin = r.sides.filter((q) => (q[0] === 'ring' ? q[2] > 20 : q[2] < 60));
+    say(r.sides.length === 10 && !thin.length, 'at full opacity the clipped sides of short, curls, quiff and mohawk show skin under the hair', r.sides);
+    say(!p.errors.length, 'no error', p.errors);
+    await p.close();
+  },
+
+  async 'the small pictures of the maker'() {
+    // The real tiles, drawn by the screen's own code, on a canvas with room round them: once as it is
+    // and once with the tile's own cut taken away. Whatever of the head is only in the second is lost.
+    // Off: the tiles are drawn as the original figures always were.
+    state.cpu = true;
+    const TILES = `(() => {
+      window.requestAnimationFrame = () => 0;
+      const L = FS.Legends;
+      L.store.accs = [];
+      FS.Workshop.makeFor(() => {}, 'classic');
+      const S = FS.Workshop.state;
+      const find = (id) => FS.Workshop.walk.items().find((b) => b.id === id);
+      return { L, S, find };
+    })()`;
+    let p = await fresh();
+    let r = await p.run(`(async () => {
+      const { L, S, find } = ${TILES};
+      await T.wait(50);
+      const g = T.canvas(1280, 720);
+      const wrong = [];
+      let n = 0;
+      const ids = [...L.HAIRS.map((h, i) => 'hair' + i), ...Object.keys(L.ACCS).map((a, i) => 'acc' + i)];
+      for (const id of ids) {
+        const b = find(id);
+        if (!b) {
+          wrong.push(id + ': no such tile');
+          continue;
+        }
+        const acc = id.startsWith('acc') ? Object.keys(L.ACCS)[+id.slice(3)] : 'none';
+        const whole = ['cape', 'wings', 'chain'].includes(acc);
+        const sc = whole ? 0.86 : id.startsWith('acc') ? 1.45 : 1.3;
+        const want = whole ? [sc, b.x + b.w / 2 + 6, b.y + b.h + 4] : [sc, b.x + b.w / 2 - 1.5 * sc, b.y + (id.startsWith('acc') ? 4 : 0) + b.h / 2 + 68 * sc];
+        const box = whole ? [b.x + 2, b.y + 2, b.w - 4, b.h - 4] : [b.x + 2, b.y + (id.startsWith('acc') ? 4 : 0) + 2, b.w - 4, b.h - 4];
+        const figures = [];
+        let cut = null;
+        const figure = FS.Render.figure;
+        FS.Render.figure = function (ctx, f) {
+          const t = ctx.getTransform();
+          figures.push([t.a, t.e, t.f + (ctx === g && !whole ? 0 : 0)]);
+          return figure.apply(this, arguments);
+        };
+        g.rect = function (x, y, w, h) {
+          cut = [x, y, w, h];
+          return CanvasRenderingContext2D.prototype.rect.apply(this, arguments);
+        };
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        b.draw(g, b);
+        delete g.rect;
+        FS.Render.figure = figure;
+        n++;
+        // The translation of a head tile is from the tile, not from the lowered cut.
+        if (figures.length !== 1 || figures[0].some((v, i) => Math.abs(v - want[i]) > 1e-3) || !cut || cut.some((v, i) => Math.abs(v - box[i]) > 1e-3)) wrong.push(id + ': ' + JSON.stringify({ figures, want, cut, box }));
+      }
+      return { n, wrong, off: FS.Render.artist === null && !FS.Comic };
+    })()`);
+    say(r.off && r.n === 25 && !r.wrong.length, 'new graphics off: all ' + r.n + ' tiles of hair and wear are framed as the original figures always were', [r.off, r.n, r.wrong.length, r.wrong.slice(0, 3)]);
+    await p.close();
+
+    p = await fresh();
+    await must(p);
+    r = await p.run(`(async () => {
+      const { L, S, find } = ${TILES};
+      await T.wait(50);
+      const C = FS.Comic;
+      C.Frames.on = false;
+      const K = 3;
+      const M = 40; // room round the tile, in the game's units
+      const g = T.canvas(200 * K, 200 * K);
+      const ACCS = Object.keys(L.ACCS);
+      const clip = CanvasRenderingContext2D.prototype.clip;
+      const figure = FS.Render.figure;
+      const pink = (d, i) => d[i + 3] > 200 && d[i] > 150 && d[i + 2] > 120 && d[i] > d[i + 1] + 80 && d[i + 2] > d[i + 1] + 60;
+      const draw = (b, how) => {
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.clearRect(0, 0, g.canvas.width, g.canvas.height);
+        g.setTransform(K, 0, 0, K, (M - b.x) * K, (M - b.y) * K);
+        g.clip = how === 'free' ? function (...a) { if (a.length) clip.apply(this, a); } : clip;
+        if (how === 'empty') FS.Render.figure = () => {};
+        g.save();
+        b.draw(g, b);
+        g.restore();
+        FS.Render.figure = figure;
+        delete g.clip;
+        return g.getImageData(0, 0, Math.round((b.w + 2 * M) * K), Math.round((b.h + 2 * M) * K));
+      };
+      // How far the figure reaches beyond the cut of the tile (2 units inside its edge) and how much of it.
+      const measure = (b, id, whole) => {
+        const empty = draw(b, 'empty').data;
+        const free = draw(b, 'free').data;
+        const shown = draw(b, 'cut');
+        const d = shown.data;
+        const W = shown.width;
+        const H = shown.height;
+        const m = { beyond: 0, side: '', lost: 0, pink: [0, 0], n: 0 };
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const i = (y * W + x) * 4;
+          if (pink(d, i) && !pink(empty, i)) m.pink[0]++;
+          if (pink(free, i) && !pink(empty, i)) m.pink[1]++;
+          if (Math.abs(free[i] - empty[i]) + Math.abs(free[i + 1] - empty[i + 1]) + Math.abs(free[i + 2] - empty[i + 2]) + Math.abs(free[i + 3] - empty[i + 3]) < 40) continue;
+          m.n++;
+          const ux = x / K - M;
+          const uy = y / K - M;
+          // The head: above the middle of a head tile. A whole figure is cut at the feet, and its
+          // cape and wings are wider than the tile by design: for it only the top counts.
+          const head = uy < b.h * 0.6;
+          const over = Math.max(2 - uy, !whole && head ? 2 - ux : 0, !whole && head ? ux - (b.w - 2) : 0);
+          if (over > 0) m.lost++;
+          if (over > m.beyond) (m.beyond = over), (m.side = over === 2 - uy ? 'top' : ux < b.w / 2 ? 'left' : 'right');
+        }
+        return m;
+      };
+      // 2 units of allowance are the rim up to the edge of the tile: the ink line of a drawing is 1.5
+      // units, times the tile's 1.3 to 1.45. Nothing of the head may reach further.
+      const ALLOW = 2;
+      const bad = [];
+      let tiles = 0;
+      let bright = 0;
+      let worst = [0, ''];
+      const look = (id, times, want) => {
+        const b = find(id);
+        if (!b) return bad.push(id + ': no such tile');
+        const acc = id.startsWith('acc') ? ACCS[+id.slice(3)] : 'none';
+        const whole = ['cape', 'wings', 'chain'].includes(acc);
+        const got = { beyond: 0, lost: 0, pink: 1, n: 1e9, at: '' };
+        for (const t of times) {
+          S.t = t;
+          const m = measure(b, id, whole);
+          got.n = Math.min(got.n, m.n);
+          if (m.beyond > got.beyond) (got.beyond = m.beyond), (got.at = m.side + ' at ' + t.toFixed(2) + ' s'), (got.lost = m.lost);
+          if (want.colour) {
+            bright++;
+            if (m.pink[1] < 150) bad.push(want.name + ': what he wears is not to be seen at all (' + m.pink[1] + ' pixels)');
+            else got.pink = Math.min(got.pink, m.pink[0] / m.pink[1]);
+          }
+        }
+        tiles++;
+        if (got.n < 500) bad.push(want.name + ': nearly nothing drawn (' + got.n + ' pixels)');
+        if (got.beyond > worst[0]) worst = [got.beyond, want.name + ' ' + got.at];
+        if (got.beyond > ALLOW) bad.push(want.name + ': cut off at the ' + got.at + ', reaching ' + got.beyond.toFixed(1) + ' units past the cut (' + got.lost + ' pixels)');
+        if (got.pink < 0.95) bad.push(want.name + ': only ' + Math.round(got.pink * 100) + '% of what he wears is to be seen');
+      };
+      const over = (n) => Array.from({ length: n }, (_, i) => (i * 3.1) / n);
+      const k = S.d.look;
+      Object.assign(k, { skin: 2, hc: '#19e6ff', beard: '', stache: false, ac: '#ff2bd6' });
+      const H = L.HAIRS;
+      // Hair tiles, chosen and not.
+      for (const chosen of [true, false]) H.forEach((hair, i) => {
+        k.hair = chosen ? hair : H[(i + 1) % H.length];
+        k.acc = 'none';
+        look('hair' + i, over(12), { name: 'hair ' + hair + (chosen ? ', chosen' : '') });
+      });
+      // Everything to wear on every hair: won (chosen and not) and not yet won, behind its padlock.
+      for (const hair of H) ACCS.forEach((acc, i) => {
+        const boss = !!L.ACCS[acc].boss;
+        const bright = acc === 'halo' || acc === 'crown';
+        k.hair = hair;
+        for (const state of boss ? ['won', 'chosen', 'locked'] : ['open', 'chosen']) {
+          L.store.accs = state === 'locked' ? [] : ACCS.slice();
+          k.acc = state === 'chosen' ? acc : 'none';
+          look('acc' + i, over(bright && state !== 'locked' ? 24 : 4), { name: acc + ' on ' + hair + ', ' + state, colour: bright && state !== 'locked' });
+        }
+      });
+      L.store.accs = [];
+      // A locked tile is faint. It looks the same while it is still drawn live and out of the store.
+      C.Frames.on = true;
+      T.atCuts();
+      const jumps = [];
+      let kept = 0;
+      S.t = 0;
+      const shoot = (b, sc) => {
+        const k2 = 3.2 / sc; // the figure lands on a size that is kept
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.clearRect(0, 0, g.canvas.width, g.canvas.height);
+        g.setTransform(k2, 0, 0, k2, Math.round((M - b.x) * k2), Math.round((M - b.y) * k2));
+        const was = [C.count.live, C.count.cached];
+        b.draw(g, b);
+        return { d: g.getImageData(0, 0, 500, 500).data, live: C.count.live - was[0], cached: C.count.cached - was[1] };
+      };
+      for (const [i, acc] of ACCS.entries()) {
+        if (!L.ACCS[acc].boss) continue;
+        for (const hair of ['short', 'mohawk', 'afro', 'quiff']) {
+          k.hair = hair;
+          k.acc = 'none';
+          C.Frames.clear();
+          const b = find('acc' + i);
+          const first = shoot(b, acc === 'wings' ? 0.86 : 1.45);
+          let then = null;
+          for (let n = 0; n < 1500; n++) {
+            const s = C.Frames.stats();
+            const q = shoot(b, acc === 'wings' ? 0.86 : 1.45);
+            const t = C.Frames.stats();
+            if (q.cached === 1 && t.stands === s.stands) {
+              then = q;
+              break;
+            }
+            C.Frames.pump(20);
+            await T.wait(2);
+          }
+          if (!first.live) jumps.push(acc + ' on ' + hair + ': the first picture was not drawn live');
+          else if (!then) jumps.push(acc + ' on ' + hair + ': never came out of the store');
+          else {
+            kept++;
+            const d = T.apart(first.d, then.d, ${BY} * 0.35);
+            if (d > ${EDGE}) jumps.push(acc + ' on ' + hair + ': ' + d + ' pixels change');
+          }
+        }
+      }
+      return { tiles, bright, bad: bad.length, some: bad.slice(0, 12), worst, jumps, kept, colours: bad.filter((s) => /wears/.test(s)).length };
+    })()`);
+    state.cpu = false;
+    say(r.tiles === 15 * 2 + 15 * (5 * 2 + 5 * 3) && r.bright > 1000, r.tiles + ' tiles looked at, halo and crown ' + r.bright + ' times in a bright colour', [r.tiles, r.bright]);
+    say(!r.bad, 'no head, hat or halo is cut off at a tile\u2019s edge (furthest ' + r.worst[0].toFixed(1) + ' units past the cut: ' + r.worst[1] + ')', [r.bad, r.worst, r.some]);
+    say(!r.jumps.length && r.kept === 20, 'a locked tile does not change when its picture comes out of the store', [r.kept, r.jumps.slice(0, 5)]);
+    say(!p.errors.length, 'no error', p.errors);
+    await p.close();
+  },
+
+  async 'what is worn clears every hair'() {
+    state.cpu = true;
+    const p = await fresh();
+    await must(p);
+    const r = await p.run(`(async () => {
+      window.requestAnimationFrame = () => 0;
+      await T.wait(50);
+      const C = FS.Comic;
+      const L = FS.Legends;
+      C.Frames.on = false;
+      const FACES = ['lanky', 'boxer', 'sharp', 'kid', 'veteran', 'fierce', 'sunny'];
+      const g = T.canvas(500, 560);
+      const AT = { k: 4, x: 240, y: 500 };
+      const pink = (d, i) => d[i + 3] > 200 && d[i] > 150 && d[i + 2] > 120 && d[i] > d[i + 1] + 80 && d[i + 2] > d[i + 1] + 60;
+      const W = 500;
+      const out = [];
+      const wrong = [];
+      for (const face of FACES) {
+        if (!C.Plain.FACES[face]) wrong.push('no face ' + face);
+        for (const hair of L.HAIRS) {
+          const look = { n: 'Nobody', skin: 4, hair, hc: '#19e6ff', beard: '', acc: 'none', ac: '#ff2bd6', face };
+          const draw = (acc) => T.figure(g, { look: Object.assign({}, look, { acc }), kit: FS.TEAMS[1], pose: 'idle', t: 0, a: 0, seed: 0 }, false, AT);
+          const bare = await draw('none');
+          for (const acc of ['halo', 'crown']) {
+            const worn = await draw(acc);
+            if (bare.wrong || worn.wrong) {
+              wrong.push(bare.wrong || worn.wrong);
+              continue;
+            }
+            const a = bare.d;
+            const b = worn.d;
+            let x0 = W, x1 = 0, low = 0, n = 0, on = 0;
+            for (let i = 0; i < b.length; i += 4) {
+              if (!pink(b, i) || pink(a, i)) continue;
+              const x = (i / 4) % W;
+              const y = Math.floor(i / 4 / W);
+              n++;
+              x0 = Math.min(x0, x);
+              x1 = Math.max(x1, x);
+              low = Math.max(low, y);
+              if (a[i + 3] > 200) on++;
+            }
+            if (n < 300) {
+              wrong.push(face + ' ' + hair + ' ' + acc + ': not to be seen (' + n + ' pixels)');
+              continue;
+            }
+            // The top of hair and head under the middle half of what is worn, without it.
+            const mid = (x0 + x1) >> 1;
+            const q = (x1 - x0) >> 2;
+            let top = 1e9;
+            for (let x = mid - q; x <= mid + q; x++) for (let y = 0; y < 560; y++) if (a[(y * W + x) * 4 + 3] > 200) { top = Math.min(top, y); break; }
+            // gap: clear air between its lowest point and that top, in units. Below 0 it reaches into the hair.
+            out.push({ face, hair, acc, gap: (top - low) / AT.k, on: on / n });
+          }
+        }
+      }
+      return { out, wrong };
+    })()`);
+    state.cpu = false;
+    say(!r.wrong.length && r.out.length === 7 * 15 * 2, r.out.length + ' heads with a halo or a crown, on all seven faces', [r.out.length, r.wrong.slice(0, 5)]);
+    // Measured on the hairs whose hats were placed by hand: a halo has at most 0.35 of itself in front
+    // of head or hair and hovers 1 unit over them at most; a crown sits 5 to 12.5 units down over them.
+    const line = (q) => q.face + ' ' + q.hair + ' ' + q.acc + ' (' + q.gap.toFixed(1) + ' units, ' + Math.round(q.on * 100) + '% over the hair)';
+    const crossed = r.out.filter((q) => (q.acc === 'halo' ? q.on > 0.45 : -q.gap > 13));
+    // The crest of a mohawk is tall and thin: a crown on it may not sit much lower than on short hair.
+    const short = (face) => r.out.find((q) => q.face === face && q.hair === 'short' && q.acc === 'crown');
+    for (const q of r.out) if (q.hair === 'mohawk' && q.acc === 'crown' && short(q.face) && short(q.face).gap - q.gap > 6 && !crossed.includes(q)) crossed.push(q);
+    say(!crossed.length, 'a halo and a crown clear the hair instead of crossing it', [crossed.length, crossed.slice(0, 8).map(line)]);
+    const floats = r.out.filter((q) => q.gap > (q.acc === 'halo' ? 3 : 1));
+    say(!floats.length, 'and do not float far above it', [floats.length, floats.slice(0, 6).map(line)]);
+    say(!p.errors.length, 'no error', p.errors);
+    await p.close();
+  },
+
+  async 'a match that is left'() {
+    // By the real ways out. Who still has pictures is asked of the store, and found out by asking it to
+    // draw: a picture it draws at once is a picture it holds.
+    const p = await fresh({ w: 844, h: 390, scale: 3, phone: true });
+    await must(p);
+    const r = await p.run(`(async () => {
+      const C = FS.Comic;
+      const F = C.Frames;
+      const g = T.canvas(600, 700);
+      const drawnSince = new Set();
+      const draw = F.draw;
+      let probing = false;
+      F.draw = function (ctx, who, pal) {
+        if (!probing) drawnSince.add(pal.key);
+        return draw.apply(this, arguments);
+      };
+      const people = (m) => m.players.map((q) => {
+        const who = C.Cast.of(q.look);
+        const gk = q.role === 'gk';
+        return { n: q.look.n || q.look.id, who, gk, pal: C.paletteOf(who, q.look, FS.Render.kitOf(q, m.teams[q.team].def), gk, false) };
+      });
+      // How many pictures of these the store holds, at whatever size.
+      const held = (list) => {
+        probing = true;
+        const before = F.stats().hits;
+        const who = [];
+        for (const q of list) {
+          const was = F.stats().hits;
+          for (const clip of [C.Clips.of(q.who, 'idle'), 'sprint', 'dribble']) {
+            for (const u of F.cuts(clip)) {
+              for (let i = 0; i < F.STEPS.length; i += 1) {
+                g.setTransform(F.STEPS[i], 0, 0, F.STEPS[i], 300, 600);
+                draw.call(F, g, q.who, q.pal, clip, u, { gk: q.gk });
+              }
+            }
+          }
+          if (F.stats().hits > was) who.push(q.n);
+        }
+        const n = F.stats().hits - before;
+        probing = false;
+        return { n, who };
+      };
+      const sums = [];
+      const audit = (at) => {
+        const a = F.audit();
+        if (a.packed !== a.packedNow || a.shown !== a.shownNow) sums.push(at + ': ' + JSON.stringify(a));
+        return a;
+      };
+      // Of the match that was left: what the store has, and what its books say.
+      const left = async (old, at, keep) => {
+        await T.wait(1500);
+        const others = old.filter((q) => !drawnSince.has(q.pal.key) && !(keep || []).some((k) => k.pal.key === q.pal.key));
+        const a = audit(at);
+        const listed = Array.isArray(a.people) ? others.filter((q) => a.people.includes(q.pal.key)).map((q) => q.n) : 'audit() does not say who has pictures';
+        const h = held(others);
+        F.clear(); // what asking has put in the queue is not wanted
+        return { at, asked: others.length, pictures: h.n, who: h.who, listed, people: Array.isArray(a.people) };
+      };
+      const squads = (a, b) => ({ squads: [T.ids(...a), T.ids(...b)], humans: [null, null] });
+      const ONE = () => squads(['arana', 'oscar', 'chipi', 'kyky'], ['loco', 'bala', 'rei', 'zizou']);
+      const TWO = () => squads(['dibu', 'capitano', 'dinho', 'tarzan'], ['becks', 'pulga', 'bicho', 'diez']);
+      const play = async (o, secs) => {
+        const m = T.match(o);
+        await T.wait(secs || 3500);
+        return m;
+      };
+      const title = async () => {
+        drawnSince.clear();
+        FS.App.toTitle();
+      };
+      const toResult = async (m) => {
+        m.done = true;
+        for (let i = 0; i < 100 && FS.App.state !== 'result'; i++) await T.wait(50);
+        return FS.App.state === 'result';
+      };
+      const out = { routes: [], sums, was: {} };
+      // 1. To the end, the result, the title.
+      let m = await play(ONE());
+      let old = people(m);
+      out.was.held = held(old).n;
+      F.clear();
+      await T.wait(2500);
+      out.was.result = await toResult(m);
+      await T.wait(800);
+      const onResult = F.stats();
+      out.was.onResult = onResult.frames;
+      await title();
+      out.routes.push(await left(old, 'finished, then the title'));
+      // 2. Left in the middle.
+      m = await play(ONE());
+      old = people(m);
+      drawnSince.clear();
+      FS.App.quitMatch();
+      out.was.quit = FS.App.state;
+      out.routes.push(await left(old, 'left in the middle'));
+      // 3. Another squad.
+      m = await play(ONE());
+      old = people(m);
+      drawnSince.clear();
+      const next = await play(TWO(), 2500);
+      out.routes.push(await left(old, 'another squad plays', people(next)));
+      // 4. A slow worker, with its answers still on the way.
+      F.clear();
+      F.SLOW = 60;
+      m = T.match(ONE());
+      old = people(m);
+      await T.wait(700);
+      out.was.waiting = F.waiting();
+      await title();
+      F.SLOW = 1;
+      await T.wait(2500);
+      out.routes.push(await left(old, 'left with a slow worker still drawing'));
+      // 5. Three matches one after the other.
+      const all = [];
+      const bytes = [];
+      for (const o of [ONE, TWO, ONE]) {
+        m = await play(o(), 2500);
+        all.push(...people(m));
+        await title();
+        await T.wait(1500);
+        bytes.push(F.stats().bytes);
+      }
+      out.was.bytes = bytes;
+      out.routes.push(await left(all, 'three matches, one after the other'));
+      // 6. The same again right away keeps its pictures: nothing much is made twice.
+      FS.App.cfg.stars = 0;
+      FS.App.cfg.mode = 0;
+      FS.App.startMatch();
+      // Until everything asked for is made.
+      const settle = async () => {
+        await T.wait(3000);
+        for (let i = 0; i < 300 && F.waiting(); i++) await T.wait(100);
+        return !F.waiting();
+      };
+      out.was.warm = await settle();
+      const first = FS.App.match;
+      const made = F.stats().made;
+      const mine = people(first);
+      out.was.finished = await toResult(first);
+      await T.wait(1500);
+      const before = F.stats().made;
+      FS.App.kick(true);
+      await settle();
+      const second = FS.App.match;
+      out.was.rematch = { state: FS.App.state, fresh: second !== first, same: people(second).every((q) => mine.some((k) => k.pal.key === q.pal.key)), first: made, again: F.stats().made - before };
+      audit('a rematch');
+      // Asked only now: asking for a picture that is not there has it made.
+      await toResult(second);
+      await T.wait(1500);
+      out.was.resultKeeps = held(people(second)).who.length;
+      F.clear();
+      FS.App.toTitle();
+      // 7. Off leaves nothing.
+      await play(ONE(), 2000);
+      await FS.Graphics.turn(false);
+      await T.wait(300);
+      const s = F.stats();
+      const a = audit('switched off');
+      out.was.off = { frames: s.frames, bytes: s.bytes, waiting: s.waiting, people: a.people, pad: a.pad };
+      F.draw = draw;
+      return out;
+    })()`);
+    say(r.was.held > 100 && r.was.result && r.was.quit === 'title' && r.was.waiting > 0, 'a match was played, finished and left, with work still waiting', r.was);
+    for (const q of r.routes) say(q.asked >= 8 && !q.pictures && q.listed.length === 0, q.at + ': nothing of the ' + q.asked + ' of the match that was left is held', { pictures: q.pictures, of: q.who, audit: q.listed });
+    say(r.routes.length === 5 && r.routes.every((q) => q.people), 'audit() says who has pictures', r.routes.map((q) => q.people));
+    say(r.was.onResult > 0 && r.was.finished && r.was.resultKeeps >= 4, 'the result screen keeps what it needs', [r.was.onResult, r.was.resultKeeps]);
+    const m = r.was.rematch;
+    say(m.state === 'match' && m.fresh && m.same && r.was.warm && m.first > 100 && m.again < m.first * 0.1, 'a rematch has its pictures still: ' + m.again + ' made again of ' + m.first, m);
+    say(!r.sums.length, 'the sums are what audit() adds up, every time', r.sums);
+    const off = r.was.off;
+    say(off.frames === 0 && off.bytes === 0 && off.waiting === 0 && Array.isArray(off.people) && !off.people.length && off.pad === 0, 'switched off: no picture, no queue, nobody, no work canvas', off);
     say(!p.errors.length, 'no error', p.errors);
     await p.close();
   },
@@ -775,7 +1427,8 @@ const parts = {
       const pals = [];
       let low = 0;
       let off = 0;
-      const audit = () => { if (!F.audit) return; const a = F.audit(); if (a.packed !== a.packedNow || a.shown !== a.shownNow) off++; };
+      let audits = 0;
+      const audit = () => { const a = F.audit(); audits++; if (a.packed !== a.packedNow || a.shown !== a.shownNow) off++; };
       for (let i = 0; i < 50; i++) {
         const pal = FS.Comic.paletteOf(who, look, T.kit(i), false, false);
         pals.push(pal);
@@ -788,11 +1441,11 @@ const parts = {
       const full = F.stats();
       for (let i = 1; i <= 50; i++) { F.keep(pals.slice(i).map((q) => q.key)); low = Math.min(low, F.stats().bytes); audit(); }
       F.keep([]);
-      return { full: [full.frames, full.bytes, full.worker], low, off, end: F.stats() };
+      return { full: [full.frames, full.bytes, full.worker], low, off, audits, end: F.stats() };
     })()`);
     say(r.full[0] === 50 && !r.full[2] && r.full[1] > 0, 'without a worker: fifty shirts, ' + Math.round(r.full[1] / 1024) + ' KB', r.full);
     say(r.end.frames === 0 && r.end.bytes === 0 && r.low >= 0, 'all let go: 0 bytes, and never less on the way', [r.low, r.end.bytes]);
-    say(!r.off, 'the sum is right at every step', r.off);
+    say(!r.off && r.audits === 100, 'the sum is right at every step', [r.off, r.audits]);
     await p.close();
 
     // B. With the worker: more colours of hair than fit.
@@ -815,7 +1468,9 @@ const parts = {
         const s = F.stats();
         peak = Math.max(peak, s.bytes);
         if (s.bytes > F.LIMIT || s.bytes < 0) over++;
-        if (F.audit) { audits++; const a = F.audit(); if (a.packed !== a.packedNow || a.shown !== a.shownNow) off++; }
+        audits++;
+        const a = F.audit();
+        if (a.packed !== a.packedNow || a.shown !== a.shownNow) off++;
       };
       for (let i = 0; i < 1320; i++) {
         const hc = '#' + (0x204060 + i * 7919).toString(16).padStart(6, '0').slice(-6);
@@ -874,7 +1529,8 @@ const parts = {
           most = Math.max(most, st.bytes);
           if (st.bytes > F.LIMIT) over++;
           low = Math.min(low, st.bytes, st.packed, st.shown);
-          if (F.audit) { const a = F.audit(); if (a.packed !== a.packedNow || a.shown !== a.shownNow) off++; }
+          const a = F.audit();
+          if (a.packed !== a.packedNow || a.shown !== a.shownNow) off++;
         }
         F.keep([]);
         return { over, off, low, most, end: F.stats().bytes, worker: F.stats().worker };
@@ -887,7 +1543,11 @@ const parts = {
 };
 
 // All of it: two at a time, the longest with the short ones, each a process with one browser.
-const LANES = [['files that', 'takes nothing', 'nervous', 'special shots'], ['a Legend', 'remembered', 'Chipis', 'Safari', 'memory', 'design of your own']];
+const LANES = [['files that', 'takes nothing', 'nervous', 'special shots', 'a match that', 'seen through', 'clears every hair'], ['a Legend', 'remembered', 'Chipis', 'Safari', 'memory', 'design of your own', 'small pictures']];
+// No part may be left out of both lanes, and no word may pick nothing: either would pass in silence.
+for (const name of Object.keys(parts)) if (LANES.flat().filter((w) => name.includes(w)).length !== 1) say(false, 'the part "' + name + '" is not in one lane exactly once');
+for (const w of LANES.flat().concat(process.argv.slice(2))) if (!Object.keys(parts).some((name) => name.includes(w))) say(false, 'there is no part with "' + w + '" in its name');
+if (bad) process.exit(1);
 if (process.argv.length < 3) {
   const { execFile } = require('child_process');
   Promise.all(LANES.map((l) => new Promise((go) => execFile(process.execPath, [__filename, ...l], { maxBuffer: 1e8 }, (e, out) => (console.log(out.replace(/^(All good[.]|\d+ FAILED)\n?$/gm, '').trimEnd()), go(e ? 1 : 0)))))).then((l) => {
@@ -905,11 +1565,15 @@ async function one(only) {
       console.log(name);
       state.wrong = {};
       state.slow = {};
+      const began = Date.now();
+      const were = said;
       try {
         await fn();
+        if (said === were) say(false, 'this part said nothing');
       } catch (e) {
         say(false, 'it broke off: ' + ((e && e.stack) || e).toString().slice(0, 700));
       }
+      console.log('  (' + Math.round((Date.now() - began) / 1000) + ' s)');
     }
   } finally {
     await b.close();
