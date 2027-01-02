@@ -36,6 +36,8 @@ function site(port) {
     const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     // A worker that takes its scripts and then throws at every job, where nothing of its own catches it.
     if (url === '/js/throws.js') return res.writeHead(200, { 'content-type': TYPE['.js'] }).end("self.onmessage = (e) => { if (e.data.job) throw new Error('a job too many'); };");
+    // Nothing that is played here is sent anywhere.
+    if (url === '/js/shareconfig.js') return res.writeHead(200, { 'content-type': TYPE['.js'] }).end("(window.FS = window.FS || {}).ShareConfig = { url: '', family: false, public: false };");
     if (url === '/js/boom.js') return res.writeHead(200, { 'content-type': TYPE['.js'] }).end("throw new Error('a real one');");
     const f = path.join(root, url === '/' ? 'index.html' : url);
     state.asked.push(url);
@@ -1467,6 +1469,63 @@ const parts = {
     await p.close();
   },
 
+  async 'frames that find no room'() {
+    // With a worker, and a limit so small that frames on the screen fill it. What is asked for then is
+    // refused, and its colours stay in the worker's books all the same. Only letting the oldest frames go
+    // brings the total back under the limit.
+    const p = await fresh();
+    await must(p);
+    const r = await p.run(`(async () => {
+      window.requestAnimationFrame = () => 0; // nothing else draws, and no frame grows old
+      await T.wait(100);
+      const C = FS.Comic;
+      const F = C.Frames;
+      F.clear();
+      F.LIMIT = 1048576;
+      const g = T.canvas(600, 700);
+      const people = ['oscar', 'chipi'].map((id) => {
+        const who = C.Cast.LIST[id];
+        return { who, pal: C.paletteOf(who, {}, FS.TEAMS[1], false, false) };
+      });
+      const ids = ['idle', 'sprint', 'jog', 'dribble', 'shoot', 'punch', 'down', 'slide', 'cheer', 'jump', 'pass', 'windup', 'brace', 'flourish', 'storm', 'samba', 'flex', 'groove', 'roar', 'point'];
+      const out = { asked: 0, over: [], crowded: [], sums: [], most: 0 };
+      const draw = (q, clip, u) => {
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.setTransform(2.5, 0, 0, 2.5, 300, 600); // one picture is well under a quarter of the limit
+        return F.draw(g, q.who, q.pal, clip, u, {});
+      };
+      const look = () => {
+        const s = F.stats();
+        const a = F.audit();
+        out.most = Math.max(out.most, s.bytes);
+        if (s.bytes > s.limit) out.over.push([s.bytes, s.packed, s.shown, s.canvases]);
+        // A quarter of a small limit is left to the pictures on the screen.
+        if (s.packed > s.limit - s.limit / 4) out.crowded.push(s.packed);
+        if (a.packed !== a.packedNow || a.shown !== a.shownNow) out.sums.push(a);
+      };
+      for (const clip of ids) {
+        for (const u of F.cuts(clip)) {
+          for (const q of people) {
+            out.asked++;
+            draw(q, clip, u);
+            for (let n = 0; n < 500 && F.waiting(); n++) await T.wait(2);
+            draw(q, clip, u); // seen, so it may not be pushed out by the next
+            look();
+          }
+        }
+      }
+      const s = F.stats();
+      return Object.assign(out, { refused: s.refused, evictions: s.evictions, made: s.made, worker: s.worker, limit: s.limit, over: [out.over.length, out.over[0]], crowded: [out.crowded.length, Math.max(0, ...out.crowded)], sums: [out.sums.length, out.sums[0]] });
+    })()`);
+    say(r.worker && r.asked > 150 && r.refused > 20, 'with a worker and a limit of 1 MB, ' + 'frames find no room: ' + r.refused + ' refusals over ' + r.asked + ' pictures asked for', r);
+    say(!r.over[0], 'never over the limit after an answer (' + (r.most / 1048576).toFixed(2) + ' MB at most)', r.over);
+    say(!r.crowded[0], 'and the packed frames never take the room of the pictures on the screen', r.crowded);
+    say(r.evictions > 0, 'the oldest were let go: ' + r.evictions, r.evictions);
+    say(!r.sums[0], 'the sums are what audit() adds up', r.sums);
+    say(!p.errors.length, 'no error', p.errors);
+    await p.close();
+  },
+
   async 'memory that adds up'() {
     // A. No worker: fifty palettes, let go one after the other.
     let p = await fresh();
@@ -1599,7 +1658,7 @@ const parts = {
 };
 
 // All of it: two at a time, the longest with the short ones, each a process with one browser.
-const LANES = [['files that', 'takes nothing', 'nervous', 'special shots', 'seen through', 'clears every hair'], ['a Legend', 'remembered', 'Chipis', 'Safari', 'memory', 'design of your own', 'small pictures', 'a match that']];
+const LANES = [['files that', 'takes nothing', 'nervous', 'special shots', 'seen through', 'clears every hair', 'find no room'], ['a Legend', 'remembered', 'Chipis', 'Safari', 'memory', 'design of your own', 'small pictures', 'a match that']];
 // No part may be left out of both lanes, and no word may pick nothing: either would pass in silence.
 for (const name of Object.keys(parts)) if (LANES.flat().filter((w) => name.includes(w)).length !== 1) say(false, 'the part "' + name + '" is not in one lane exactly once');
 for (const w of LANES.flat().concat(process.argv.slice(2))) if (!Object.keys(parts).some((name) => name.includes(w))) say(false, 'there is no part with "' + w + '" in its name');

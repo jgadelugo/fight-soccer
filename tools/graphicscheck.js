@@ -156,7 +156,12 @@ const parts = {
     const { handler } = require('../server/http.js');
     const s = fresh();
     const b = await browser((port) => {
-      const server = http.createServer(handler(root));
+      // A family server sends what is played to the statistics server: from here nothing leaves.
+      const serve = handler(root);
+      const server = http.createServer((req, res) => {
+        if (!req.url.startsWith('/js/shareconfig.js')) return serve(req, res);
+        res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }).end("(window.FS = window.FS || {}).ShareConfig = { url: '', family: false, public: false };");
+      });
       s.server = server;
       return new Promise((go) => server.listen(port, '127.0.0.1', () => go(server)));
     });
