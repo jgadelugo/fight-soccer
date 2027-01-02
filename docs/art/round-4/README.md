@@ -1,8 +1,8 @@
 # Round 4 | The stars in batches, and faces for everybody else
 
-The next step after the owner approved the look and the movement of [Round 3](../round-3/README.md) on 2026-12-30. Still on the branch `claude/comic-proto`: not merged, pushed or deployed.
+The next step after the owner approved the look and the movement of [Round 3](../round-3/README.md) on 2026-12-30. Released as [v45](../../legends/release-v45.md), as a setting that is off by default.
 
-All five batches, so all 23 stars, were approved on 2026-12-30. The same day the owner asked for the setting below, on this branch. **Merging it needs a separate yes.**
+All five batches, so all 23 stars, were approved on 2026-12-30. The same day the owner asked for the setting below, on this branch.
 
 ## The setting in the real game
 
@@ -152,7 +152,7 @@ Phone setting: this computer slowed down four times, limit 48 MB, seed 21. "Befo
 
 ## Hair for everybody without a drawing of his own
 
-The owner asked for better hair, after real players and other games. All of it but the bald head is new or finer: [custom-hair.jpg](custom-hair.jpg), before and after. **Approved on 2026-12-31.** Merging it needs a separate yes. No star has changed.
+The owner asked for better hair, after real players and other games. All of it but the bald head is new or finer: [custom-hair.jpg](custom-hair.jpg), before and after. **Approved on 2026-12-31.** No star has changed.
 
 - **What the look at players and games taught.** One big shape that can be told as a shadow; a few pointed locks of different size, never a row of equal bumps; ink only where two locks part; one light; and more of everything than in life.
 - **Short, curls, quiff, mohawk** have clipped sides, with the skin showing through his own colour of hair.
@@ -163,7 +163,7 @@ The owner asked for better hair, after real players and other games. All of it b
 
 ## After the third look of the review
 
-It is being prepared as [v45](../../legends/release-v45.md). No star has changed, and of the other players only where a halo or a mohawk's crown sits.
+These fixes are in [v45](../../legends/release-v45.md). No star has changed, and of the other players only where a halo or a mohawk's crown sits.
 
 | What went wrong | What it does now |
 | --- | --- |

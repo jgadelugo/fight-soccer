@@ -2,7 +2,7 @@
 
 [Release v44](release-v44.md) · [The new player graphics](../art/round-4/README.md)
 
-**Not released yet: the version prepared on `claude/graphics-v45`, for the owner's yes.**
+Approved for release by the owner on 2027-01-02, for the public page and the family server.
 
 Players drawn like a comic, for whoever wants them. With the setting left alone the game looks and plays as in v44.
 
