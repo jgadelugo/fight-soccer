@@ -89,6 +89,7 @@ const KIT = `(() => {
     // one of the sizes that are kept. kept: wait until it comes out of the store, and make sure of it:
     // a hit counted for this very draw, no other moment standing in, and the canvas that was stamped is
     // the one the store holds for him, in this pose, at this size. Else: a word about what went wrong.
+    lost: 0, // pictures that never came: after a few, the rest are not waited for as long
     async figure(g, f, kept, o) {
       const C = FS.Comic;
       const F = C.Frames;
@@ -136,7 +137,7 @@ const KIT = `(() => {
             break;
           }
           const ms = Math.round(performance.now() - start);
-          if (ms > 6000) return { wrong: name + ': never came out of the store, after ' + ms + ' ms (hits ' + (s1.hits - s0.hits) + ', stand-ins ' + (s1.stands - s0.stands) + ', live ' + live + ')' };
+          if (ms > (T.lost > 2 ? 250 : 6000) && ++T.lost) return { wrong: name + ': never came out of the store, after ' + ms + ' ms (hits ' + (s1.hits - s0.hits) + ', stand-ins ' + (s1.stands - s0.stands) + ', live ' + live + ')' };
           F.pump(20);
           await T.wait(2);
         }
@@ -1114,11 +1115,23 @@ const parts = {
       const jumps = [];
       let kept = 0;
       S.t = 0;
-      const shoot = (b, sc) => {
-        const k2 = 3.2 / sc; // the figure lands on a size that is kept
+      // Where and how big the tile draws him is its own business: asked, so that he lands on a size
+      // that is kept and on a whole pixel, as the frames do.
+      const placeOf = (b) => {
+        let t = null;
+        FS.Render.figure = function (ctx) {
+          t = ctx.getTransform();
+        };
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        b.draw(g, b);
+        FS.Render.figure = figure;
+        return t;
+      };
+      const shoot = (b, at) => {
+        const k2 = 3.2 / at.a;
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.clearRect(0, 0, g.canvas.width, g.canvas.height);
-        g.setTransform(k2, 0, 0, k2, Math.round((M - b.x) * k2), Math.round((M - b.y) * k2));
+        g.setTransform(k2, 0, 0, k2, Math.round((M - b.x + at.e) * k2) - at.e * k2, Math.round((M - b.y + at.f) * k2) - at.f * k2);
         const was = [C.count.live, C.count.cached];
         b.draw(g, b);
         return { d: g.getImageData(0, 0, 500, 500).data, live: C.count.live - was[0], cached: C.count.cached - was[1] };
@@ -1130,11 +1143,12 @@ const parts = {
           k.acc = 'none';
           C.Frames.clear();
           const b = find('acc' + i);
-          const first = shoot(b, acc === 'wings' ? 0.86 : 1.45);
+          const at = placeOf(b);
+          const first = shoot(b, at);
           let then = null;
           for (let n = 0; n < 1500; n++) {
             const s = C.Frames.stats();
-            const q = shoot(b, acc === 'wings' ? 0.86 : 1.45);
+            const q = shoot(b, at);
             const t = C.Frames.stats();
             if (q.cached === 1 && t.stands === s.stands) {
               then = q;
@@ -1208,9 +1222,10 @@ const parts = {
               wrong.push(face + ' ' + hair + ' ' + acc + ': not to be seen (' + n + ' pixels)');
               continue;
             }
-            // The top of hair and head under the middle half of what is worn, without it.
+            // The top of hair and head under what is worn, without it. A crown sits on what is under its
+            // middle; a halo hangs over whatever is highest anywhere under the ring, a tail behind too.
             const mid = (x0 + x1) >> 1;
-            const q = (x1 - x0) >> 2;
+            const q = (x1 - x0) >> (acc === 'halo' ? 1 : 2);
             let top = 1e9;
             for (let x = mid - q; x <= mid + q; x++) for (let y = 0; y < 560; y++) if (a[(y * W + x) * 4 + 3] > 200) { top = Math.min(top, y); break; }
             // gap: clear air between its lowest point and that top, in units. Below 0 it reaches into the hair.
