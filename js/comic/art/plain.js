@@ -535,9 +535,8 @@
     if (style.sides) {
       // Clipped short: his own hair, with the skin showing through.
       ctx.fillStyle = colour(pal, style.fade || style.dark ? 'hairShade' : 'hair');
-      if (style.fade) ctx.globalAlpha = 0.62;
+      if (style.fade) ctx.globalAlpha *= 0.62; // of whatever he is seen at; restore() takes it back
       ctx.fill(shape(style.sides));
-      ctx.globalAlpha = 1;
     }
     ctx.restore();
     paint(ctx, P.features, pal, 0);

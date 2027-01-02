@@ -102,6 +102,7 @@
     pals.clear();
     rooms.clear();
     ruler = null;
+    spare = null;
   };
 
   // ---- the room a head takes
@@ -175,6 +176,53 @@
     ctx.restore();
   }
 
+  // ---- somebody who is seen through
+  // Painted straight on at an opacity below 1, every layer of him would show the ones under it. So he
+  // is painted whole on a spare canvas and that picture is put down once, as a kept frame is. There is
+  // one such canvas for everybody: it grows to the biggest that was wanted, never past the picture he
+  // is drawn into, and goes with the graphics.
+  let spare = null;
+  function together(ctx, who, pal, paint) {
+    if (!ctx.globalAlpha) return;
+    const t = ctx.getTransform();
+    const b = Comic.Body.box(who);
+    const more = pal.big ? 80 : 24; // a big head and the slashes of a punch reach further
+    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const x of [b.x - more, b.x + b.w + more]) {
+      for (const y of [b.y - more, b.y + b.h + more]) {
+        const px = t.a * x + t.c * y + t.e;
+        const py = t.b * x + t.d * y + t.f;
+        x0 = Math.min(x0, px);
+        y0 = Math.min(y0, py);
+        x1 = Math.max(x1, px);
+        y1 = Math.max(y1, py);
+      }
+    }
+    // Whole device pixels, or his edges would come out softer than painted straight on.
+    x0 = Math.max(0, Math.floor(x0));
+    y0 = Math.max(0, Math.floor(y0));
+    const w = Math.min(ctx.canvas.width, Math.ceil(x1)) - x0;
+    const h = Math.min(ctx.canvas.height, Math.ceil(y1)) - y0;
+    if (!(w > 0 && h > 0)) return; // all of him is off the picture
+    if (!spare) spare = document.createElement('canvas');
+    if (spare.width < w) spare.width = w;
+    if (spare.height < h) spare.height = h;
+    const g = spare.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, w, h);
+    g.setTransform(t.a, t.b, t.c, t.d, t.e - x0, t.f - y0);
+    try {
+      paint(g);
+    } catch (e) {
+      spare = null; // it is full of saves and clips that were never taken back
+      throw e;
+    }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(spare, 0, 0, w, h, x0, y0, w, h);
+    ctx.restore();
+  }
+
   // How far his head is from where the round figure has it, in the pose he waits in.
   const shifts = new Map();
   function shift(who) {
@@ -220,16 +268,24 @@
       o.lod = Comic.lod(g.px);
     }
     if (g && g.flip < 1 && !calm.matches && !TURNED[st.clip]) ctx.scale(0.5 + 0.5 * ease(g.flip), 1);
-    if (g && g.pose) {
-      drawn(ctx, who, pal, g.pose, o);
+    const glided = g && g.pose;
+    const hit = st.hit && set.fx && !calm.matches;
+    const faint = ctx.globalAlpha < 1 && !!ctx.canvas;
+    // A kept picture is one picture already, unless slashes have to go over it.
+    if (!glided && !o.live && !(faint && hit) && set.mode === 'cached' && !set.sticks && Comic.Frames && Comic.Frames.draw(ctx, who, pal, st.clip, st.u, o)) {
+      count.cached++;
+      if (hit) impact(ctx, who, st);
+    } else {
+      const paint = (c) => {
+        if (glided) drawn(c, who, pal, g.pose, o);
+        else Comic.live(c, who, pal, st.clip, st.u, o);
+        if (hit) impact(c, who, st);
+      };
+      if (faint) together(ctx, who, pal, paint);
+      else paint(ctx);
       count.live++;
-      count.blended++;
-    } else if (!o.live && set.mode === 'cached' && !set.sticks && Comic.Frames && Comic.Frames.draw(ctx, who, pal, st.clip, st.u, o)) count.cached++;
-    else {
-      Comic.live(ctx, who, pal, st.clip, st.u, o);
-      count.live++;
+      if (glided) count.blended++;
     }
-    if (st.hit && set.fx && !calm.matches) impact(ctx, who, st);
     ctx.restore();
     return true;
   };
