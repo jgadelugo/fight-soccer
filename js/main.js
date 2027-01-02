@@ -1381,6 +1381,10 @@
     }
     FS.StarFX.button(want === 'match play' ? App.match : null, own);
     ctx.setTransform(App.k, 0, 0, App.k, 0, 0);
+    // Every picture starts clean. The stadium used to be all that covered the one before. One more than
+    // the size: the canvas ends on a whole pixel, the picture may not.
+    ctx.fillStyle = '#07060d';
+    ctx.fillRect(0, 0, FS.W + 1, FS.H + 1);
     if (FS.Lobby) FS.Lobby.begin();
     switch (App.state) {
       case 'ladder':

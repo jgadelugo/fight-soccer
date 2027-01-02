@@ -622,7 +622,7 @@
   C.silhouette = function (ctx, card, x, y, sc) {
     const id = card.id + (R().artist ? ' new' : ''); // js/graphics.js has other shapes
     let img = shadows[id];
-    if (!img) {
+    if (!img || !FS.Stills.ok(img)) {
       img = shadows[id] = document.createElement('canvas');
       img.width = 180;
       img.height = 230;
@@ -633,6 +633,7 @@
       g.globalCompositeOperation = 'source-in';
       g.fillStyle = '#6d6894';
       g.fillRect(-90, -222, 180, 230);
+      FS.Stills.mark(img);
     }
     ctx.drawImage(img, x - 45 * sc, y - 111 * sc, 90 * sc, 115 * sc);
   };

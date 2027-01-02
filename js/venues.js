@@ -32,7 +32,8 @@
         recent = [];
       }
       if (recent[0] !== key) recent = [key].concat(recent.filter((k) => k !== key));
-      if (!cache[key]) {
+      // Painted once, and maybe thrown away by the phone since: js/stills.js
+      if (!cache[key] || !FS.Stills.ok(cache[key])) {
         while (recent.length > KEEP) drop(recent.pop());
         const c = document.createElement('canvas');
         c.width = FS.W * K;
@@ -44,7 +45,7 @@
           DRAW[key](ctx, FS.rng(SEED[key]));
           vignette(ctx);
         }
-        cache[key] = c;
+        cache[key] = FS.Stills.mark(c, c.width / 2, c.height / 2);
       }
       return cache[key];
     },

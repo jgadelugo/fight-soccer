@@ -1816,7 +1816,7 @@
   // Soft round lights and puffs, painted once.
   const sprites = {};
   function sprite(color) {
-    if (!sprites[color]) {
+    if (!sprites[color] || !FS.Stills.ok(sprites[color])) {
       const c = document.createElement('canvas');
       c.width = c.height = 64;
       const g = c.getContext && c.getContext('2d');
@@ -1827,7 +1827,7 @@
       q.addColorStop(1, rgb(color, 0));
       g.fillStyle = q;
       g.fillRect(0, 0, 64, 64);
-      sprites[color] = c;
+      sprites[color] = FS.Stills.mark(c, 32, 32);
     }
     return sprites[color];
   }

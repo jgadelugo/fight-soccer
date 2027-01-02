@@ -191,6 +191,7 @@
   A.layer = function (ctx, slot, key, paint) {
     if (!A.cache) return paint(ctx);
     let e = store[slot];
+    if (e && !FS.Stills.ok(e.canvas)) e = null;
     const k = Math.min(2, Math.max(1, (FS.App && FS.App.k) || 1));
     key = key + '|' + k;
     if (!e || e.key !== key) {
@@ -202,6 +203,7 @@
       g.setTransform(k, 0, 0, k, 0, 0);
       g.clearRect(0, 0, FS.W, FS.H);
       paint(g);
+      FS.Stills.mark(c);
       e = store[slot] = { key, canvas: c };
     }
     ctx.drawImage(e.canvas, 0, 0, FS.W, FS.H);

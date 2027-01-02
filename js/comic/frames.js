@@ -54,6 +54,7 @@
   let shown = 0; // bytes of the canvases
   let turn = 0; // drawn frames so far, counted by pump
   let pad = null; // the canvas frames are drawn on
+  const age = () => (FS.Stills ? FS.Stills.age : 0); // goes up when canvases may have been emptied. Not in the worker
   let words = new Uint32Array(1 << 16); // one unpacked picture, on its way to a canvas
   const zero = () => ({ hits: 0, near: 0, stands: 0, misses: 0, made: 0, unpacked: 0, evictions: 0, refused: 0, peak: packed + shown, msMade: 0, worstMake: 0, msUnpack: 0, msThere: 0, worstThere: 0 });
   let count = zero();
@@ -300,6 +301,7 @@
   function raster(q) {
     const B = Comic.Body.box(q.who);
     const k = q.k;
+    let twice = false;
     for (let more = 0; ; more += 40) {
       const ox = Math.ceil((more - B.x) * k) + PAD;
       const oy = Math.ceil((more - B.y) * k) + PAD;
@@ -335,6 +337,15 @@
         if (b > x1) x1 = b;
         if (y0 < 0) y0 = j;
         y1 = j;
+      }
+      // Nothing at all: the phone took the canvas while the game was away. Once more, on a new one, or
+      // he would be kept as nobody.
+      if (y1 < 0 && !twice) {
+        twice = true;
+        more -= 40;
+        free(pad.c);
+        pad = null;
+        continue;
       }
       if (y1 < 0) x0 = y0 = x1 = y1 = PAD;
       else if (more < 120 && (x0 === 0 || y0 === 0 || x1 === w - 1 || y1 === h - 1)) continue;
@@ -580,6 +591,13 @@
   // A packed frame on a canvas: the one already there, or unpacked now.
   function unpack(key, f) {
     let p = pics.get(key);
+    if (p && p.age !== age()) {
+      // It may be empty by now (js/stills.js). To unpack it again is quicker than to look.
+      pics.delete(key);
+      shown -= p.bytes;
+      free(p.pic);
+      p = null;
+    }
     if (p) {
       if (p.turn !== turn) {
         p.turn = turn;
@@ -604,7 +622,7 @@
     }
     s = s || sheet(f.w, f.h);
     s.ctx.putImageData(new ImageData(bytesOf(words).subarray(0, n * 4), f.w, f.h), 0, 0);
-    p = { pic: s.c, sheet: s, w: f.w, h: f.h, ox: f.ox, oy: f.oy, k: f.k, clip: f.clip, i: f.i, u: f.u, who: f.who, team: f.team, bytes: n * 4, turn };
+    p = { pic: s.c, sheet: s, w: f.w, h: f.h, ox: f.ox, oy: f.oy, k: f.k, clip: f.clip, i: f.i, u: f.u, who: f.who, team: f.team, bytes: n * 4, turn, age: age() };
     pics.set(key, p);
     shown += p.bytes;
     if (total() > count.peak) count.peak = total();

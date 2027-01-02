@@ -148,7 +148,7 @@
   const store = {};
   // Paints once per key onto a canvas of w by h (times k), then gives the canvas.
   function kept(key, w, h, paint) {
-    if (store[key]) return store[key];
+    if (store[key] && FS.Stills.ok(store[key])) return store[key];
     const c = document.createElement('canvas');
     c.width = Math.round(w * 2);
     c.height = Math.round(h * 2);
@@ -157,7 +157,7 @@
     g.scale(2, 2);
     g.lineCap = g.lineJoin = 'round';
     paint(g, w, h);
-    return (store[key] = c);
+    return (store[key] = FS.Stills.mark(c));
   }
   function seeded(n) {
     return FS.rng(n);

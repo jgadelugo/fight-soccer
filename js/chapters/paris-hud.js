@@ -27,7 +27,7 @@
   // A soft round hole in the dark, made once.
   let holeImg = null;
   function hole() {
-    if (holeImg) return holeImg;
+    if (holeImg && FS.Stills.ok(holeImg)) return holeImg;
     const c = document.createElement('canvas');
     c.width = c.height = 256;
     const g = c.getContext('2d');
@@ -37,7 +37,7 @@
     gr.addColorStop(1, 'rgba(11,10,31,1)');
     g.fillStyle = gr;
     g.fillRect(0, 0, 256, 256);
-    return (holeImg = c);
+    return (holeImg = FS.Stills.mark(c, 0, 0)); // dark in the corner
   }
 
   // The lamps turned down, everywhere but in the spot.

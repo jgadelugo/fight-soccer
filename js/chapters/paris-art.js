@@ -216,6 +216,7 @@
   A.layer = function (ctx, slot, key, paint) {
     if (!A.cache) return paint(ctx);
     let e = store[slot];
+    if (e && !FS.Stills.ok(e.canvas)) e = null;
     const k = Math.min(2, Math.max(1, (FS.App && FS.App.k) || 1));
     key = key + '|' + k;
     if (!e || e.key !== key) {
@@ -227,6 +228,7 @@
       g.setTransform(k, 0, 0, k, 0, 0);
       g.clearRect(0, 0, FS.W, FS.H);
       paint(g);
+      FS.Stills.mark(c);
       e = store[slot] = { key, canvas: c };
     }
     ctx.drawImage(e.canvas, 0, 0, FS.W, FS.H);
@@ -244,12 +246,15 @@
   A.glow = function (ctx, x, y, r, color, alpha, sy) {
     const a = ctx.globalAlpha === undefined ? 1 : ctx.globalAlpha;
     let c = sprites[color];
+    if (c && !FS.Stills.ok(c)) c = undefined;
     if (c === undefined && A.cache) {
       c = document.createElement('canvas');
       c.width = c.height = 128;
       const g = c.getContext && c.getContext('2d');
-      if (g) halo(g, color, 64);
-      else c = null;
+      if (g) {
+        halo(g, color, 64);
+        FS.Stills.mark(c, 64, 64);
+      } else c = null;
       sprites[color] = c;
     }
     ctx.save();

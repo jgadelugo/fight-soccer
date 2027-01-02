@@ -533,6 +533,7 @@ tools/peerkit.js, tools/fairfixture.js  two devices in one program, and made-up 
 tools/peer-preview.js  two friends online on one computer, away from your own saves and the internet
 tools/lagcheck.js  the family room on a slow line: your own player answers at once and ends up where the server has him
 tools/graphicscheck.js  the new player graphics in a real browser: on, off, during a match, no internet, a phone's size and memory
+tools/stillscheck.js  the stadium and every other kept picture after the phone has thrown it away behind another app, in a real browser
 tools/graphicsfaultcheck.js  what can go wrong with them: names, missing files, the worker, an older Safari, quick presses, memory, special shots, your own Legend's looks, the maker's small pictures, a match that is left
 tools/comic/      the new player graphics: preview.js to try them, posecheck.js, framecheck.js and matchcheck.js to check them
 DESIGN.md         the brainstorm: ideas, what is in, what could come next

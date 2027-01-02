@@ -37,7 +37,7 @@ const LIVEWEB = [
   ['whole'], ['changes'], ['refused'], ['lines'],
 ].map((q) => ['live-browsercheck'].concat(q));
 // The new player graphics (js/graphics.js). In a browser: alone.
-const GRAPHICS = [['graphicscheck'], ['graphicsfaultcheck'], ['comic/framecheck']];
+const GRAPHICS = [['graphicscheck'], ['graphicsfaultcheck'], ['comic/framecheck'], ['stillscheck']];
 const COMIC = [['comic/posecheck'], ['comic/matchcheck']];
 const all = VEN.concat(GAME, WAVE4, LIVE);
 const ALONE = all.filter(([f]) => TIMED.includes(f)).concat(BROWSER, GRAPHICS, [['wave5/verify']]); // analytics: three browsers at a time

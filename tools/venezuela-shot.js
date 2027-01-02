@@ -136,7 +136,9 @@ async function browser(door0) {
       // Windows still holds a file: the temporary folder gets cleaned some day
     }
   }
-  return { page, close, base };
+  // The graphics process dies, as on a phone that is short of memory: every canvas it held is empty.
+  const crash = () => boss.send(JSON.stringify({ id: ++asked, method: 'Browser.crashGpuProcess' }));
+  return { page, close, crash, base };
 }
 module.exports = { browser, wait };
 

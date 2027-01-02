@@ -1357,7 +1357,7 @@
   // Painted once, whole, so that it can also be drawn half see-through.
   let face = null;
   function catFace(ctx, x, y, size) {
-    if (!face) {
+    if (!face || !FS.Stills.ok(face)) {
       face = document.createElement('canvas');
       face.width = face.height = 192;
       const c = face.getContext('2d');
@@ -1365,6 +1365,7 @@
       c.scale(3.8, 3.8);
       c.lineCap = c.lineJoin = 'round';
       catHead(c, 'blep', 0, 0);
+      FS.Stills.mark(face);
     }
     const w = size * 1.3;
     ctx.drawImage(face, x - w / 2, y - w / 2, w, w);
